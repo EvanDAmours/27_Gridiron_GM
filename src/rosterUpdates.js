@@ -2,6 +2,10 @@
 // to a save in the season it's made for (a franchise already past it keeps what it has), and only
 // raises a player's overall: one who has grown past the update keeps his own numbers. New franchises get the
 // same ratings from data/madden27.json.
+import REFRESH from "./data/ratingsRefresh.json" with { type: "json" };
+import M27 from "./data/madden27.json" with { type: "json" };
+import SPECIAL from "./data/special.json" with { type: "json" };
+
 export const ROSTER_UPDATES = [
   {
     // PFF had him a top-30 corner (coverage top-25) through Week 7, near the league lead in passes
@@ -172,4 +176,52 @@ export function applyRosterUpdates(d, list = ROSTER_UPDATES) {
     }
   }
   return done;
+}
+
+// A new week of Madden ratings (data/ratingsRefresh.json, from scripts/update-madden-ratings.py): every
+// real player EA re-rated, with his old and new overall. A franchise under way in that season gets it once:
+// a player still at the old number takes the new ratings as they are (overall, position skills, athleticism);
+// one who has changed since (his own growth, a dev-focus bump, an injury) moves by the same amount EA moved
+// him, so what he's done in your league stays. New franchises start from the new ratings and are marked done.
+export const RATINGS_REFRESH = REFRESH;
+const cl = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.round(v)));
+const ratingData = (() => {
+  let m = null;
+  return (name, pos) => {
+    if (!m) { m = new Map(); for (const x of [...M27.teams.flatMap((t) => [...t.roster, ...(t.ps || [])]), ...M27.fa, ...(SPECIAL.punters || [])]) if (!m.has(`${x.name}|${x.pos}`)) m.set(`${x.name}|${x.pos}`, x); }
+    return m.get(`${name}|${pos}`) || null;
+  };
+})();
+
+export function applyRatingsRefresh(d, R = REFRESH, find = ratingData) {
+  const out = [];
+  if (!d || !Array.isArray(d.teams) || !R?.list?.length) return out;
+  if (d.yr != null && d.yr !== R.yr) return out;
+  const by = new Map(R.list.map(([name, pos, from, to]) => [`${name}|${pos}`, { from, to }]));
+  let up = 0, down = 0;
+  const each = (p) => {
+    if (!p || p.src !== "m27" || (p.upd || []).includes(R.id)) return;
+    const c = by.get(`${p.name}|${p.pos}`);
+    if (!c) return;
+    p.upd = [...(p.upd || []), R.id];
+    const x = find(p.name, p.pos), was = p.ovr, delta = c.to - c.from;
+    if (p.ovr === c.from) {
+      p.ovr = c.to;
+      if (x?.attrs) p.posAttrs = { ...(p.posAttrs || {}), ...x.attrs };
+      if (x) for (const k of ["spd", "str", "agi", "acc", "jmp", "end"]) if (typeof x[k] === "number") p[k] = x[k];
+    } else if (delta) {
+      p.ovr = cl(p.ovr + delta, 40, 99);
+      if (p.posAttrs) p.posAttrs = Object.fromEntries(Object.entries(p.posAttrs).map(([k, v]) => [k, typeof v === "number" ? cl(v + delta, 1, 99) : v]));
+    }
+    // what the scouts and the true rating show follow along (unless they'd already parted ways with it)
+    for (const k of ["trueOvr", "scoutedOvr"]) if (typeof p[k] === "number") p[k] = p[k] === was ? p.ovr : cl(p[k] + (p.ovr - was), 40, 99);
+    if ((p.truePot ?? p.pot ?? 0) < p.ovr) { p.pot = Math.max(p.pot || 0, p.ovr); p.truePot = Math.max(p.truePot || 0, p.ovr); }
+    if (x?.xf && !p.xf) { p.xf = x.xf; if ((DEV_RANK[p.dev] ?? 1) < DEV_RANK.superstar) p.dev = "superstar"; }
+    if (x?.arch) p.arch = x.arch;
+    if (p.ovr > was) up++; else if (p.ovr < was) down++;
+  };
+  for (const t of d.teams) for (const p of [...(t?.roster || []), ...(t?.ps || []), ...(t?.ir || [])]) each(p);
+  for (const p of [...(Array.isArray(d.fa) ? d.fa : []), ...(Array.isArray(d.waivers) ? d.waivers : [])]) each(p);
+  if (up + down) out.push(`Madden NFL 27 ${R.label} ratings: ${up + down} real players re-rated (${up} up, ${down} down)`);
+  return out;
 }

@@ -3,7 +3,7 @@
 // in fields every screen expects. Mutates and returns the save; reports what it fixed.
 import { DEV_TRAITS } from "./scouting.js";
 import { REAL_STAFF, HC_RATING, HC_TRAIT } from "./data/realCoaches.js";
-import { applyRosterUpdates } from "./rosterUpdates.js";
+import { applyRosterUpdates, applyRatingsRefresh } from "./rosterUpdates.js";
 import { applyRealMoves } from "./realMoves.js";
 import { applyRealExtensionsToSave } from "./realExtensions.js";
 import { realPlayer } from "./league.js";
@@ -67,6 +67,11 @@ export function repairSave(d) {
   }
   // in-season roster updates (rosterUpdates.js), once each
   fixes.push(...applyRosterUpdates(d));
+  // a new week of Madden ratings (rosterUpdates.js applyRatingsRefresh), once
+  {
+    const lines = applyRatingsRefresh(d);
+    if (lines.length) { d.log = [...lines, ...(Array.isArray(d.log) ? d.log : [])].slice(0, 150); fixes.push(...lines); }
+  }
   // real trades, releases and signings (realMoves.js), once each, for the AI clubs; into the log
   {
     const data = (name, pos) => [...M27.teams.flatMap((t) => [...t.roster, ...t.ps]), ...M27.fa].find((x) => x.name === name && x.pos === pos);

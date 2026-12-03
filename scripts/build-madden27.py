@@ -8,7 +8,9 @@ Inputs (downloaded into a work dir you pass as the first argument):
   depth/<ABBR>.json     ESPN depth charts (optional), from scripts/fetch-espn-depth.py
 Usage: python3 scripts/build-madden27.py /tmp/m27
 """
-import csv, hashlib, json, os, random, re, sys, unicodedata
+import csv, hashlib, json, os, random, sys
+# the position map, position skills from Madden's ratings and the name key live in madden_attrs.py
+from madden_attrs import POS, ATTRS, avg, key
 from collections import defaultdict
 
 SEASON = 2026
@@ -55,40 +57,7 @@ TEAMS = {  # EA label -> game team
   "San Francisco 49ers": ("San Francisco", "49ers", "SF", "NFC", "West", "#aa0000", "#b3995d"),
   "Seattle Seahawks": ("Seattle", "Seahawks", "SEA", "NFC", "West", "#002244", "#69be28"),
 }
-POS = {"QB": "QB", "HB": "RB", "FB": "RB", "WR": "WR", "TE": "TE", "LT": "LT", "LG": "LG", "C": "C", "RG": "RG", "RT": "RT",
-       "LEDG": "DL", "REDG": "DL", "DT": "DL", "SAM": "LB", "MIKE": "LB", "WILL": "LB", "CB": "CB", "FS": "S", "SS": "S", "K": "K"}
 NEED = {"QB": 2, "RB": 3, "WR": 5, "TE": 3, "LT": 1, "LG": 1, "C": 1, "RG": 1, "RT": 1, "DL": 7, "LB": 5, "CB": 5, "S": 4, "K": 1}
-
-def avg(*xs): return round(sum(xs) / len(xs))
-OL = lambda s: {"passBlock": s["passBlock"], "footwork": s["passBlockFinesse"], "anchor": s["passBlockPower"], "awareness": s["awareness"],
-  "handUse": s["runBlockFinesse"], "reach": s["impactBlocking"], "agility": s["agility"], "toughness": s["toughness"], "runBlock": s["runBlock"],
-  "pulling": avg(s["runBlockFinesse"], s["agility"]), "strength": s["strength"], "drive": s["runBlockPower"], "snapping": s["awareness"],
-  "leadership": s["awareness"], "athleticism": avg(s["speed"], s["agility"]), "power": s["runBlockPower"]}
-ATTRS = {  # the game's position skills, from Madden's ratings
-  "QB": lambda s: {"armStr": s["throwPower"], "accuracy": avg(s["throwAccuracyShort"], s["throwAccuracyMid"]), "pocketAwr": s["throwUnderPressure"],
-    "decisions": s["awareness"], "mobility": avg(s["speed"], s["throwOnTheRun"]), "touch": s["throwAccuracyDeep"],
-    # reading a defense: Madden's Play Recognition is a defender's rating (QBs all sit at 10-30), so it's
-    # built from awareness, poise under pressure and short/mid accuracy, the same as qbiq.readDefOf
-    "readDef": round(0.65 * s["awareness"] + 0.2 * s["throwUnderPressure"] + 0.15 * avg(s["throwAccuracyShort"], s["throwAccuracyMid"]))},
-  "RB": lambda s: {"vision": s["bCVision"], "elusiveness": s["jukeMove"], "breakTkl": s["breakTackle"], "passBlock": s["passBlock"], "receiving": s["catching"],
-    "burst": s["acceleration"], "balance": avg(s["breakTackle"], s["carrying"]), "stiffArm": s["stiffArm"]},
-  "WR": lambda s: {"routeRun": avg(s["shortRouteRunning"], s["mediumRouteRunning"], s["deepRouteRunning"]), "catching": s["catching"],
-    "separation": avg(s["changeOfDirection"], s["mediumRouteRunning"]), "release": s["release"], "bodyCtrl": s["spectacularCatch"], "yac": s["bCVision"],
-    "deepSpd": s["speed"], "catchTraffic": s["catchInTraffic"]},
-  "TE": lambda s: {"blocking": s["runBlock"], "receiving": s["catching"], "routeRun": avg(s["shortRouteRunning"], s["mediumRouteRunning"]),
-    "redZone": s["spectacularCatch"], "passBlock": s["passBlock"], "yac": s["breakTackle"], "seaming": s["deepRouteRunning"], "toughness": s["toughness"]},
-  "DL": lambda s: {"passRush": avg(s["powerMoves"], s["finesseMoves"]), "runStop": s["blockShedding"], "handUse": s["finesseMoves"], "motor": s["stamina"],
-    "getOff": s["acceleration"], "bullRush": s["powerMoves"], "swim": s["finesseMoves"], "spin": avg(s["finesseMoves"], s["agility"])},
-  "LB": lambda s: {"tackling": s["tackle"], "coverage": avg(s["zoneCoverage"], s["manCoverage"]), "blitzing": avg(s["powerMoves"], s["finesseMoves"]),
-    "runFit": s["playRecognition"], "instincts": s["awareness"], "pursuit": s["pursuit"], "shedBlock": s["blockShedding"], "zoneAwr": s["zoneCoverage"]},
-  "CB": lambda s: {"manCov": s["manCoverage"], "zoneCov": s["zoneCoverage"], "press": s["press"], "ballSkills": s["catching"], "tackling": s["tackle"],
-    "recovery": s["speed"], "footwork": s["agility"], "playRec": s["playRecognition"]},
-  "S": lambda s: {"range": s["speed"], "runSupport": s["hitPower"], "coverage": s["zoneCoverage"], "tackling": s["tackle"], "ballHawk": s["catching"],
-    "blitzing": s["finesseMoves"], "comms": s["awareness"], "versatility": s["manCoverage"]},
-  "K": lambda s: {"legStr": s["kickPower"], "accuracy": s["kickAccuracy"], "clutch": s["awareness"], "distance": s["kickPower"], "hangTime": s["kickPower"],
-    "consistency": s["kickAccuracy"], "coldWx": s["toughness"], "pressure": s["awareness"]},
-}
-for p in ("LT", "LG", "C", "RG", "RT"): ATTRS[p] = OL
 
 # Salaries: the data has no contracts, so price each player like the market does: by position
 # and rating, with players still on rookie deals cheap. Years left follow age and experience.
@@ -116,10 +85,6 @@ STAR = {"C.J. Stroud", "Marvin Harrison Jr", "Bo Nix", "Cam Ward", "Jaxson Dart"
         "Keldric Faulk", "Kadyn Proctor", "Spencer Fano", "Francis Mauigoa", "Ty Simpson", "Olaivavega Ioane", "Vega Ioane", "Kenyon Sadiq",
         "Peter Woods", "Garrett Wilson", "Jahdae Barron"}
 
-def key(name):
-    n = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode().lower()
-    n = re.sub(r"\b(jr|sr|ii|iii|iv|v)\b\.?", "", n)
-    return re.sub(r"[^a-z]", "", n)
 picks = {}
 for r in csv.DictReader(open(f"{src}/roster2026.csv")):
     if (r.get("draft_number") or "").isdigit(): picks[(key(r["full_name"]), r["college"].split(";")[0].strip().lower())] = int(r["draft_number"])
