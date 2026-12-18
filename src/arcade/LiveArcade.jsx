@@ -9,8 +9,11 @@ import { ArcadeGame, DEF_NAME } from "./game.js";
 const SPEED = { Slow: 0.75, Normal: 1, Fast: 2, Condensed: 3 };
 const cornerBtn = { display: "flex", alignItems: "center", gap: 6, minHeight: 32, padding: "0 11px", borderRadius: 8, border: "1px solid #ffffff33", background: "#0b0e14b3", color: "#fff", fontSize: 13, fontWeight: 800, cursor: "pointer", whiteSpace: "nowrap" };
 
-// aspect: the box on the page (inside a stadium it takes the field's shape, so the stands fit round it)
-export default function LiveArcade({ g, userSide, watch, moments = false, onClock = null, speed, paused, teams, onEvent, apiRef, fill = false, aspect = "16 / 9", maxH = null, night = false, ceremony = null, onSim = null }) {
+// aspect: the box on the page (inside a stadium it takes the field's shape, so the stands fit round it).
+// full: the field already fills the screen (a phone held sideways), so no full-screen item in its menu;
+// controls: the live game's own controls (pause, speed, the box score...), in the menu when the app's
+// control panel isn't on the screen. Each is { k, label, onClick, keep (the menu stays open), tone }.
+export default function LiveArcade({ g, userSide, watch, moments = false, onClock = null, speed, paused, teams, onEvent, apiRef, fill = false, aspect = "16 / 9", maxH = null, night = false, ceremony = null, onSim = null, full = false, controls = null }) {
   const ref = useRef(null), game = useRef(null);
   const cb = useRef(onEvent); cb.current = onEvent;
   const clk = useRef(onClock); clk.current = onClock; // (the clock running between plays, for the app's scoreboard)
@@ -39,6 +42,8 @@ export default function LiveArcade({ g, userSide, watch, moments = false, onCloc
   useEffect(() => { if (game.current) game.current.menuOpen = !!menu; if (!menu) setSimArm(false); }, [menu]);
   useEffect(() => { if (game.current?.defCall) setDefCall(game.current.defCall); }, [g]);
   useEffect(() => { if (!simArm) return; const t = setTimeout(() => setSimArm(false), 3500); return () => clearTimeout(t); }, [simArm]);
+  // turned sideways (or back): the menu was placed for the old screen, so it closes
+  useEffect(() => { const shut = () => setMenu(null); window.addEventListener("resize", shut); window.addEventListener("orientationchange", shut); return () => { window.removeEventListener("resize", shut); window.removeEventListener("orientationchange", shut); }; }, []);
   useEffect(() => {
     if (!pinned) return;
     const key = (e) => { if (e.key === "Escape") setPinned(false); }, prev = document.body.style.overflow;
@@ -61,17 +66,18 @@ export default function LiveArcade({ g, userSide, watch, moments = false, onCloc
           your defense's call, sim the rest of the game out (a second tap to be sure), full screen */}
       {menu && !ceremony && (() => {
         const cv = ref.current, ox = cv?.offsetLeft || 0, oy = cv?.offsetTop || 0, close = () => setMenu(null);
-        const item = { ...cornerBtn, width: "100%", justifyContent: "flex-start", minHeight: 40, fontSize: 14, borderRadius: 8 };
+        const item = { ...cornerBtn, width: "100%", justifyContent: "flex-start", minHeight: 40, fontSize: 14, borderRadius: 8 }, many = !!controls?.length;
         return (<>
           <div onPointerDown={close} style={{ position: "absolute", inset: 0, zIndex: 3 }} />
-          <div role="menu" style={{ position: "absolute", zIndex: 4, top: oy + menu.y + menu.h + 4, right: Math.max(4, (cv?.parentElement?.clientWidth || cv?.clientWidth || 0) - (ox + menu.x + menu.w)), minWidth: 190, display: "flex", flexDirection: "column", gap: 6, padding: 8, borderRadius: 10, background: "#0b0e14f2", border: "1px solid #ffffff33", boxShadow: "0 10px 30px #000a" }}>
+          <div role="menu" style={{ position: "absolute", zIndex: 4, top: oy + menu.y + menu.h + 4, right: Math.max(4, (cv?.parentElement?.clientWidth || cv?.clientWidth || 0) - (ox + menu.x + menu.w)), minWidth: 190, ...(many ? { width: "min(400px, calc(100% - 8px))", display: "grid", gridTemplateColumns: "1fr 1fr" } : { display: "flex", flexDirection: "column" }), maxHeight: `calc(100% - ${oy + menu.y + menu.h + 10}px)`, overflowY: "auto", boxSizing: "border-box", gap: 6, padding: 8, borderRadius: 10, background: "#0b0e14f2", border: "1px solid #ffffff33", boxShadow: "0 10px 30px #000a" }}>
+            {many && controls.map((c) => <button key={c.k} type="button" role="menuitem" onClick={() => { c.onClick(); if (!c.keep) close(); }} style={{ ...item, justifyContent: "center", textAlign: "center", ...(c.tone === "stop" ? { background: "#c2410c", borderColor: "#fb923c" } : c.tone === "go" ? { background: "#15803d", borderColor: "#4ade80" } : {}) }}>{c.label}</button>)}
             <button type="button" role="menuitem" onClick={() => { const c = game.current?.cycleDef(); if (c) setDefCall(c); }} title="Your defense: balanced, blitz heavy, coverage or stop the run" style={item}>Defense: {DEF_NAME[defCall] || "BALANCED"}</button>
             {onSim && <button type="button" role="menuitem" onClick={() => { if (simArm) { setSimArm(false); close(); setPinned(false); if (natFs) game.current?.fullscreen(false); onSim(); } else setSimArm(true); }} style={{ ...item, ...(simArm ? { background: "#b45309", borderColor: "#fbbf24" } : {}) }}>
               <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true"><path d="M1 2l6 5-6 5zM7 2l6 5-6 5z" /></svg>{simArm ? "Tap again to sim to the end" : "Sim to the end"}
             </button>}
-            <button type="button" role="menuitem" onClick={() => { close(); if (canFs) game.current?.fullscreen(!natFs); else setPinned((v) => !v); ref.current?.focus(); }} style={item}>
+            {!full && <button type="button" role="menuitem" onClick={() => { close(); if (canFs) game.current?.fullscreen(!natFs); else setPinned((v) => !v); ref.current?.focus(); }} style={item}>
               <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">{fs ? <path d="M5 1v4H1M9 1v4h4M5 13V9H1M9 13V9h4" /> : <path d="M1 5V1h4M13 5V1H9M1 9v4h4M13 9v4H9" />}</svg>{fs ? "Exit full screen" : "Full screen"}
-            </button>
+            </button>}
           </div>
         </>);
       })()}

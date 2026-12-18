@@ -24,7 +24,7 @@ import { FX } from "./fx.js";
 import * as K from "./ratings.js";
 import { rollWeather, WX, wxOf } from "../weather.js";
 import { teamKey } from "../teamUniforms.js";
-import { makeCamera, drawRetro, drawLowerThird, drawHud, drawDownBox, drawBanner, drawPlayCards, drawChip, drawSwitch, drawHint, drawWeather, drawWxChip, drawBoxScore, pixWidth, drawMenu, drawReplayTag, drawCeremony, drawSbCard, perfStats, drawPause, preload, pixText, KIND_COLOR, uiPx } from "./retro.js";
+import { makeCamera, drawRetro, drawLowerThird, drawHud, drawDownBox, drawBanner, drawPlayCards, drawChip, chipSize, drawSwitch, drawHint, drawWeather, drawWxChip, drawBoxScore, pixWidth, drawMenu, drawReplayTag, drawCeremony, drawSbCard, perfStats, drawPause, preload, pixText, KIND_COLOR, uiPx } from "./retro.js";
 
 const PULL = 3.2, SQUASH_ = 0.42; // (the field's depth on screen, as retro.js draws it) // touch: the throw goes this many times the pull-back, the other way, on the screen
 const spotOf = (yard) => (yard === 50 ? "MIDFIELD" : yard < 50 ? `OWN ${yard}` : `OPP ${100 - yard}`);
@@ -684,12 +684,14 @@ export class ArcadeGame {
         }
       } } // (a live game: the app's scoreboard, and the stadium's at the 50; in full screen, this strip) // (a live game: the app's scoreboard, and the stadium's at the 50)
     if (this.g && m !== "final") drawWxChip(ctx, cam, this.g.wxE, windNow(this.g));
-    const px = uiPx(cam), hintY = cam.H - px * 9;
+    const px = uiPx(cam), hintY = cam.H - px * 9, overHint = hintY - (cam.W < 560 ? px * 10 : 0); // (overHint: the buttons over the hint, clear of a two-line one)
     if (m === "play" && P && P.kind && !this.auto) this.drawKick(ctx, P, hintY);
     else if (m === "play" && P && this.auto?.userD) { // their snap, your defense
-      const cy_ = hintY - px * 4 - (this.mobile ? Math.max(px * 19, 48) : px * 11), sim = (this.chips.simDrive = drawChip(ctx, cam, cam.W - px * 3, cy_, this.simAfter ? "SIMMING..." : this.mobile ? "SIM DRIVE" : "SIM DRIVE (N)", { align: "right", big: this.mobile, color: "#7fe3ff", active: !!this.simAfter }));
-      const pd = (this.chips.playD = drawChip(ctx, cam, sim.x - px * 2, cy_, this.playD ? "PLAY D: ON" : "PLAY D: OFF", { align: "right", big: this.mobile, color: this.playD ? "#9be29b" : "#cbd5e1", active: this.playD }));
-      if (P.phase === "presnap" && (this.g?.to?.[this.mySide()] ?? 0) > 0) this.chips.timeout = drawChip(ctx, cam, pd.x - px * 2, cy_, `TIMEOUT (${this.g.to[this.mySide()]})`, { align: "right", big: this.mobile, color: "#ffd166" });
+      const cy_ = overHint - px * 4 - (this.mobile ? Math.max(px * 19, 48) : px * 11);
+      const row = this.chipRow(ctx, cy_, [["simDrive", this.simAfter ? "SIMMING..." : this.mobile ? "SIM DRIVE" : "SIM DRIVE (N)", { color: "#7fe3ff", active: !!this.simAfter }],
+        ["playD", this.playD ? "PLAY D: ON" : "PLAY D: OFF", { color: this.playD ? "#9be29b" : "#cbd5e1", active: this.playD }],
+        ...(P.phase === "presnap" && (this.g?.to?.[this.mySide()] ?? 0) > 0 ? [["timeout", `TIMEOUT (${this.g.to[this.mySide()]})`, { color: "#ffd166" }]] : [])], this.mobile);
+      this.chips.simDrive = row.simDrive; this.chips.playD = row.playD; if (row.timeout) this.chips.timeout = row.timeout;
       const d = P.userDef && P.ents[P.userDef], nm = d ? `${String(d.p?.name || "").split(" ").pop().toUpperCase()} ${d.p?.pos || ""}` : "";
       if (!this.playD) drawHint(ctx, cam, "THE COMPUTER IS PLAYING YOUR DEFENSE", hintY);
       else drawHint(ctx, cam, P.phase === "presnap" ? (d ? (this.mobile ? `${DEF_SCHEMES[P.scheme]?.name || ""} - YOU: ${nm} - TAP ANOTHER TO SWITCH` : `${DEF_SCHEMES[P.scheme]?.name || ""} - YOU: ${nm} - CLICK ANOTHER (OR TAB) TO SWITCH`) : this.mobile ? "TAP A DEFENDER TO PLAY HIM" : "CLICK A DEFENDER (OR TAB) TO PLAY HIM") : !d ? "" : this.mobile ? "DRAG TO MOVE HIM (FURTHER: FASTER) - TAP: TACKLE, LEAP OR SHED A BLOCK" : "HOLD THE MOUSE OR WASD TO MOVE HIM - SPACE: TACKLE, LEAP OR SHED A BLOCK", hintY);
@@ -704,11 +706,11 @@ export class ArcadeGame {
         // NORMAL (the default: it floats over the line, a touch pass downfield), BULLET (low and fast), LOB (high, hanging)
         const items = [{ key: "auto", label: "NORMAL", color: KIND_COLOR.auto }, { key: "bullet", label: "BULLET", color: KIND_COLOR.bullet }, { key: "lob", label: "LOB", color: KIND_COLOR.lob }];
         // (a narrow phone: up a row, clear of the FLIP button on the right)
-        const up = uiPx(cam), sw = (pixWidth("NORMAL", up) + (big ? Math.max(up * 6, Math.round((48 - up * 7) / 2)) : up * 3) * 2) * items.length, roomy = sw + px * 3 + (big ? 110 : 90) < cam.W;
-        this.chips.kinds = drawSwitch(ctx, cam, px * 3, hintY - px * 4 - ch - (roomy || P.phase !== "presnap" ? 0 : ch + px * 3), items, this.passKind, { big });
+        const up = uiPx(cam), sw = (pixWidth("NORMAL", up) + (big ? up * 10 : up * 6)) * items.length, roomy = sw + px * 3 + (big ? 110 : 90) < cam.W;
+        this.chips.kinds = drawSwitch(ctx, cam, px * 3, overHint - px * 4 - ch - (roomy || P.phase !== "presnap" ? 0 : ch + px * 3), items, this.passKind, { big });
       }
       // before the snap: flip the play (and, on a pass, tap a receiver for a hot route)
-      if (P.phase === "presnap" && !this.two) { const ch = this.mobile ? Math.max(px * 19, 48) : px * 11; this.chips.flip = drawChip(ctx, cam, cam.W - px * 3, hintY - px * 4 - ch, this.mobile ? "FLIP" : "FLIP (R)", { align: "right", big: this.mobile, color: P.flipped ? "#ffd166" : "#fff", active: !!P.flipped }); }
+      if (P.phase === "presnap" && !this.two) { const ch = this.mobile ? Math.max(px * 19, 48) : px * 11; this.chips.flip = drawChip(ctx, cam, cam.W - px * 3, overHint - px * 4 - ch, this.mobile ? "FLIP" : "FLIP (R)", { align: "right", big: this.mobile, color: P.flipped ? "#ffd166" : "#fff", active: !!P.flipped }); }
       const hint = P.phase === "presnap" ? (isPass ? (this.mobile ? "TAP A RECEIVER: HOT ROUTE - TAP THE FIELD TO SNAP" : "CLICK A RECEIVER: HOT ROUTE - SPACE TO SNAP") : this.mobile ? "TOUCH THE FIELD TO SNAP" : "CLICK OR SPACE TO SNAP")
         : throwing ? (this.mobile ? "TAP A RECEIVER - OR DRAG TO AIM" : "AIM - CLICK TO THROW - Q SWITCHES BULLET/LOB")
         : P.phase === "carry" && P.ents[P.ball.holder]?.side === "off" ? (this.mobile ? "FLICK SIDEWAYS: JUKE - AHEAD: DIVE" : "STEER WITH MOUSE OR W/S - SPACE JUKES - E DIVES") : null;
@@ -722,18 +724,19 @@ export class ArcadeGame {
       const hover = this.input === "mouse" && this.mouse ? this.lastButtons?.find((b) => inside(this.mouse, b))?.key : null;
       this.buttons = drawPlayCards(ctx, cam, this.two ? "TWO-POINT TRY - PICK A PLAY" : `${ordinal(st.down)} & ${st.toGo >= 100 - st.yard ? "GOAL" : st.toGo} - ${spotOf(st.yard)} - PICK A PLAY`, items, teams.user.clr, { keys: !this.mobile, hover, sub: this.snapRB ? `IN THE BACKFIELD: ${String(this.snapRB.name || "").toUpperCase()}  ${this.snapRB.pos || "RB"} ${this.snapRB.ovr ?? ""}` : null });
       // the clock: timeouts, spike, kneel, hurry-up (over the cards, on the right)
-      { const cs = this.clockItems(), b0 = this.buttons[0]; if (cs.length && b0) { const big = this.mobile, ch = big ? Math.max(px * 19, 48) : px * 11, y = Math.round(Math.min(...this.buttons.map((b) => b.y)) - px * 10 - px * 16 - ch); let x = cam.W - px * 3;
-        for (const [k, label, color] of cs) { const b = drawChip(ctx, cam, x, y, label, { align: "right", big, color, active: k === "hurry" && this.hurry }); this.buttons.push({ key: k, ...b, clock: true }); x = b.x - px * 2; } } }
+      { const cs = this.clockItems(), b0 = this.buttons[0]; if (cs.length && b0) { const big = this.mobile, ch = big ? Math.max(px * 19, 48) : px * 11, y = Math.round(Math.min(...this.buttons.map((b) => b.y)) - px * 10 - px * 16 - ch - (this.buttons.head || 0));
+        const row = this.chipRow(ctx, y, cs.map(([k, label, color]) => [k, label, { color, active: k === "hurry" && this.hurry }]), big);
+        for (const [k] of cs) this.buttons.push({ key: k, ...row[k], clock: true }); } }
       this.lastButtons = this.buttons;
     }
     if (m === "dpick" && P) {
       const items = [["auto", "COORDINATOR", "def"], ...SCHEME_KEYS.map((k) => [k, DEF_SCHEMES[k].name, "def"])], hover = this.input === "mouse" && this.mouse ? this.lastButtons?.find((b) => inside(this.mouse, b))?.key : null;
       this.buttons = drawPlayCards(ctx, cam, `THEIR BALL - ${ordinal(st.down)} & ${st.toGo >= 100 - st.yard ? "GOAL" : st.toGo} - CALL YOUR DEFENSE`, items, teams.opp?.clr || teams.user.clr, { keys: !this.mobile, hover: hover || null, sub: this.lastDef && this.lastDef !== "auto" ? `LAST CALL: ${DEF_SCHEMES[this.lastDef]?.name || ""}` : null });
       // the chips over the cards: SIM DRIVE, PLAY D, TIMEOUT
-      { const big = this.mobile, ch = big ? Math.max(px * 19, 48) : px * 11, y = Math.round(Math.min(...this.buttons.map((b) => b.y)) - px * 10 - px * 16 - ch);
-        const sim = (this.chips.simDrive = drawChip(ctx, cam, cam.W - px * 3, y, this.mobile ? "SIM DRIVE" : "SIM DRIVE (N)", { align: "right", big, color: "#7fe3ff" }));
-        const pd = (this.chips.playD = drawChip(ctx, cam, sim.x - px * 2, y, "PLAY D: ON", { align: "right", big, color: "#9be29b", active: true }));
-        if ((this.g?.to?.[this.mySide()] ?? 0) > 0) this.chips.timeout = drawChip(ctx, cam, pd.x - px * 2, y, `TIMEOUT (${this.g.to[this.mySide()]})`, { align: "right", big, color: "#ffd166" }); }
+      { const big = this.mobile, ch = big ? Math.max(px * 19, 48) : px * 11, y = Math.round(Math.min(...this.buttons.map((b) => b.y)) - px * 10 - px * 16 - ch - (this.buttons.head || 0));
+        const row = this.chipRow(ctx, y, [["simDrive", this.mobile ? "SIM DRIVE" : "SIM DRIVE (N)", { color: "#7fe3ff" }], ["playD", "PLAY D: ON", { color: "#9be29b", active: true }],
+          ...((this.g?.to?.[this.mySide()] ?? 0) > 0 ? [["timeout", `TIMEOUT (${this.g.to[this.mySide()]})`, { color: "#ffd166" }]] : [])], big);
+        this.chips.simDrive = row.simDrive; this.chips.playD = row.playD; if (row.timeout) this.chips.timeout = row.timeout; }
       this.lastButtons = this.buttons;
     }
     if (m === "pat") {
@@ -749,6 +752,17 @@ export class ArcadeGame {
     if (!this.paused && (!this.live || this.live.solo)) this.chips.pause = drawChip(ctx, cam, cam.W - px * 2, Math.round(px * 20.5), this.mobile ? "II" : "II  ESC", { align: "right", big: this.mobile });
     if (this.fade > 0) { ctx.globalAlpha = this.fade; ctx.fillStyle = "#0b0e14"; ctx.fillRect(0, 0, cam.W, cam.H); ctx.globalAlpha = 1; }
     if (this.paused && (!this.live || this.live.solo)) this.buttons = drawPause(ctx, cam, [["resume", "RESUME"], ["mute", isMuted() ? "SOUND: OFF" : "SOUND: ON"], ...(this.locked ? [] : [["wx", `WEATHER: ${wxName(this.wxPick)}`]]), ["def", `DEFENSE: ${DEF_NAME[this.defCall]}`],  ["playd", this.playD ? "PLAY D: ON" : "PLAY D: OFF (COMPUTER)"], ["diff", `DIFFICULTY: ${DIFF_NAME[this.diff]}`], ["dir", this.mirror ? "DRIVE: RIGHT TO LEFT" : "DRIVE: LEFT TO RIGHT"], ...(this.fsState && this.fsState !== "ios" ? [["fs", this.fsState === "on" ? "EXIT FULL SCREEN" : "FULL SCREEN"]] : []), ...(this.franchise || this.live?.solo ? [["sim", "SIM TO THE END"]] : []), ...(this.franchise ? [] : [["quit", "QUIT GAME"]])], { mobile: this.mobile });
+  }
+  // a row of buttons from the right edge leftward; on a screen too narrow for them all, the rest go in a
+  // row above (never off the screen's left edge). specs: [key, label, opts] in order from the right
+  chipRow(ctx, y, specs, big) {
+    const cam = this.cam, px = uiPx(cam), out = {}; let x = cam.W - px * 3, rowY = y;
+    for (const [k, label, o] of specs) {
+      const { w, h } = chipSize(cam, label, big);
+      if (x - w < px * 3 && x < cam.W - px * 3) { x = cam.W - px * 3; rowY -= h + px * 2; }
+      out[k] = drawChip(ctx, cam, x, rowY, label, { ...o, align: "right", big }); x = out[k].x - px * 2;
+    }
+    return out;
   }
   drawKick(ctx, P, hintY) {
     const cam = this.cam, px = uiPx(cam);

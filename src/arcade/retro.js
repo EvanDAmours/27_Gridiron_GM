@@ -1240,11 +1240,14 @@ export function drawPlayCards(ctx, cam, heading, items, color, { keys = false, h
   const cols = small ? (items.length > 6 ? 4 : 3) : Math.min(8, items.length) /* (seven or eight cards: one row on a wide screen, narrower) */, rows = Math.ceil(items.length / cols), gap = px * 2;
   const cw = Math.min(px * 54, (W - gap * (cols + 1)) / cols), ch = Math.round(cw * (small ? 0.72 : 0.6)), total = cols * cw + (cols - 1) * gap;
   const top = H - rows * (ch + gap) - gap - px * 10, left = (W - total) / 2;
-  ctx.fillStyle = "rgba(8,10,16,.9)"; ctx.fillRect(0, top - px * 3, W, H - top + px * 3);
-  ctx.fillStyle = color; ctx.fillRect(0, top - px * 3, W, px);
-  pixShadow(ctx, heading, W / 2, top, px, "#ffd166", "center");
+  // (a heading wider than the screen, on a phone held upright: two lines, the panel a line taller)
+  const head = fitLines(heading, px, W - px * 4) || [heading], extra = (head.length - 1) * px * 9;
+  ctx.fillStyle = "rgba(8,10,16,.9)"; ctx.fillRect(0, top - px * 3 - extra, W, H - top + px * 3 + extra);
+  ctx.fillStyle = color; ctx.fillRect(0, top - px * 3 - extra, W, px);
+  head.forEach((l, i) => pixShadow(ctx, l, W / 2, top - extra + i * px * 9, px, "#ffd166", "center"));
   // who's on the field for this snap (the back in the backfield), so the call can fit the man
-  if (sub) { const sw = pixWidth(sub, px) + px * 6; ctx.fillStyle = "rgba(8,10,16,.9)"; ctx.fillRect(Math.round(W / 2 - sw / 2), top - px * 13, Math.round(sw), px * 10); ctx.fillStyle = color; ctx.fillRect(Math.round(W / 2 - sw / 2), top - px * 13, Math.round(sw), Math.max(1, Math.round(px * 0.5))); pixShadow(ctx, sub, W / 2, top - px * 11, px, "#fff", "center"); }
+  let subX = 0; // (and that line on two, too wide for the screen)
+  if (sub) { const sl = fitLines(sub, px, W - px * 10) || [sub]; subX = (sl.length - 1) * px * 9; const sw = Math.max(...sl.map((l) => pixWidth(l, px))) + px * 6, sy = top - px * 14 - extra - subX; ctx.fillStyle = "rgba(8,10,16,.9)"; ctx.fillRect(Math.round(W / 2 - sw / 2), sy, Math.round(sw), px * 11 + subX); ctx.fillStyle = color; ctx.fillRect(Math.round(W / 2 - sw / 2), sy, Math.round(sw), Math.max(1, Math.round(px * 0.5))); sl.forEach((l, i) => pixShadow(ctx, l, W / 2, sy + px * 2 + i * px * 9, px, "#fff", "center")); }
   const boxes = [];
   items.forEach(([key, label, kind, shows], i) => {
     const c = i % cols, r = Math.floor(i / cols), x = Math.round(left + c * (cw + gap)), y = Math.round(top + px * 10 + r * (ch + gap));
@@ -1292,13 +1295,20 @@ export function drawPlayCards(ctx, cam, heading, items, color, { keys = false, h
     if (keys) pixText(ctx, String(i + 1), x + px * 3, y + px * 3, px, "rgba(255,209,102,.9)");
     boxes.push({ key, x, y, w: cw, h: ch });
   });
+  boxes.head = extra + subX; // (how much taller the heading and that line made the panel, for anything placed over it)
   return boxes;
 }
 
 // ---- small on-screen buttons (the pass type, pause) ----
+export function chipSize(cam, label, big = false) {
+  // (on a touch screen a button is at least a thumb tall, 44 px, and never much wider than its label, so a
+  // row of them covers as little of the field as it can)
+  const px = hudPx(cam);
+  if (big) { const padY = Math.max(px * 5, Math.round((44 - px * 7) / 2)); return { w: Math.max(pixWidth(label, px) + px * 10, 56), h: px * 7 + padY * 2 }; }
+  return { w: pixWidth(label, px) + px * 6, h: px * 7 + px * 3 * 1.33 };
+}
 export function drawChip(ctx, cam, x, y, label, { color = "#fff", active = false, align = "left", big = false } = {}) {
-  // (on a touch screen a button is at least a thumb wide and tall: ~48 px)
-  const px = hudPx(cam), pad = big ? Math.max(px * 6, Math.round((48 - px * 7) / 2)) : px * 3, w = Math.max(pixWidth(label, px) + pad * 2, big ? 56 : 0), h = px * 7 + pad * (big ? 2 : 1.33), bx = Math.round(align === "right" ? x - w : x);
+  const px = hudPx(cam), { w, h } = chipSize(cam, label, big), bx = Math.round(align === "right" ? x - w : x);
   ctx.fillStyle = active ? "rgba(26,34,52,.95)" : "rgba(8,10,16,.8)"; ctx.fillRect(bx, y, w, h);
   ctx.fillStyle = color; ctx.fillRect(bx, y + h - px, w, px);
   pixText(ctx, label, bx + w / 2, Math.round(y + (h - px * 7) / 2), px, color, "center");
@@ -1307,8 +1317,8 @@ export function drawChip(ctx, cam, x, y, label, { color = "#fff", active = false
 // A segmented switch (BULLET | LOB): each side is its own button, the chosen one lit in its
 // colour. Returns a box per side, keyed by item.
 export function drawSwitch(ctx, cam, x, y, items, pick, { big = false } = {}) {
-  const px = hudPx(cam), pad = big ? Math.max(px * 6, Math.round((48 - px * 7) / 2)) : px * 3, h = px * 7 + pad * (big ? 2 : 1.33);
-  const w = Math.max(...items.map((it) => pixWidth(it.label, px))) + pad * 2, boxes = {};
+  const px = hudPx(cam), h = chipSize(cam, "", big).h;
+  const w = Math.max(...items.map((it) => pixWidth(it.label, px))) + (big ? px * 10 : px * 6), boxes = {};
   ctx.fillStyle = "rgba(8,10,16,.85)"; ctx.fillRect(x - px, y - px, w * items.length + px * 2, h + px * 2);
   items.forEach((it, i) => {
     const bx = x + i * w, on = it.key === pick;
@@ -1318,10 +1328,24 @@ export function drawSwitch(ctx, cam, x, y, items, pick, { big = false } = {}) {
   });
   return boxes;
 }
+// Too long for one line on a narrow screen (a phone held upright): two lines, the second where the one
+// line would be, split at a " - " if it can be (letters any smaller can't be read on a phone)
+export function fitLines(text, px, room) {
+  const t = String(text), fits = (u) => pixWidth(u, px) <= room;
+  if (fits(t)) return [t];
+  for (const sep of [" - ", " "]) {
+    let best = null;
+    for (let i = t.indexOf(sep); i >= 0; i = t.indexOf(sep, i + 1)) { const a = t.slice(0, i), b = t.slice(i + sep.length), w = Math.max(pixWidth(a, px), pixWidth(b, px)); if (fits(a) && fits(b) && (!best || w < best.w)) best = { a, b, w }; }
+    if (best) return [best.a, best.b];
+  }
+  return null;
+}
 export function drawHint(ctx, cam, text, y) {
-  const px = Math.max(1, Math.min(Math.max(2, Math.round(hudPx(cam) * 0.9)), Math.floor((cam.W - 12) / (String(text).length * 6 + 6)))), w = pixWidth(text, px) + px * 6; // shrinks to fit a narrow screen
-  ctx.fillStyle = "rgba(8,10,16,.7)"; ctx.fillRect(Math.round(cam.W / 2 - w / 2), Math.round(y - px * 2), Math.round(w), px * 11);
-  pixText(ctx, text, cam.W / 2, y, px, "#fff", "center");
+  let px = Math.max(2, Math.round(hudPx(cam) * 0.9)), lines = fitLines(text, px, cam.W - 12 - px * 6);
+  if (!lines) { px = Math.max(1, Math.floor((cam.W - 12) / (String(text).length * 6 + 6))); lines = [String(text)]; } // (no way to split it: smaller)
+  const w = Math.max(...lines.map((l) => pixWidth(l, px))) + px * 6, top = y - (lines.length - 1) * px * 10;
+  ctx.fillStyle = "rgba(8,10,16,.7)"; ctx.fillRect(Math.round(cam.W / 2 - w / 2), Math.round(top - px * 2), Math.round(w), px * (1 + lines.length * 10));
+  lines.forEach((l, i) => pixText(ctx, l, cam.W / 2, top + i * px * 10, px, "#fff", "center"));
 }
 
 // ---- the title screen and team picker ----

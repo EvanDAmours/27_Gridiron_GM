@@ -139,7 +139,11 @@ export function PhoneSnaps({ pos, players, overrides, shape, onChange, laneName,
   if (!rowsRef.current) rowsRef.current = healthy.map((p) => p.id);
   const rank = (p) => { const i = rowsRef.current.indexOf(p.id); return i < 0 ? 1e9 : i; };
   const steady = [...healthy].sort((a, b) => rank(a) - rank(b));
-  const playing = steady.filter((p) => shares[p.id] > 0), bench = steady.filter((p) => !shares[p.id]);
+  // and the same section: a bench man rotated in stays under BENCH (showing his share) until the sheet opens again
+  const benchRef = React.useRef(null);
+  if (!benchRef.current) benchRef.current = new Set(healthy.filter((p) => !shares[p.id]).map((p) => p.id));
+  const onBenchAtOpen = (p) => (rowsRef.current.includes(p.id) ? benchRef.current.has(p.id) : !shares[p.id]);
+  const playing = steady.filter((p) => !onBenchAtOpen(p)), bench = steady.filter(onBenchAtOpen);
   const big = { width: 44, height: 44, borderRadius: 12, border: 0, background: "#ffffff14", color: "#fff", fontSize: 24, fontWeight: 800, lineHeight: 1, cursor: "pointer", flexShrink: 0, touchAction: "manipulation" };
   const row = (p, onBench) => {
     const v = shares[p.id] || 0, mine = overrides?.[p.id] != null, locked = pinned.has(p.id), where = onBench ? "Bench" : spotOf(p.id);
@@ -167,9 +171,9 @@ export function PhoneSnaps({ pos, players, overrides, shape, onChange, laneName,
         {lanes.length > 0 && healthy.length > lanes.length && <button type="button" onClick={startersOnly} style={chip}>Starters only</button>}
         {onReset && healthy.some((p) => overrides?.[p.id] != null) && <button type="button" onClick={onReset} style={chip}>Reset to auto</button>}
       </div>
-      {playing.map((p) => row(p, false))}
+      {playing.map((p) => row(p, !shares[p.id]))}
       {bench.length > 0 && <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: 1, color: "#94a3b8", margin: "10px 0 0" }}>BENCH · tap + to rotate him in</div>}
-      {bench.map((p) => row(p, true))}
+      {bench.map((p) => row(p, !shares[p.id]))}
     </div>
   );
 }

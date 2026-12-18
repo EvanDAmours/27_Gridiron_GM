@@ -2810,4 +2810,12 @@ export const PATCH_NOTES = [
     "The breakout players this game had raised by hand in October and November now carry EA's own Week 11 number, which is higher for some (Evan Williams 87, Chase Young 91) and lower for others (Tyler Shough 80, Hezekiah Masses 73).",
     "A franchise already in the 2026 season gets the new ratings the next time you open it, once: a player still at his old rating takes EA's new one, and one who has grown (or slipped) in your league moves by the same amount EA moved him, so what he's done for you stays. The log says how many were re-rated. A franchise past 2026 keeps its own ratings. Players EA doesn't list right now (most of them hurt or released) keep theirs.",
   ] },
+  { v: "7.15", date: "2026-12-18", title: "Playing on a phone, sideways and upright", notes: [
+    "Turn your phone sideways in the arcade field and the game takes the whole screen: no control deck or tab bar underneath, and the field stays clear of the camera notch, the rounded corners and the home bar. Pause, Speed, Box score, Sim to the end of the quarter, Just watch / Play your snaps and Broadcast view are in the MENU in the corner, laid out in two columns of buttons. When paused, a Paused: tap to resume button sits in the middle of the field.",
+    "The broadcast view held sideways is laid out for a wide screen: the scoreboard and the field on the left, and the controls on the right, where the playbook opens when you call your own plays. The field is no longer squeezed into a strip between the controls and the tab bar.",
+    "On a phone held upright, the arcade scoreboard and MENU sit below the clock and the camera instead of under them, and the extra Playing pill that floated over the stands is gone (the control deck already shows it).",
+    "Hints and headings that were too wide for the screen (CALL YOUR DEFENSE, IN THE BACKFIELD, the return and kick hints) now go onto two lines instead of running off the edge, and rows of buttons (HURRY-UP, TIMEOUT, PLAY D, SIM DRIVE, NORMAL / BULLET / LOB) move onto a second row instead of overlapping or falling off the side.",
+    "The live box score always opens on top of the arcade field.",
+    "In a phone's snap shares, a bench player you give snaps to stays where he was in the list (showing his new share) until you open it again, so the next tap never lands on a row that just moved.",
+  ] },
 ];
