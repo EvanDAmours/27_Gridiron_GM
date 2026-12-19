@@ -11,12 +11,12 @@ const card = { ...cardBase, marginBottom: 12 };
 const head = () => ({ fontSize: 16, fontWeight: 800, color: "#fff", marginBottom: 8 });
 
 export default function FranchiseHistory({ team, seasons = [], current, titles = [], champs = [], teams = [], playoffs = 0, docs = [], career, gmRetired, onLegacy, onWatch, onShare }) {
-  const rows = [...seasons.filter((s) => s.yr !== current?.yr), ...(current && (current.w || current.l) ? [current] : [])].sort((a, b) => b.yr - a.yr);
-  const w = rows.reduce((a, s) => a + (s.w || 0), 0), l = rows.reduce((a, s) => a + (s.l || 0), 0);
-  const pct = w + l ? ((w / (w + l)) * 100).toFixed(1) : "0.0";
+  const rows = [...seasons.filter((s) => s.yr !== current?.yr), ...(current && (current.w || current.l || current.t) ? [current] : [])].sort((a, b) => b.yr - a.yr);
+  const w = rows.reduce((a, s) => a + (s.w || 0), 0), l = rows.reduce((a, s) => a + (s.l || 0), 0), t = rows.reduce((a, s) => a + (s.t || 0), 0);
+  const pct = w + l + t ? (((w + t / 2) / (w + l + t)) * 100).toFixed(1) : "0.0"; // a tie counts half, as the NFL counts it
   const won = new Set(titles.map((c) => c.yr));
   const rank = career ? legacyRank(career.score) : null;
-  const best = Math.max(1, ...rows.map((s) => (s.w || 0) + (s.l || 0)));
+  const best = Math.max(1, ...rows.map((s) => (s.w || 0) + (s.l || 0) + (s.t || 0)));
   return (
     <div>
       <div style={{ display: MOBILE || onShare ? "flex" : "none", alignItems: "center", gap: 12, marginBottom: 12 }}>
@@ -30,7 +30,7 @@ export default function FranchiseHistory({ team, seasons = [], current, titles =
       <div style={MOBILE ? undefined : { display: "grid", gridTemplateColumns: "minmax(0,1.3fr) minmax(0,1fr)", gap: 14, ...fitH, height: undefined, maxHeight: fitH.height }}>
       <div style={MOBILE ? undefined : { minWidth: 0, overflowY: "auto" }}>
       <div style={{ display: "grid", gridTemplateColumns: MOBILE ? "repeat(3,1fr)" : "repeat(3,1fr)", gap: 8, marginBottom: 12 }}>
-        {[["Record", `${w}-${l}`], ["Win %", `${pct}%`], ["Super Bowls", titles.length, titles.length ? "#fbbf24" : null], ["Playoff trips", playoffs], ["Seasons", rows.length || 1], ["GM legacy", career?.score ?? 0, "#fde68a"]].map(([k, v, c]) => (
+        {[["Record", `${w}-${l}${t ? `-${t}` : ""}`], ["Win %", `${pct}%`], ["Super Bowls", titles.length, titles.length ? "#fbbf24" : null], ["Playoff trips", playoffs], ["Seasons", rows.length || 1], ["GM legacy", career?.score ?? 0, "#fde68a"]].map(([k, v, c]) => (
           <div key={k} style={{ ...card, marginBottom: 0, textAlign: "center", padding: "10px 6px" }}><div style={{ fontSize: 20, fontWeight: 900, color: c || C.tx }}>{v}</div><div style={{ fontSize: 14, fontWeight: 700, color: C.mt }}>{k}</div></div>
         ))}
       </div>
@@ -65,10 +65,10 @@ export default function FranchiseHistory({ team, seasons = [], current, titles =
       </div>
       <div style={{ ...card, ...(MOBILE ? { marginTop: 12 } : { marginBottom: 0, overflowY: "auto", minHeight: 0 }) }}>
         <div style={head()}>Season by season</div>
-        {rows.map((s) => { const g = (s.w || 0) + (s.l || 0), wp = g ? s.w / g : 0, champ = won.has(s.yr); return (
+        {rows.map((s) => { const g = (s.w || 0) + (s.l || 0) + (s.t || 0), wp = g ? ((s.w || 0) + (s.t || 0) / 2) / g : 0, champ = won.has(s.yr); return (
           <div key={s.yr} style={{ display: "flex", alignItems: "center", gap: 10, padding: "5px 0", borderBottom: `1px solid ${C.bd}55` }}>
             <b style={{ width: 44, color: C.mt }}>{s.yr}</b>
-            <b style={{ width: 48, fontSize: 14, color: s.w > s.l ? C.gn : s.w < s.l ? C.rd : C.gd }}>{s.w}-{s.l}</b>
+            <b style={{ width: 48, fontSize: 14, color: s.w > s.l ? C.gn : s.w < s.l ? C.rd : C.gd }}>{s.w}-{s.l}{s.t ? `-${s.t}` : ""}</b>
             <div style={{ flex: 1, height: 8, background: "#ffffff10", borderRadius: 4, overflow: "hidden" }}><div style={{ width: `${(g / best) * wp * 100}%`, height: "100%", background: champ ? "#f59e0b" : wp >= 0.6 ? C.gn : wp >= 0.45 ? "#84cc16" : C.rd }} /></div>
             <span style={{ width: MOBILE ? 90 : 180, fontSize: 14, color: champ ? "#fcd34d" : C.mt, fontWeight: champ ? 800 : 500, textAlign: "right" }}>{champ ? "Super Bowl champions" : s.yr === current?.yr ? "In progress" : ""}</span>
           </div>); })}

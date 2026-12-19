@@ -197,7 +197,7 @@ function BoardRow({ g, p, onDraft, canDraft, myRank, gone, needs = [] }) {
   const tag = read.flag ? ["Red flag", "#fca5a5"] : read.sleeper ? ["Sleeper", "#f9a8d4"] : ["generational", "superstar", "star"].includes(read.dev) ? [DEV_TRAITS[read.dev].name, DEV_STYLE[read.dev][0]] : read.hunch ? ["Hunch", "#f9a8d4"] : need ? ["Need", "#86efac"] : null;
   const rank = myRank || csRank(p), cons = csRank(p);
   return (
-    <div className="calm-row" onClick={() => g.setSel(p)} style={{ display: "flex", alignItems: "center", gap: 16, padding: "10px 12px", borderRadius: 14, cursor: "pointer", opacity: gone ? 0.6 : 1 }}>
+    <div className="calm-row" onClick={() => g.setSel(p)} title={gone ? "Likely gone before your first pick (you can still scout him)" : undefined} style={{ display: "flex", alignItems: "center", gap: 16, padding: "10px 12px", borderRadius: 14, cursor: "pointer", opacity: gone ? 0.6 : 1 }}>
       <span style={{ width: 30, textAlign: "right", fontSize: 17, fontWeight: 900, color: myRank ? "#fcd34d" : "#64748b", fontVariantNumeric: "tabular-nums", flexShrink: 0 }}>{rank}</span>
       <Face s={p.face} sz={42} />
       <span style={{ flex: 1, minWidth: 0 }}>

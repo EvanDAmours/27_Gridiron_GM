@@ -2818,4 +2818,14 @@ export const PATCH_NOTES = [
     "The live box score always opens on top of the arcade field.",
     "In a phone's snap shares, a bench player you give snaps to stays where he was in the list (showing his new share) until you open it again, so the next tap never lands on a row that just moved.",
   ] },
+  { v: "7.16", date: "2026-12-19", title: "Easier to get around on a computer", notes: [
+    "Keyboard shortcuts on a computer: 1 to 7 open the sections across the top (1 Home, 2 Team, 3 Season, 4 Development, 5 Draft, 6 Trades & FA, 7 Front Office), and [ and ] step through a section's screens (Depth Chart, Roster, Coaching...). Press ? for the list, or open it from the ... menu. They're off while you type in a box and during a live game. Hover a section's name to see its key.",
+    "Esc now closes the Sim to menu, the season strip under your team's name and the ... menu.",
+    "Sim to... lets you stop after any week of the season, not just at the trade deadline or week 18: pick a week number. Hover one to see who you play that week.",
+    "The season strip under your team's name puts the eighteen weeks on their own line under the season's stages, so the list no longer wraps halfway through.",
+    "Stats leaders show every name in full (Joe Burrow, Jaxon Smith-Njigba) instead of cutting them off, and a board nobody has a number on yet is left out instead of sitting empty. The League screen's leaders do the same.",
+    "Franchise History counts ties: a 7-5-1 season shows as 7-5-1, and a tie counts as half a win in the win percentage.",
+    "On the depth chart, a long last name (Eluemunor) is set a little smaller so the card shows all of it on a laptop screen.",
+    "Buttons that wait quietly in a row until you point at them (Negotiate, Scout) are easier to see, so they no longer look switched off. On the Big Board, hovering a faded prospect says why: he's likely gone before your first pick.",
+  ] },
 ];

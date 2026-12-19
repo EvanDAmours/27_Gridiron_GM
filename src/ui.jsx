@@ -147,7 +147,7 @@ export const fitH = { height: "calc(100vh - 290px)", minHeight: 380 };
 if (typeof document !== "undefined" && !document.getElementById("calm-css")) {
   const st = document.createElement("style");
   st.id = "calm-css";
-  st.textContent = ".calm-row{border-radius:14px;transition:background .12s}.calm-row:hover{background:#ffffff0a}.calm-row .calm-act,.calm-card .calm-act{opacity:.55;transition:opacity .15s}.calm-row:hover .calm-act,.calm-card:hover .calm-act,.calm-act:focus-within{opacity:1}html.gm-mobile .calm-act{opacity:1}";
+  st.textContent = ".calm-row{border-radius:14px;transition:background .12s}.calm-row:hover{background:#ffffff0a}.calm-row .calm-act,.calm-card .calm-act{opacity:.8;transition:opacity .15s}.calm-row:hover .calm-act,.calm-card:hover .calm-act,.calm-act:focus-within{opacity:1}html.gm-mobile .calm-act{opacity:1}";
   document.head.appendChild(st);
 }
 

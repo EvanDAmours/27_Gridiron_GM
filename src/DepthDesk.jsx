@@ -67,6 +67,8 @@ const natural = (p) => (p.pos === "RB" && p.mpos === "FB" ? "fullback" : p.pos =
 const Lock = ({ on, size = 13 }) => <svg width={size} height={size} viewBox="0 0 16 16" aria-hidden="true" style={{ display: "block" }}><rect x="3" y="7" width="10" height="7.5" rx="1.6" fill={on ? "#facc15" : "none"} stroke={on ? "#facc15" : "#94a3b8"} strokeWidth="1.6" /><path d={on ? "M5.3 7V5a2.7 2.7 0 0 1 5.4 0v2" : "M5.3 7V5a2.7 2.7 0 0 1 5.3-.6"} fill="none" stroke={on ? "#facc15" : "#94a3b8"} strokeWidth="1.6" strokeLinecap="round" /></svg>;
 const mini = { width: 24, height: 22, border: 0, borderRadius: 6, background: "#ffffff17", color: "#fff", fontSize: 15, fontWeight: 900, lineHeight: 1, cursor: "pointer", flexShrink: 0, padding: 0 };
 
+// a long last name (Eluemunor, St. Juste) is set a little smaller so the card shows all of it on a laptop
+const nameSize = (n) => { const k = (n || "").length; return k >= 11 ? 11.5 : k >= 9 ? 12.5 : k >= 8 ? 13.5 : 14.5; };
 // A starter's card. edit: snap counts mode (- and + right on the card). mine: you set his share.
 function Card({ label, p, rating, share, on, warn, ghost, onClick, x, y, edit, onStep, mine, locked, why, rookie }) {
   const stop = (f) => (e) => { e.stopPropagation(); f(); };
@@ -76,7 +78,7 @@ function Card({ label, p, rating, share, on, warn, ghost, onClick, x, y, edit, o
         background: on ? "#3b82f6" : ghost ? "#0f1a14" : "#141b29", border: `2px ${ghost ? "dashed" : "solid"} ${on ? "#93c5fd" : warn ? "#f87171" : ghost ? "#ffffff22" : "#ffffff2b"}`, borderRadius: 14, padding: "7px 9px 8px", boxShadow: "0 6px 18px #0008", opacity: ghost ? 0.6 : 1 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
         <span style={{ fontSize: 11, fontWeight: 900, padding: "3px 6px", borderRadius: 6, background: on ? "#ffffff33" : "#ffffff17", letterSpacing: ".03em", flexShrink: 0 }}>{label}</span>
-        <b style={{ fontSize: 14.5, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", minWidth: 0, flex: 1 }}>{p ? p.short : "Empty"}</b>
+        <b style={{ fontSize: nameSize(p?.short), letterSpacing: (p?.short || "").length >= 9 ? "-0.02em" : undefined, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", minWidth: 0, flex: 1 }}>{p ? p.short : "Empty"}</b>
         {p && <b style={{ fontSize: 15, color: on ? "#fff" : oC(rating), flexShrink: 0 }}>{rating}</b>}
       </div>
       {ghost ? <div style={{ fontSize: 12, color: "#cbd5e1", marginTop: 6, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{ghost}</div>

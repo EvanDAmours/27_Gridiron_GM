@@ -11,6 +11,7 @@ const src = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
 // one-off modals, and a few unused leftovers. Fine to lose on a reload.
 const SESSION_ONLY = new Set([
   "flyIntro", // the stadium flyover before a live game (only while it plays)
+  "keysOpen", // the keyboard shortcuts list (open only while you read it)
   "ezOffers", // Easy Mode deadline-day offers (made fresh for the day; a reload deals a new set)
   "ezShop", // Easy Mode trade block: the offers for the player you shopped (shop again after a reload)
   "liveMoments", // play the moments on or off: a device preference (localStorage gm_live_moments), not the save

@@ -83,7 +83,7 @@ export default function LeagueView({ teams, ui, sched, wk, sp, mobile, onPlayer,
                 <div key={p.id} className="calm-row" onClick={() => onPlayer?.(p)} style={{ display: "flex", alignItems: "center", gap: 8, padding: "4px 6px", margin: "0 -6px", cursor: "pointer", fontSize: 14 }}>
                   <Face s={p.face} sz={30} />
                   <span style={{ flex: 1, minWidth: 0, lineHeight: 1.1 }}>
-                    <b style={{ display: "block", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", color: ti === ui ? C.gn : "#f1f5f9" }}>{short(p.name)}</b>
+                    <b title={p.name} style={{ display: "block", overflowWrap: "anywhere", color: ti === ui ? C.gn : "#f1f5f9" }}>{short(p.name)}</b>
                     <span style={{ display: "block", fontSize: 12, color: ti === ui ? C.gn : C.mt, fontWeight: 700 }}>{t.ab}</span>
                   </span>
                   {b.cols.map(([l, f]) => <span key={l} style={{ width: 40, textAlign: "right", fontVariantNumeric: "tabular-nums", fontWeight: l === "YDS" || l === "SCK" || l === "INT" || l === "TKL" ? 900 : 600, color: "#e2e8f0" }}>{f ? f(p.ss).toLocaleString() : posTag(p)}</span>)}

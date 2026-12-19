@@ -187,8 +187,12 @@ export default function StatsScreen({ teams, ui, yr, onPlayer, grade, mobile }) 
         </>
       ) : (
         <div style={{ display: "grid", gridTemplateColumns: `repeat(auto-fill,minmax(${mobile ? 250 : 270}px,1fr))`, gap: 10, marginBottom: 16 }}>
-          {BOARDS.map(([title, val, unit, ok]) => {
-            const top = players.filter((x) => ok(x.p) && val(x.p.ss) > 0).sort((a, b) => val(b.p.ss) - val(a.p.ss)).slice(0, 3);
+          {(() => {
+            const boards = BOARDS.map(([title, val, unit, ok]) => [title, val, unit, players.filter((x) => ok(x.p) && val(x.p.ss) > 0).sort((a, b) => val(b.p.ss) - val(a.p.ss)).slice(0, 3)]);
+            // a board nobody has a number on yet (pressures before they're kept) leaves a hole: shown only while every board is empty
+            const any = boards.some((b) => b[3].length);
+            return boards.filter((b) => !any || b[3].length);
+          })().map(([title, val, unit, top]) => {
             return (
               <div key={title} style={{ background: "#111827", borderRadius: 20, padding: "14px 16px" }}>
                 <div style={{ fontSize: 14, fontWeight: 800, color: "#94a3b8", marginBottom: 8 }}>{title}</div>
@@ -198,7 +202,7 @@ export default function StatsScreen({ teams, ui, yr, onPlayer, grade, mobile }) 
                     <span style={{ fontSize: 12, color: C.mt, fontWeight: 800 }}>{i + 1}</span>
                     {!i && <Face s={x.p.face} sz={30} />}
                     <div style={{ minWidth: 0 }}>
-                      <div title={x.p.name} style={{ fontSize: i ? 14 : 16, fontWeight: i ? 600 : 900, color: i ? "#cbd5e1" : "#fff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{!i && x.p.name.length > 13 ? `${x.p.name[0]}. ${x.p.name.split(" ").slice(1).join(" ")}` : x.p.name}</div>
+                      <div title={x.p.name} style={{ fontSize: i ? 14 : 16, fontWeight: i ? 600 : 900, color: i ? "#cbd5e1" : "#fff", lineHeight: 1.2, overflowWrap: "anywhere" }}>{!i && x.p.name.length > 13 ? `${x.p.name[0]}. ${x.p.name.split(" ").slice(1).join(" ")}` : x.p.name}</div>
                       <div style={{ fontSize: 11, color: x.ti === ui ? C.gn : C.mt, fontWeight: 700 }}>{x.t.ab} · {x.p.pos}</div>
                     </div>
                     <span style={{ fontSize: i ? 14 : 20, fontWeight: 900, color: i ? "#cbd5e1" : "#fff" }}>{n(val(x.p.ss))}<span style={{ fontSize: 11, color: C.mt, fontWeight: 700, marginLeft: 3 }}>{unit}</span></span>
