@@ -75,7 +75,7 @@ export function ScoutsPicks({ room, g, onDraft, canDraft }) {
           <div onClick={() => open(x.p)} style={{ display: "flex", alignItems: "center", gap: 10, cursor: "pointer" }}>
             <Face s={x.p.face} sz={38} />
             <span style={{ flex: 1, minWidth: 0 }}>
-              <span style={{ display: "block", fontSize: 16, fontWeight: 800, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{x.p.name}</span>
+              <span style={{ display: "block", fontSize: 16, fontWeight: 800, lineHeight: 1.2 }}>{x.p.name}</span>
               <span style={{ display: "block", fontSize: 12.5, color: "#94a3b8", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{posTag(x.p)} · #{csRank(x.p)} · ceiling <b style={{ color: "#e2e8f0" }}>{potGrade(x.ceil)}</b></span>
             </span>
             <span style={{ textAlign: "right" }}><b style={{ display: "block", fontSize: 16, color: x.cur.kind === "estimate" ? "#e2e8f0" : oC(x.cur.v) }}>{ovrText(x.cur)}</b><span style={{ fontSize: 10, fontWeight: 900, letterSpacing: 0.6, color: "#64748b" }}>CURRENT</span></span>

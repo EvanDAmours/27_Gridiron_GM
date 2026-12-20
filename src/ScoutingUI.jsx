@@ -635,7 +635,7 @@ export function CombineView({ g, buzz }) {
       <div key={p.id} onClick={() => g.setSel(p)} style={{ display: "flex", alignItems: "center", gap: 12, minHeight: 62, padding: "6px 0", borderTop: i ? "1px solid #ffffff10" : 0, cursor: "pointer" }}>
         <Face s={p.face} sz={38} />
         <span style={{ flex: 1, minWidth: 0 }}>
-          <span style={{ display: "block", fontSize: 16, fontWeight: 800, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{p.name}</span>
+          <span style={{ display: "block", fontSize: 16, fontWeight: 800, lineHeight: 1.2 }}>{p.name}</span>
           <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: "#94a3b8", marginTop: 3 }}><Bdg pos={posTag(p)} />{isNeed(p) && <b style={{ color: C.gd }}>Need</b>}<span>#{csRank(p)} on the board</span></span>
         </span>
         {right}
@@ -669,7 +669,7 @@ export function CombineView({ g, buzz }) {
     <div className="calm-row" onClick={() => g.setSel(p)} style={{ display: "flex", alignItems: "center", gap: 12, padding: "6px 8px", borderRadius: 12, cursor: "pointer", borderTop: i ? "1px solid #ffffff0a" : 0 }}>
       <Face s={p.face} sz={34} />
       <span style={{ flex: 1, minWidth: 0 }}>
-        <span style={{ display: "block", fontSize: 15, fontWeight: 800, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{p.name}</span>
+        <span style={{ display: "block", fontSize: 15, fontWeight: 800, lineHeight: 1.2 }}>{p.name}</span>
         <span style={{ display: "block", fontSize: 13, color: "#94a3b8" }}>{posTag(p)}{roleWord(p) ? ` · ${roleWord(p)}` : ""}</span>
       </span>
       <span style={{ fontSize: 13, color: "#94a3b8", whiteSpace: "nowrap" }}>{p.cons?.mid && p.cons.mid !== csRank(p) ? `#${p.cons.mid} → #${csRank(p)}` : `#${csRank(p)}`}</span>
@@ -683,7 +683,7 @@ export function CombineView({ g, buzz }) {
               <span style={{ width: 30, textAlign: "right", fontSize: 16, fontWeight: 900, color: "#64748b", fontVariantNumeric: "tabular-nums" }}>{csRank(p)}</span>
               <Face s={p.face} sz={40} />
               <span style={{ flex: 1, minWidth: 0 }}>
-                <span style={{ display: "block", fontSize: 16, fontWeight: 800, color: "#f8fafc", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{p.name}</span>
+                <span style={{ display: "block", fontSize: 16, fontWeight: 800, color: "#f8fafc", lineHeight: 1.2 }}>{p.name}</span>
                 <span style={{ display: "block", fontSize: 13.5, color: "#94a3b8", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{posTag(p)}{roleWord(p) && <b style={{ color: "#e2e8f0", fontWeight: 800 }}> · {roleWord(p)}</b>}{isNeed(p) && <b style={{ color: C.gd, fontWeight: 800 }}> · Need</b>} · {htS(p.ht_)} {p.wt} · {p.bio?.college || p.college}</span>
               </span>
               <span style={{ width: 210, textAlign: "right", fontSize: 14, color: "#cbd5e1", whiteSpace: "nowrap" }}>

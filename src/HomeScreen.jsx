@@ -297,7 +297,7 @@ function Injuries({ teams, ui, onNav, wk }) {
       {mine.length ? mine.map(({ p, st }) => row(p, null, st)) : <div style={{ fontSize: 14, color: C.gn, padding: "6px 0 10px" }}>Fully healthy.</div>}
       <div style={{fontSize: 14, fontWeight: 800, color: "#94a3b8", margin: "14px 0 4px" }}>Around the league</div>
       {league.length ? league.map(({ p, t, st }) => row(p, t, st)) : <div style={{ fontSize: 14, color: "#cbd5e1", padding: "6px 0" }}>No big names out.</div>}
-      {mine.length > 0 && <button onClick={() => onNav("roster")} style={{ marginTop: 10, background: "transparent", border: 0, color: "#7dd3fc", fontSize: 14, cursor: "pointer", padding: 0 }}>Manage roster →</button>}
+      {mine.length > 0 && <button onClick={() => onNav("roster")} style={{ marginTop: 0, background: "transparent", border: 0, color: "#7dd3fc", fontSize: 14, cursor: "pointer", padding: "12px 0", minHeight: 44 }}>Manage roster</button>}
     </>
   );
 }

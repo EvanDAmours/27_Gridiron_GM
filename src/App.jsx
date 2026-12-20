@@ -1361,7 +1361,7 @@ const _def=defaultSaveState();Object.keys(_def).forEach(k=>{if(d[k]===undefined)
           return <div style={{display:'flex',flexWrap:'wrap',gap:6,alignItems:'center',marginBottom:8}}>
             <DevChip dev={_dv} hint="Only known for your own players, free agents and prospects your scouts fully worked up."/>
             {p.personality&&<span style={pill(pc[0],pc[1])}>{p.personality}</span>}
-            {(p.traits||[]).map((tr,i)=><span key={i} style={pill('#1e3a5f44','#93c5fd')}>{tr}</span>)}
+            {(p.traits||[]).filter(tr=>tr!==p.personality).map((tr,i)=><span key={i} style={pill('#1e3a5f44','#93c5fd')}>{tr}</span>)}
             {p.xf&&<span title="X-Factor ability" style={pill('#f5c54214','#fde68a','#8a6d1d')}>{p.xf}</span>}
             {p.contract===1&&<span title="In the last year of his contract" style={pill('#c4a23522','#fcd34d')}>Contract year</span>}
             {p.onBlock&&<span style={pill('#f9731622','#fb923c')}>On the block</span>}

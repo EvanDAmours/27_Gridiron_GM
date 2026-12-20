@@ -50,7 +50,7 @@ export default function TrainingCamp({ team, yr, sp, games, risk, onRisk, onSimG
         </div>
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
           {games.map((g, i) => <span key={i} style={{ fontSize: 13, fontWeight: 800, padding: "5px 10px", borderRadius: 999, background: g.us > g.them ? "#14532d55" : "#7f1d1d55", color: g.us > g.them ? C.gn : "#fca5a5" }}>{g.us > g.them ? "W" : "L"} {g.us}–{g.them} {g.opp}</span>)}
-          <Btn onClick={onSimGame} disabled={!pre || games.length >= 4} bg={C.gn} style={{ fontSize: 13.5, padding: "7px 14px", borderRadius: 999 }}>▶ Play game</Btn>
+          <Btn onClick={onSimGame} disabled={!pre || games.length >= 4} bg={C.gn} style={{ fontSize: 13.5, padding: "7px 14px", borderRadius: 999 }}>{MOBILE ? "" : "▶ "}Play game</Btn>
           <Btn onClick={onRisk} bg={risk ? "#7f1d1d" : "#ffffff12"} c={risk ? "#fca5a5" : "#cbd5e1"} style={{ fontSize: 13.5, padding: "7px 14px", borderRadius: 999 }}>Starters play: {risk ? "yes" : "no"}</Btn>
           {games.length > 0 && <Btn onClick={onReport} bg="#ffffff12" c="#e2e8f0" style={{ fontSize: 13.5, padding: "7px 14px", borderRadius: 999 }}>Practice report</Btn>}
         </div>
@@ -127,7 +127,7 @@ function PhoneCamp({ team, yr, games, risk, onRisk, onSimGame, onReport, onExten
         <div style={{ ...soft, marginTop: 10 }}>
           <div style={{ ...line, minHeight: 54 }}>
             <span style={{ flex: 1, minWidth: 0 }}><span style={{ display: "block", fontSize: 16, fontWeight: 800 }}>Starters play</span><span style={{ display: "block", fontSize: 12, color: C.mt }}>Sharper, but they can get hurt</span></span>
-            <button onClick={onRisk} aria-pressed={risk} style={{ width: 56, height: 32, borderRadius: 16, border: 0, background: risk ? "#dc2626" : "#475569", position: "relative", cursor: "pointer", flexShrink: 0 }}><span style={{ position: "absolute", top: 3, left: risk ? 27 : 3, width: 26, height: 26, borderRadius: 13, background: "#fff", transition: "left .15s" }} /></button>
+            <button onClick={onRisk} aria-pressed={risk} aria-label="Starters play" style={{ width: 56, height: 32, borderRadius: 16, border: 0, background: risk ? "#dc2626" : "#475569", position: "relative", cursor: "pointer", flexShrink: 0 }}><span style={{ position: "absolute", top: 3, left: risk ? 27 : 3, width: 26, height: 26, borderRadius: 13, background: "#fff", transition: "left .15s" }} /></button>
           </div>
         </div>
       </Section>

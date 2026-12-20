@@ -95,7 +95,7 @@ export default function ScoutCheckpoint({ g, wk, news = [], targetIds = [], onOp
         {MOBILE && <SheetGrip onClose={onClose} />}
         <CloseX onClick={onClose} />
         <div style={{ paddingRight: 44, marginBottom: 8 }}>
-          <div style={{ fontSize: 11, fontWeight: 900, letterSpacing: 1.6, color: "#94a3b8" }}>{last ? "END OF THE SEASON" : "TRADE DEADLINE"} · SCOUTING CHECK-IN</div>
+          <div style={{ fontSize: 11, fontWeight: 900, letterSpacing: MOBILE ? 1.1 : 1.6, color: "#94a3b8" }}>{last ? (MOBILE ? "SEASON'S END" : "END OF THE SEASON") : "TRADE DEADLINE"} · SCOUTING CHECK-IN</div>
           <div style={{ fontSize: MOBILE ? 19 : 21, fontWeight: 900, marginTop: 2 }}>{pk ? `Your scouts on pick #${pk.overall}` : "Your scouts are back from the road"}</div>
           <div style={{ fontSize: 13.5, color: "#cbd5e1", marginTop: 3, lineHeight: 1.45 }}>
             {pk ? "Where you'd pick if the season ended today, and who they'd bring you for it. " : ""}

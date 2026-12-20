@@ -200,11 +200,11 @@ export function BoxScore({ boxH, boxA, home, away }) {
         // a defender with a safety always makes the list
         const rows = [...all.slice(0, SHOW[cat]), ...all.slice(SHOW[cat]).filter((s) => s.safety)];
         if (!rows.length) return null;
-        const cols = cols0.filter(([, , show]) => !show || show(rows));
+        const cols = cols0.filter(([h, , show]) => !(MOBILE && h === "PRES") && (!show || show(rows))); // phones: pressures make way for the names
         return (
           <table key={cat} style={{ width: "100%", borderCollapse: "collapse", marginBottom: 6 }}>
             <thead><tr><th style={{ ...td, textAlign: "left", fontSize: 10, color: C.mt, letterSpacing: 1 }}>{cat}</th>{cols.map(([h]) => <th key={h} style={{ ...td, fontSize: 10, color: C.mt }}>{h}</th>)}</tr></thead>
-            <tbody>{rows.map((s, i) => <tr key={i} style={{ borderTop: `1px solid ${C.bd}44` }}><td style={{ ...td, textAlign: "left", maxWidth: 150, overflow: "hidden", textOverflow: "ellipsis" }}>{s.name}{s.pos && <span style={{ color: C.mt, fontSize: 10, marginLeft: 5 }}>{s.pos}</span>}</td>{cols.map(([h, f]) => <td key={h} style={td}>{f(s)}</td>)}</tr>)}</tbody>
+            <tbody>{rows.map((s, i) => <tr key={i} style={{ borderTop: `1px solid ${C.bd}44` }}><td style={{ ...td, textAlign: "left", maxWidth: MOBILE ? 190 : 150, overflow: "hidden", textOverflow: "ellipsis" }}>{s.name}{s.pos && <span style={{ color: C.mt, fontSize: 10, marginLeft: 5 }}>{s.pos}</span>}</td>{cols.map(([h, f]) => <td key={h} style={td}>{f(s)}</td>)}</tr>)}</tbody>
           </table>
         );
       })}

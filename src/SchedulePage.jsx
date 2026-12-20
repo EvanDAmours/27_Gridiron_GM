@@ -60,7 +60,7 @@ function MySchedule({ g }) {
                 </td>
                 <td className="sch-btn" style={{ ...td, textAlign: "right", whiteSpace: "nowrap", width: 1 }} onClick={(e) => e.stopPropagation()}>
                   {game.played && (game.boxH || game.boxA) && <Btn onClick={() => onBox(game)} bg={C.bd} c="#e2e8f0" style={{ fontSize: 14, padding: "6px 12px" }}>Box score</Btn>}
-                  {isNext && onPlay && <Btn onClick={() => onPlay(game)} bg={C.gn} style={{ fontSize: 14, padding: "6px 12px" }}>▶ Play live</Btn>}
+                  {isNext && onPlay && <Btn onClick={() => onPlay(game)} bg={C.gn} style={{ fontSize: 14, padding: "6px 12px" }}>{MOBILE ? "" : "▶ "}Play live</Btn>}
                 </td>
               </tr>
             );

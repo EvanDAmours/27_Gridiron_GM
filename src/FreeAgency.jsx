@@ -202,7 +202,7 @@ function PhoneFA({ sp, fa, rows, n, setN, pos, setPos, needs, q, setQ, find, set
                 <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
                   <Face s={p.face} sz={52} />
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 16, fontWeight: 900, lineHeight: 1.2, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{p.name}</div>
+                    <div style={{ fontSize: 16, fontWeight: 900, lineHeight: 1.2 }}>{p.name}</div>
                     <div style={{ fontSize: 14, color: "#94a3b8", marginTop: 2 }}>Age {p.age}</div>
                   </div>
                   <b style={{ fontSize: 28, color: oC(p.ovr) }}>{p.ovr}</b>

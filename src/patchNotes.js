@@ -2855,4 +2855,12 @@ export const PATCH_NOTES = [
     "The phone depth chart spreads its rows out so names no longer run under the next player's circle, and special teams line the kicker, punter and returners up where they belong.",
     "On the draft's on-the-clock card on a phone, the club shows by its name (Chargers) instead of a city cut off halfway.",
   ] },
+  { v: "7.19", date: "2026-12-20", title: "Phone screens, third pass", notes: [
+    "The playoff bracket on a phone has two big buttons under the round's name, Play your game and Sim it, and puts the conference bracket first. The Super Bowl card moves to the top once the game is set.",
+    "Long names no longer get cut off on the phone's draft board, scouts' picks, prospect lists and free-agent cards: they go onto a second line. The draft's last-pick line uses just the player's last name.",
+    "The phone's on-the-clock card fits on one line (ON THE CLOCK · RD 1 · #19), and the scouting check-in's heading no longer leaves a word on a line of its own.",
+    "The phone box score leaves out pressures so every defender's name fits.",
+    "A player card no longer shows the same tag twice (a Leader who also has the Leader trait).",
+    "Play buttons on the phone's schedule, bracket and training camp drop the play symbol, which iPhones drew as a colour emoji. Manage roster on Home is easier to tap.",
+  ] },
 ];

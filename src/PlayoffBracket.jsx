@@ -84,7 +84,13 @@ export default function PlayoffBracket({ pb, teams, ui, onBox, onSim, onPlay, ti
     <div>
       <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 12 }}>
         <div style={{ fontSize: MOBILE ? 20 : 24, fontWeight: 900, color: pb.ch != null ? C.gd : "#fff" }}>{pb.ch != null ? (past ? `Last season: the ${teams[pb.ch].city} ${teams[pb.ch].name} won the Super Bowl` : `${teams[pb.ch].city} ${teams[pb.ch].name} win the Super Bowl!`) : title || `Playoffs · ${ROUND_NAMES[pb.rd]}`}</div>
-        {pb.ch == null && onSim && (
+        {pb.ch == null && onSim && MOBILE && (
+          <span style={{ display: "flex", gap: 8, width: "100%" }}>
+            {mine && <button onClick={() => onPlay(mine)} style={{ flex: 2, minHeight: 46, borderRadius: 14, border: 0, background: C.gn, color: "#fff", fontSize: 15, fontWeight: 900, cursor: "pointer", fontFamily: "inherit" }}>Play your game</button>}
+            <button onClick={onSim} style={{ flex: 1, minHeight: 46, borderRadius: 14, border: 0, background: "#ffffff14", color: "#e2e8f0", fontSize: 15, fontWeight: 800, cursor: "pointer", fontFamily: "inherit" }}>{mine ? "Sim it" : `Sim the ${ROUND_NAMES[pb.rd]}`}</button>
+          </span>
+        )}
+        {pb.ch == null && onSim && !MOBILE && (
           <span style={{ marginLeft: "auto", display: "flex", gap: 8 }}>
             {mine && <Btn onClick={() => onPlay(mine)} bg={C.gn} style={{ fontSize: 14, padding: "7px 14px" }}>▶ Play your {ROUND_NAMES[pb.rd]} game</Btn>}
             <Btn onClick={onSim} bg={C.gd} c="#000" style={{ fontSize: 14, padding: "7px 14px" }}>Sim {ROUND_NAMES[pb.rd]}</Btn>
@@ -141,19 +147,24 @@ export default function PlayoffBracket({ pb, teams, ui, onBox, onSim, onPlay, ti
           </div>
         );
         const byeC = (c) => { const t = teams[pb.seeds[c][0]]; return <div style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 12, color: "#cbd5e1", background: "#ffffff08", border: 0, borderRadius: 12, padding: "5px 6px" }}><TeamLogo t={t} sz={18} /><b>{t.ab}</b><span style={{ color: C.mt }}>#1 · bye</span></div>; };
-        return (
-          <div>
-            <div style={{ textAlign: "center", background: `radial-gradient(ellipse at 50% 0%, ${C.gd}22, transparent 70%)`, border: `1px solid ${C.gd}55`, borderRadius: 14, padding: "10px 12px 12px", marginBottom: 14 }}>
+        // the Super Bowl leads once it's set; until then the conference brackets come first
+        const sbCard = (
+            <div style={{ textAlign: "center", background: `radial-gradient(ellipse at 50% 0%, ${C.gd}22, transparent 70%)`, border: `1px solid ${C.gd}55`, borderRadius: 14, padding: "10px 12px 12px", margin: sb ? "0 0 14px" : "14px 0 0" }}>
               <SbHead yr={yr} sz={58} />
               <div style={{ border: `2px solid ${C.gd}`, borderRadius: 10, padding: 3, boxShadow: `0 0 18px ${C.gd}33`, textAlign: "left" }}><Game teams={teams} pb={pb} g={sb} ui={ui} onBox={onBox} /></div>
             </div>
+        );
+        return (
+          <div>
+            {sb && sbCard}
             <ConfBracket mineConf={conf(ui) || "AFC"} render={(c) => (
               <div style={{ display: "grid", gridTemplateColumns: "repeat(3,minmax(0,1fr))", gap: 6, minHeight: 330 }}>
                 {games3("Wild card", games(1, c), 3, byeC(c))}
                 {games3("Divisional", games(2, c), 2)}
-                {games3("CONF. FINAL", games(3, c), 1)}
+                {games3("Conf. final", games(3, c), 1)}
               </div>
             )} />
+            {!sb && sbCard}
           </div>
         );
       })()}

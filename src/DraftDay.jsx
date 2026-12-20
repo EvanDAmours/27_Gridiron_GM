@@ -6,6 +6,7 @@ import { createPortal } from "react-dom";
 import { C, Bdg, Btn, TeamLogo, LogoMark, SheetGrip, CloseX, Sheet, Segments, Icon } from "./ui.jsx";
 import { pickValueTag, pickLabel } from "./draftTrade.js";
 import { posTag } from "./dline.js";
+import { lastName } from "./lastName.js";
 
 const ord = (n) => { const s = ["th", "st", "nd", "rd"], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); };
 const TAG = { steal: { txt: "STEAL", bg: "#14532d", c: "#86efac" }, reach: { txt: "REACH", bg: "#7f1d1d", c: "#fca5a5" } };
@@ -202,7 +203,7 @@ export function PhoneClock({ pick, team, mine, paused, onPause, timer, nextMine,
       <div style={{ position: "relative", display: "flex", alignItems: "center", gap: 12, padding: "12px 12px 12px 14px" }}>
         <TeamLogo t={team} sz={42} glow />
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: 11, fontWeight: 900, letterSpacing: 1.4, color: mine ? "#86efac" : "#ffffffb3" }}>{paused ? "PAUSED" : mine ? "YOU'RE ON THE CLOCK" : "ON THE CLOCK"} · RD {pick.rd} · #{pick.overall}</div>
+          <div style={{ fontSize: 11, fontWeight: 900, letterSpacing: 1.4, color: mine ? "#86efac" : "#ffffffb3", whiteSpace: "nowrap" }}>{paused ? "PAUSED" : "ON THE CLOCK"} · RD {pick.rd} · #{pick.overall}</div>
           <div style={{ fontSize: 18, fontWeight: 900, color: "#fff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", lineHeight: 1.2 }}>{mine ? "Your pick" : `${team.name}`}</div>
           <div style={mine ? { fontSize: 13, color: "#ffffffcc", lineHeight: 1.3 } : { fontSize: 13, color: "#ffffffcc", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{sub}</div>
         </div>
@@ -220,7 +221,7 @@ export function PhoneLastPick({ last, ui, onOpen }) {
     <button onClick={onOpen} style={{ ...soft, width: "100%", display: "flex", alignItems: "center", gap: 10, minHeight: 52, padding: "0 14px", border: 0, color: "#fff", cursor: "pointer", textAlign: "left", marginBottom: 10 }}>
       <Icon k="list" size={20} color="#94a3b8" />
       {p ? <span style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 7, fontSize: 14, whiteSpace: "nowrap", overflow: "hidden" }}>
-        <span style={{ color: "#94a3b8", fontVariantNumeric: "tabular-nums" }}>#{last.overall}</span><b style={{ color: last.owner === ui ? C.gn : "#93c5fd" }}>{last.ab}</b><span style={{ fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis" }}>{p.name}</span><Bdg pos={posTag(p)} /><ValueTag overall={last.overall} csr={last.csr} small />
+        <span style={{ color: "#94a3b8", fontVariantNumeric: "tabular-nums" }}>#{last.overall}</span><b style={{ color: last.owner === ui ? C.gn : "#93c5fd" }}>{last.ab}</b><span style={{ fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis" }}>{lastName(p.name)}</span><Bdg pos={posTag(p)} /><ValueTag overall={last.overall} csr={last.csr} small />
       </span> : <span style={{ flex: 1, fontSize: 15, fontWeight: 700, color: "#cbd5e1" }}>Draft order</span>}
       <span style={{ fontSize: 20, color: "#64748b" }}>›</span>
     </button>
