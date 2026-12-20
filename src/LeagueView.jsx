@@ -106,7 +106,7 @@ function PhoneLeague({ teams, ui, games, byes, week, weeks, setW, leaders, onPla
   const Team = ({ i, right, s, won }) => {
     const t = teams[i];
     return (
-      <button onClick={() => onTeam?.(i)} style={{ display: "flex", alignItems: "center", gap: 8, flexDirection: right ? "row-reverse" : "row", background: "transparent", border: 0, padding: 0, color: "#fff", cursor: "pointer", minWidth: 0, opacity: won === false ? 0.5 : 1 }}>
+      <button onClick={() => onTeam?.(i)} style={{ display: "flex", alignItems: "center", gap: 8, flexDirection: right ? "row-reverse" : "row", background: "transparent", border: 0, padding: 0, minHeight: 48, color: "#fff", cursor: "pointer", minWidth: 0, opacity: won === false ? 0.5 : 1 }}>
         <TeamLogo t={t} sz={28} />
         <b style={{ fontSize: 16, color: i === ui ? C.gn : "#fff" }}>{t.ab}</b>
         {s != null ? <b style={{ fontSize: 20, fontVariantNumeric: "tabular-nums", margin: right ? "0 6px 0 0" : "0 0 0 6px" }}>{s}</b> : <span style={{ fontSize: 14, color: C.mt }}>{rec(t)}</span>}

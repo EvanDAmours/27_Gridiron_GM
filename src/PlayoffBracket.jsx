@@ -1,7 +1,7 @@
 // The playoff bracket: each conference's Wild Card, Divisional and Championship rounds, and
 // the Super Bowl in the middle. Played games show scores; the next round shows who's up.
 import React, { useState } from "react";
-import { C, Btn, TeamLogo } from "./ui.jsx";
+import { C, Btn, TeamLogo, Segments } from "./ui.jsx";
 import { ROUND_NAMES, seedLabel } from "./playoffs.js";
 import { MOBILE } from "./mobile.js";
 import { sbName, sbNumber } from "./data/superbowls.js";
@@ -60,9 +60,7 @@ function ConfBracket({ mineConf, render }) {
   const [c, setC] = useState(mineConf);
   return (
     <div>
-      <div style={{ display: "flex", background: C.bg, border: "1px solid #ffffff10", borderRadius: 10, padding: 3, marginBottom: 10 }}>
-        {["AFC", "NFC"].map((x) => <button key={x} onClick={() => setC(x)} style={{ flex: 1, border: 0, borderRadius: 8, padding: "8px 0", fontSize: 15, fontWeight: 900, cursor: "pointer", background: c === x ? C.cd : "transparent", color: c === x ? "#fff" : C.mt }}>{x}</button>)}
-      </div>
+      <div style={{ marginBottom: 10 }}><Segments items={[mineConf, mineConf === "AFC" ? "NFC" : "AFC"].map((x) => [x, x])} value={c} onChange={setC} /></div>
       {render(c)}
     </div>
   );
@@ -85,7 +83,7 @@ export default function PlayoffBracket({ pb, teams, ui, onBox, onSim, onPlay, ti
   return (
     <div>
       <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 12 }}>
-        <div style={{ fontSize: 24, fontWeight: 900, color: pb.ch != null ? C.gd : "#fff" }}>{pb.ch != null ? (past ? `Last season: the ${teams[pb.ch].city} ${teams[pb.ch].name} won the Super Bowl` : `${teams[pb.ch].city} ${teams[pb.ch].name} win the Super Bowl!`) : title || `Playoffs · ${ROUND_NAMES[pb.rd]}`}</div>
+        <div style={{ fontSize: MOBILE ? 20 : 24, fontWeight: 900, color: pb.ch != null ? C.gd : "#fff" }}>{pb.ch != null ? (past ? `Last season: the ${teams[pb.ch].city} ${teams[pb.ch].name} won the Super Bowl` : `${teams[pb.ch].city} ${teams[pb.ch].name} win the Super Bowl!`) : title || `Playoffs · ${ROUND_NAMES[pb.rd]}`}</div>
         {pb.ch == null && onSim && (
           <span style={{ marginLeft: "auto", display: "flex", gap: 8 }}>
             {mine && <Btn onClick={() => onPlay(mine)} bg={C.gn} style={{ fontSize: 14, padding: "7px 14px" }}>▶ Play your {ROUND_NAMES[pb.rd]} game</Btn>}

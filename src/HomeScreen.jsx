@@ -109,7 +109,7 @@ function PhoneHome({ me, teams, ui, sp, yr, wk, pb, game, away, home, ra, rh, fo
   const leadText = lead ? lead.head : news[0]?.text;
   const sec = { padding: "0 16px", marginTop: 26 };
   const h2 = { fontSize: 20, fontWeight: 900 };
-  const link = { background: "transparent", border: 0, color: "#7dd3fc", fontSize: 14, fontWeight: 700, cursor: "pointer", padding: "6px 0" };
+  const link = { background: "transparent", border: 0, color: "#7dd3fc", fontSize: 14, fontWeight: 700, cursor: "pointer", padding: "12px 0 12px 18px", marginTop: -12, marginBottom: -12 };
   const heroBg = game
     ? `linear-gradient(180deg, transparent 45%, ${C.bg} 100%), linear-gradient(100deg, ${away.clr}d9 0%, ${away.clr}33 46%, ${home.clr}33 54%, ${home.clr}d9 100%)`
     : `linear-gradient(180deg, transparent 40%, ${C.bg} 100%), radial-gradient(120% 90% at 50% 0%, ${me.clr}cc, ${me.clr}22 70%)`;

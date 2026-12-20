@@ -9,6 +9,8 @@ const OUT = `${SP}/phone_${TAG}`; fs.mkdirSync(OUT, { recursive: true });
 const server = await preview({ build: { outDir: "node_modules/.dist2" }, preview: { port: 4219, strictPort: false }, logLevel: "silent" });
 const browser = await chromium.launch({ executablePath: "/opt/pw-browsers/chromium" });
 const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
+// an iPhone's notch and home bar (INSETS=0 to turn off)
+if (process.env.INSETS !== "0") { const cdp = await page.context().newCDPSession(page); await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: { top: 59, bottom: 34, left: 0, right: 0 } }).catch(() => {}); }
 const errors = []; page.on("pageerror", (e) => errors.push(e.message)); page.on("dialog", (d) => d.accept());
 await page.addInitScript(() => { localStorage.setItem("gm_intro_shown", "1"); sessionStorage.setItem("gm_preview", "1"); });
 const clickT = async (t, w = 700, exact = false) => { const esc = t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); const b = page.locator("button:visible", { hasText: exact ? new RegExp(`^\\s*${esc}\\s*$`) : t }); if (await b.count()) { await b.first().dispatchEvent("click"); await page.waitForTimeout(w); return true; } return false; };
@@ -20,7 +22,10 @@ for (const t of ["Skip", "Got it", "Later"]) await clickT(t, 300);
 const audit = () => page.evaluate(() => {
   const lum = (c) => { const m = c.match(/[\d.]+/g); if (!m) return null; const [r, g, b, a = 1] = m.map(Number); const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return { L: 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b), a, rgb: [r, g, b] }; };
   const bgOf = (el) => { let blend = null; for (let e = el; e; e = e.parentElement) { const s = getComputedStyle(e); const c = lum(s.backgroundColor); if (c && c.a > 0.5) return c; if (s.backgroundImage && s.backgroundImage !== "none") return null; } return lum("rgb(11,15,23)"); };
-  const out = { small: [], contrast: [], clipped: [], overflow: document.scrollingElement.scrollWidth > innerWidth + 1 ? document.scrollingElement.scrollWidth : 0 };
+  const out = { small: [], contrast: [], clipped: [], taps: [], emoji: [], tables: document.querySelectorAll("table").length, height: document.scrollingElement.scrollHeight, overflow: document.scrollingElement.scrollWidth > innerWidth + 1 ? document.scrollingElement.scrollWidth : 0 };
+  // tap targets under 36px either way (a thumb needs about 44)
+  for (const b of document.querySelectorAll('button, [role="button"], a[href], select, input:not([type=hidden])')) { const r = b.getBoundingClientRect(); if (!r.width || !r.height || r.bottom < 0 || r.top > innerHeight * 3 || getComputedStyle(b).visibility === "hidden") continue; if (b.closest("nav")) continue; if (r.height < 36 || r.width < 36) out.taps.push(`${Math.round(r.width)}x${Math.round(r.height)} "${(b.innerText || b.getAttribute("aria-label") || b.tagName).trim().replace(/\s+/g, " ").slice(0, 30)}"`); }
+  { const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) { const t = n.textContent; if (/\p{Extended_Pictographic}/u.test(t) && n.parentElement?.offsetParent) out.emoji.push(t.trim().slice(0, 30)); } }
   const seen = new Set();
   for (const el of document.querySelectorAll("body *")) {
     const own = [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent.trim()).join(" ").trim();
@@ -41,10 +46,14 @@ const report = {};
 const shoot = async (name) => {
   await page.waitForTimeout(500);
   const a = await audit();
-  report[name] = { small: a.small.length, contrast: a.contrast.length, clipped: a.clipped.length, overflow: a.overflow, samples: { small: a.small.slice(0, 14), contrast: a.contrast.slice(0, 10), clipped: a.clipped.slice(0, 10) } };
+  report[name] = { small: a.small.length, contrast: a.contrast.length, clipped: a.clipped.length, taps: a.taps.length, emoji: a.emoji.length, tables: a.tables, height: a.height, overflow: a.overflow, samples: { small: a.small.slice(0, 14), contrast: a.contrast.slice(0, 10), clipped: a.clipped.slice(0, 10), taps: [...new Set(a.taps)].slice(0, 14), emoji: [...new Set(a.emoji)].slice(0, 8) } };
   await page.screenshot({ path: `${OUT}/${name}.png`, fullPage: true });
-  console.log(`${name}: small ${a.small.length}, contrast ${a.contrast.length}, clipped ${a.clipped.length}${a.overflow ? `, overflow ${a.overflow}px` : ""}`);
+  console.log(`${name}: h ${a.height}, small ${a.small.length}, contrast ${a.contrast.length}, clipped ${a.clipped.length}, taps ${a.taps.length}, emoji ${a.emoji.length}${a.tables ? `, tables ${a.tables}` : ""}${a.overflow ? `, overflow ${a.overflow}px` : ""}`);
 };
+// tap a row by the player's name, or the first player row in a list
+const tapName = async (n) => { await page.evaluate((n) => { const t = [...document.querySelectorAll("body *")].find((e) => e.childElementCount === 0 && e.textContent.trim() === n && e.offsetParent); const b = t?.closest("button,[role=button]") || t; b?.click(); }, n); await page.waitForTimeout(1200); };
+const tapFirstRow = async () => { await page.evaluate(() => { const b = [...document.querySelectorAll("main button, button")].find((e) => e.offsetParent && e.getBoundingClientRect().top > 300 && /\$[\d.]+M/.test(e.innerText) && e.innerText.length < 160); b?.click(); }); await page.waitForTimeout(1200); };
+const clickRe = async (re, w = 700) => { const b = page.locator("button:visible", { hasText: re }); if (await b.count()) { await b.first().dispatchEvent("click"); await page.waitForTimeout(w); return true; } return false; };
 const more = async (label) => { await clickT("More", 600, true); const dlg = page.locator('[role="dialog"][aria-label="More"]'); if (label === "Saves" || label === "Game Updates") await dlg.locator("button", { hasText: "Settings & help" }).first().dispatchEvent("click").catch(() => {}); await page.waitForTimeout(300); const b = dlg.locator("button", { hasText: new RegExp(`^\\s*${label}\\s*›?\\s*$`) }); if (!(await b.count())) { await dlg.locator('button[aria-label="Close"]').first().dispatchEvent("click").catch(() => {}); return false; } await b.first().dispatchEvent("click"); await page.waitForTimeout(1300); return true; };
 if (PASS === "main") {
 // screens: the bottom bar, then everything in More, with their sub-tabs
@@ -65,12 +74,12 @@ await clickT("Home", 900, true);
 await clickT("More", 600, true); await shoot("more_sheet"); await page.keyboard.press("Escape"); await page.mouse.click(5, 5); await page.waitForTimeout(400);
 // pop-ups: a player card, a free-agent negotiation, the weekly result
 await clickT("Roster", 1000, true); { const r = page.locator("button:visible", { hasText: /^\s*Roster\s*$/ }); if (await r.count() > 1) { await r.nth(0).dispatchEvent("click"); await page.waitForTimeout(800); } }
-await page.locator("text=Jameis Winston").first().click().catch(() => {}); await page.waitForTimeout(1200); await shoot("player_card");
+await tapName("Jameis Winston"); await shoot("player_card");
 await page.keyboard.press("Escape"); await page.waitForTimeout(400); await page.mouse.click(5, 120); await page.waitForTimeout(400);
 for (const t of ["Close", "×"]) await clickT(t, 300, true);
-if (await more("Free Agency")) { await page.locator("text=Josh Metellus").first().click().catch(() => {}); await page.waitForTimeout(1200); await shoot("fa_player"); for (const t of ["Negotiate", "Make an offer", "Offer"]) if (await clickT(t, 1200)) { await shoot("fa_negotiate"); break; } }
+if (await more("Free Agency")) { await tapFirstRow(); await shoot("fa_player"); for (const t of ["Negotiate", "Make an offer", "Offer"]) if (await clickT(t, 1200)) { await shoot("fa_negotiate"); break; } }
 await page.goto(server.resolvedUrls.local[0] + "?mobile"); await page.waitForTimeout(1500); await clickT("CONTINUE", 2500); for (const t of ["Skip", "Got it", "Later"]) await clickT(t, 300);
-if (await clickT("Play Week 9", 600)) { for (let i = 0; i < 30; i++) { await page.waitForTimeout(1000); if (await page.evaluate(() => /FINAL|Final/.test(document.body.innerText))) break; } await shoot("week_result"); }
+if (await clickRe(/Play Week \d+/, 600)) { for (let i = 0; i < 30; i++) { await page.waitForTimeout(1000); if (await page.evaluate(() => /FINAL|Final/.test(document.body.innerText))) break; } await shoot("week_result"); }
 }
 
 const close = async () => { await page.keyboard.press("Escape"); await page.waitForTimeout(300); for (const sel of ['button[aria-label="Close"]:visible', 'button[aria-label="Back"]:visible']) { const b = page.locator(sel); if (await b.count()) { await b.first().dispatchEvent("click").catch(() => {}); await page.waitForTimeout(400); } } };
@@ -92,7 +101,7 @@ if (PASS === "extra") {
   await home(); if (await more("Front Office")) { await walkTabs("front_office", 6); if (await clickT("Extend", 1200)) await shoot("extend_talk"); }
   await home(); if (await more("Coaching")) { for (const t of ["Offense", "Coaching specialties", "Team confidence"]) { if (await clickT(t, 1000)) { await shoot(`coaching_${t}`.toLowerCase().replace(/\W+/g, "_")); await close(); } } }
   // a live game: box score, call plays, then the result
-  await home(); if (await clickT("Play Week 9", 2500)) { for (const t of ["Box score", "Call plays"]) { if (await clickT(t, 1200)) { await shoot(`live_${t}`.toLowerCase().replace(/\W+/g, "_")); await close(); } } if (await clickT("Finish", 1500)) { for (let i = 0; i < 20; i++) { await page.waitForTimeout(800); if (await page.evaluate(() => /FINAL|Final/.test(document.body.innerText))) break; } await shoot("game_final"); } }
+  await home(); if (await clickRe(/Play Week \d+/, 2500)) { for (const t of ["Box score", "Call plays"]) { if (await clickT(t, 1200)) { await shoot(`live_${t}`.toLowerCase().replace(/\W+/g, "_")); await close(); } } if (await clickT("Finish", 1500)) { for (let i = 0; i < 20; i++) { await page.waitForTimeout(800); if (await page.evaluate(() => /FINAL|Final/.test(document.body.innerText))) break; } await shoot("game_final"); } }
 }
 
 if (PASS === "offseason") {

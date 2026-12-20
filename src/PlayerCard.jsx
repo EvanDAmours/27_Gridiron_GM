@@ -80,7 +80,7 @@ export function RatingBars({ p, labels = {}, showPos = true, posLimit = 99, bare
               <b style={{ fontSize: 12, color: oC(v), width: 22, textAlign: "right" }}>{v}</b>
             </div>
           ))}
-          {g === "POSITION SKILLS" && (more > 0 || allSkills) && <button onClick={() => setAllSkills((v) => !v)} style={{ marginTop: 4, background: "transparent", border: 0, color: "#7dd3fc", fontSize: 12, fontWeight: 700, cursor: "pointer", padding: 0 }}>{allSkills ? "Top 3 only ▴" : `All ${ranked.length} skills ▾`}</button>}
+          {g === "POSITION SKILLS" && (more > 0 || allSkills) && <button onClick={() => setAllSkills((v) => !v)} style={{ marginTop: 4, background: "transparent", border: 0, color: "#7dd3fc", fontSize: 13, fontWeight: 700, cursor: "pointer", padding: "10px 16px 10px 0", marginBottom: -6 }}>{allSkills ? "Top 3 only ▴" : `All ${ranked.length} skills ▾`}</button>}
         </div>
       ));
   if (bare) return cards;

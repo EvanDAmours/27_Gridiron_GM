@@ -219,7 +219,7 @@ function PhoneFA({ sp, fa, rows, n, setN, pos, setPos, needs, q, setQ, find, set
         {(find || q) && <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name" aria-label="Search free agents" style={{ ...sel, width: "100%", boxSizing: "border-box", marginBottom: 10, borderRadius: 12, minHeight: 46 }} />}
         <Chips items={[["ALL", "All"], ...POS.map((x) => [x, x])]} value={pos} onChange={(k) => { setPos(k); setN(PAGE); }} />
         <div style={{ display: "flex", justifyContent: "flex-end", margin: "8px 2px 6px" }}>
-          <button onClick={() => setSortOpen(true)} style={{ background: "transparent", border: 0, color: "#94a3b8", fontSize: 14, fontWeight: 700, cursor: "pointer", padding: "4px 0" }}>Sorted: {(FA_SORTS.find(([k]) => k === sort[0]) || FA_SORTS[0])[1]} ▾</button>
+          <button onClick={() => setSortOpen(true)} style={{ background: "transparent", border: 0, color: "#94a3b8", fontSize: 14, fontWeight: 700, cursor: "pointer", padding: "12px 0 12px 18px", margin: "-8px 0" }}>Sorted: {(FA_SORTS.find(([k]) => k === sort[0]) || FA_SORTS[0])[1]} ▾</button>
         </div>
         <div style={{ ...card, padding: "0 14px" }}>
           {rows.slice(0, n).map((p, i) => { const st = status(p), walked = talkFor(p).walked; return (

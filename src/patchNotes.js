@@ -2828,4 +2828,17 @@ export const PATCH_NOTES = [
     "On the depth chart, a long last name (Eluemunor) is set a little smaller so the card shows all of it on a laptop screen.",
     "Buttons that wait quietly in a row until you point at them (Negotiate, Scout) are easier to see, so they no longer look switched off. On the Big Board, hovering a faded prospect says why: he's likely gone before your first pick.",
   ] },
+  { v: "7.17", date: "2026-12-20", title: "Phone screens, first pass", notes: [
+    "After a game on a phone, the final screen opens on the score, the top performers and the key plays, with Box score and Back to the season side by side. The field no longer sits over the top performers, and the box score opens over everything, the tab bar too.",
+    "A team's touchdowns in the game recap count once: a passing touchdown and the catch were each being added.",
+    "The phone schedule drops the old panel of desktop notes at the bottom (fan meters, owner patience, a live ticker). The game plan and injuries are on Home. The weather on next week's game no longer shows a stray $ (it said $Windy).",
+    "The phone playoff picture shows your seed up top and one conference at a time, yours first, without the paragraph of rules.",
+    "The 3-way trade on a phone is three rows: who you send, the club you send to and what they send on, and the club that sends to you. Tap a row to pick the club, then the players, in a sheet. No more tiny checkboxes or dropdowns.",
+    "Before Week 1, Camp sits beside Depth Chart and Roster at the top of the team screen, instead of a second Roster / Training Camp switch under the first.",
+    "The depth chart field on a phone shows only the rows the players stand in, so it isn't half empty grass. The receivers and corners on the edges come in far enough that their names show, and the names are a little bigger.",
+    "Small buttons on phone screens are easier to hit: Sort, See all, All news, Search, Save here, Share, the position chips, the roster's position headers, the League screen's games and the live game's options.",
+    "On the roster list, a starter's row no longer repeats his role as a tag (it's already down the right side).",
+    "Game Updates on a phone opens the latest update and lists the rest as rows that open with a tap.",
+    "The phone's Play button says Play Week 15 in words, with no play symbol (iPhones drew it as a colour emoji).",
+  ] },
 ];

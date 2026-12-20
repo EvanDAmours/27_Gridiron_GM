@@ -111,7 +111,7 @@ export function Section({ title, action, onAction, children, style }) {
     <div style={{ marginTop: S[5], ...(style || {}) }}>
       <div style={{ display: "flex", alignItems: "baseline", marginBottom: S[3], padding: "0 2px" }}>
         <span style={txt.section}>{title}</span>
-        {action && <button onClick={onAction} style={{ marginLeft: "auto", background: "transparent", border: 0, color: "#7dd3fc", fontSize: T.sm, fontWeight: 700, cursor: "pointer", padding: "6px 0" }}>{action}</button>}
+        {action && <button onClick={onAction} style={{ marginLeft: "auto", background: "transparent", border: 0, color: "#7dd3fc", fontSize: T.sm, fontWeight: 700, cursor: "pointer", padding: "12px 0 12px 18px", marginTop: -12, marginBottom: -12 }}>{action}</button>}
       </div>
       {children}
     </div>
@@ -120,7 +120,7 @@ export function Section({ title, action, onAction, children, style }) {
 // ---- The shared calm pieces (one source, so no screen drifts from another) ----
 // A choice of a few views or filters: white pill for the one that's on, in one soft track.
 // `big` for a screen's top-level views; otherwise the compact size used inside a card.
-export const pill = (on, big) => ({ border: 0, borderRadius: 99, padding: big ? "8px 16px" : "6px 13px", minHeight: MOBILE_UI ? 38 : undefined, fontSize: big ? 14.5 : 13.5, fontWeight: 800, cursor: "pointer", whiteSpace: "nowrap", flexShrink: 0, background: on ? "#fff" : "transparent", color: on ? "#0b1220" : "#cbd5e1", transition: "background .15s, color .15s" });
+export const pill = (on, big) => ({ border: 0, borderRadius: 99, padding: big ? "8px 16px" : "6px 13px", minHeight: MOBILE_UI ? 38 : undefined, minWidth: MOBILE_UI ? 44 : undefined, fontSize: big ? 14.5 : 13.5, fontWeight: 800, cursor: "pointer", whiteSpace: "nowrap", flexShrink: 0, background: on ? "#fff" : "transparent", color: on ? "#0b1220" : "#cbd5e1", transition: "background .15s, color .15s" });
 export const pillTrack = { display: "inline-flex", alignItems: "center", gap: 2, padding: 3, borderRadius: 99, background: "#ffffff0d", maxWidth: "100%", overflowX: "auto", scrollbarWidth: "none", flexShrink: 0 };
 // The quieter second tier (positions, groups inside a view): a soft lit pill, no track.
 export const quietPill = (on) => ({ border: 0, borderRadius: 99, padding: "6px 11px", minHeight: MOBILE_UI ? 38 : undefined, fontSize: 13.5, fontWeight: 800, cursor: "pointer", whiteSpace: "nowrap", flexShrink: 0, background: on ? "#ffffff1f" : "transparent", color: on ? "#fff" : "#94a3b8", transition: "background .15s, color .15s" });
@@ -134,7 +134,7 @@ export function Pills({ items, value, onChange, big, quiet, full, wrap, label, s
   );
 }
 // A quiet action (Extend, Restructure, Hire): a soft pill, tinted text for what it does.
-export const actBtn = (color = "#e2e8f0", strong) => ({ background: strong ? color : "#ffffff0f", color: strong ? "#fff" : color, border: 0, borderRadius: 99, padding: "7px 14px", fontSize: 13.5, fontWeight: 800, cursor: "pointer", whiteSpace: "nowrap" });
+export const actBtn = (color = "#e2e8f0", strong) => ({ background: strong ? color : "#ffffff0f", color: strong ? "#fff" : color, border: 0, borderRadius: 99, padding: "7px 14px", minHeight: MOBILE_UI ? 40 : undefined, fontSize: 13.5, fontWeight: 800, cursor: "pointer", whiteSpace: "nowrap" });
 // A select or search box: a soft pill, no border.
 export const field = { background: "#ffffff0d", color: "#e2e8f0", border: 0, borderRadius: 99, padding: "7px 14px", fontSize: 14, fontWeight: 700, minHeight: MOBILE_UI ? 44 : undefined, outline: "none" };
 // A card and its title (the Big Board's look).

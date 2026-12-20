@@ -2,8 +2,8 @@
 // conference, the #1 seed's bye, division leaders and wild cards), who's chasing the last spot and
 // how far back, and the bracket those seeds would make.
 import { MOBILE } from "./mobile.js";
-import React from "react";
-import { C, TeamLogo } from "./ui.jsx";
+import React, { useState } from "react";
+import { C, TeamLogo, Hero, Segments } from "./ui.jsx";
 import { nflSeeds, makeBracket } from "./playoffs.js";
 import PlayoffBracket from "./PlayoffBracket.jsx";
 
@@ -35,14 +35,24 @@ function Conference({ conf, teams, ui }) {
 }
 
 export default function PlayoffPicture({ teams, ui, wk, onBox }) {
+  const me = teams[ui];
+  const [conf, setConf] = useState(me?.c || "AFC");
   if (teams.length < 32) return null;
   const pb = makeBracket(nflSeeds(teams, "AFC"), nflSeeds(teams, "NFC"));
   const mine = [...pb.seeds.AFC, ...pb.seeds.NFC].indexOf(ui);
-  const me = teams[ui];
+  // phones: your seed up top, one conference at a time (yours first), then the bracket
+  if (MOBILE) return (
+    <div>
+      <Hero clr={me.clr} logo={me} eyebrow="If the season ended today" title="Playoff picture" sub={wk ? `After week ${wk}` : null}
+        right={<div style={{ textAlign: "right" }}><div style={{ fontSize: 34, fontWeight: 900, lineHeight: 1, color: mine >= 0 ? "#fff" : "#fca5a5" }}>{mine >= 0 ? `#${(mine % 7) + 1}` : "Out"}</div><div style={{ fontSize: 12, fontWeight: 800, letterSpacing: 1.2, color: "#ffffffb3", marginTop: 4 }}>{mine >= 0 ? `${me.c} SEED` : "RIGHT NOW"}</div></div>} />
+      <div style={{ margin: "12px 0 10px" }}><Segments items={[me.c, me.c === "AFC" ? "NFC" : "AFC"].map((c) => [c, c])} value={conf} onChange={setConf} /></div>
+      <Conference conf={conf} teams={teams} ui={ui} />
+      <div style={{ height: 14 }} />
+      <PlayoffBracket pb={pb} teams={teams} ui={ui} onBox={onBox} title="The bracket these seeds would make" />
+    </div>
+  );
   return (
     <div>
-      {/* phones keep the title (on a computer the Season header names the screen) */}
-      {MOBILE && <div style={{ fontSize: 24, fontWeight: 900, margin: "4px 2px 4px" }}>Playoff picture</div>}
       <div style={{ fontSize: 15, color: C.mt, marginBottom: 12 }}>If the season ended today{wk ? ` (after Week ${wk})` : ""}. Seeds 1-4 are division leaders, 5-7 wild cards; the #1 seed gets the only bye.
         {me && <b style={{ color: mine >= 0 ? C.gn : C.rd }}> The {me.name} are {mine >= 0 ? `the ${me.c} #${(mine % 7) + 1} seed` : "out right now"}.</b>}
       </div>

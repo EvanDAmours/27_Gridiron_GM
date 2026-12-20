@@ -11,6 +11,8 @@ const fmtDate = (d) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, {
 export default function GameInfo() {
   const [q, setQ] = useState("");
   const [older, setOlder] = useState(false);
+  // phones: the latest update open, the rest as one-line rows that open with a tap
+  const [openV, setOpenV] = useState({});
   const all = [...PATCH_NOTES].reverse();
   const needle = q.trim().toLowerCase();
   const found = needle ? all.filter((p) => `${p.title} ${p.notes.join(" ")}`.toLowerCase().includes(needle)) : all;
@@ -27,19 +29,19 @@ export default function GameInfo() {
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search patch notes" aria-label="Search patch notes"
           style={{ background: "#ffffff10", color: C.tx, border: 0, borderRadius: 999, padding: "9px 14px", fontSize: 14, minWidth: 0, width: 240, maxWidth: "100%" }} />
       </div>
-      {shown.map((p, i) => (
-        <div key={p.v} style={{ background: MOBILE ? "#ffffff0f" : "#ffffff0d", borderRadius: 18, padding: "14px 16px", marginBottom: 10 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+      {shown.map((p, i) => { const shut = MOBILE && !needle && i > 0 && !openV[p.v]; return (
+        <div key={p.v} onClick={shut ? () => setOpenV((o) => ({ ...o, [p.v]: true })) : undefined} role={shut ? "button" : undefined} style={{ background: MOBILE ? "#ffffff0f" : "#ffffff0d", borderRadius: 18, padding: "14px 16px", marginBottom: 10, cursor: shut ? "pointer" : undefined }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: shut ? "nowrap" : "wrap" }}>
             <span style={{ fontSize: 13, fontWeight: 800, color: "#94a3b8" }}>v{p.v}</span>
-            <span style={{ fontSize: 18, fontWeight: 800 }}>{p.title}</span>
+            <span style={{ fontSize: shut ? 16 : 18, fontWeight: 800, ...(shut ? { flex: 1, minWidth: 0 } : {}) }}>{p.title}</span>
             {!needle && i === 0 && <span style={{ fontSize: 12, fontWeight: 800, color: "#0b1220", background: "#4ade80", borderRadius: 999, padding: "2px 8px" }}>Latest</span>}
-            <span style={{ marginLeft: "auto", fontSize: 12, color: C.mt }}>{fmtDate(p.date)}</span>
+            {shut ? <span style={{ fontSize: 20, color: "#64748b" }}>›</span> : <span style={{ marginLeft: "auto", fontSize: 12, color: C.mt }}>{fmtDate(p.date)}</span>}
           </div>
-          <ul style={{ margin: "8px 0 0", paddingLeft: 20, fontSize: 14, lineHeight: 1.5, color: "#cbd5e1" }}>
+          {!shut && <ul style={{ margin: "8px 0 0", paddingLeft: 20, fontSize: 14, lineHeight: 1.5, color: "#cbd5e1" }}>
             {p.notes.map((n, j) => <li key={j}>{n}</li>)}
-          </ul>
+          </ul>}
         </div>
-      ))}
+      ); })}
       {!needle && all.length > RECENT && (
         <button onClick={() => setOlder(!older)} style={{ width: "100%", background: "#ffffff0d", color: C.tx, border: 0, borderRadius: 18, padding: "14px 16px", fontSize: 15, fontWeight: 800, cursor: "pointer", textAlign: "left" }}>
           {older ? "Hide older updates" : `Older updates (${hidden})`}

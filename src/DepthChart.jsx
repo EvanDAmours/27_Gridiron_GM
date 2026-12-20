@@ -69,15 +69,19 @@ const SETS = {
 // "John Michael Schmitz Jr" -> "Schmitz", but "Amon-Ra St. Brown" -> "St. Brown"
 const lastName = (n) => { const w = String(n || "").split(" ").filter((x) => !/^(jr\.?|sr\.?|ii|iii|iv|v)$/i.test(x)); if (w.length < 2) return w[0] || ""; const k = w.length - 2; return k >= 1 && /^(st\.?|de|del|la|le|van|von|da|di)$/i.test(w[k]) ? w.slice(k).join(" ") : w[w.length - 1]; };
 const narrow = () => typeof window !== "undefined" && window.innerWidth < 700;
-function Field({ los, children }) {
+// Phones show only the rows the spots use (an offense lines up in the top half of the field), so
+// the field isn't half empty grass; each spot keeps the same size and spacing.
+const cropOf = (spots) => { if (!MOBILE) return [0, 100]; const ys = spots.map((s) => s[3]); return [Math.max(0, Math.min(...ys) - 16), Math.min(100, Math.max(...ys) + 16)]; };
+function Field({ los, crop = [0, 100], children }) {
+  const [y0, y1] = crop, at = (y) => ((y - y0) / (y1 - y0)) * 100;
   const lines = [];
-  for (let i = 0; i <= 10; i++) lines.push(<div key={i} style={{ position: "absolute", left: 0, right: 0, top: `${i * 10}%`, borderTop: `1px solid rgba(255,255,255,${MOBILE ? (i % 2 ? 0.08 : 0.16) : i % 2 ? 0.03 : 0.07})` }} />);
+  for (let i = 0; i <= 10; i++) { const t = at(i * 10); if (t < 0 || t > 100) continue; lines.push(<div key={i} style={{ position: "absolute", left: 0, right: 0, top: `${t}%`, borderTop: `1px solid rgba(255,255,255,${MOBILE ? (i % 2 ? 0.08 : 0.16) : i % 2 ? 0.03 : 0.07})` }} />); }
   return (
     <div style={{ overflowX: "auto" }}>
-      <div style={{ position: "relative", width: "100%", maxWidth: MOBILE ? 540 : "none", margin: "0 auto", minWidth: narrow() ? 340 : 0, aspectRatio: MOBILE ? "1 / 0.84" : narrow() ? "1 / 1.08" : "16 / 8.6", borderRadius: MOBILE ? 10 : 16, overflow: "hidden", border: "1px solid #14532d2e", background: MOBILE ? "repeating-linear-gradient(180deg,#166534 0 10%,#15803d 10% 20%)" : "radial-gradient(ellipse at 50% 40%,#166534,#0f3a22 75%)" }}>
+      <div style={{ position: "relative", width: "100%", maxWidth: MOBILE ? 540 : "none", margin: "0 auto", minWidth: narrow() ? 340 : 0, aspectRatio: MOBILE ? `1 / ${(0.84 * (y1 - y0)) / 100}` : narrow() ? "1 / 1.08" : "16 / 8.6", borderRadius: MOBILE ? 10 : 16, overflow: "hidden", border: "1px solid #14532d2e", background: MOBILE ? "repeating-linear-gradient(180deg,#166534 0 10%,#15803d 10% 20%)" : "radial-gradient(ellipse at 50% 40%,#166534,#0f3a22 75%)" }}>
         {lines}
         {[25, 75].map((x) => <div key={x} style={{ position: "absolute", top: 0, bottom: 0, left: `${x}%`, borderLeft: "2px dashed rgba(255,255,255,0.12)" }} />)}
-        <div title="Line of scrimmage" style={{ position: "absolute", left: 0, right: 0, top: `${los + 4.5}%`, borderTop: "2px solid #60a5fa" }} />
+        <div title="Line of scrimmage" style={{ position: "absolute", left: 0, right: 0, top: `${at(los + 4.5)}%`, borderTop: "2px solid #60a5fa" }} />
         {children}
       </div>
     </div>
@@ -96,12 +100,12 @@ function Spot({ p: p0, pos, idx, x, y, on, onClick, share, yr }) {
   const label = spotName(pos, idx);
   const p = p0 ? { ...p0, ovr: spotOvr(p0, pos, idx) } : p0;
   return (
-    <button onClick={onClick} title={p ? `${label}: ${p.name} (${p.ovr})` : `${label}: empty`} style={{ position: "absolute", left: `${x}%`, top: `${y}%`, transform: "translate(-50%,-50%)", display: "flex", flexDirection: "column", alignItems: "center", gap: 2, background: "transparent", border: 0, cursor: "pointer", padding: 0, width: sm ? (["LT", "LG", "C", "RG", "RT", "DL"].includes(pos) ? 52 : 62) : 70 }}>
+    <button onClick={onClick} title={p ? `${label}: ${p.name} (${p.ovr})` : `${label}: empty`} style={{ position: "absolute", left: `${x}%`, top: `${y}%`, transform: "translate(-50%,-50%)", display: "flex", flexDirection: "column", alignItems: "center", gap: 2, background: "transparent", border: 0, cursor: "pointer", padding: 0, width: sm ? (["LT", "LG", "C", "RG", "RT", "DL"].includes(pos) ? 52 : MOBILE ? 74 : 62) : 70 }}>
       <span style={{ width: sm ? 30 : 36, height: sm ? 30 : 36, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", background: p ? "#0b1220" : "#0b122099", border: `3px solid ${on ? "#facc15" : p?.injured ? C.rd : colorOf(pos)}`, boxShadow: on ? "0 0 0 3px #facc1566" : "0 2px 6px #0008", color: p ? oC(p.ovr) : C.mt, fontWeight: 900, fontSize: sm ? 12 : 14 }}>{p ? p.ovr : "—"}</span>
       {p && isRookie(p0, yr) && <span title="Rookie" aria-label="Rookie" style={{ position: "absolute", top: -3, left: "50%", marginLeft: sm ? -20 : -23, width: 13, height: 13, borderRadius: "50%", background: "#0b0f17", border: "1.5px solid #fbbf24", color: "#fbbf24", fontSize: 8, fontWeight: 900, lineHeight: "10px", textAlign: "center" }}>R</span>}
       {p && DEV_DOT[devOf(p0)] && <span title={`${devOf(p0)} development`} style={{ position: "absolute", top: -2, left: "50%", marginLeft: sm ? 9 : 12, width: 10, height: 10, borderRadius: "50%", background: DEV_DOT[devOf(p0)], border: "1.5px solid #0b0f17" }} />}
-      <span style={{ fontSize: 11.25, fontWeight: 800, color: inkOn(colorOf(pos)), background: colorOf(pos), borderRadius: 3, padding: "0 4px", lineHeight: "15px" }}>{label}</span>
-      {!(sm && ["LT", "LG", "C", "RG", "RT", "DL"].includes(pos)) && <span style={{ fontSize: sm ? 11.25 : 12, fontWeight: 700, color: "#fff", textShadow: "0 1px 2px #000", maxWidth: sm ? 62 : ["LT", "LG", "C", "RG", "RT"].includes(pos) ? 46 : 70, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p ? lastName(p.name) : "Empty"}</span>}
+      <span style={{ fontSize: 12, fontWeight: 800, color: inkOn(colorOf(pos)), background: colorOf(pos), borderRadius: 3, padding: "0 4px", lineHeight: "15px" }}>{label}</span>
+      {!(sm && ["LT", "LG", "C", "RG", "RT", "DL"].includes(pos)) && <span style={{ fontSize: 12, fontWeight: 700, color: "#fff", textShadow: "0 1px 2px #000", maxWidth: MOBILE ? 72 : sm ? 62 : ["LT", "LG", "C", "RG", "RT"].includes(pos) ? 46 : 70, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p ? lastName(p.name) : "Empty"}</span>}
     </button>
   );
 }
@@ -334,14 +338,17 @@ export default function DepthChart({ roster, depthOrder, setDepthOrder, setSel, 
             {Object.keys(DEF_FORMS).map((k) => <button key={k} onClick={() => { setPkg(k); setPick(null); }} title={{ base: "3 linebackers: against heavy sets", nickel: "2 linebackers and a nickel back: against 3 receivers", dime: "1 linebacker and 2 extra defensive backs: passing downs" }[k]} style={{ ...quietPill(pkg === k), textTransform: "capitalize" }}>{k}</button>)}
             {team && <span style={{ marginLeft: "auto", fontSize: 12, color: C.mt }}>Your lean: <b style={{ color: "#e2e8f0" }}>{(DEF_SETS.find((d) => d.key === (team.defPkg || "auto")) || DEF_SETS[0]).label}</b></span>}
           </div>}
-          <Field los={set.los}>
-            {set.spots.map(([pos, idx, x, y]) => {
+          {(() => { const crop = cropOf(set.spots); return <Field los={set.los} crop={crop}>
+            {set.spots.map(([pos, idx, x0, y0]) => {
+              // on a phone the wide receivers and corners come in off the edges so their names show, and the
+              // back beside the quarterback and the slot stand a step wider so names don't run together
+              const x = MOBILE ? Math.min(90, Math.max(10, pos === "RB" && x0 === 63 ? 66 : pos === "WR" && idx === 2 && x0 > 80 ? x0 - 5 : x0)) : x0, y = ((y0 - crop[0]) / (crop[1] - crop[0])) * 100;
               const full = order(pos), p = isSpec(pos) ? specOn(pos) : MOBILE ? full[idx] : full.filter((q) => !q.injured)[idx];
               const at = MOBILE || !p || isSpec(pos) ? idx : Math.max(0, full.indexOf(p));
               const sh = !MOBILE && p && !single(pos) && pos !== "FB" ? shares(pos)[p.id] ?? 0 : null;
               return <Spot key={`${pos}${idx}`} yr={yr} p={p} pos={pos} idx={idx} x={x} y={y} share={sh} on={pick && pick[0] === pos && pick[1] === at} onClick={() => setPick(pos === "FB" ? ["RB", Math.max(1, order0("RB").indexOf(order("FB")[0]))] : [pos, at])} />;
             })}
-          </Field>
+          </Field>; })()}
           {!MOBILE && (() => { const outs = roster.filter((p) => p.injured && sidePositions.includes(p.pos)); return <div style={{ display: "flex", gap: 16, fontSize: 12, color: C.mt, marginTop: 8, flexWrap: "wrap" }}><span>{side === "defense" ? "The SAM plays in base, the nickel back (NB) in nickel and dime. " : side === "specialists" ? "Each comes on in his situation for the starter who fits it worse. " : ""}The ring is his share of the snaps. Click a player to change who plays.</span>{outs.length > 0 && <span style={{ marginLeft: "auto", color: "#f87171", fontWeight: 800 }}>Out: {outs.map((p) => `${lastName(p.name)} (${p.pos})`).join(" · ")}</span>}</div>; })()}
         </div>
         <div style={{ flex: MOBILE ? "1 1 300px" : "0 0 400px", minWidth: 0, display: "flex", flexDirection: "column", gap: 12 }}>
@@ -353,9 +360,9 @@ export default function DepthChart({ roster, depthOrder, setDepthOrder, setSel, 
                 const o = order(pos), sh = single(pos) ? {} : shares(pos), n = STARTERS[pos] || 1;
                 const rot = o.filter((p, i) => i >= n && (sh[p.id] || 0) > 0);
                 return (
-                  <button key={pos} onClick={() => setPick([pos, 0])} style={{ display: "flex", width: "100%", textAlign: "left", alignItems: "flex-start", gap: 8, padding: "8px 4px", background: "transparent", border: 0, borderBottom: "1px solid #ffffff0f", color: C.tx, cursor: "pointer" }}>
+                  <button key={pos} onClick={() => setPick([pos, 0])} style={{ display: "flex", width: "100%", textAlign: "left", alignItems: MOBILE ? "center" : "flex-start", gap: 8, padding: MOBILE ? "10px 4px" : "8px 4px", minHeight: MOBILE ? 48 : undefined, background: "transparent", border: 0, borderBottom: "1px solid #ffffff0f", color: C.tx, cursor: "pointer" }}>
                     <span style={{ minWidth: 30, fontSize: MOBILE ? 12 : 11, fontWeight: 900, color: inkOn(colorOf(pos)), background: colorOf(pos), borderRadius: 4, textAlign: "center", padding: "1px 4px" }}>{SPEC_TAG[pos] || pos}</span>
-                    <span style={{ flex: 1, minWidth: 0, fontSize: 13, lineHeight: 1.45 }}>
+                    <span style={{ flex: 1, minWidth: 0, fontSize: MOBILE ? 14 : 13, lineHeight: 1.45 }}>
                       {(isSpec(pos) ? [specOn(pos)].filter(Boolean) : o.slice(0, n)).map((p, i) => <span key={p.id} style={{ display: "inline-block", marginRight: 8, color: p.injured ? C.rd : "#e2e8f0", fontWeight: 700 }}>{(ROLE_SLOTS[pos] || pos === "DL") && <span style={{ fontSize: 10, color: "#94a3b8", fontWeight: 800, marginRight: 3 }}>{spotName(pos, i)}</span>}{lastName(p.name)}<NameTags p={p} yr={yr} gap={4} /> <span style={{ color: oC(spotOvr(p, pos, i)) }}>{spotOvr(p, pos, i)}</span>{!single(pos) && <span style={{ color: C.mt, fontWeight: 600 }}> {sh[p.id] ?? 0}%</span>}</span>)}
                       {isSpec(pos) && specNow && <span style={{ display: "block", fontSize: 12, color: C.mt }}>{(() => { const sp = specNow[pos]; return sp ? `In for ${lastName(sp[1].name)} · ${SPEC_ROLES[pos].when.toLowerCase()}` : `The starter stays on (he fits it best)${(depthOrder || {})[pos]?.length ? "" : " · auto"}`; })()}</span>}
                       {rot.length > 0 && <span style={{ display: "block", fontSize: 12, color: C.mt }}>Rotation: {rot.map((p) => `${lastName(p.name)} ${sh[p.id]}%`).join(" · ")}</span>}

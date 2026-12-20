@@ -28,7 +28,7 @@ function SlotCard({ i, meta, teams, onSave, onLoad, onDelete }) {
         </>) : <div style={{ fontSize: 14, color: C.mt }}>Empty</div>}
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
-        {onSave && <Btn onClick={() => onSave(i)} bg="#ffffff14" c="#e2e8f0" style={{ fontSize: 13, padding: "6px 14px", borderRadius: 999 }}>{meta ? "Overwrite" : "Save here"}</Btn>}
+        {onSave && <Btn onClick={() => onSave(i)} bg="#ffffff14" c="#e2e8f0" style={{ fontSize: 14, padding: "6px 16px", minHeight: 40, borderRadius: 999 }}>{meta ? "Overwrite" : "Save here"}</Btn>}
         {meta && onLoad && <Btn onClick={() => onLoad(i)} bg="#16a34a" c="#fff" style={{ fontSize: 13, padding: "6px 14px", borderRadius: 999 }}>Load</Btn>}
         {meta && onDelete && <button onClick={() => onDelete(i)} style={{ background: "transparent", border: 0, color: C.mt, fontSize: 11, cursor: "pointer" }}>Delete</button>}
       </div>

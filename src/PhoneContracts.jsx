@@ -16,7 +16,7 @@ export default function PhoneContracts({ shown, filters, filter, setFilter, sort
     <div>
       <div style={{ marginTop: 16 }}><Chips items={filters} value={filter} onChange={setFilter} /></div>
       <div style={{ display: "flex", justifyContent: "flex-end", margin: "8px 2px 6px" }}>
-        <button onClick={() => setSortOpen(true)} style={{ background: "transparent", border: 0, color: "#94a3b8", fontSize: 14, fontWeight: 700, cursor: "pointer", padding: "4px 0" }}>Sorted: {(SORTS.find(([k]) => k === sort) || SORTS[0])[1]} ▾</button>
+        <button onClick={() => setSortOpen(true)} style={{ background: "transparent", border: 0, color: "#94a3b8", fontSize: 14, fontWeight: 700, cursor: "pointer", padding: "12px 0 12px 18px", margin: "-8px 0" }}>Sorted: {(SORTS.find(([k]) => k === sort) || SORTS[0])[1]} ▾</button>
       </div>
       <div style={{ background: "#ffffff0f", borderRadius: 18, padding: "0 14px" }}>
         {shown.map(({ p, yl, rp }, i) => (

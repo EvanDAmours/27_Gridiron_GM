@@ -3,7 +3,7 @@
 // (within 10%), and the trade deadline applies.
 import React, { useState } from "react";
 import Select from "./Select.jsx";
-import { C, Btn, Bdg, oC } from "./ui.jsx";
+import { C, Btn, Bdg, oC, Sheet, TeamLogo } from "./ui.jsx";
 import { executeLegs } from "./tradeExec.js";
 import { posTag } from "./dline.js";
 
@@ -35,6 +35,7 @@ export default function ThreeWayTrade({ teams, ui, closed, ctx, mobile, sm, onDo
     sm("3-Way trade executed!");
   };
 
+  if (mobile) return <PhoneThreeWay {...{ teams, ui, b, c, sel, cols, toggle, execute, closed }} />;
   return (
     <div style={{ background: "#ffffff0d", borderRadius: 18, padding: "14px 16px", marginBottom: 8 }}>
       <div style={{ fontSize: 15, color: C.mt, marginBottom: 10 }}>Three clubs, one deal: you send to team B, team B sends to team C, and team C sends to you. Each club has to get back about as much value as it gives.</div>
@@ -77,6 +78,60 @@ export default function ThreeWayTrade({ teams, ui, closed, ctx, mobile, sm, onDo
         <Btn style={{ flex: 1, fontSize: 15, padding: "10px 14px" }} onClick={execute} bg={C.gn}>Execute Trade</Btn>
         <Btn style={{ fontSize: 15, padding: "10px 14px" }} onClick={onCancel} bg={C.bd}>Cancel</Btn>
       </div>
+    </div>
+  );
+}
+
+// Phones: the deal as three legs in one soft card. Each leg is a row: tap it to pick the club, then
+// who goes, in a sheet (no native checkboxes or dropdowns). The values and the button sit under it.
+function PhoneThreeWay({ teams, ui, b, c, sel, cols, toggle, execute, closed }) {
+  const [open, setOpen] = useState(null); // { k, step: "team" | "players" }
+  const leg = { you: [ui, b], b: [b, c], c: [c, ui] };
+  const ab = (id) => (id >= 0 ? teams[id].name : "?");
+  const col = (k) => cols.find((x) => x.k === k);
+  const row = { display: "flex", alignItems: "center", gap: 12, width: "100%", minHeight: 64, textAlign: "left", background: "transparent", border: 0, padding: "8px 0", color: "#fff", cursor: "pointer" };
+  const vals = { you: value(sel.you), b: value(sel.b), c: value(sel.c) };
+  const fair = sel.you.length && sel.b.length && sel.c.length && vals.you >= vals.b * 0.9 && vals.b >= vals.c * 0.9;
+  const ready = b >= 0 && c >= 0 && b !== c && sel.you.length && sel.b.length && sel.c.length;
+  const tapLeg = (k) => { const x = col(k); if (x.set && x.id < 0) setOpen({ k, step: "team" }); else setOpen({ k, step: "players" }); };
+  return (
+    <div>
+      <div style={{ background: "#ffffff0f", borderRadius: 18, padding: "0 14px", marginBottom: 12 }}>
+        {["you", "b", "c"].map((k, i) => { const [from, to] = leg[k], x = col(k), ps = sel[k]; return (
+          <button key={k} onClick={() => tapLeg(k)} style={{ ...row, borderTop: i ? "1px solid #ffffff10" : 0 }}>
+            {from >= 0 ? <TeamLogo t={teams[from]} sz={34} /> : <span style={{ width: 34, height: 34, borderRadius: 17, border: "2px dashed #475569", flexShrink: 0 }} />}
+            <span style={{ flex: 1, minWidth: 0 }}>
+              <span style={{ display: "block", fontSize: 16, fontWeight: 800 }}>{from >= 0 ? `${ab(from)} send` : k === "b" ? "The club you send to" : "The club that sends to you"}{from >= 0 && to >= 0 ? <span style={{ color: C.mt, fontWeight: 700 }}> to the {ab(to)}</span> : null}</span>
+              <span style={{ display: "block", fontSize: 14, color: ps.length ? x.clr : C.mt, marginTop: 2, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{ps.length ? ps.map((p) => p.name).join(", ") : from >= 0 ? "Tap to pick players" : "Tap to pick a club"}</span>
+            </span>
+            {ps.length > 0 && <span style={{ fontSize: 14, fontWeight: 800, color: "#fbbf24" }}>{vals[k]}</span>}
+            <span style={{ fontSize: 20, color: "#64748b" }}>›</span>
+          </button>
+        ); })}
+      </div>
+      {ready ? <div style={{ fontSize: 14, color: fair ? C.gn : "#fca5a5", margin: "0 4px 10px" }}>{fair ? "Every club gets back about what it gives." : "The values are too far apart: each club wants back about what it gives."}</div> : null}
+      <button disabled={closed || !ready} onClick={execute} style={{ width: "100%", minHeight: 52, borderRadius: 14, border: 0, background: closed || !ready ? "#ffffff12" : "#15803d", color: closed || !ready ? "#94a3b8" : "#fff", fontSize: 17, fontWeight: 900, cursor: closed || !ready ? "default" : "pointer" }}>{closed ? "The deadline has passed" : "Make the trade"}</button>
+      {open && (() => { const x = col(open.k); return (
+        <Sheet title={open.step === "team" ? (open.k === "b" ? "The club you send to" : "The club that sends to you") : `${ab(leg[open.k][0])} send`} onClose={() => setOpen(null)}>
+          {open.step === "team"
+            ? teams.filter((t) => t.id !== ui && t.id !== (open.k === "b" ? c : b)).sort((p, q) => `${p.city} ${p.name}`.localeCompare(`${q.city} ${q.name}`)).map((t, i) => (
+              <button key={t.id} onClick={() => { x.set(t.id); setOpen({ k: open.k, step: "players" }); }} style={{ ...row, minHeight: 54, borderTop: i ? "1px solid #ffffff10" : 0 }}><TeamLogo t={t} sz={30} /><span style={{ flex: 1, fontSize: 16, fontWeight: 800 }}>{t.city} {t.name}</span><span style={{ fontSize: 14, color: C.mt }}>{t.w}-{t.l}{t.t ? `-${t.t}` : ""}</span></button>))
+            : <>
+              {x.set && <button onClick={() => setOpen({ k: open.k, step: "team" })} style={{ ...row, minHeight: 48, color: "#7dd3fc", fontSize: 15, fontWeight: 800 }}>Change club</button>}
+              {(teams[x.id]?.roster || []).filter((p) => p.ovr >= 65).sort((a, z) => z.ovr - a.ovr).slice(0, 30).map((p, i) => { const on = sel[open.k].some((q) => q.id === p.id); return (
+                <button key={p.id} onClick={() => toggle(open.k, p)} style={{ ...row, minHeight: 54, borderTop: i || x.set ? "1px solid #ffffff10" : 0, background: on ? `${x.clr}1f` : "transparent" }}>
+                  <span style={{ width: 24, height: 24, borderRadius: 12, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", border: on ? 0 : "2px solid #475569", background: on ? x.clr : "transparent", color: "#0b1220", fontSize: 14, fontWeight: 900 }}>{on ? "✓" : ""}</span>
+                  <Bdg pos={posTag(p)} />
+                  <span style={{ flex: 1, minWidth: 0, fontSize: 16, fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{p.name}</span>
+                  <b style={{ color: oC(p.ovr), fontSize: 17 }}>{p.ovr}</b>
+                  <span style={{ color: "#fbbf24", fontSize: 13, width: 32, textAlign: "right" }}>{p.tradeVal}</span>
+                </button>
+              ); })}
+              <button onClick={() => setOpen(null)} style={{ width: "100%", minHeight: 50, marginTop: 10, borderRadius: 14, border: 0, background: "#fff", color: "#0b1220", fontSize: 16, fontWeight: 900, cursor: "pointer" }}>Done</button>
+            </>}
+          <div style={{ height: 8 }} />
+        </Sheet>
+      ); })()}
     </div>
   );
 }
