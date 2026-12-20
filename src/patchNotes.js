@@ -2863,4 +2863,8 @@ export const PATCH_NOTES = [
     "A player card no longer shows the same tag twice (a Leader who also has the Leader trait).",
     "Play buttons on the phone's schedule, bracket and training camp drop the play symbol, which iPhones drew as a colour emoji. Manage roster on Home is easier to tap.",
   ] },
+  { v: "7.20", date: "2026-12-20", title: "Injuries: no more real report stacked on your season", notes: [
+    "A franchise started at Week 1 now plays its own injuries all season. From week 14 on it used to take the whole real NFL injury report on top of the injuries it had already simmed, so most clubs suddenly had eight to ten players out (and stars like Jaxson Dart went down in a season where they'd been healthy). It took the report again every time you opened the game, so players who had healed could be hurt again.",
+    "A franchise started from the real season (Start today) still takes each new real injury report as it ships, once: the game now remembers the last one it took.",
+  ] },
 ];
