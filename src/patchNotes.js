@@ -2867,4 +2867,7 @@ export const PATCH_NOTES = [
     "A franchise started at Week 1 now plays its own injuries all season. From week 14 on it used to take the whole real NFL injury report on top of the injuries it had already simmed, so most clubs suddenly had eight to ten players out (and stars like Jaxson Dart went down in a season where they'd been healthy). It took the report again every time you opened the game, so players who had healed could be hurt again.",
     "A franchise started from the real season (Start today) still takes each new real injury report as it ships, once: the game now remembers the last one it took.",
   ] },
+  { v: "7.21", date: "2026-12-20", title: "Injuries: saves already hit by the real report", notes: [
+    "A franchise started at Week 1 that already took the real injury report won't take the next ones either. The injuries it brought heal on their usual schedule.",
+  ] },
 ];
