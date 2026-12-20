@@ -95,7 +95,10 @@ function TradeBlock({ teams, ui, needs, pickValue, onInquire, setSel, closed }) 
           <Face s={p.face} sz={36} />
           <span style={{ flex: 1, minWidth: 0 }}>
             <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 15, fontWeight: 800, color: "#f8fafc" }}><span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{p.name}</span>{needs.includes(p.pos) && <span style={{ fontSize: 12, color: "#86efac", fontWeight: 800 }}>need</span>}</span>
-            <span title={why} style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 13, color: "#94a3b8", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}><TeamLogo t={teams[ti]} sz={16} glow />{posTag(p)} · {p.age} · {money(p.salary)} · <span style={{ color: "#cbd5e1" }}>asks {costIn(p, teams[ti], pickValue)}</span></span>
+            {MOBILE ? <>
+              <span style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 13, color: "#94a3b8", whiteSpace: "nowrap" }}><TeamLogo t={teams[ti]} sz={16} glow />{posTag(p)} · {p.age} · {money(p.salary)}</span>
+              <span style={{ display: "block", fontSize: 13, color: "#cbd5e1" }}>Asks {costIn(p, teams[ti], pickValue)}</span>
+            </> : <span title={why} style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 13, color: "#94a3b8", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}><TeamLogo t={teams[ti]} sz={16} glow />{posTag(p)} · {p.age} · {money(p.salary)} · <span style={{ color: "#cbd5e1" }}>asks {costIn(p, teams[ti], pickValue)}</span></span>}
           </span>
           <b style={{ fontSize: 17, color: oC(p.ovr), width: 28, textAlign: "right" }}>{p.ovr}</b>
           {!closed && <span className="calm-act" onClick={(e) => e.stopPropagation()}><button onClick={() => onInquire(p, ti)} style={actBtn("#7dd3fc")}>Call</button></span>}

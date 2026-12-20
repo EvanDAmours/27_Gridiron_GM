@@ -18,6 +18,7 @@ import ChampionRing from "./ChampionRing.jsx";
 import Spotlight, { BLOCK } from "./Spotlight.jsx";
 import { jerseyNum } from "./playerArt.js";
 import { lastName } from "./lastName.js";
+import { posTag } from "./dline.js";
 
 const CONFETTI = Array.from({ length: 42 }, (_, i) => ({ left: (i * 37) % 100, delay: (i * 0.13) % 2.4, dur: 2.6 + ((i * 7) % 10) / 10, rot: (i * 47) % 360, size: 6 + (i % 4) * 2 }));
 const CSS = `
@@ -262,15 +263,15 @@ export default function Moment({ m, onClose }) {
           </div>
         )}
         {m.kind === "trade" && (
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: S[4], marginTop: S[4], background: "#ffffff0d", borderRadius: 18, padding: `${S[4]}px ${S[4]}px` }}>
-            <TeamLogo t={m.got ? m.other : t} sz={MOBILE ? 44 : 60} />
-            <div style={{ textAlign: "center" }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: MOBILE ? S[2] : S[4], marginTop: S[4], background: "#ffffff0d", borderRadius: 18, padding: MOBILE ? `${S[4]}px ${S[3]}px` : `${S[4]}px ${S[4]}px` }}>
+            <TeamLogo t={m.got ? m.other : t} sz={MOBILE ? 40 : 60} />
+            <div style={{ textAlign: "center", flex: MOBILE ? 1 : undefined, minWidth: 0 }}>
               <Face s={m.p.face} sz={MOBILE ? 64 : 84} />
-              <div style={{ fontSize: T.lg, fontWeight: 900, marginTop: S[1] }}>{m.p.name}</div>
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}><Bdg pos={m.p.pos} /><span style={{ fontSize: T.sm, color: "#cbd5e1" }}>{m.p.ovr} OVR · age {m.p.age}</span></div>
+              <div style={{ fontSize: T.lg, fontWeight: 900, marginTop: S[1], lineHeight: 1.2 }}>{m.p.name}</div>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 6, whiteSpace: "nowrap" }}><Bdg pos={posTag(m.p)} /><span style={{ fontSize: T.sm, color: "#cbd5e1" }}>{m.p.ovr} OVR · age {m.p.age}</span></div>
             </div>
-            <span style={{ fontSize: 28, color: "#fde68a", fontWeight: 900 }}>→</span>
-            <TeamLogo t={m.got ? t : m.other} sz={MOBILE ? 44 : 60} />
+            {!MOBILE && <span style={{ fontSize: 28, color: "#fde68a", fontWeight: 900 }}>→</span>}
+            <TeamLogo t={m.got ? t : m.other} sz={MOBILE ? 40 : 60} />
           </div>
         )}
         {m.lines?.length > 0 && <div style={{ marginTop: S[4] }}>{m.lines.map(([k, v, tone]) => <Line key={k} k={k} v={v} tone={tone} />)}</div>}

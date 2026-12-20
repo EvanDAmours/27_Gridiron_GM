@@ -60,7 +60,8 @@ const DEF_FORMS = {
 const SETS = {
   offense: { label: "Offense", los: 36, spots: [...FORMS[11], ...LINE] },
   defense: { label: "Defense", los: 62, spots: [...DEF_CORE, ...DEF_FORMS.base, ["CB", 2, 82, 44]] },
-  special: { label: "Special teams", short: "Special", los: 46, spots: [["K", 0, 40, 70], ["P", 0, 60, 70], ["KR", 0, 35, 18], ["PR", 0, 65, 18]] },
+  // (a phone, which shows only the rows in use, stands the kickers and returners closer to the ball)
+  special: { label: "Special teams", short: "Special", los: 46, spots: MOBILE ? [["K", 0, 40, 66], ["P", 0, 60, 66], ["KR", 0, 35, 24], ["PR", 0, 65, 24]] : [["K", 0, 40, 70], ["P", 0, 60, 70], ["KR", 0, 35, 18], ["PR", 0, 65, 18]] },
   // the rush package and the sub linebacker over the ball, the specialist backs behind it
   specialists: { label: "Specialists", short: "Subs", los: 50, spots: [["SUBLB", 0, 50, 14], ["RLE", 0, 22, 38], ["RDT", 0, 50, 38], ["RRE", 0, 78, 38], ["PWHB", 0, 35, 76], ["RB3D", 0, 65, 76]] },
 };
@@ -70,7 +71,8 @@ const SETS = {
 const lastName = (n) => { const w = String(n || "").split(" ").filter((x) => !/^(jr\.?|sr\.?|ii|iii|iv|v)$/i.test(x)); if (w.length < 2) return w[0] || ""; const k = w.length - 2; return k >= 1 && /^(st\.?|de|del|la|le|van|von|da|di)$/i.test(w[k]) ? w.slice(k).join(" ") : w[w.length - 1]; };
 const narrow = () => typeof window !== "undefined" && window.innerWidth < 700;
 // Phones show only the rows the spots use (an offense lines up in the top half of the field), so
-// the field isn't half empty grass; each spot keeps the same size and spacing.
+// the field isn't half empty grass. The rows stand a little further apart than on the old full
+// field, so a spot's name never runs under the circle of the spot below it.
 const cropOf = (spots) => { if (!MOBILE) return [0, 100]; const ys = spots.map((s) => s[3]); return [Math.max(0, Math.min(...ys) - 16), Math.min(100, Math.max(...ys) + 16)]; };
 function Field({ los, crop = [0, 100], children }) {
   const [y0, y1] = crop, at = (y) => ((y - y0) / (y1 - y0)) * 100;
@@ -78,7 +80,7 @@ function Field({ los, crop = [0, 100], children }) {
   for (let i = 0; i <= 10; i++) { const t = at(i * 10); if (t < 0 || t > 100) continue; lines.push(<div key={i} style={{ position: "absolute", left: 0, right: 0, top: `${t}%`, borderTop: `1px solid rgba(255,255,255,${MOBILE ? (i % 2 ? 0.08 : 0.16) : i % 2 ? 0.03 : 0.07})` }} />); }
   return (
     <div style={{ overflowX: "auto" }}>
-      <div style={{ position: "relative", width: "100%", maxWidth: MOBILE ? 540 : "none", margin: "0 auto", minWidth: narrow() ? 340 : 0, aspectRatio: MOBILE ? `1 / ${(0.84 * (y1 - y0)) / 100}` : narrow() ? "1 / 1.08" : "16 / 8.6", borderRadius: MOBILE ? 10 : 16, overflow: "hidden", border: "1px solid #14532d2e", background: MOBILE ? "repeating-linear-gradient(180deg,#166534 0 10%,#15803d 10% 20%)" : "radial-gradient(ellipse at 50% 40%,#166534,#0f3a22 75%)" }}>
+      <div style={{ position: "relative", width: "100%", maxWidth: MOBILE ? 540 : "none", margin: "0 auto", minWidth: narrow() ? 340 : 0, aspectRatio: MOBILE ? `1 / ${(1.05 * (y1 - y0)) / 100}` : narrow() ? "1 / 1.08" : "16 / 8.6", borderRadius: MOBILE ? 10 : 16, overflow: "hidden", border: "1px solid #14532d2e", background: MOBILE ? "repeating-linear-gradient(180deg,#166534 0 10%,#15803d 10% 20%)" : "radial-gradient(ellipse at 50% 40%,#166534,#0f3a22 75%)" }}>
         {lines}
         {[25, 75].map((x) => <div key={x} style={{ position: "absolute", top: 0, bottom: 0, left: `${x}%`, borderLeft: "2px dashed rgba(255,255,255,0.12)" }} />)}
         <div title="Line of scrimmage" style={{ position: "absolute", left: 0, right: 0, top: `${at(los + 4.5)}%`, borderTop: "2px solid #60a5fa" }} />
@@ -341,8 +343,8 @@ export default function DepthChart({ roster, depthOrder, setDepthOrder, setSel, 
           {(() => { const crop = cropOf(set.spots); return <Field los={set.los} crop={crop}>
             {set.spots.map(([pos, idx, x0, y0]) => {
               // on a phone the wide receivers and corners come in off the edges so their names show, and the
-              // back beside the quarterback and the slot stand a step wider so names don't run together
-              const x = MOBILE ? Math.min(90, Math.max(10, pos === "RB" && x0 === 63 ? 66 : pos === "WR" && idx === 2 && x0 > 80 ? x0 - 5 : x0)) : x0, y = ((y0 - crop[0]) / (crop[1] - crop[0])) * 100;
+              // back beside the quarterback stands a step wider so their names don't run together
+              const x = MOBILE ? Math.min(90, Math.max(10, pos === "RB" && x0 === 63 ? 66 : x0)) : x0, y = ((y0 - crop[0]) / (crop[1] - crop[0])) * 100;
               const full = order(pos), p = isSpec(pos) ? specOn(pos) : MOBILE ? full[idx] : full.filter((q) => !q.injured)[idx];
               const at = MOBILE || !p || isSpec(pos) ? idx : Math.max(0, full.indexOf(p));
               const sh = !MOBILE && p && !single(pos) && pos !== "FB" ? shares(pos)[p.id] ?? 0 : null;

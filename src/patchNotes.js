@@ -2841,4 +2841,18 @@ export const PATCH_NOTES = [
     "Game Updates on a phone opens the latest update and lists the rest as rows that open with a tap.",
     "The phone's Play button says Play Week 15 in words, with no play symbol (iPhones drew it as a colour emoji).",
   ] },
+  { v: "7.18", date: "2026-12-20", title: "Phone screens, second pass", notes: [
+    "Re-sign week on a phone is its own screen: your cap room up top, then the players still to decide and the ones you've kept, one line each. Tap a player for Negotiate, the franchise tag, the fifth-year option or his card.",
+    "Trade Deadline Day on a phone: players on the block show what their club asks on its own line instead of cutting it off, and once the deadline has passed Home calls it a recap instead of a to-do that needs you.",
+    "The breaking-news card for a big trade fits a phone: the player's age no longer drops onto its own line, his position reads DT or EDGE instead of DL, and the Trade completed note no longer pops up over it.",
+    "There's always a kicker and a punter in free agency. Clubs that lost theirs used to sign every last one, so if your punter got hurt there was nobody left to sign. If you have nobody healthy to kick or punt, the to-do on Home now opens free agency at that position.",
+    "When a filter is picked for you (free agency at P, say), its chip scrolls into view instead of sitting past the edge of the row.",
+    "Making a contract offer on a phone keeps the fine print folded away: years and money up top, then one Bonus and guarantees row that opens the front-load, signing bonus, guarantee and incentive options when you want them.",
+    "The scouting check-in on a phone shows every prospect's full name, with his status, rating and the chance he lasts to your pick on the line under it.",
+    "Sim to my pick on a phone now stops on the draft board, where the pick is made.",
+    "The practice report gives each player a real letter grade from his day, ranks them by it, and shows tackles, sacks and interceptions for defenders.",
+    "Coach openings read properly: an offensive coordinator, not a offensive coordinator.",
+    "The phone depth chart spreads its rows out so names no longer run under the next player's circle, and special teams line the kicker, punter and returners up where they belong.",
+    "On the draft's on-the-clock card on a phone, the club shows by its name (Chargers) instead of a city cut off halfway.",
+  ] },
 ];

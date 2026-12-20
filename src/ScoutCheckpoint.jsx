@@ -62,6 +62,17 @@ export default function ScoutCheckpoint({ g, wk, news = [], targetIds = [], onOp
   };
   const row = (p, x, i) => {
     const r = prospectRead(sc, p), cur = currentOvr(sc, p);
+    // phones: his whole name on the first line, the numbers in a line under it, Scout on the right
+    if (MOBILE) return (
+      <div key={p.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "9px 0", borderTop: i ? "1px solid #ffffff0a" : 0 }}>
+        <Face s={p.face} sz={34} />
+        <span style={{ flex: 1, minWidth: 0 }}>
+          <span style={{ display: "block", fontSize: 15.5, fontWeight: 800, lineHeight: 1.25 }}>{p.name}</span>
+          <span style={{ display: "block", fontSize: 13, color: "#94a3b8", marginTop: 2, lineHeight: 1.35 }}>{status(p)}{x && <> · <b style={{ color: cur.kind === "estimate" ? "#e2e8f0" : oC(cur.v) }}>{ovrText(cur)}</b> now</>}{x && pk && odds && <> · <b style={{ color: tone(x.there) }}>{pct(x.there)}</b> at #{pk.overall}</>}</span>
+        </span>
+        <span style={{ flexShrink: 0 }}><ScoutButton g={g} p={p} read={r} small /></span>
+      </div>
+    );
     return (
       <div key={p.id} style={{ display: "flex", alignItems: "center", gap: MOBILE ? 10 : 14, padding: "8px 0", borderTop: i ? "1px solid #ffffff0a" : 0 }}>
         <Face s={p.face} sz={MOBILE ? 34 : 36} />

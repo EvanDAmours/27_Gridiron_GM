@@ -183,6 +183,7 @@ export default function Negotiate({ p, mode, cap, nowRoom = Infinity, t, talk = 
   const [rosterB, setRosterB] = useState(0);
   const [voidYrs, setVoidYrs] = useState(0);
   const [incSize, setIncSize] = useState(0);
+  const [terms, setTerms] = useState(!MOBILE); // phones: the fine print (bonus, guarantees...) folds away until asked for
   const incOpts = incentiveOptions(p.mpos === "EDGE" ? "DL" : p.pos);
   const [incLabel, setIncLabel] = useState(incOpts[0]);
   const ext = mode === "extend";
@@ -280,7 +281,14 @@ export default function Negotiate({ p, mode, cap, nowRoom = Infinity, t, talk = 
         </div>}
       </div>
 
-      {<div style={{ ...card, paddingTop: 4 }}>
+      {!terms && <button onClick={() => setTerms(true)} style={{ ...card, width: "100%", display: "flex", alignItems: "center", gap: 10, border: 0, textAlign: "left", color: "#fff", cursor: "pointer", minHeight: 52, fontFamily: "inherit" }}>
+        <span style={{ flex: 1, minWidth: 0 }}>
+          <span style={{ display: "block", fontSize: 15, fontWeight: 800 }}>Bonus and guarantees</span>
+          <span style={{ display: "block", fontSize: 13, color: "#94a3b8", marginTop: 2 }}>{[share ? `${Math.round(share * 100)}% signing bonus` : "No bonus", Math.min(gtdYrs, yrs) ? (Math.min(gtdYrs, yrs) === yrs ? "all guaranteed" : `${Math.min(gtdYrs, yrs)} yr guaranteed`) : "nothing guaranteed"].join(" · ")}</span>
+        </span>
+        <span style={{ fontSize: 20, color: "#64748b" }}>›</span>
+      </button>}
+      {terms && <div style={{ ...card, paddingTop: 4 }}>
         {yrs >= 2 && opt("Front-load", "How much more (or less) year one pays than an average year, tapering to the opposite in the last. Front-loading uses cap now and makes him cheaper to cut later; back-loading saves cap now and pushes it to later years", <Track>
           {TILTS.map((v) => <Chip key={v} on={form === v} onClick={() => setForm(v)} sub={v === 0 ? "even" : v > 0 ? "front" : "back"}>{v === 0 ? "Flat" : `${Math.round(Math.abs(v) * 100)}%`}</Chip>)}
         </Track>)}

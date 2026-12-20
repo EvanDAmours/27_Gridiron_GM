@@ -127,8 +127,23 @@ export const quietPill = (on) => ({ border: 0, borderRadius: 99, padding: "6px 1
 export function Pills({ items, value, onChange, big, quiet, full, wrap, label, style }) {
   const on = (k) => (typeof value === "function" ? value(k) : value === k);
   const box = quiet ? { display: "flex", gap: 2, flexWrap: wrap === false ? "nowrap" : "wrap" } : full ? { ...pillTrack, display: "flex", width: "100%" } : pillTrack;
+  // in a row that scrolls sideways, keep the chosen pill in view (a filter set from elsewhere, like P, sits past the edge)
+  const ref = React.useRef(null);
+  const sel = items.filter(Boolean).findIndex(([k]) => on(k));
+  React.useLayoutEffect(() => {
+    const b = ref.current?.querySelectorAll('[role="tab"]')[sel];
+    if (!b) return;
+    for (let el = ref.current; el && el !== document.body; el = el.parentElement) {
+      if (el.scrollWidth > el.clientWidth + 2 && /(auto|scroll)/.test(getComputedStyle(el).overflowX)) {
+        const r = b.getBoundingClientRect(), c = el.getBoundingClientRect();
+        if (r.left < c.left) el.scrollLeft -= c.left - r.left + 16;
+        else if (r.right > c.right) el.scrollLeft += r.right - c.right + 16;
+        break;
+      }
+    }
+  }, [sel]);
   return (
-    <div role="tablist" aria-label={label} className="pill-row" style={{ ...box, ...(style || {}) }}>
+    <div ref={ref} role="tablist" aria-label={label} className="pill-row" style={{ ...box, ...(style || {}) }}>
       {items.filter(Boolean).map(([k, l, title]) => <button key={String(k)} role="tab" aria-selected={on(k)} title={title} onClick={() => onChange(k)} style={{ ...(quiet ? quietPill(on(k)) : pill(on(k), big)), ...(full ? { flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", ...(MOBILE_UI ? { paddingLeft: 4, paddingRight: 4 } : null) } : null) }}>{l}</button>)}
     </div>
   );
