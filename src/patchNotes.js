@@ -2900,4 +2900,10 @@ export const PATCH_NOTES = [
     "On a phone, the camera only leans in a little when a runner breaks into the open, and no longer moves in just because the ball is being carried.",
     "Playing defense on a phone, the movement stick sits in the bottom corner the whole time you have a defender, with its knob circling before the snap, so you can see he's yours to move. Put a finger down anywhere and the stick moves there; lift it and it goes back to the corner.",
   ] },
+  { v: "7.26", date: "2026-12-21", title: "Get a jump on the snap", notes: [
+    "Playing defense on a phone, put a finger down before the snap and hold it the way you want your man to go. He takes off that way the instant the ball is snapped.",
+    "The stick shows up under your finger while you hold it, before the snap as well as after.",
+    "The stick in the corner no longer spins before the snap. It sits still until you use it.",
+    "A quick tap on another defender before the snap still switches you to him.",
+  ] },
 ];

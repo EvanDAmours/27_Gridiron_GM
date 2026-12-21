@@ -665,7 +665,7 @@ export class ArcadeGame {
     if (cer) drawCeremony(ctx, cam, cer.team, cer.away, this.time - cer.t0, { sb: cer.name });
     ctx.restore();
     if (m === "play" && P && P.aim && this.touch?.moved > 12 && P.phase === "live") this.drawSling(ctx, this.touch);
-    if (m === "play" && P && this.auto?.userD && this.touch?.def && P.phase !== "presnap" && P.userDef) this.drawStick(ctx, this.touch);
+    if (m === "play" && P && this.auto?.userD && this.touch?.def && (P.phase !== "presnap" || this.touch.moved >= 12) && P.userDef) this.drawStick(ctx, this.touch);
     else if (m === "play" && P && this.auto?.userD && this.playD && P.userDef && !P.kind && P.phase !== "done" && (this.mobile || this.input === "touch")) this.drawRestStick(ctx, P);
     if (fr) drawReplayTag(ctx, cam, this.time);
     if (this.sb && this.sbCardAt != null && m !== "ceremony") { const a = this.time - this.sbCardAt; if (a < 3.6) drawSbCard(ctx, cam, this.sb, teams, a); }
@@ -730,7 +730,7 @@ export class ArcadeGame {
       this.chips.simDrive = row.simDrive; this.chips.playD = row.playD; if (row.timeout) this.chips.timeout = row.timeout;
       const d = P.userDef && P.ents[P.userDef], nm = d ? `${String(d.p?.name || "").split(" ").pop().toUpperCase()} ${d.p?.pos || ""}` : "";
       if (!this.playD) drawHint(ctx, cam, "THE COMPUTER IS PLAYING YOUR DEFENSE", hintY);
-      else drawHint(ctx, cam, P.phase === "presnap" ? (d ? (this.mobile ? `YOU: ${nm} - TAP ANOTHER MAN TO SWITCH` : `${DEF_SCHEMES[P.scheme]?.name || ""} - YOU: ${nm} - CLICK ANOTHER (OR TAB) TO SWITCH`) : this.mobile ? "TAP A DEFENDER TO PLAY HIM" : "CLICK A DEFENDER (OR TAB) TO PLAY HIM") : !d ? "" : this.mobile ? "DRAG ANYWHERE TO RUN - TAP OR 2ND FINGER: TACKLE, LEAP, SHED" : "HOLD THE MOUSE OR WASD TO MOVE HIM - SPACE: TACKLE, LEAP OR SHED A BLOCK", hintY);
+      else drawHint(ctx, cam, P.phase === "presnap" ? (d ? (this.mobile ? `YOU: ${nm} - HOLD A DIRECTION TO GET A JUMP - TAP ANOTHER MAN TO SWITCH` : `${DEF_SCHEMES[P.scheme]?.name || ""} - YOU: ${nm} - CLICK ANOTHER (OR TAB) TO SWITCH`) : this.mobile ? "TAP A DEFENDER TO PLAY HIM" : "CLICK A DEFENDER (OR TAB) TO PLAY HIM") : !d ? "" : this.mobile ? "DRAG ANYWHERE TO RUN - TAP OR 2ND FINGER: TACKLE, LEAP, SHED" : "HOLD THE MOUSE OR WASD TO MOVE HIM - SPACE: TACKLE, LEAP OR SHED A BLOCK", hintY);
     }
     else if (m === "play" && P && !this.auto) {
       const toGo = st.toGo >= 100 - st.yard ? "GOAL" : st.toGo;
@@ -954,7 +954,10 @@ export class ArcadeGame {
     if (this.kickDrag && this.kickDrag.id === e.pointerId) { const d = this.kickDrag; this.kickDrag = null; if (P?.kind && P.phase === "presnap") this.releaseKick(P, d); return; }
     if (e.pointerType === "mouse") { this.mouseHeld = false; return; }
     const t = this.touch; if (!t || t.id !== e.pointerId) return; this.touch = null; if (!P) return;
-    if (t.def) { if (!t.picked && t.moved < 18 && performance.now() - t.at < 380 && P.phase !== "presnap") lunge(P); P.uIn = null; return; } // (a quick tap: dive at him, or leap for the ball)
+    if (t.def) {
+      if (t.pre != null && P.phase === "presnap") { if (t.pre && t.moved < 18) this.setDefPick(P, t.pre === P.userDef ? null : t.pre); return; } // (a tap before the snap: that man is yours)
+      if (!t.picked && t.pre == null && t.moved < 18 && performance.now() - t.at < 380 && P.phase !== "presnap") lunge(P); P.uIn = null; return; // (a quick tap: dive at him, or leap for the ball)
+    }
     const passing = P.phase === "live" && P.ball.holder === "QB" && P.call?.startsWith("pass");
     if (passing && t.moved > 12) { // the slingshot: let go to throw (pulled back to where you started: cancelled)
       // (the aim from a moment before the finger lifted: lifting it nudges the pull)
@@ -1003,7 +1006,10 @@ export class ArcadeGame {
   }
   defDown(P, e, p) {
     if (!this.playD) return; // (the computer's playing your defense: the field is just to watch)
-    if (P.phase === "presnap") { const k = this.manAt(P, p, "def"); if (k) this.setDefPick(P, k === P.userDef ? null : k); return; }
+    if (P.phase === "presnap" && this.input === "mouse") { const k = this.manAt(P, p, "def"); if (k) this.setDefPick(P, k === P.userDef ? null : k); return; }
+    // a finger before the snap: a tap picks the man under it (on lifting); held and dragged, it aims the stick,
+    // and he takes off that way the moment the ball is snapped
+    if (P.phase === "presnap") { if (!this.touch) this.touch = { id: e.pointerId, ...p, moved: 0, def: true, picked: false, pre: this.manAt(P, p, "def") || "", at: performance.now() }; return; }
     if (!P.userDef) return;
     if (this.input === "mouse") { if (e.button === 2) { lunge(P); return; } this.mouseHeld = true; return; }
     if (this.touch && this.touch.id !== e.pointerId) { if (this.touch.def) lunge(P); return; } // (a second finger while the first steers: tackle, leap or shed, without letting him stop)
@@ -1064,14 +1070,13 @@ export class ArcadeGame {
   // your defender's thumbstick: a ring where the finger went down (its middle: stand still) and a knob
   // where it is, as far out as full speed (the same dead zone and reach defControls steers with)
   // the stick at rest, in the bottom corner, whenever you have a defender: so you can see he's yours to
-  // move before the snap. Before the snap the knob circles to show it moves; a finger anywhere takes it.
+  // move. A finger anywhere takes it (before the snap too: hold it the way you want him to go).
   drawRestStick(ctx, P) {
     const cam = this.cam, m = Math.min(cam.W, cam.H), px = uiPx(cam), reach = Math.max(9, m * 0.02) + Math.max(30, m * 0.12);
     const hintY = cam.H - px * 9 - (cam.W < 560 ? px * 10 : 0), cx = Math.round(reach + px * 4), cy = Math.round(hintY - reach - px * 4);
-    const pre = P.phase === "presnap", a = this.time * 2.4, kx = pre ? Math.cos(a) * reach * 0.3 : 0, ky = pre ? Math.sin(a) * reach * 0.3 : 0;
     ctx.save(); ctx.lineWidth = Math.max(2, m * 0.006);
     ctx.strokeStyle = "rgba(255,255,255,.4)"; ctx.fillStyle = "rgba(8,10,16,.3)"; ctx.beginPath(); ctx.arc(cx, cy, reach, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = "rgba(255,209,102,.8)"; ctx.beginPath(); ctx.arc(cx + kx, cy + ky, Math.max(10, m * 0.035), 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "rgba(255,209,102,.8)"; ctx.beginPath(); ctx.arc(cx, cy, Math.max(10, m * 0.035), 0, Math.PI * 2); ctx.fill();
     ctx.restore();
     const label = "MOVE";
     pixText(ctx, label, cx + px, cy - reach - px * 8 + px, px, "rgba(0,0,0,.6)", "center"); pixText(ctx, label, cx, cy - reach - px * 8, px, "#ffd166", "center");
