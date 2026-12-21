@@ -141,7 +141,8 @@ export class ArcadeGame {
     } else { cv.style.borderRadius = ""; cv.style.boxShadow = ""; }
     const key = `${W}x${H}@${dpr}${this.mirror ? "r" : ""}`; if (key === this.fitKey && this.cam) return; this.fitKey = key; // (nothing changed: the canvas keeps its picture)
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.style.width = W + "px"; cv.style.height = H + "px";
-    const cam = makeCamera(W, H, { span: this.live ? 54 : 66, mirror: !!this.mirror }); cam.camX = this.cam?.camX ?? (this.S ? this.S.ball.x : this.g?.yard ?? 25) + cam.lead; this.cam = cam;
+    // (a phone on its side: the arcade's wider frame, 66 yards across; 54 was too close on a phone)
+    const cam = makeCamera(W, H, { span: this.live && !(this.mobile && W > H) ? 54 : 66, mirror: !!this.mirror }); cam.camX = this.cam?.camX ?? (this.S ? this.S.ball.x : this.g?.yard ?? 25) + cam.lead; this.cam = cam;
   }
   // the scoreboard at the 50 shows the game as of the last booked play the app has (taken here, when
   // the play is handed over): the engine books a play at the tackle, before the runner is down, and the
@@ -657,7 +658,7 @@ export class ArcadeGame {
     const PP = fr ? { ...fr.top, ents: fr.ents, ball: fr.ball, g: this.g } : P, cer = m === "ceremony" ? this.ceremony : null;
     // the camera pushes in on a ball carrier in the open field and at the goal line (a live game)
     { const c = PP && !PP.kind && PP.ball?.holder && PP.ents?.[PP.ball.holder], open = c && ["carry", "tackle", "fall"].includes(PP.phase) && (PP.ball.x > 88 || !Object.values(PP.ents).some((d) => d.side !== c.side && !d.down && Math.hypot(d.x - c.x, d.y - c.y) < 6));
-      const want = this.live && open ? 1.14 : this.live && c && PP.phase === "carry" ? 1.05 : 1; this.push = (this.push ?? 1) + (want - (this.push ?? 1)) * (want > (this.push ?? 1) ? 0.03 : 0.06);
+      const want = this.live && open ? (this.mobile ? 1.07 : 1.14) : this.live && !this.mobile && c && PP.phase === "carry" ? 1.05 : 1; this.push = (this.push ?? 1) + (want - (this.push ?? 1)) * (want > (this.push ?? 1) ? 0.03 : 0.06);
       if (cer) { const k = 1 + 0.22 * Math.min(1, (this.time - cer.t0) / 3), [fx, fy] = cam.toScreen(50, -6); ctx.translate(fx, fy); ctx.scale(k, k); ctx.translate(-fx, -fy); }
       else if (this.push > 1.002 && c) { const [bx, by] = cam.toScreen(c.x, c.y); const fx = Math.max(cam.W * 0.2, Math.min(cam.W * 0.8, bx)), fy = Math.max(cam.H * 0.3, Math.min(cam.H * 0.75, by)); ctx.translate(fx, fy); ctx.scale(this.push, this.push); ctx.translate(-fx, -fy); } }
     drawRetro(ctx, cam, cer ? null : PP, fr ? rp.teams : cer ? teams : P?.view || teams, this.g, { dpr: cv.width / cam.W, bench: this.benchTeams(), boardTeams: fr ? rp.teams : teams, noBoard: (!this.live || full) && !cer, sb: this.sb, board: fr ? rp.board : this.board, ring: true, time: fr ? fr.time : this.time, hype: this.hype, passKind: this.passKind, wx: this.g?.wxE, night: !!this.live?.night });
@@ -665,6 +666,7 @@ export class ArcadeGame {
     ctx.restore();
     if (m === "play" && P && P.aim && this.touch?.moved > 12 && P.phase === "live") this.drawSling(ctx, this.touch);
     if (m === "play" && P && this.auto?.userD && this.touch?.def && P.phase !== "presnap" && P.userDef) this.drawStick(ctx, this.touch);
+    else if (m === "play" && P && this.auto?.userD && this.playD && P.userDef && !P.kind && P.phase !== "done" && (this.mobile || this.input === "touch")) this.drawRestStick(ctx, P);
     if (fr) drawReplayTag(ctx, cam, this.time);
     if (this.sb && this.sbCardAt != null && m !== "ceremony") { const a = this.time - this.sbCardAt; if (a < 3.6) drawSbCard(ctx, cam, this.sb, teams, a); }
     if (cer && (!this.live || this.live.solo) && this.time - cer.t0 > 9) drawHint(ctx, cam, this.mobile ? "TAP TO CONTINUE" : "CLICK OR ENTER TO CONTINUE", cam.H * 0.72);
@@ -1061,6 +1063,19 @@ export class ArcadeGame {
   }
   // your defender's thumbstick: a ring where the finger went down (its middle: stand still) and a knob
   // where it is, as far out as full speed (the same dead zone and reach defControls steers with)
+  // the stick at rest, in the bottom corner, whenever you have a defender: so you can see he's yours to
+  // move before the snap. Before the snap the knob circles to show it moves; a finger anywhere takes it.
+  drawRestStick(ctx, P) {
+    const cam = this.cam, m = Math.min(cam.W, cam.H), px = uiPx(cam), reach = Math.max(9, m * 0.02) + Math.max(30, m * 0.12);
+    const hintY = cam.H - px * 9 - (cam.W < 560 ? px * 10 : 0), cx = Math.round(reach + px * 4), cy = Math.round(hintY - reach - px * 4);
+    const pre = P.phase === "presnap", a = this.time * 2.4, kx = pre ? Math.cos(a) * reach * 0.3 : 0, ky = pre ? Math.sin(a) * reach * 0.3 : 0;
+    ctx.save(); ctx.lineWidth = Math.max(2, m * 0.006);
+    ctx.strokeStyle = "rgba(255,255,255,.4)"; ctx.fillStyle = "rgba(8,10,16,.3)"; ctx.beginPath(); ctx.arc(cx, cy, reach, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "rgba(255,209,102,.8)"; ctx.beginPath(); ctx.arc(cx + kx, cy + ky, Math.max(10, m * 0.035), 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    const label = "MOVE";
+    pixText(ctx, label, cx + px, cy - reach - px * 8 + px, px, "rgba(0,0,0,.6)", "center"); pixText(ctx, label, cx, cy - reach - px * 8, px, "#ffd166", "center");
+  }
   drawStick(ctx, t) {
     const cam = this.cam, m = Math.min(cam.W, cam.H), dead = Math.max(9, m * 0.02), reach = dead + Math.max(30, m * 0.12);
     const dx = (t.cx ?? t.px) - t.px, dy = (t.cy ?? t.py) - t.py, L = Math.hypot(dx, dy) || 1, k = Math.min(1, L / reach);

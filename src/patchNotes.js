@@ -2895,4 +2895,9 @@ export const PATCH_NOTES = [
     "The camera moves in a little whenever the ball is being carried.",
     "The franchise game's field menu has a Sound switch, so you can turn the sound off on a phone.",
   ] },
+  { v: "7.25", date: "2026-12-21", title: "A wider field and a stick you can see", notes: [
+    "On a phone held sideways, the franchise game's field shows about 66 yards across instead of 54, the same view as the arcade game, so you see more of the play.",
+    "On a phone, the camera only leans in a little when a runner breaks into the open, and no longer moves in just because the ball is being carried.",
+    "Playing defense on a phone, the movement stick sits in the bottom corner the whole time you have a defender, with its knob circling before the snap, so you can see he's yours to move. Put a finger down anywhere and the stick moves there; lift it and it goes back to the corner.",
+  ] },
 ];
