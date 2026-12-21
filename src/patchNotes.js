@@ -2935,4 +2935,12 @@ export const PATCH_NOTES = [
     "Field goals: a kick that goes through the uprights is good, and one that misses is no good, every time.",
     "More run after the catch: the defenders away from the catch have to turn and find the ball before they chase, a receiver who has the ball secured breaks tackles more often, and a well-timed juke in space works far more often. Shifty, fast receivers feel it most.",
   ] },
+  { v: "7.31", date: "2026-12-21", title: "An honest ball and cleaner returns", notes: [
+    "The football is about half the size it was, so what you see in the air is where the ball really is, and whether it really gets to your receiver.",
+    "Every incomplete pass shows you why: DROPPED, BROKEN UP (you see the defender get a hand on it), OVERTHROWN, UNDERTHROWN or OUT OF REACH. A covered receiver no longer just loses a ball that hits him in the hands with nothing to show for it.",
+    "Kick and punt returns: the returner faces the ball while it comes down (on a long one he turns and runs to get under it, then squares up to catch it), and the ball no longer keeps spinning on his chest after he catches it.",
+    "Kickoff blocking: each man on the return team blocks the man in his own lane, instead of running across the field to find his man.",
+    "Hard difficulty: the pass rush no longer gets to your quarterback as fast as it did. Hard still covers your receivers tighter and makes yards harder to come by, but you get sacked about as often as on Medium.",
+    "Phone: Broadcast view is gone from the in-game menu. The phone plays on the arcade field.",
+  ] },
 ];

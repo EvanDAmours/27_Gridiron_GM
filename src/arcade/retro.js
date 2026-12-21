@@ -51,16 +51,17 @@ function sceneSprite(ctx, cam, team, away, name, x, y, facing = 1, scale = 1) {
 // ---- the 5x7 bitmap font: pixfont.js (shared with the screens outside the field) ----
 export { pixText, pixWidth, pixShadow };
 
-// the football, 13x7: o outline, b leather, h highlight, w stripes and laces
-const BALL = ["....ooooo....", "..oobhhhboo..", ".obwhwbwhwbo.", "obbwbbbbbwbbo", ".obwbbbbbwbo.", "..oobbbbboo..", "....ooooo...."];
+// the football, 9x5 (about the size of a ball next to the men, so where it is reads true): o outline, b
+// leather, h highlight, w stripes and laces
+const BALL = ["..ooooo..", ".obhwhbo.", "obwbbbwbo", ".obbbbbo.", "..ooooo.."];
 const BALL_C = { o: "#2a1206", b: "#8a4a22", h: "#b06a36", w: "#f4efe4" };
 // A pass in the air spirals: the laces come round the ball (over the top, down the near side, underneath,
 // then round the back out of sight) while the stripes at the ends, rings round the ball, stay put. These
 // are the ball's frames through one turn; the laces are the two stitches in the middle of the top row.
-const LACE_ROWS = [1, 2, 3, 4, 5, -1, -1, -1];
+const LACE_ROWS = [1, 2, 3, -1];
 const BALL_SPIN = LACE_ROWS.map((lr) => BALL.map((row, r) => row.split("").map((ch, c) => {
-  if (r === 2 && (c === 5 || c === 7)) ch = "b"; // (the laces off the top row: they move)
-  if (r === lr && (c === 5 || c === 7) && ch !== "." && ch !== "o") ch = "w";
+  if (r === 1 && c === 4) ch = "h"; // (the laces off the top row: they move)
+  if (r === lr && c === 4 && ch !== "." && ch !== "o") ch = "w";
   return ch;
 }).join("")));
 const TURNS = { pass: 6, kick: 2.2 }; // (turns a second: a tight spiral; a kick tumbling end over end)
@@ -306,6 +307,7 @@ function pose2raw(S, e, t) {
     if (S.thrownAt && !moving) return { n: "hip_turn", face: toward }; // (standing there after the throw: watching the ball)
     return moving ? run(false) : { n: "hip_turn" };
   }
+  if (S.breakup?.key === e.key && t - S.breakup.at < 0.4) return { n: "swat" }; // (the hand he got on it)
   if (S.dived && hasBall) return null; // (the first sheet's diving carry)
   if (over && hasBall) {
     if (S.result?.td) return since < 0.35 ? run(true) : since < 0.9 ? { n: "td_spike" } : { n: `td_dance_${(Math.floor(t * 4) % 2) + 1}` };
@@ -351,6 +353,13 @@ function pose2raw(S, e, t) {
   return null;
 }
 
+// The returner waiting on a kick faces it (up the field, at the kicker), unless he's well short of the spot
+// and running to get there.
+function retFace(S, e) {
+  if (S.ball.holder === "S0" || S.landed) return false;
+  const f = S.ball.flight; if (!f) return true; // (lined up for the kick)
+  return !(Math.hypot(f.to.x - e.x, f.to.y - e.y) > 2.5 && e.vx > 2.5);
+}
 // A kick or a return, on the second sheet: the coverage and the return team run, a blocker who has his man
 // is engaged with him (facing him), the returner gets under it, catches it and runs, the tackle and the fall.
 // {n: null}: the first sheet's own frame (the kicker's swing, the holder, the long snapper over the ball).
@@ -365,10 +374,12 @@ function kickPose2(S, e, t, { moving, hasBall, run, i4 }) {
     return run(true);
   }
   if (S.tackler === e && since >= 0) return { n: since < 0.18 ? "tackle_dive" : "tackle_wrap" };
-  if (e.key === "S0" && f && t >= f.t0 && f.t0 + f.T - t < 0.5) return { n: "catch_high" };
+  if (e.key === "S0" && f && t >= f.t0 && f.t0 + f.T - t < 0.5) return { n: "catch_high", face: -1 };
+  // getting under it: a long way off he turns and runs there; close to the spot he faces the kick, drifting in a backpedal
+  if (e.key === "S0" && !hasBall && S.ball.holder !== "S0" && retFace(S, e)) return moving ? { n: `backpedal_${i4}`, face: -1 } : { n: null, face: -1 };
   if (e.down > 0) return e.down < 0.15 ? { n: "getup_2" } : e.down < 0.3 ? { n: "getup_1" } : { n: "fall_2" };
   // a return-team blocker on his man (a punt: his mark; a kickoff: the man across from him), or a cover man held up
-  const m = e.side === "def" ? (S.kind === "punt" ? e.mark && S.ents[e.mark] : S.ball.holder === "S0" && S.ents[`C${e.key.slice(1)}`]) : null;
+  const m = e.side === "def" ? ((S.kind === "punt" || S.ball.holder === "S0") && e.mark && S.ents[e.mark]) : null;
   const near = m && Math.hypot(m.x - e.x, m.y - e.y);
   e._eng = m && Math.hypot(e.vx, e.vy) < (e._eng ? 5 : 3.5) ? (e._eng ? near < 3.0 : near < 1.5) : false; // (racing down the field beside his man is running, not blocking)
   if (e._eng) { // on him: squared up to him, giving ground in a backpedal when he's driving him back (never turning his back on him)
@@ -424,12 +435,13 @@ function poseFor0(S, e, t) {
     if (e.key === "S0" && (S.kind === "punt" || S.kind === "ko")) {
       // the returner: hands up under it as it comes down, the catch, the ball tucked, then off he goes
       const f = S.ball.flight;
-      if (!hasBall && f && t >= f.t0 && f.t0 + f.T - t < 0.55) return ["b1", true];
+      if (!hasBall && f && t >= f.t0 && f.t0 + f.T - t < 0.55) return ["b1", true, -1];
+      if (!hasBall && retFace(S, e)) return [moving ? (stride ? "a5" : "a6") : "db", moving, -1];
       if (hasBall && S.caughtAt != null && t - S.caughtAt < 0.35) return ["a4", true];
       return [hasBall ? (stride ? "a1" : "a2") : moving ? (stride ? "a5" : "a6") : "db", hasBall || moving];
     }
     // a return blocker on his man (a punt: his mark; a kickoff: the man across from him), or a cover man held up: driving into him, facing him
-    { const m = e.side === "def" && e.key !== "S0" ? (S.kind === "punt" ? e.mark && S.ents[e.mark] : S.ball.holder === "S0" && S.ents[`C${e.key.slice(1)}`]) : null, near = m && Math.hypot(m.x - e.x, m.y - e.y);
+    { const m = e.side === "def" && e.key !== "S0" ? ((S.kind === "punt" || S.ball.holder === "S0") && e.mark && S.ents[e.mark]) : null, near = m && Math.hypot(m.x - e.x, m.y - e.y);
       e._eng1 = m && sp < (e._eng1 ? 5 : 3.5) ? (e._eng1 ? near < 3.0 : near < 1.5) : false;
       if (e._eng1) { const fc = e._engFace1 = Math.abs(m.x - e.x) > 0.4 ? Math.sign(m.x - e.x) : e._engFace1 || -1; return ["b6", true, fc]; }
       if (e.side === "off" && e.held > S.t && sp < 3) return ["b6", true, 1]; }
@@ -449,6 +461,7 @@ function poseFor0(S, e, t) {
     if (hasBall) return [moving ? (stride ? "a1" : "a2") : "qb", moving];
     return moving ? [stride ? "a5" : "a6", true] : ["a8", true, toward]; // (no ball: never the ball-in-hand frame; after a handoff or a throw he stands, arm out, watching)
   }
+  if (S.breakup?.key === e.key && t - S.breakup.at < 0.4) return ["b8", true]; // (the hand he got on it)
   if (S.dived && hasBall) return ["b2", true]; // laid out for the extra yard
   if (S.wrap && S.wrap.d === e) return ["b6", true, Math.sign((S.ents[S.ball.holder]?.x ?? e.x) - e.x) || -1]; // (hanging on while he drags him)
   if ((S.phase === "tackle" || S.phase === "fall") && hasBall && t >= S.endAt - 0.75) return [S.result?.td ? "b7" : t >= S.endAt - 0.4 ? "b5" : "b4", true]; // a score: the ball held up; brought down: going down with it, then on the ground
@@ -1087,19 +1100,19 @@ export function drawRetro(ctx, cam, S, teams, g, opts = {}) {
     pixText(ctx, f.text, fx, Math.round(fy - PH(cam) * s - fp * 10), fp, f.text === "PICKED UP" ? "#7fd4ff" : "#ffd166", "center");
   }
   // the ball in flight, or on the turf after an incompletion (the art holds it otherwise)
-  const b = S.ball;
-  if (b.flight) {
+  const b = S.ball, air = b.flight && b.holder == null; // (a kick keeps its flight after the catch: once he has it, the art carries it)
+  if (air) {
     (S.trail ||= []).push(cam.toScreen(b.x, b.y).concat([(b.h || 0) * s * 1.1 + PH(cam) * s * 0.55])); if (S.trail.length > 9) S.trail.shift();
-    S.trail.forEach(([tx, ty, tl], i) => { ctx.globalAlpha = (i / S.trail.length) * 0.45; ctx.fillStyle = b.flight.bullet ? "#bfefff" : "#fff2c4"; const d = Math.max(2, Math.round(s * 0.18 * (i / S.trail.length))); ctx.fillRect(Math.round(tx - d / 2), Math.round(ty - tl - d / 2), d, d); });
+    S.trail.forEach(([tx, ty, tl], i) => { ctx.globalAlpha = (i / S.trail.length) * 0.45; ctx.fillStyle = b.flight.bullet ? "#bfefff" : "#fff2c4"; const d = Math.max(1, Math.round(s * 0.1 * (i / S.trail.length))); ctx.fillRect(Math.round(tx - d / 2), Math.round(ty - tl - d / 2), d, d); });
     ctx.globalAlpha = 1;
   } else S.trail = null;
-  if (b.flight || b.holder == null) {
-    const [bx, by] = cam.toScreen(b.x, b.y), lift = b.flight ? (b.h || 0) * s * 1.1 + PH(cam) * s * 0.55 : Math.max(0, (b.h || 0)) * s;
-    shadow(ctx, cam, b.x, b.y, 0.4);
+  if (b.holder == null) {
+    const [bx, by] = cam.toScreen(b.x, b.y), lift = air ? (b.h || 0) * s * 1.1 + PH(cam) * s * 0.55 : Math.max(0, (b.h || 0)) * s;
+    shadow(ctx, cam, b.x, b.y, 0.3);
     // a pixel football: pointed ends, two-tone leather, white stripes and laces, nose along its flight
-    const px = Math.max(1, Math.round(s * 0.07));
+    const px = Math.max(1, Math.round(s * 0.045));
     let ang = 0.35, grid = BALL;
-    if (b.flight) {
+    if (air) {
       // the nose follows the ball's path on screen, up the arc and down it (from where it was drawn last;
       // standing still, a pause, it keeps the way it was pointing)
       const f = b.flight, sx = bx, sy = by - lift;

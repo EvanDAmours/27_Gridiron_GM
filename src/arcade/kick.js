@@ -152,7 +152,7 @@ export function tickKick(S, dt) {
     if (S.kind === "ko") for (const e of Object.values(ents)) {
       if (e.side !== "def" || e.key === "S0") continue;
       e.wy ??= e.y * 0.8;
-      const m = ball.holder === "S0" && ents[`C${e.key.slice(1)}`];
+      const m = ball.holder === "S0" && ents[e.mark];
       // (one block each: the blocker's run blocking against the cover man's shedding sets how long he holds him; then
       // the cover man is off it and after the ball, as on a punt)
       if (m && m.down <= 0) { const dx = m.x - e.x; move(e, m.x + 0.9, m.y, Math.abs(dx) < 3 ? 4 : 7.5); if (Math.hypot(m.x - e.x, m.y - e.y) < 1.4 && !e.blocked) { e.blocked = true; const win = K.skill(e.p, [["runBlock", 0.6], ["str", 0.3], ["tackling", 0.2]], 0.3) - K.skill(m.p, [["shedBlock", 0.5], ["spd", 0.3], ["tackling", 0.3]], 0.3); m.held = S.t + clamp(0.45 + win * 0.02, 0.15, 0.9); } }
@@ -165,7 +165,7 @@ export function tickKick(S, dt) {
     if (e.side !== "off" || e.key === "K" || e.key === "H" || e.down > 0) continue;
     if (S.kind === "punt" && !GUNNERS.has(e.key) && S.t < 0.6) continue; // (the line blocks for the punter first, then releases)
     // lanes: each man stays in his own lane on the way down, squeezing in only as he gets close
-    const lane = S.kind === "punt" && ball.holder !== "S0" ? clamp((e.y0 ??= e.y) * 0.45, -14, 14) : 0;
+    const lane = ball.holder !== "S0" ? clamp((e.y0 ??= e.y) * 0.45, -14, 14) : 0;
     // (on him: where he'll be a beat from now, so they meet him rather than run to where he was)
     const lead = ball.holder === "S0" ? clamp(Math.hypot(ret.x - e.x, ret.y - e.y) / 14, 0.1, 0.6) : 0;
     const tx = ball.holder === "S0" ? ret.x + (ret.vx || 0) * lead : f.to.x, ty = ball.holder === "S0" ? ret.y + (ret.vy || 0) * lead + ((e.y > ret.y ? 1 : -1) * 0.3) : f.to.y + lane + (e.y - f.to.y - lane) * 0.35;
@@ -247,6 +247,10 @@ export function setupKickoff(g, L, ev) {
   defs.forEach((p, i) => { const [x, y] = spots[i] || [60, 0]; ents[`R${i}`] = mk(`R${i}`, p, "def", x, y); });
   const land = ko.tb ? 104 : 100 - (ko.catchAt ?? 3), ly = ((ev.clock || 0) % 7) - 3;
   ents.S0 = mk("S0", ko.kr || defs[defs.length - 1] || offs[0], "def", Math.min(land, 99), ly);
+  // the blocks: each man on the return team takes the man in his own lane (left to right across the field, in
+  // order), never one on the far side of it
+  { const R = Object.values(ents).filter((e) => e.side === "def" && e.key !== "S0").sort((a, b) => a.y - b.y), C = Object.values(ents).filter((e) => e.side === "off" && e.key !== "K").sort((a, b) => a.y - b.y);
+    R.forEach((e, i) => { const c = C[Math.round(R.length > 1 ? (i * (C.length - 1)) / (R.length - 1) : (C.length - 1) / 2)]; if (c) e.mark = c.key; }); }
   const S = { g, L, kind: "ko", pat: false, los, firstDown: 100, t: 0, phase: "live", ents, cover: {}, ball: { x: los - 0.5, y: 0, h: 0, holder: null, flight: null }, aim: null, steer: null, text: ev.text || "", ev, result: ev, pick: null, log: [], dist: null, kicker, flick: null };
   S.ball.flight = { from: { x: los, y: 0 }, to: { x: land, y: ly }, t0: 0.9, T: 2.5, arc: 11, target: null, kick: true };
   S.koTo = ko.tb ? null : ko.td ? -2 : 100 - (ko.spot ?? 25); S.koTD = !!ko.td;

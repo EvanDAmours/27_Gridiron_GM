@@ -25,7 +25,7 @@ export const CAL = { rush: 1.1, lag: 0.8, trail: 1, open: 0, yac: 1.15, yacCatch
 export const DIFF = {
   rookie: { lag: 1.35, open: 0.5, rush: 0.5, catch: 0.1, miss: 0.1, tackle: 0.25, lunge: 0.08, deep: -0.15, yac: 1.12 },
   pro: { lag: 1, open: 0, rush: 0, catch: 0, miss: 0, tackle: 0, lunge: 0, deep: 0, yac: 1 },
-  allpro: { lag: 0.62, open: -0.55, rush: -0.6, catch: -0.1, miss: -0.07, tackle: -0.12, lunge: -0.06, deep: 0.22, yac: 0.7 },
+  allpro: { lag: 0.62, open: -0.55, rush: -0.15, catch: -0.1, miss: -0.07, tackle: -0.12, lunge: -0.06, deep: 0.22, yac: 0.7 },
 };
 const dYac = (S) => (S.userOff ? dLv(S).yac : 1), dDeep = (S) => (S.userOff ? dLv(S).deep : 0);
 // (on your snaps the coverage and line levers work for you; on theirs they flip round: a ROOKIE's computer
@@ -323,7 +323,7 @@ export function snap(S) {
       const rush = K.skill(d.p, [["passRush", 0.75], ["getOff", 0.25], ["blitzing", 1]], 0.15) * 0.5 + K.skill(d.p, [[move, 1]], 0.1) * 0.5;
       const blk = o ? K.passBlock(o.p) * 0.55 + K.skill(o.p, [[counter, 1]], 0.1) * 0.45 : 50;
       // (a blitz brings games up front too: twists and slants free a rusher a beat sooner; dropping eight gives the line time)
-      S.shed[k] = clamp(1.95 + CAL.rush + dOff(S, "rush") + (blk - rush) * 0.1 - K.edge(K.getOff(d.p)) * 0.02 + rnd(S) * 1.8 + (S.dcall === "cover" ? 0.35 : S.dcall === "blitz" ? -0.15 - Math.max(0, rush - 60) * 0.035 : 0), 0.85, 6.5); // (on a blitz a great rusher is on the quarterback much sooner)
+      S.shed[k] = clamp(1.95 + CAL.rush + dOff(S, "rush") + (blk - rush) * 0.1 - K.edge(K.getOff(d.p)) * 0.02 + rnd(S) * 1.8 + (S.dcall === "cover" ? 0.35 : S.dcall === "blitz" ? -0.15 - Math.min(0.8, Math.max(0, rush - 60) * 0.035) : 0), 1.15, 6.5); // (on a blitz a great rusher is on the quarterback much sooner)
       d.move = label;
     } else {
       // the run: who wins at the point of attack, and by how much: the line drives him back, or he walks it into the backfield
@@ -1010,8 +1010,8 @@ function arrive(S) {
   // less and less often (about one in five at 35), and the man on him picks it more (throw it to the open man)
   const longK = clamp((hyp(f.to.x - f.from.x, f.to.y - f.from.y) - 15) / 20, 0, 1);
   const open = dD > (deepLob ? 2.5 : short ? 1.9 : 1.6) + CAL.open - dOff(S, "open") || (trailing && !deepLob && dD > 0.9 + CAL.open);
-  let want;
-  if (tgt && dR <= catchR + reachR) {
+  let want; const onHands = tgt && dR <= catchR + reachR;
+  if (onHands) {
     // on his hands: an open man catches it (the odd drop); a covered one wins it on his hands
     // against the defender's ball skills, or it's knocked away
     const hands = K.hands(tgt.p), traffic = K.contested(tgt.p), ballSk = d ? K.ballSkills(d.p) : 50;
@@ -1024,15 +1024,18 @@ function arrive(S) {
       S.pick.open = open; S.log.push(`caught ${open ? "open" : "contested"}`);
       return;
     }
-    if (open) { S.log.push("dropped"); S.pick.drop = true; }
+    if (open) { S.log.push("dropped"); S.pick.drop = true; S.flash.push({ key: tgt.key, text: "DROPPED", until: S.t + 0.9 }); }
   }
-  if (d && dD < 1.4 && (!tgt || dD < dR || !open)) {
+  // on his hands and covered, and he didn't come down with it: the man on him got a hand in (never a ball
+  // that just falls out of a covered man's arms for no reason you can see)
+  const fought = onHands && !open && !S.pick.drop && d && dD < 2.6;
+  if (d && (dD < 1.4 || fought) && (!tgt || dD < dR || !open)) {
     // the defender got there first: a pick if he makes the play on it (his ball skills) and the
     // engine agrees, a pass broken up if not
     const ballSk = K.ballSkills(d.p);
     // a lofted ball hangs for him; one he beat the receiver to is his to lose
     const pInt = clamp(0.03 + (ballSk - 70) * 0.006 + (f.bullet ? 0 : 0.07) + (deepLob ? 0.07 : 0) + (f.tipped ? 0.08 : 0) + (dD < dR ? 0.07 : 0) - (dD > 1 ? 0.04 : 0) - longK * 0.07 - dOff(S, "catch") * 0.4, 0.02, 0.6);
-    want = { types: f.userPick && d.key === S.userDef ? ["int"] : f.userTip && d.key === S.userDef ? ["inc"] : rnd(S) < pInt ? ["int"] : ["inc"], force: true }; S.pick.open = false;
+    want = { types: f.userPick && d.key === S.userDef ? ["int"] : f.userTip && d.key === S.userDef ? ["inc"] : dD < 1.4 && rnd(S) < pInt ? ["int"] : ["inc"], force: true }; S.pick.open = false;
     const r = resolvePlay(S.g, S.call, want, { target: S.pick.target, open: false, defBy: d.p?.id ?? null, drop: false, intAt: Math.round(clamp(d.x, 1, 99)) }); // (the pick, or the breakup, to the man who made it; a pick where he caught it)
     S.ev = r.ev; S.mismatch = r.ev && !["int", "inc", "penalty"].includes(r.ev.type);
     if (r.ev?.type === "int") {
@@ -1040,10 +1043,12 @@ function arrive(S) {
       for (const e of Object.values(ents)) if (e.side === "off") e.mode = "pursue"; // routes are over: everyone chases
       return; // (his return is played out: where he's brought down is the spot, rebookInt)
     }
+    S.breakup = { key: d.key, at: S.t }; S.flash.push({ key: d.key, text: "BROKEN UP", until: S.t + 0.9 });
     endAt(S, r.ev, "fall", 0.8); S.log.push("broken up"); return;
   }
-  // it falls incomplete (the engine's call stays "inc"; a flag is accepted)
+  // it falls incomplete (the engine's call stays "inc"; a flag is accepted): out of his reach, past him or short of him
   S.pick.open = tgt ? open : false;
+  if (tgt && !onHands) { const along = ((ball.x - tgt.x) * ux + (ball.y - tgt.y) * uy) / un; S.flash.push({ key: tgt.key, text: along > 1.2 ? "OVERTHROWN" : along < -1.2 ? "UNDERTHROWN" : "OUT OF REACH", until: S.t + 0.9 }); }
   const r = resolvePlay(S.g, S.call, { types: ["inc"], force: true }, { target: S.pick.target, open: false, defBy: null, drop: !!S.pick.drop }); // (nobody touched it: no breakup to credit; a drop if it was on his hands)
   S.ev = r.ev; S.mismatch = r.ev && !["inc", "penalty"].includes(r.ev.type); endAt(S, r.ev, "fall", 0.8); S.log.push("incomplete");
 }
