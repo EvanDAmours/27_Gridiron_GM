@@ -1154,8 +1154,8 @@ function drawAim(ctx, cam, S, kind) {
   }
   // the landing spot: a ring as wide as where nine throws in ten like this one come down
   const r = s * Math.max(0.7, sp.r90);
-  ctx.strokeStyle = col; ctx.lineWidth = Math.max(2, s * 0.12); ctx.globalAlpha = sp.sure >= 1 ? 1 : 0.75; ctx.beginPath(); ctx.ellipse(ax, ay, r, r * (cam.sq ?? SQUASH), 0, 0, Math.PI * 2); ctx.stroke();
-  ctx.globalAlpha = sp.sure >= 1 ? 0.25 : 0.14; ctx.fillStyle = col; ctx.fill(); ctx.globalAlpha = 1;
+  ctx.strokeStyle = col; ctx.lineWidth = Math.max(1.5, s * 0.09); ctx.globalAlpha = sp.sure >= 1 ? 0.55 : 0.4; ctx.beginPath(); ctx.ellipse(ax, ay, r, r * (cam.sq ?? SQUASH), 0, 0, Math.PI * 2); ctx.stroke(); // (see-through: it marks the spot without covering the play)
+  ctx.globalAlpha = sp.sure >= 1 ? 0.12 : 0.07; ctx.fillStyle = col; ctx.fill(); ctx.globalAlpha = 1;
   ctx.fillStyle = col; ctx.fillRect(Math.round(ax - 2), Math.round(ay - 2), 4, 4);
   // the label: BULLET or LOB (AUTO when the game picked it), and a warning when he can't reach it
   const px = uiPx(cam), label = (plan.auto ? "AUTO " : "") + plan.kind.toUpperCase() + (plan.short ? " - TOO FAR" : plan.bullet && plan.dist > BULLET_MAX ? " - WILD" : "");

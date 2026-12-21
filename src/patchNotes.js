@@ -2950,4 +2950,12 @@ export const PATCH_NOTES = [
     "Your receiver now reads where the ball is really coming down and goes to get it, instead of running to the spot you aimed at while the ball lands a few yards away.",
     "Tapping a receiver to throw him the ball now leads him along his route, through his cut, instead of throwing to where he'd be if he kept running straight.",
   ] },
+  { v: "7.33", date: "2026-12-21", title: "Every pass tells you why it fell", notes: [
+    "When a pass falls incomplete, a big callout says why: DROPPED, BROKEN UP, BLANKET COVERAGE, OVERTHROWN, UNDERTHROWN, OUT OF REACH, OUT OF BOUNDS or THROWN AWAY. Catches get theirs too: DIVING CATCH and CONTESTED CATCH.",
+    "Lob passes are now more accurate than bullets downfield. A bullet thrown deep strays more with every yard, while a lob hangs so your receiver can run under it. Up close, both are about the same.",
+    "Tight ends are a real weapon against linebackers. A linebacker in man coverage is a step slower out of every break and gets left behind on drags and flats, and a faster tight end runs away from him. A tall tight end also wins more jump balls over a shorter defender.",
+    "On a phone, the SCRAMBLE button has moved to the left side of the screen, above the pass buttons, so your right thumb no longer covers it.",
+    "The MENU button in a franchise game on a phone sits just under the score bar instead of along the very top edge, where the phone could swallow the tap, and it has a bigger tap area.",
+    "The ring where the ball will land is now see-through, so it marks the spot without covering the play.",
+  ] },
 ];

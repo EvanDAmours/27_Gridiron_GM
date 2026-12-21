@@ -15,8 +15,10 @@ import { resolvePlay, rebookInt } from "./bridge.js";
 // jukes a tackle on a run (1 = as built), yacCatch right on the catch (he hasn't got his feet under him), yacOpen once
 // he has (half a second on), jukeCatch a juke after a catch; turn: how long the coverage takes to turn and chase
 // a man who caught it (1 = as built); hands: the catch chance (1 = as built); spread: how far a throw strays from
-// where it's aimed (1 = as built; the aim's arc shows it).
-export const CAL = { spread: 1, rush: 1.1, lag: 0.8, trail: 1, open: 0, yac: 1.15, yacCatch: 0.35, yacOpen: 0.38, jukeCatch: 0.45, turn: 0.35, hands: 0.87 };
+// where it's aimed (1 = as built; the aim's arc shows it); lobTouch: a lob's spread against a throw's (under 1:
+// placed better, it hangs and he drops it in); lbMan: how much a linebacker in man gives up to a tight end or a
+// back (0 = nothing, 1 = as built).
+export const CAL = { spread: 1, lobTouch: 0.85, lbMan: 1.5, rush: 1.1, lag: 0.8, trail: 1, open: 0, yac: 1.15, yacCatch: 0.35, yacOpen: 0.38, jukeCatch: 0.45, turn: 0.35, hands: 0.87 };
 // Difficulty (the arcade's ROOKIE / PRO / ALL-PRO): on your snaps, how loose the computer's coverage is (lag), how
 // much room counts as open (open) and how long your line holds (rush, seconds); on theirs, how often their
 // quarterback misses (miss) and how much help your defender gets tackling (tackle: reach in yards; lunge: chance).
@@ -374,19 +376,25 @@ export function snap(S) {
 // sooner (a zone defender with a man in his area plays him the same way)
 function manCover(S, d, r, dt) {
   const cov = K.coverMan(d.p);
-  const q = clamp(0.96 + (cov - 78) * 0.003, 0.87, 1.02), trail = ((r.mode === "settle" ? 0.8 : 1.25) + clamp(85 - cov, 0, 30) * 0.025) * CAL.trail, in_ = r.y > 0 ? -0.7 : 0.7;
+  // a linebacker in man on a tight end or a back is the mismatch: a step slower out of every break and further off
+  // him (he's a run defender turning and running), and a faster man runs away from him
+  const lbMan = d.p?.pos === "LB", fast = clamp((r.top - d.top) / 1.2, 0, 1);
+  const q = clamp(0.96 + (cov - 78) * 0.003, 0.87, 1.02), trail = ((r.mode === "settle" ? 0.8 : 1.25) + clamp(85 - cov, 0, 30) * 0.025 + (lbMan ? CAL.lbMan * 0.6 : 0) + fast * 0.4) * CAL.trail, in_ = r.y > 0 ? -0.7 : 0.7;
   // he reads the receiver's moves a beat late (later for a lesser cover man): what he mirrors is a smoothed
   // copy of the receiver's velocity, so a sharp cut opens a window before he reacts. Leverage: shaded inside,
   // he's already there for a break inside (a slant, a dig) and a step late on one outside (an out, a corner)
   // (a sharp route runner still wins the inside break against a lesser cover man: the slant against man)
   const lever = r.vy * in_ > 1 ? clamp(0.55 + (K.routeSkill(r.p) - cov) * 0.025, 0.5, 1.2) : r.vy * in_ < -1 ? 1.25 : 1;
   const under = r.x - S.los < 9 ? 0.75 : 1; // (underneath he's squatting on the short stuff: he reacts quicker)
-  const lag = (0.36 + Math.max(0, 90 - cov) * 0.012) * lever * CAL.lag * under * dOff(S, "lag"), k = Math.min(1, dt / lag);
+  const lag = (0.36 + Math.max(0, 90 - cov) * 0.012) * lever * CAL.lag * under * dOff(S, "lag") * (lbMan ? 1 + CAL.lbMan * 0.35 : 1), k = Math.min(1, dt / lag);
   if (d.rvFor !== r.key) { d.rv = { vx: d.vx, vy: d.vy }; d.rvFor = r.key; } // (a new man: he starts from his own feet)
   d.rv.vx += (r.vx - d.rv.vx) * k; d.rv.vy += (r.vy - d.rv.vy) * k;
   // a man running across the field: he takes the angle that cuts him off, a step ahead, rather than chasing
   const crossing = Math.abs(r.vy) > Math.abs(r.vx) * 1.3 && Math.abs(r.vy) > 3;
-  const lx = r.x - r.vx * 0.05, ly = crossing ? r.y + r.vy * clamp(0.12 + (cov - 60) * 0.004, 0.06, 0.26) : r.y - r.vy * 0.05;
+  // (a good cover man takes the angle a step ahead of a crosser; a linebacker on a tight end or a back, or anyone on a
+  // faster man, chases him across from behind: the drag and the flat are how a tight end beats a linebacker)
+  const chase = crossing ? (lbMan ? CAL.lbMan * 1.1 : 0) + fast * 0.9 : 0;
+  const lx = r.x - r.vx * 0.05, ly = crossing ? r.y + r.vy * clamp(0.12 + (cov - 60) * 0.004, 0.06, 0.26) - Math.sign(r.vy) * chase : r.y - r.vy * 0.05;
   const beaten = r.x > d.x + 1 ? 1 + (K.recovery(d.p) - 75) * 0.003 : 1; // beaten: his recovery speed closes it back up
   const sp_ = hyp(r.vx, r.vy), along = sp_ > 1 ? clamp(Math.abs(r.vx) / sp_, 0.35, 1) : 1;
   mirror(d, r, lx - trail * along, ly + (crossing ? 0 : in_), dt, q * beaten, crossing ? 1.2 : r.mode === "settle" ? 1.8 : 0.9, d.rv); // (a man who's stopped: he drives on him)
@@ -939,7 +947,9 @@ export const CATCH_TOL = 1.9;
 export function throwSpread(S, plan, why = null) {
   const qb = S.ents.QB, { dist, bullet } = plan, W = wxField(S.g);
   const accu = K.qbAccuracy(qb.p, !bullet), wild = bullet && dist > BULLET_MAX ? 1 + (dist - BULLET_MAX) / 10 : 1;
-  const sig = CAL.spread * (0.25 + Math.max(0, 95 - accu) * 0.05) * (0.5 + dist / 18) * wild * (bullet ? 1 : 1 + Math.max(0, dist - 22) / 30) * (1 + 0.08 * ((W.rain || 0) + (W.snow || 0)));
+  // a rope downfield is the hardest ball to place (past ~18 yards it strays more with every yard, and past its
+  // range it sprays); a lob, with touch on it, is placed better the further it goes (it hangs, and he drops it in)
+  const sig = CAL.spread * (0.25 + Math.max(0, 95 - accu) * 0.05) * (0.5 + dist / 18) * wild * (bullet ? 1 + Math.max(0, dist - 18) / 20 : CAL.lobTouch) * (1 + 0.08 * ((W.rain || 0) + (W.snow || 0)));
   const [rusher, near] = nearestDef(S, qb.x, qb.y);
   const hurried = why || (rusher && near < 1.5 ? "hurried" : null); // a man in his face as he lets it go
   const sail = hurried ? (why === "late" ? 3 : 2) * clamp(1 + (80 - K.qbPoise(qb.p)) * 0.025, 0.45, 1.8) : 0;
@@ -1018,11 +1028,11 @@ function arrive(S) {
   { const u = S.userDef && ents[S.userDef]; if (u && u.lungeAt != null && S.t - u.lungeAt < 0.6 && u.down <= 0 && hyp(u.x - ball.x, u.y - ball.y) < 2.3) { d = u; dD = Math.min(hyp(u.x - ball.x, u.y - ball.y), 1.0); } }
   const catchR = tgt ? 1.9 + (K.hands(tgt.p) - 70) * 0.015 : 0, reachR = tgt ? 1.0 + (K.bodyCtrl(tgt.p) - 70) * 0.012 : 0; // a dive reaches further with body control
   ball.flight = null; ball.h = 0;
-  if (S.booked) { endAt(S, S.ev, "fall", 0.8); S.log.push("thrown away"); return; }
+  if (S.booked) { S.callout = { text: "THROWN AWAY", key: null }; endAt(S, S.ev, "fall", 0.8); S.log.push("thrown away"); return; }
   // it came down past the sideline (the wind took it, or it sailed): nobody can catch it in bounds
   if (Math.abs(ball.y) > HALF + 0.2) {
     const r = resolvePlay(S.g, S.call, { types: ["inc"], force: true }, { target: S.pick?.target, open: false, defBy: null, drop: false });
-    S.ev = r.ev; S.pick.oob = true; endAt(S, r.ev, "fall", 0.8); S.log.push("out of bounds"); return;
+    S.ev = r.ev; S.pick.oob = true; S.callout = { text: "OUT OF BOUNDS", key: tgt?.key }; endAt(S, r.ev, "fall", 0.8); S.log.push("out of bounds"); return;
   }
   S.pick = { ...S.pick, err: +dR.toFixed(1), def: +dD.toFixed(1), defKey: d?.key, defCover: d && tgt ? S.cover[f.target] === d.key : null };
   // a defender chasing from behind (short of the catch along the throw, with the ball going over
@@ -1043,14 +1053,15 @@ function arrive(S) {
     const hands = K.hands(tgt.p), traffic = K.contested(tgt.p), ballSk = d ? K.ballSkills(d.p) : 50;
     const dive = dR > catchR ? 1 - (dR - catchR) / Math.max(0.5, reachR) : 1; // one just out of reach: a dive, less likely the further
     const first = tgt && d && dR < dD - 0.4 ? (deepLob ? 0.05 : 0.12) : 0; // he got to it first
-    const pCatch = (open ? clamp(0.995 - (85 - hands) * 0.0025, 0.93, 0.997) / CAL.hands /* (an open, on-target ball: a drop is rare, 1 to 7 in 100 by his hands) */ : clamp((deepLob ? 0.44 : 0.7) + first + dOff(S, "catch") + (traffic - ballSk) * 0.007 + (dD - 0.8) * (deepLob ? 0.1 : 0.22) - (dR > 1.2 ? 0.08 : 0), 0.18, 0.9) * (1 - clamp(0.5 + dDeep(S), 0.2, 0.85) * longK)) * clamp(dive, 0, 1);
+    const size = d && d.p?.ht && tgt.p?.ht ? clamp((tgt.p.ht - d.p.ht) * 0.025 + ((tgt.p.jmp ?? 70) - (d.p.jmp ?? 70)) * 0.002, -0.06, 0.12) : 0; // (a tall, springy target over a shorter man: he high-points it)
+    const pCatch = (open ? clamp(0.995 - (85 - hands) * 0.0025, 0.93, 0.997) / CAL.hands /* (an open, on-target ball: a drop is rare, 1 to 7 in 100 by his hands) */ : clamp((deepLob ? 0.44 : 0.7) + first + dOff(S, "catch") + (traffic - ballSk) * 0.007 + size + (dD - 0.8) * (deepLob ? 0.1 : 0.22) - (dR > 1.2 ? 0.08 : 0), 0.18, 0.9) * (1 - clamp(0.5 + dDeep(S), 0.2, 0.85) * longK)) * clamp(dive, 0, 1);
     if (rnd(S) < pCatch * CAL.hands * (f.bullet ? 1 - clamp((hyp(f.to.x - f.from.x, f.to.y - f.from.y) - 34) * 0.01, 0, 0.12) : 1) * (1 - 0.035 * (wxField(S.g).rain || 0) - 0.02 * (wxField(S.g).snow || 0))) { // (a wet ball is a slippery one) // (a really long rope, 35 yards and up, is a harder ball to hang on to; a dig or an out to a wide man is not that)
       ball.x = tgt.x; ball.y = tgt.y; ball.holder = f.target; tgt.mode = "carry"; S.catchAt = S.t; S.catchX = tgt.x; S.phase = "carry";
       if (d && dD < 2.5) { d.down = Math.max(d.down, clamp(0.4 - (dD < 0.8 ? 0.2 : 0) - K.edge(K.tackling(d.p)) * 0.005, 0.15, 0.6)); d.vx *= 0.3; d.vy *= 0.3; } // he played the ball, not the man
-      S.pick.open = open; S.log.push(`caught ${open ? "open" : "contested"}`);
+      S.pick.open = open; S.log.push(`caught ${open ? "open" : "contested"}`); S.catchKind = dR > catchR ? "dive" : open ? "open" : "contested";
       return;
     }
-    if (open) { S.log.push("dropped"); S.pick.drop = true; S.flash.push({ key: tgt.key, text: "DROPPED", until: S.t + 0.9 }); }
+    if (open) { S.log.push("dropped"); S.pick.drop = true; S.callout = { text: "DROPPED!", key: tgt.key }; }
   }
   // on his hands and covered, and he didn't come down with it: the man on him got a hand in (never a ball
   // that just falls out of a covered man's arms for no reason you can see)
@@ -1069,12 +1080,14 @@ function arrive(S) {
       for (const e of Object.values(ents)) if (e.side === "off") e.mode = "pursue"; // routes are over: everyone chases
       return; // (his return is played out: where he's brought down is the spot, rebookInt)
     }
-    S.breakup = { key: d.key, at: S.t }; S.flash.push({ key: d.key, text: "BROKEN UP", until: S.t + 0.9 });
+    // (his own man, right on him: coverage that never gave him a chance)
+    S.breakup = { key: d.key, at: S.t }; S.callout = { text: tgt && S.cover[tgt.key] === d.key && dD < 1.0 ? "BLANKET COVERAGE!" : "BROKEN UP!", key: d.key };
     endAt(S, r.ev, "fall", 0.8); S.log.push("broken up"); return;
   }
   // it falls incomplete (the engine's call stays "inc"; a flag is accepted): out of his reach, past him or short of him
   S.pick.open = tgt ? open : false;
-  if (tgt && !onHands) { const along = ((ball.x - tgt.x) * ux + (ball.y - tgt.y) * uy) / un; S.flash.push({ key: tgt.key, text: along > 1.2 ? "OVERTHROWN" : along < -1.2 ? "UNDERTHROWN" : "OUT OF REACH", until: S.t + 0.9 }); }
+  if (tgt && !onHands) { const along = ((ball.x - tgt.x) * ux + (ball.y - tgt.y) * uy) / un; S.callout = { text: along > 1.2 ? "OVERTHROWN" : along < -1.2 ? "UNDERTHROWN" : "OUT OF REACH", key: tgt.key }; }
+  else if (!tgt) S.callout = { text: "INCOMPLETE", key: null };
   const r = resolvePlay(S.g, S.call, { types: ["inc"], force: true }, { target: S.pick.target, open: false, defBy: null, drop: !!S.pick.drop }); // (nobody touched it: no breakup to credit; a drop if it was on his hands)
   S.ev = r.ev; S.mismatch = r.ev && !["inc", "penalty"].includes(r.ev.type); endAt(S, r.ev, "fall", 0.8); S.log.push("incomplete");
 }

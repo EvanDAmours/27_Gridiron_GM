@@ -33,7 +33,13 @@ test("a pinpoint passer's arc is solid; a shaky one's fades on a long ball; pres
   const S = play(1, 99), short = throwSpread(S, passPlan(S, { x: S.ents.QB.x + 20, y: 0 }, "bullet")), deep = throwSpread(S, passPlan(S, { x: S.ents.QB.x + 40, y: 0 }, "lob"));
   assert.equal(short.sure, 1); assert.equal(deep.sure, 1);
   const W = play(2, 72), wShort = throwSpread(W, passPlan(W, { x: W.ents.QB.x + 10, y: 0 }, "bullet")), wDeep = throwSpread(W, passPlan(W, { x: W.ents.QB.x + 40, y: 0 }, "lob"));
-  assert.ok(wShort.sure > 0.6, `a short one is mostly on him: ${wShort.sure}`); assert.ok(wDeep.sure < 0.3, `deep: ${wDeep.sure}`);
+  assert.ok(wShort.sure > 0.6, `a short one is mostly on him: ${wShort.sure}`); assert.ok(wDeep.sure < 0.4, `deep: ${wDeep.sure}`);
   const calm = play(3, 85), hot = play(3, 85, { rush: true }), at = (X) => throwSpread(X, passPlan(X, { x: X.ents.QB.x + 25, y: 0 }, "lob"));
   assert.ok(at(hot).hurried && at(hot).r90 > at(calm).r90 && at(hot).sure < at(calm).sure, "a man in his face");
+});
+
+test("downfield, a lob is placed better than a bullet: it hangs and he drops it in", () => {
+  const S = play(4, 82), at = (d, k) => throwSpread(S, passPlan(S, { x: S.ents.QB.x + d, y: 0 }, k));
+  for (const d of [20, 26]) assert.ok(at(d, "lob").r90 < at(d, "bullet").r90 * 0.85, `${d} yards: lob ${at(d, "lob").r90.toFixed(2)} vs bullet ${at(d, "bullet").r90.toFixed(2)}`);
+  assert.ok(Math.abs(at(8, "lob").r90 / at(8, "bullet").r90 - 1) < 0.2, "short, about the same");
 });
