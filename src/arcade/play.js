@@ -14,8 +14,9 @@ import { resolvePlay, rebookInt } from "./bridge.js";
 // open: yards of separation that count as open at the catch; yac: the chance a carrier breaks or
 // jukes a tackle on a run (1 = as built), yacCatch right on the catch (he hasn't got his feet under him), yacOpen once
 // he has (half a second on), jukeCatch a juke after a catch; turn: how long the coverage takes to turn and chase
-// a man who caught it (1 = as built); hands: the catch chance (1 = as built).
-export const CAL = { rush: 1.1, lag: 0.8, trail: 1, open: 0, yac: 1.15, yacCatch: 0.35, yacOpen: 0.38, jukeCatch: 0.45, turn: 0.35, hands: 0.87 };
+// a man who caught it (1 = as built); hands: the catch chance (1 = as built); spread: how far a throw strays from
+// where it's aimed (1 = as built; the aim's arc shows it).
+export const CAL = { spread: 1, rush: 1.1, lag: 0.8, trail: 1, open: 0, yac: 1.15, yacCatch: 0.35, yacOpen: 0.38, jukeCatch: 0.45, turn: 0.35, hands: 0.87 };
 // Difficulty (the arcade's ROOKIE / PRO / ALL-PRO): on your snaps, how loose the computer's coverage is (lag), how
 // much room counts as open (open) and how long your line holds (rush, seconds); on theirs, how often their
 // quarterback misses (miss) and how much help your defender gets tackling (tackle: reach in yards; lunge: chance).
@@ -478,6 +479,17 @@ function mirror(e, r, px, py, dt, mult = 1, gain = 2.2, rv = r) {
 }
 function brake(e, dt) { const k = Math.max(0, 1 - 12 * dt); e.vx *= k; e.vy *= k; e.x += e.vx * dt; e.y += e.vy * dt; }
 const aheadOf = (e, T) => ({ x: e.x + e.vx * T, y: clamp(e.y + e.vy * T, -HALF + 0.5, HALF - 0.5) });
+// Where a receiver will be in T seconds: along what's left of his route at his pace, through his breaks (a slant
+// thrown as he plants is thrown to the slant, not up the field he was running a moment ago); a route that sits
+// down stays sat, one that runs on keeps going the way its last leg went.
+export function routeAhead(S, e, T) {
+  if (e.mode !== "route" || !e.path?.length) return aheadOf(e, T);
+  const v = Math.max(hyp(e.vx, e.vy), e.top * 0.85);
+  let x = e.x, y = e.y, px = e.last?.x ?? e.x - 1, py = e.last?.y ?? e.y, d = v * Math.max(0, T - Math.max(0, (e.delay || 0) - S.t));
+  for (const q of e.path) { const L = hyp(q.x - x, q.y - y); if (L >= d) return { x: x + ((q.x - x) * d) / (L || 1), y: clamp(y + ((q.y - y) * d) / (L || 1), -HALF + 0.5, HALF - 0.5) }; d -= L; px = x; py = y; x = q.x; y = q.y; }
+  if (e.stop) return { x, y };
+  const L = hyp(x - px, y - py) || 1; return { x: Math.min(107, x + ((x - px) / L) * d), y: clamp(y + ((y - py) / L) * d, -HALF + 0.5, HALF - 0.5) };
+}
 // where to run to meet a moving man: the point he reaches when the chaser, at full speed, can
 // be there too (the usual quadratic); if he can't be caught, cut off his lane up the field
 function intercept(d, c) {
@@ -550,7 +562,7 @@ export function tick(S, dt) {
     else if (e.mode === "adjust") {
       // get to the spot as the ball does: flat out if it's far, otherwise pace it and run through it
       const left = ball.flight ? Math.max(0.05, ball.flight.t0 + ball.flight.T - S.t) : 0.05;
-      if (ball.flight && left < 0.6) { e.tx = ball.flight.to.x; e.ty = ball.flight.to.y; } // now he can see where it's really coming down
+      if (ball.flight && left < Math.max(0.6, ball.flight.T * 0.6)) { e.tx = ball.flight.to.x; e.ty = ball.flight.to.y; } // he's read where it's really coming down
       const far = hyp(e.tx - e.x, e.ty - e.y);
       const need = far / left; steer(e, e.tx, e.ty, dt, clamp(need / e.top, 0.75, 1), true); // never pulls up: he catches it running
     }
@@ -917,6 +929,23 @@ export function passPlan(S, P, kind = "auto") {
   if (wd.mph) land = { x: clamp(land.x + wd.x * carry, S.los - 12, 109), y: clamp(land.y + wd.y * carry, -HALF - 3, HALF + 3) };
   return { land, dist, bullet, T, arc, lane, short, reach, kind: bullet ? "bullet" : "lob", auto: kind === "auto" };
 }
+// How far a throw can stray from where you put it, the one number both the aim's arc and the throw itself use
+// (so the arc can't promise more than the throw does): sig, the spread of his miss (his accuracy, and touch on a
+// lofted ball; more on a long throw, more still on a long lob or a rope past BULLET_MAX, more in rain or snow);
+// sail, how far a hurried throw sails besides (a man in his face as he lets it go: his poise); r90, the radius
+// that holds 9 throws in 10; sure, how much of the arc is a sure thing (the part where even a miss would still be
+// on his hands: 1 = all of it).
+export const CATCH_TOL = 1.9;
+export function throwSpread(S, plan, why = null) {
+  const qb = S.ents.QB, { dist, bullet } = plan, W = wxField(S.g);
+  const accu = K.qbAccuracy(qb.p, !bullet), wild = bullet && dist > BULLET_MAX ? 1 + (dist - BULLET_MAX) / 10 : 1;
+  const sig = CAL.spread * (0.25 + Math.max(0, 95 - accu) * 0.05) * (0.5 + dist / 18) * wild * (bullet ? 1 : 1 + Math.max(0, dist - 22) / 30) * (1 + 0.08 * ((W.rain || 0) + (W.snow || 0)));
+  const [rusher, near] = nearestDef(S, qb.x, qb.y);
+  const hurried = why || (rusher && near < 1.5 ? "hurried" : null); // a man in his face as he lets it go
+  const sail = hurried ? (why === "late" ? 3 : 2) * clamp(1 + (80 - K.qbPoise(qb.p)) * 0.025, 0.45, 1.8) : 0;
+  const r90 = Math.hypot(1.72 * sig, 0.9 * sail); // (his miss each way is about 0.8 sig, so nine in ten land within 1.72 sig)
+  return { sig, sail, hurried, r90, sure: clamp(CATCH_TOL / Math.max(0.01, r90), 0.12, 1) };
+}
 export function throwTo(S, P, why = null, kind = "auto", want = null) { // want: the man you meant it for (a tap on him)
   if (S.phase !== "live" || S.ball.holder !== "QB" || !S.call?.startsWith("pass")) return null; // (on a run he's handing it off: a tap or a flick then isn't a throw)
   const { ents } = S, qb = ents.QB;
@@ -925,8 +954,7 @@ export function throwTo(S, P, why = null, kind = "auto", want = null) { // want:
   const aimed = { ...land };
   // his accuracy (and touch, on a lofted ball): the ball drifts from the spot, more on a long throw
   // (a bullet fired a long way is hard to put on a man: past BULLET_MAX it sprays)
-  const accu = K.qbAccuracy(qb.p, !bullet), wild = bullet && dist > BULLET_MAX ? 1 + (dist - BULLET_MAX) / 10 : 1;
-  const sig = (0.25 + Math.max(0, 95 - accu) * 0.05) * (0.5 + dist / 18) * wild * (bullet ? 1 : 1 + Math.max(0, dist - 22) / 30) * (1 + 0.08 * ((wxField(S.g).rain || 0) + (wxField(S.g).snow || 0))), /* a long lob is the hardest ball to drop in a bucket */ g1 = () => (rnd(S) + rnd(S) + rnd(S) - 1.5) * 1.6;
+  const spr = throwSpread(S, plan, why), { sig, hurried } = spr, g1 = () => (rnd(S) + rnd(S) + rnd(S) - 1.5) * 1.6;
   // (by the sideline a passer misses inside, where his man can still come back for it: most of the miss that
   // would carry it out of bounds stays in the field)
   let dy = g1() * sig; { const edge = HALF - Math.abs(land.y); if (edge < 4 && Math.sign(dy) === Math.sign(land.y)) dy *= 0.3 + Math.max(0, edge) * 0.15; }
@@ -941,13 +969,11 @@ export function throwTo(S, P, why = null, kind = "auto", want = null) { // want:
   if (bestD > 5) best = null; // nobody can get there: a throwaway, nobody chases it
   const tgt = best ? ents[best] : null;
   if (tgt) { tgt.mode = "adjust"; tgt.tx = aimed.x; tgt.ty = aimed.y; }
-  const [rusher, near] = nearestDef(S, qb.x, qb.y);
-  const hurried = why || (rusher && near < 1.5 ? "hurried" : null); // a man in his face as he lets it go
   S.ball.holder = null; S.thrownAt = S.t; qb.mode = "watch";
   S.ball.flight = { from: { x: qb.x, y: qb.y }, to: land, t0: S.t, T, arc: plan.arc, lane: plan.lane, target: best, hurried, bullet };
   // a hurried or wild throw sails: the spot drifts
   // (how much it sails depends on his poise in the pocket)
-  if (hurried) { const k = (why === "late" ? 3 : 2) * clamp(1 + (80 - K.qbPoise(qb.p)) * 0.025, 0.45, 1.8); S.ball.flight.to = { x: land.x + (rnd(S) - 0.5) * k, y: clamp(land.y + (rnd(S) - 0.5) * k * 2, -HALF + 0.3, HALF - 0.3) }; }
+  if (hurried) { const k = spr.sail; S.ball.flight.to = { x: land.x + (rnd(S) - 0.5) * k, y: clamp(land.y + (rnd(S) - 0.5) * k * 2, -HALF + 0.3, HALF - 0.3) }; }
   S.pick = { target: tgt?.p.id, sep: tgt ? +separation(S, best).toFixed(1) : null, why: hurried };
   return S.ball.flight;
 }

@@ -2943,4 +2943,11 @@ export const PATCH_NOTES = [
     "Hard difficulty: the pass rush no longer gets to your quarterback as fast as it did. Hard still covers your receivers tighter and makes yards harder to come by, but you get sacked about as often as on Medium.",
     "Phone: Broadcast view is gone from the in-game menu. The phone plays on the arcade field.",
   ] },
+  { v: "7.32", date: "2026-12-21", title: "The arc shows your quarterback's accuracy", notes: [
+    "When you drag to aim a pass, the arc now shows how accurate this throw is. Filled dots are the part of the throw you can count on; hollow dots are the part where it may stray. A pinpoint passer's arc is filled all the way; an average one's goes hollow partway down a deep ball; a shaky one's is hollow early.",
+    "The ring at the end shows where nine throws in ten like this one land. It's small for a great passer and wide for a long lob from an average one.",
+    "The arc and the throw use the same accuracy, so the arc never promises more than the throw delivers. Distance, a lob, a bullet thrown past its range, rain or snow, and a defender in your quarterback's face all make it shorter and the ring wider, and you see it change as you aim.",
+    "Your receiver now reads where the ball is really coming down and goes to get it, instead of running to the spot you aimed at while the ball lands a few yards away.",
+    "Tapping a receiver to throw him the ball now leads him along his route, through his cut, instead of throwing to where he'd be if he kept running straight.",
+  ] },
 ];

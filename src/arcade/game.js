@@ -14,7 +14,7 @@
 import { TEAMS, newGame, franchiseGame, lineups, runPlay, simOpponentDrive, situation, snapshot, restore, patWaiting, bookPat, flipSides } from "./bridge.js";
 import { autoState, autoStep, autoCall } from "./autopilot.js";
 import { backForSnap, defStyle, callTimeout } from "../playsim.js";
-import { setupPlay, snap, tick, throwTo, juke, dive, lunge, scramble, canScramble, hotRoute, flipPlay, ROUTE_LABEL, applyScheme, DEF_SCHEMES, SCHEME_KEYS, windNow, conceptChoices, playName, CONCEPTS, PLAY_NAMES, PASS_KINDS, passPlan, BULLET_RANGE, ELIGIBLE } from "./play.js";
+import { setupPlay, snap, tick, throwTo, juke, dive, lunge, scramble, canScramble, hotRoute, flipPlay, ROUTE_LABEL, applyScheme, DEF_SCHEMES, SCHEME_KEYS, windNow, conceptChoices, playName, CONCEPTS, PLAY_NAMES, PASS_KINDS, passPlan, routeAhead, BULLET_RANGE, ELIGIBLE } from "./play.js";
 import { setupKick, setupKickoff, kickFlick, tickKick, kickPlan, POSTS_X, kickMeter, kickAuto, meterZones, outOfRange } from "./kick.js";
 import { sbName, sbNumber } from "../data/superbowls.js";
 const sbTitle = () => { const d = new Date(), season = d.getMonth() < 2 ? d.getFullYear() - 1 : d.getFullYear(); return sbName(sbNumber(season)); };
@@ -1105,7 +1105,7 @@ export class ArcadeGame {
   // where a receiver will be when a ball thrown now gets to him (two passes to settle the flight time)
   leadSpot(P, e) {
     let spot = { x: e.x, y: e.y };
-    for (let i = 0; i < 2; i++) { const T = passPlan(P, spot, this.passKind).T; spot = { x: e.x + (e.vx || 0) * T, y: e.y + (e.vy || 0) * T }; }
+    for (let i = 0; i < 3; i++) { const T = passPlan(P, spot, this.passKind).T; spot = routeAhead(P, e, T); } // (where his route takes him by the time it gets there)
     return { x: Math.min(108, spot.x), y: Math.max(-24.4, Math.min(24.4, spot.y)) }; // (inside the sideline: a man running to it catches it in bounds)
   }
   // the slingshot's aim, every frame while the finger is down: the pull smoothed (no jitter) and turned

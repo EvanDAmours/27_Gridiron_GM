@@ -9,7 +9,7 @@ import SCENE from "../pixel/sceneSprites.json" with { type: "json" };
 import { teamKey } from "../teamUniforms.js";
 import { pixText, pixWidth, pixShadow, FIELD_GL } from "./pixfont.js";
 import { drawLombardi } from "./lombardi.js";
-import { HALF, ELIGIBLE, passPlan, BULLET_RANGE, BULLET_MAX, playDiagram, defDiagram } from "./play.js";
+import { HALF, ELIGIBLE, passPlan, throwSpread, BULLET_RANGE, BULLET_MAX, playDiagram, defDiagram } from "./play.js";
 
 const BASE = `${import.meta.env?.BASE_URL ?? "/"}sprites/`;
 const POSE = { QB: "qb", RB: "rb", WR: "wr", TE: "te", LT: "ol", LG: "ol", C: "ol", RG: "ol", RT: "ol", DL: "dl", LB: "lb", CB: "db", S: "db" };
@@ -1139,17 +1139,23 @@ function drawAim(ctx, cam, S, kind) {
   const [qx, qy] = cam.toScreen(qb.x, qb.y), [ax, ay] = cam.toScreen(plan.land.x, plan.land.y), hand = PH(cam) * s * 0.62;
   // in AUTO, the bullet range: inside it you get a bullet, outside a lob
   if (kind === "auto") { const [lx, l1] = cam.toScreen(S.los + BULLET_RANGE, -HALF), [, l2] = cam.toScreen(S.los + BULLET_RANGE, HALF); ctx.strokeStyle = "rgba(127,227,255,.28)"; ctx.lineWidth = Math.max(1, s * 0.08); ctx.setLineDash([4, 6]); ctx.beginPath(); ctx.moveTo(lx, l1); ctx.lineTo(lx, l2); ctx.stroke(); ctx.setLineDash([]); }
-  // the path, dot by dot, at its real height: a bullet barely rises, a lob climbs
-  const n = 18, peak = plan.arc * s * 1.1;
+  // the path, dot by dot, at its real height: a bullet barely rises, a lob climbs. How much of it is drawn solid
+  // is his accuracy on this throw (the same spread the throw uses): all of it from a pinpoint passer, less on a
+  // long ball, a lob, a rope past its range, in the rain, and less again with a man in his face; past that the
+  // dots go faint (that part of the arc is a hope, not a promise)
+  // (filled dots for the sure part, hollow ones for the rest: you can read how much of it is his at a glance)
+  const sp = throwSpread(S, plan), n = 26, peak = plan.arc * s * 1.1, d = Math.max(3, Math.round(uiPx(cam) * (plan.bullet ? 1.6 : 2))), lw = Math.max(1, Math.round(d / 3));
   for (let i = 1; i < n; i++) {
-    const u = i / n, x = qx + (ax - qx) * u, y = qy + (ay - qy) * u - hand * (1 - u) - peak * 4 * u * (1 - u), d = Math.max(2, Math.round(uiPx(cam) * (plan.bullet ? 1.2 : 1.5)));
-    ctx.fillStyle = "rgba(0,0,0,.45)"; ctx.fillRect(Math.round(x - d / 2) + 1, Math.round(y - d / 2) + 1, d, d);
-    ctx.fillStyle = col; ctx.fillRect(Math.round(x - d / 2), Math.round(y - d / 2), d, d);
+    const u = i / n, x = Math.round(qx + (ax - qx) * u - d / 2), y = Math.round(qy + (ay - qy) * u - hand * (1 - u) - peak * 4 * u * (1 - u) - d / 2), sure = u <= sp.sure + 1e-6;
+    ctx.fillStyle = "rgba(0,0,0,.5)"; ctx.fillRect(x + 1, y + 1, d, d);
+    ctx.fillStyle = col;
+    if (sure) ctx.fillRect(x, y, d, d);
+    else { ctx.fillRect(x, y, d, lw); ctx.fillRect(x, y + d - lw, d, lw); ctx.fillRect(x, y, lw, d); ctx.fillRect(x + d - lw, y, lw, d); }
   }
-  // the landing spot: a ring sized to how far a throw like this tends to drift
-  const r = s * (plan.bullet ? 0.9 : 1.3) * (0.7 + plan.dist / 40);
-  ctx.strokeStyle = col; ctx.lineWidth = Math.max(2, s * 0.12); ctx.beginPath(); ctx.ellipse(ax, ay, r, r * (cam.sq ?? SQUASH), 0, 0, Math.PI * 2); ctx.stroke();
-  ctx.globalAlpha = 0.25; ctx.fillStyle = col; ctx.fill(); ctx.globalAlpha = 1;
+  // the landing spot: a ring as wide as where nine throws in ten like this one come down
+  const r = s * Math.max(0.7, sp.r90);
+  ctx.strokeStyle = col; ctx.lineWidth = Math.max(2, s * 0.12); ctx.globalAlpha = sp.sure >= 1 ? 1 : 0.75; ctx.beginPath(); ctx.ellipse(ax, ay, r, r * (cam.sq ?? SQUASH), 0, 0, Math.PI * 2); ctx.stroke();
+  ctx.globalAlpha = sp.sure >= 1 ? 0.25 : 0.14; ctx.fillStyle = col; ctx.fill(); ctx.globalAlpha = 1;
   ctx.fillStyle = col; ctx.fillRect(Math.round(ax - 2), Math.round(ay - 2), 4, 4);
   // the label: BULLET or LOB (AUTO when the game picked it), and a warning when he can't reach it
   const px = uiPx(cam), label = (plan.auto ? "AUTO " : "") + plan.kind.toUpperCase() + (plan.short ? " - TOO FAR" : plan.bullet && plan.dist > BULLET_MAX ? " - WILD" : "");
