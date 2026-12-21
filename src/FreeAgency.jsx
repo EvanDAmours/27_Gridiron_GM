@@ -31,7 +31,7 @@ function MarketTag({ p, market, ui, teams }) {
   const st = mine ? standing(p, market, teams, ui) : null;
   return (
     <span style={{ fontSize: 12, fontWeight: 800, whiteSpace: "nowrap", color: mine ? "#93c5fd" : "#fca5a5" }}>
-      {mine ? <>Your offer ${mine.sal}M <span style={{ color: st === "lead" ? C.gn : "#fbbf24" }}>{st === "lead" ? "leading" : "outbid"}</span></> : ""}{mine && others ? " · " : ""}{others ? `${others} other offer${others > 1 ? "s" : ""}` : ""}{` · ${when}`}
+      {mine ? <>Your offer ${mine.sal}M <span style={{ color: st === "lead" ? C.gn : "#fbbf24" }}>{st === "lead" ? "leading" : "outbid"}</span></> : ""}{mine && others ? " · " : ""}{others ? `${others} ${mine ? "other " : ""}offer${others > 1 ? "s" : ""}` : ""}{` · ${when}`}
     </span>
   );
 }
@@ -227,7 +227,8 @@ function PhoneFA({ sp, fa, rows, n, setN, pos, setPos, needs, q, setQ, find, set
               <Face s={p.face} sz={40} />
               <span style={{ flex: 1, minWidth: 0 }}>
                 <span style={{ display: "block", fontWeight: 800, fontSize: 16, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", color: p.formerTeam === ui ? C.gn : "#f1f5f9" }}>{p.name}</span>
-                <span style={{ display: "block", marginTop: 3 }}>{tags(p)}</span>
+                <span style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 3, flexWrap: "wrap" }}>{tags(p)}<span style={{ fontSize: 13, color: "#94a3b8" }}>Age {p.age}</span></span>
+                {market && p.ovr >= MARKET_MIN && !st && <span style={{ display: "block", marginTop: 3, lineHeight: 1.2 }}><MarketTag p={p} market={market} ui={ui} teams={teams} /></span>}
               </span>
               <span style={{ textAlign: "right", flexShrink: 0 }}>
                 <b style={{ display: "block", fontSize: 20, lineHeight: 1, color: oC(p.ovr) }}>{p.ovr}</b>

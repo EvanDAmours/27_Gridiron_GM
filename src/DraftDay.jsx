@@ -196,18 +196,18 @@ const pillBtn = (on) => ({ flex: 1, minHeight: 46, borderRadius: 14, border: 0, 
 
 export function PhoneClock({ pick, team, mine, paused, onPause, timer, nextMine, wage, needs = [] }) {
   const clock = `${Math.floor(timer / 60)}:${String(timer % 60).padStart(2, "0")}`;
-  const sub = mine ? `$${wage}M/yr rookie wage${needs.length ? ` · need ${needs.slice(0, 2).join(", ")}` : ""}` : nextMine ? `Your pick #${nextMine.overall} · ${nextMine.overall - pick.overall} away` : "Your picks are done";
+  const sub = mine ? `$${wage}M a year${needs.length ? ` · need ${needs.slice(0, 2).join(", ")}` : ""}` : nextMine ? `Your pick #${nextMine.overall} · ${nextMine.overall - pick.overall} away` : "Your picks are done";
   return (
     <div className="keep-dark" style={{ position: "sticky", top: "calc(56px + env(safe-area-inset-top))", zIndex: 20, borderRadius: 20, overflow: "hidden", margin: "0 0 10px", background: `radial-gradient(120% 140% at 0% 0%, ${team.clr}, #0b1120 72%)`, boxShadow: mine ? `0 0 0 2px ${C.gn}, 0 10px 24px #000a` : "0 10px 24px #000a" }}>
-      <LogoMark t={team} sz={120} opacity={0.08} style={{ right: -18, top: -22 }} />
-      <div style={{ position: "relative", display: "flex", alignItems: "center", gap: 12, padding: "12px 12px 12px 14px" }}>
-        <TeamLogo t={team} sz={42} glow />
+      <LogoMark t={team} sz={96} opacity={0.08} style={{ right: -14, top: -18 }} />
+      <div style={{ position: "relative", display: "flex", alignItems: "center", gap: 10, padding: "8px 10px 8px 12px" }}>
+        <TeamLogo t={team} sz={34} glow />
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: 11, fontWeight: 900, letterSpacing: 1.4, color: mine ? "#86efac" : "#ffffffb3", whiteSpace: "nowrap" }}>{paused ? "PAUSED" : "ON THE CLOCK"} · RD {pick.rd} · #{pick.overall}</div>
-          <div style={{ fontSize: 18, fontWeight: 900, color: "#fff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", lineHeight: 1.2 }}>{mine ? "Your pick" : `${team.name}`}</div>
-          <div style={mine ? { fontSize: 13, color: "#ffffffcc", lineHeight: 1.3 } : { fontSize: 13, color: "#ffffffcc", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{sub}</div>
+          <div style={{ fontSize: 16, fontWeight: 900, color: "#fff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", lineHeight: 1.2 }}>{mine ? "Your pick" : `${team.name}`}</div>
+          <div style={{ fontSize: 12.5, color: "#ffffffcc", lineHeight: 1.3, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{sub}</div>
         </div>
-        <div style={{ fontSize: 24, fontWeight: 900, color: paused ? "#94a3b8" : timer <= 10 ? C.rd : "#fff", fontVariantNumeric: "tabular-nums" }}>{clock}</div>
+        <div style={{ fontSize: 22, fontWeight: 900, color: paused ? "#94a3b8" : timer <= 10 ? C.rd : "#fff", fontVariantNumeric: "tabular-nums" }}>{clock}</div>
         {onPause && <button onClick={onPause} aria-label={paused ? "Resume the draft" : "Pause the draft"} style={{ width: 44, height: 44, borderRadius: 22, border: 0, flexShrink: 0, background: paused ? C.gn : "#ffffff22", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}><Icon k={paused ? "resume" : "pause"} size={20} w={2.6} /></button>}
       </div>
     </div>
@@ -218,7 +218,7 @@ export function PhoneClock({ pick, team, mine, paused, onPause, timer, nextMine,
 export function PhoneLastPick({ last, ui, onOpen }) {
   const p = last?.player;
   return (
-    <button onClick={onOpen} style={{ ...soft, width: "100%", display: "flex", alignItems: "center", gap: 10, minHeight: 52, padding: "0 14px", border: 0, color: "#fff", cursor: "pointer", textAlign: "left", marginBottom: 10 }}>
+    <button onClick={onOpen} style={{ ...soft, width: "100%", display: "flex", alignItems: "center", gap: 10, minHeight: 44, padding: "0 14px", border: 0, color: "#fff", cursor: "pointer", textAlign: "left", marginBottom: 8 }}>
       <Icon k="list" size={20} color="#94a3b8" />
       {p ? <span style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 7, fontSize: 14, whiteSpace: "nowrap", overflow: "hidden" }}>
         <span style={{ color: "#94a3b8", fontVariantNumeric: "tabular-nums" }}>#{last.overall}</span><b style={{ color: last.owner === ui ? C.gn : "#93c5fd" }}>{last.ab}</b><span style={{ fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis" }}>{lastName(p.name)}</span><Bdg pos={posTag(p)} /><ValueTag overall={last.overall} csr={last.csr} small />
@@ -306,17 +306,16 @@ export function PhoneCall({ offer, team, curPick, yr, onAccept, onMore, onDeclin
   return (
     <div className="keep-dark" style={{ marginBottom: 10, color: "#fff", borderRadius: 20, overflow: "hidden", background: "linear-gradient(160deg,#1e1b4b,#0b1120 75%)", boxShadow: "0 0 0 1px #a78bfa55", animation: "dd-in .3s ease-out" }}>
       <style>{"@keyframes dd-in{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}} @keyframes callBar{from{width:100%}to{width:0%}}"}</style>
-      <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "14px 14px 0" }}>
-        <TeamLogo t={team} sz={40} glow />
+      <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 12px 0" }}>
+        <TeamLogo t={team} sz={30} glow />
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: 11, fontWeight: 900, letterSpacing: 1.6, color: offer.faller ? "#fca5a5" : "#c4b5fd" }}>{offer.faller ? "URGENT CALL · HE'S SLIDING" : "INCOMING CALL"}</div>
-          <div style={{ fontSize: 16, fontWeight: 900, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{team.city} {team.name}</div>
-          <div style={{ fontSize: 13, color: "#cbd5e1", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>Want #{curPick.overall}{offer.target ? ` for ${offer.target.name}` : ""}</div>
+          <div style={{ fontSize: 11, fontWeight: 900, letterSpacing: 1.4, color: offer.faller ? "#fca5a5" : "#c4b5fd" }}>{offer.faller ? "URGENT CALL · HE'S SLIDING" : "INCOMING CALL"}</div>
+          <div style={{ fontSize: 14, fontWeight: 800, lineHeight: 1.3 }}>The {team.name} want #{curPick.overall}{offer.target ? ` for ${offer.target.name}` : ""}</div>
         </div>
       </div>
-      <div style={{ padding: "10px 14px 14px" }}>
+      <div style={{ padding: "8px 12px 10px" }}>
         <PickChips picks={[offer.theirPick, ...offer.extras]} yr={yr} tone="get" />
-        <div style={{ display: "flex", gap: 8, marginTop: 12 }}><button onClick={onAccept} style={greenBtn}>Accept</button><button onClick={onMore} style={{ ...quietBtn, flex: 1 }}>Ask for more</button><button onClick={onDecline} style={quietBtn}>Hang up</button></div>
+        <div style={{ display: "flex", gap: 8, marginTop: 10 }}><button onClick={onAccept} style={{ ...greenBtn, minHeight: 44 }}>Accept</button><button onClick={onMore} style={{ ...quietBtn, flex: 1, minHeight: 44 }}>Ask for more</button><button onClick={onDecline} style={{ ...quietBtn, minHeight: 44 }}>Hang up</button></div>
       </div>
       <div style={{ height: 3, background: "#ffffff14" }}><div key={offer.id} style={{ height: "100%", background: "#a78bfa", animation: `callBar ${secs}s linear forwards` }} /></div>
     </div>

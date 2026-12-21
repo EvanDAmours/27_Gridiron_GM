@@ -171,17 +171,19 @@ function PhoneProspect({ g, p, onDraft, canDraft, myRank, gone, first }) {
   const special = ["generational", "superstar", "star"].includes(read.dev);
   return (
     <div onClick={() => g.setSel(p)} style={{ display: "flex", alignItems: "center", gap: 12, minHeight: 66, padding: "8px 0", borderTop: first ? 0 : "1px solid #ffffff10", cursor: "pointer", opacity: gone ? 0.5 : 1 }}>
-      <span style={{ width: 28, textAlign: "center", fontWeight: 900, fontSize: 14, color: myRank ? "#fcd34d" : "#94a3b8", flexShrink: 0 }}>{myRank || csRank(p)}</span>
-      <Face s={p.face} sz={40} />
+      <span style={{ width: drafting ? 22 : 28, textAlign: "center", fontWeight: 900, fontSize: 14, color: myRank ? "#fcd34d" : "#94a3b8", flexShrink: 0 }}>{myRank || csRank(p)}</span>
+      <Face s={p.face} sz={drafting ? 36 : 40} />
       <span style={{ flex: 1, minWidth: 0 }}>
         <span style={{ display: "block", fontWeight: 800, fontSize: 16, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", color: "#f1f5f9" }}>{listed && <span style={{ color: C.gd, marginRight: 4 }}>★</span>}{p.name}</span>
         <span style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 3, flexWrap: "wrap", fontSize: 12, color: "#94a3b8" }}><Bdg pos={posTag(p)} /><RoleTag p={p} />{special && <span style={{ fontSize: 11, fontWeight: 900, color: DEV_STYLE[read.dev][0] }}>{DEV_TRAITS[read.dev].name}</span>}{read.sleeper && <span style={{ fontSize: 11, fontWeight: 900, color: "#f9a8d4" }}>Sleeper</span>}{read.flag && <span style={{ fontSize: 11, fontWeight: 900, color: "#fca5a5" }}>Red flag</span>}<span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{p.bio?.college}</span></span>
+        {/* on the clock, what your scouts have on him sits under his name, so the name keeps its room beside Draft */}
+        {drafting && (() => { const o = currentOvr(g.scouting, p); return <span style={{ display: "flex", alignItems: "baseline", gap: 5, marginTop: 4, fontSize: 12, fontWeight: 800, color: C.mt, whiteSpace: "nowrap" }}><b style={{ fontSize: 15, color: o.kind === "estimate" ? "#94a3b8" : oC(o.v) }}>{ovrText(o)}</b>now<span style={{ width: 8 }} /><Val txt={read.pot} />ceiling</span>; })()}
       </span>
-      {/* what your scouts have on him (overall and ceiling) stays on the row, on the clock too */}
-      <span style={{ display: "flex", gap: 10, flexShrink: 0, textAlign: "center", lineHeight: 1.1 }}>
+      {/* what your scouts have on him (overall and ceiling) stays on the row */}
+      {!drafting && <span style={{ display: "flex", gap: 10, flexShrink: 0, textAlign: "center", lineHeight: 1.1 }}>
         <span>{(() => { const o = currentOvr(g.scouting, p); return <b style={{ fontSize: o.lo === o.hi ? 18 : 15, fontWeight: 900, color: o.kind === "estimate" ? "#94a3b8" : oC(o.v), whiteSpace: "nowrap" }}>{ovrText(o)}</b>; })()}<span style={{ display: "block", fontSize: 10, fontWeight: 800, color: C.mt, marginTop: 2 }}>NOW</span></span>
         <span><Val txt={read.pot} /><span style={{ display: "block", fontSize: 10, fontWeight: 800, color: C.mt, marginTop: 2 }}>POT</span></span>
-      </span>
+      </span>}
       {drafting && <span onClick={(e) => e.stopPropagation()}><button onClick={() => (arm ? onDraft(p) : setArm(true))} style={{ minHeight: 44, padding: "0 14px", borderRadius: 12, border: 0, background: arm ? C.gd : "#22c55e26", color: arm ? "#111" : "#4ade80", fontSize: 14, fontWeight: 900, cursor: "pointer" }}>{arm ? "Confirm" : "Draft"}</button></span>}
     </div>
   );

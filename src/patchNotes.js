@@ -2880,4 +2880,10 @@ export const PATCH_NOTES = [
     "Contract talks on a phone: the buttons reach the bottom of the sheet, so nothing scrolls by underneath them. Once talks start, the sheet shows your last offer and his answer, with earlier offers a tap away, and the years he won't sign for are left out. Accept and Offer share one row.",
     "Award, draft-night, signing-day and record pages on a phone: the player stands taller and the words sit just above the button, with no empty space below.",
   ] },
+  { v: "7.23", date: "2026-12-21", title: "Free agency and the draft, roomier on a phone", notes: [
+    "Draft day on a phone: the clock bar at the top is slimmer, the last pick takes one short line, and a club calling about your pick fits in a smaller card, so the board starts higher on the screen.",
+    "On the clock, each prospect's grades sit under his name, so full names show beside the Draft button instead of being cut off.",
+    "Free agency on a phone: every player shows his age, and during the market each row says how many clubs have made him an offer and when he decides.",
+    "In contract talks on a phone, the note at the top folds to two lines; tap it for the rest.",
+  ] },
 ];

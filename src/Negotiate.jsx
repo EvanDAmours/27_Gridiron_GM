@@ -190,6 +190,7 @@ export default function Negotiate({ p, mode, cap, nowRoom = Infinity, t, talk = 
   const [rosterB, setRosterB] = useState(0);
   const [voidYrs, setVoidYrs] = useState(0);
   const [incSize, setIncSize] = useState(0);
+  const [noteOpen, setNoteOpen] = useState(false);
   const [terms, setTerms] = useState(!MOBILE); // phones: the fine print (bonus, guarantees...) folds away until asked for
   const incOpts = incentiveOptions(p.mpos === "EDGE" ? "DL" : p.pos);
   const [incLabel, setIncLabel] = useState(incOpts[0]);
@@ -250,7 +251,8 @@ export default function Negotiate({ p, mode, cap, nowRoom = Infinity, t, talk = 
     </div>
   );
 
-  const notes = (perfNote || note) && <div style={{ fontSize: 12.5, color: "#94a3b8", margin: "0 2px 10px", lineHeight: 1.45 }}>
+  // phones: the note folds to two lines; a tap opens the rest
+  const notes = (perfNote || note) && <div onClick={MOBILE ? () => setNoteOpen((v) => !v) : undefined} style={{ fontSize: 12.5, color: "#94a3b8", margin: "0 2px 10px", lineHeight: 1.45, ...(MOBILE && !noteOpen ? { display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", cursor: "pointer" } : {}) }}>
     {perfNote && <span style={{ color: f > 1 ? "#fde68a" : "#bfdbfe" }}>{perfNote} </span>}
     {note}
   </div>;
