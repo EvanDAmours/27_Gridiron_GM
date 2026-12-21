@@ -2928,4 +2928,11 @@ export const PATCH_NOTES = [
     "A thin white end line now marks the back of each end zone, so the camera crews and photographers stand behind it instead of looking like they're in the end zone.",
     "Phones now play the live game on the arcade field only, and the game controls are one tidy row: Pause, You play / Watching, Speed, Box score and Sim (to the end of the quarter or to the final).",
   ] },
+  { v: "7.30", date: "2026-12-21", title: "The field has the final say", notes: [
+    "Every play you play on the arcade field now goes into the books exactly as it happened: the catch, the drop, the sack, the pick, the yards, who made the tackle. The engine no longer rolls its own dice behind the scenes, so the box score, your players' stats and the season records are what you saw.",
+    "No more flags out of nowhere on snaps you play: no penalty wiping out a big play, and no false start that never happened. The plays the engine sims for you keep their penalties.",
+    "Interceptions are run back for real: the defender runs for the end zone with the offense chasing him, the ball is spotted where he's brought down, and taking it all the way is a pick-six. Pick one off yourself and you steer the return.",
+    "Field goals: a kick that goes through the uprights is good, and one that misses is no good, every time.",
+    "More run after the catch: the defenders away from the catch have to turn and find the ball before they chase, a receiver who has the ball secured breaks tackles more often, and a well-timed juke in space works far more often. Shifty, fast receivers feel it most.",
+  ] },
 ];

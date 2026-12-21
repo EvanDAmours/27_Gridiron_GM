@@ -1,7 +1,8 @@
 // The arcade mode's bridge to the real engine (playsim.js). Nothing here decides a play: the
 // engine does, through step(). This file builds the two sides from the shipped rosters, picks who's
 // on the field for the formation, and runs the engine for the drives you don't play.
-import { makeSide, createGame, step, playPat } from "../playsim.js";
+import { makeSide, createGame, step, playPat, rebookInt } from "../playsim.js";
+export { rebookInt };
 import { teamSnaps } from "../snaps.js";
 import M from "../data/madden27.json" with { type: "json" };
 import SP from "../data/special.json" with { type: "json" };
@@ -100,6 +101,9 @@ export function restore(g, snap) { for (const k of Object.keys(g)) if (!KEEP.inc
 // `want.yards`. Rolls up to `tries` times, steering the yardage bonus toward the mark, and keeps
 // the closest; a penalty is always accepted (the field shows the flag). Returns { ev, tries, exact }.
 export function resolvePlay(g, call, want, pick = null, tries = 12) {
+  // the field has the final say (want.force): one engine play, booked as exactly what happened on the
+  // field (the first of want.types, at want.yards): no rolls, no flag the field didn't throw
+  if (want.force) { const ev = step(g, call, 1, { ...(pick || {}), force: want.types[0], ...(Number.isFinite(want.yards) ? { yards: want.yards } : {}) }); return { ev, tries: 1, exact: true }; }
   const snap = snapshot(g);
   let best = null, bestScore = Infinity, bonus = want.bonus ?? 1, n = 0;
   for (; n < tries; n++) {

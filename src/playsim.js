@@ -599,6 +599,20 @@ export function rebookKickoff(g, ev, spot) {
   return ev;
 }
 
+// An interception the arcade returned on the field: the engine booked the pick where he caught it (ev.intAt,
+// the new offense's yard line); this moves the ball to where his return ended (spot: the new offense's yard
+// line), and all the way back is a touchdown (and the scoring team kicks off).
+export function rebookInt(g, ev, spot) {
+  if (!ev || ev.type !== "int" || ev.retTD || g.done || g.poss !== ev.intSide) return ev;
+  const p = ev.db, side = ev.intSide, l = p ? line(g, side, p) : null, from = ev.intAt ?? g.yard;
+  spot = Math.round(spot);
+  if (spot >= 100) { ev.retTD = side; g.yard = 99; returnTD(g, ev, side, p, l || {}, "intYds", "intTD", 100 - from, "interception", 0); return ev; }
+  spot = clamp(spot, 1, 99); if (l) add(l, "intYds", spot - from);
+  g.yard = spot; g.down = 1; g.toGo = Math.min(10, 100 - spot);
+  if (spot - from >= 15) ev.text += ` ${p?.name || "He"} returns it ${spot - from} yards.`;
+  return ev;
+}
+
 // A punt the arcade returned by hand: the engine booked the kick (and its own guess at the return);
 // this sets the return to what happened on the field (ret yards from the catch, or a fair catch),
 // fixing the returner's line, the spot and the text. A return all the way scores.
@@ -737,6 +751,10 @@ function stepPlay(g, call, bonus = 1, pick = null) {
     return ev;
   }
   const rand = g.rand;
+  // the arcade's field has the final say (pick.force: what happened on the field, "pass", "inc", "int",
+  // "sack", "run", "td", "fumble", "fg" or "fg_miss"): the engine books that play, with no dice of its own
+  // on the outcome and no flag the field never threw
+  const F = pick?.force || null;
   const off = g.poss, def = other(off);
   // Personnel for this snap (heavier in short yardage, lighter on passing downs) and the defense's answer.
   const so = g.sides[off], sd = g.sides[def];
@@ -811,7 +829,7 @@ function stepPlay(g, call, bonus = 1, pick = null) {
     }
   }
   if (decision === "fg") {
-    const made = rand() < fgOdds(fgDist, o.kOvr, o.kLeg) + (g.wxE?.fg || 0) * (fgDist >= 40 ? 1.4 : 0.6); // weather costs the long ones most
+    const made = F ? F === "fg" : rand() < fgOdds(fgDist, o.kOvr, o.kLeg) + (g.wxE?.fg || 0) * (fgDist >= 40 ? 1.4 : 0.6); // weather costs the long ones most
     const kl = line(g, off, o.k);
     add(kl, "fgA", 1); st.fgA++;
     ev.type = made ? "fg" : "fg_miss"; ev.player = o.k;
@@ -888,7 +906,7 @@ function stepPlay(g, call, bonus = 1, pick = null) {
 
   // Pre-snap fouls (about 3% of snaps): the play never happens. Each is on someone: a lineman who
   // moved early, a rusher in the neutral zone, a receiver not set; delay of game is on the offense.
-  if (rand() < 0.03) {
+  if (!F && rand() < 0.03) {
     const r = rand(), offF = r < 0.7;
     const kind = r < 0.4 ? "false_start" : r < 0.58 ? "formation" : r < 0.7 ? "delay" : "offside";
     const who = kind === "false_start" ? pickOne(rand, (o.ol || []).filter(Boolean)) : kind === "formation" ? pickW(rand, o.receivers) : kind === "offside" ? pickW(rand, (d.defBy?.[pkg] || d).rushW) : null;
@@ -908,7 +926,7 @@ function stepPlay(g, call, bonus = 1, pick = null) {
   // interference, a late hit), decided once the play is over, and the other side takes the
   // penalty or the play, whichever is better for it. Everything the play put in the books is set
   // aside first, so a play that comes back leaves no trace.
-  const flag = rand() < 0.05 ? { r1: rand(), r2: rand(), snap: { box: structuredClone(g.box), stats: structuredClone(g.stats) } } : null;
+  const flag = !F && rand() < 0.05 ? { r1: rand(), r2: rand(), snap: { box: structuredClone(g.box), stats: structuredClone(g.stats) } } : null;
 
   // Run or pass?
   let style = call && call.startsWith("pass_") ? "pass" : call && (call.startsWith("run_") || call === "scramble") ? "run" : null;
@@ -955,7 +973,7 @@ function stepPlay(g, call, bonus = 1, pick = null) {
     const qbl = line(g, off, qb);
     if (!screen) ev._ol = { pass: true, sackP };
     gk = { qb, dropback: !screen, sackP0: sackAt(gx.rushE0) };
-    if (!screen && rand() < sackP) {
+    if (!screen && (F ? F === "sack" : rand() < sackP)) {
       const loss = Number.isFinite(pick?.sackLoss) ? Math.max(0, Math.round(pick.sackLoss)) : Math.round(5 + rand() * 5); // (the arcade: where he went down on the field)
       // Multi-sack games happen, but each sack a rusher already has makes the next one harder (he gets
       // chipped and doubled).
@@ -967,11 +985,11 @@ function stepPlay(g, call, bonus = 1, pick = null) {
       if (rusher) { const rl = line(g, def, rusher); add(rl, "sacks", helper ? 0.5 : 1); add(rl, "qbH", 1); add(rl, "tkl", 1); }
       if (helper) { const hl = line(g, def, helper); add(hl, "sacks", 0.5); add(hl, "qbH", 1); gk.helper = helper; }
       yards = -loss; type = "sack"; desc = `${qb?.name || "QB"} is SACKED${rusher ? ` by ${rusher.name}` : ""} for a loss of ${loss}.`;
-      if (rand() < 0.07) { // strip sack
+      if (!F && rand() < 0.07) { // strip sack
         if (rusher) add(line(g, def, rusher), "ff", 1);
         if (rand() < 0.55) { add(qbl, "fum", 1); st.fumLost++; type = "fumble"; ev.turnover = true; desc += " FUMBLE — recovered by the defense!"; }
       }
-    } else if (!screen && !call && rand() < (qb?.spd >= 78 ? 0.05 : 0.02)) { // scramble
+    } else if (!F && !screen && !call && rand() < (qb?.spd >= 78 ? 0.05 : 0.02)) { // scramble
       yards = Math.round(clamp(3 + expo(rand, 4.5) + passE * 0.3, -2, 40));
       add(qbl, "rushAtt", 1); st.rushAtt++;
       carrier = qb; type = "run"; desc = `${qb?.name || "QB"} scrambles for ${yards}.`; gk.scr = yards; ev.scramble = true;
@@ -1010,40 +1028,42 @@ function stepPlay(g, call, bonus = 1, pick = null) {
       const plC = own ? (screen ? 0 : readComp(placed)) : placed > 0 ? 0.12 : placed < 0 ? -0.18 : 0;
       ev.read = placed > 0 ? "open" : placed < 0 ? "forced" : null;
       const intP = clamp(plI + intShift(iq) + 0.024 - passE * 0.004 - mm * 0.0004 + (deep ? 0.012 : quick ? -0.006 : 0) + (screen ? -0.015 : 0) + (B ? 0.006 : V ? (deep ? 0.012 : 0.004) : 0) + (g.wxE?.int || 0), 0.006, 0.08);
-      if (rand() < intP) {
+      if (F ? F === "int" : rand() < intP) {
         const db = credit("defBy", () => (cm && rand() < 0.5 ? cm : pickW(rand, dP.covW)));
         add(qbl, "passInt", 1); st.ints++;
         if (db) { add(line(g, def, db), "ints", 1); add(line(g, def, db), "pd", 1); }
         gk.int = true; gk.db = db; gradeBook(g, off, def, dP, gk, 0);
         type = "int"; desc = `${qb?.name || "QB"}${placed < 0 ? " forces it into coverage and it" : "'s pass"} is INTERCEPTED${db ? ` by ${db.name}` : ""}!`; ev.k = "int"; ev.db = db;
-        const ret = Math.round(clamp(expo(rand, 9), 0, 60));
+        const ret = F ? 0 : Math.round(clamp(expo(rand, 9), 0, 60));
         ev.turnover = true; ev.player = db; ev.defPlay = true;
         persLog(g, off, def, pers, pkg, 0, false);
         ev.type = type; ev.text = desc;
         ev.note = tick(g, 6);
-        if (!g.done) newPossession(g, 100 - g.yard - Math.round(8 + rand() * 12) + ret);
+        // (the arcade: where he caught it, from the offense's side; rebookInt moves it to where his return ended)
+        if (!g.done) newPossession(g, Number.isFinite(pick?.intAt) ? 100 - pick.intAt : 100 - g.yard - Math.round(8 + rand() * 12) + ret);
+        ev.intAt = g.yard; ev.intSide = g.poss;
         return ev;
       }
       const compP = clamp(compAt(passE, target?.ovr || 75, mm) + plC, 0.12, 0.95);
-      if (rand() < compP) {
+      if (F ? F === "pass" || F === "td" : rand() < compP) {
         const mean = yMean;
         yards = Math.round((2 + expo(rand, mean - 2 + passE * 0.45 + mm * 0.06 + ((target?.ovr || 75) - 75) * 0.035 + Math.max(0, (target?.ovr || 75) - 90) * 0.08)) * (bonus || 1));
         // Now and then a catch turns into a big play after the catch (missed tackle, busted coverage).
         if (!deep && rand() < clamp(0.02 + Math.max(0, (target?.spd || 85) - 88) * 0.0015 + passE * 0.008 + (B ? 0.045 : X ? 0.02 : V ? -0.012 : 0), 0.004, 0.1)) { const b = Math.round(12 + expo(rand, 16)); yards += b; ev.yac = b; }
         if (V && yards > 6) yards = Math.round(yards * 0.85); // tackled in space by a deep safety
         if (screen && rand() < 0.15) yards = -Math.round(rand() * 3);
-        if (Number.isFinite(pick?.yards)) { yards = pick.yards; if (ev.yac > yards) ev.yac = Math.max(0, yards); } // (the arcade: where the catch was brought down on the field)
+        if (Number.isFinite(pick?.yards)) { yards = pick.yards; if (Number.isFinite(pick.yac)) ev.yac = Math.max(0, Math.min(yards, pick.yac)); else if (ev.yac > yards) ev.yac = Math.max(0, yards); } // (the arcade: where the catch was brought down on the field)
         completed = true; carrier = target; type = "pass"; gk.comp = true;
         add(qbl, "comp", 1); add(tl, "rec", 1); st.comp++;
         desc = `${qb?.name || "QB"} finds ${target?.name || "his receiver"} for ${yards}${matchupNote(cm, role, mm, yards, pkg)}.`;
       } else {
         type = "inc"; clockStops = true;
-        if (told("defBy") ? pick.defBy != null && fieldDef(pick.defBy) : rand() < 0.3) { const db = credit("defBy", () => (cm && rand() < 0.5 ? cm : pickW(rand, dP.covW))); if (db) add(line(g, def, db), "pd", 1); gk.pdBy = db; ev.db = db; desc = `${qb?.name || "QB"}'s pass for ${last(target)} is broken up${db ? ` by ${db.name}` : ""}.`; }
+        if (told("defBy") ? pick.defBy != null && fieldDef(pick.defBy) : !F && rand() < 0.3) { const db = credit("defBy", () => (cm && rand() < 0.5 ? cm : pickW(rand, dP.covW))); if (db) add(line(g, def, db), "pd", 1); gk.pdBy = db; ev.db = db; desc = `${qb?.name || "QB"}'s pass for ${last(target)} is broken up${db ? ` by ${db.name}` : ""}.`; }
         else {
           // not broken up: dropped (hands decide it; about a fifth of incompletions, like the real
           // league's drop rate) or simply off target
           const hands = target?.posAttrs?.catching ?? 72;
-          if (target && rand() < clamp(0.19 - (hands - 75) * 0.006, 0.05, 0.32)) { ev.drop = target; add(tl, "drops", 1); }
+          if (target && (F ? !!pick.drop : rand() < clamp(0.19 - (hands - 75) * 0.006, 0.05, 0.32))) { ev.drop = target; add(tl, "drops", 1); }
           else ev.offTarget = true;
           desc = `${qb?.name || "QB"}'s pass ${deep ? "deep " : ""}for ${last(target)} falls incomplete.`;
         }
@@ -1111,7 +1131,7 @@ function stepPlay(g, call, bonus = 1, pick = null) {
       ev.td = true; st.tds++;
       if (type === "run") add(cl, "rushTD", 1); else { add(cl, "recTD", 1); add(line(g, off, qb), "passTD", 1); }
       desc = type === "run" ? `${carrier?.name || "Runner"} runs it in from ${room} — TOUCHDOWN!` : `${qb?.name || "QB"} hits ${carrier?.name || "his receiver"} for a ${room}-yard TOUCHDOWN!`;
-    } else if (pick?.fumble || rand() < ((type === "run" ? 0.0055 : 0.004) - Math.max(-0.002, Math.min(0.002, (type === "run" ? runE : passE) * 0.0006))) * (g.wxE?.fum || 1)) {
+    } else if (pick?.fumble || (!F && rand() < ((type === "run" ? 0.0055 : 0.004) - Math.max(-0.002, Math.min(0.002, (type === "run" ? runE : passE) * 0.0006))) * (g.wxE?.fum || 1))) {
       add(cl, "fum", 1); st.fumLost++;
       const t = credit("tackleBy", () => pickW(rand, dP.tackleW)); if (t) add(line(g, def, t), "ff", 1); ev.tkl = t;
       if (gk) gk.fum = true;
