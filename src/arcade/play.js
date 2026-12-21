@@ -111,9 +111,9 @@ export const RUN_PLAYS = Object.keys(CONCEPTS).filter((k) => CONCEPTS[k].run);
 export function conceptChoices(rand = Math.random) {
   const by = (cat) => Object.keys(CONCEPTS).filter((k) => CONCEPTS[k].cat === cat).sort(() => rand() - 0.5);
   const q = by("pass_quick"), m = by("pass_medium"), d = by("pass_deep"), r = RUN_PLAYS.slice().sort(() => rand() - 0.5);
-  // four passes (a quick one, two intermediate, a shot) and two runs, an inside one and an outside one when the deal allows
-  const inside = r.find((k) => CONCEPTS[k].cat === "run_inside"), other = r.find((k) => k !== inside && (CONCEPTS[k].cat === "run_outside" || rand() < 0.4)) || r.find((k) => k !== inside);
-  return [q[0], m[0], m[1], d[0], inside, other];
+  // three calls a down, like a play sheet in a coordinator's hand: a quick pass, a longer one (an
+  // intermediate concept, or now and then a shot downfield) and a run; anything else costs an audible
+  return [q[0], rand() < 0.35 ? d[0] : m[0], r[0]];
 }
 const ROUTES_OF = (call) => PLAYS[call] || {};
 const PLAYS = {
@@ -922,6 +922,9 @@ function arrive(S) {
   // a deep lob hangs: a cover man in phase (even a step behind) gets to play it
   const deepLob = !f.bullet && hyp(f.to.x - f.from.x, f.to.y - f.from.y) > 18;
   const short = hyp(f.to.x - f.from.x, f.to.y - f.from.y) < 13; // (a short throw: a man within two yards is on him)
+  // a long ball thrown into coverage is a long shot: past ~15 yards in the air, a covered man comes down with it
+  // less and less often (about one in five at 35), and the man on him picks it more (throw it to the open man)
+  const longK = clamp((hyp(f.to.x - f.from.x, f.to.y - f.from.y) - 15) / 20, 0, 1);
   const open = dD > (deepLob ? 2.5 : short ? 1.9 : 1.6) + CAL.open - dOff(S, "open") || (trailing && !deepLob && dD > 0.9 + CAL.open);
   let want;
   if (tgt && dR <= catchR + reachR) {
@@ -930,7 +933,7 @@ function arrive(S) {
     const hands = K.hands(tgt.p), traffic = K.contested(tgt.p), ballSk = d ? K.ballSkills(d.p) : 50;
     const dive = dR > catchR ? 1 - (dR - catchR) / Math.max(0.5, reachR) : 1; // one just out of reach: a dive, less likely the further
     const first = tgt && d && dR < dD - 0.4 ? (deepLob ? 0.05 : 0.12) : 0; // he got to it first
-    const pCatch = (open ? clamp(0.995 - (85 - hands) * 0.0025, 0.93, 0.997) / CAL.hands /* (an open, on-target ball: a drop is rare, 1 to 7 in 100 by his hands) */ : clamp((deepLob ? 0.44 : 0.7) + first + dOff(S, "catch") + (traffic - ballSk) * 0.007 + (dD - 0.8) * (deepLob ? 0.1 : 0.22) - (dR > 1.2 ? 0.08 : 0), 0.18, 0.9)) * clamp(dive, 0, 1);
+    const pCatch = (open ? clamp(0.995 - (85 - hands) * 0.0025, 0.93, 0.997) / CAL.hands /* (an open, on-target ball: a drop is rare, 1 to 7 in 100 by his hands) */ : clamp((deepLob ? 0.44 : 0.7) + first + dOff(S, "catch") + (traffic - ballSk) * 0.007 + (dD - 0.8) * (deepLob ? 0.1 : 0.22) - (dR > 1.2 ? 0.08 : 0), 0.18, 0.9) * (1 - 0.5 * longK)) * clamp(dive, 0, 1);
     if (rnd(S) < pCatch * CAL.hands * (f.bullet ? 1 - clamp((hyp(f.to.x - f.from.x, f.to.y - f.from.y) - 34) * 0.01, 0, 0.12) : 1) * (1 - 0.035 * (wxField(S.g).rain || 0) - 0.02 * (wxField(S.g).snow || 0))) { // (a wet ball is a slippery one) // (a really long rope, 35 yards and up, is a harder ball to hang on to; a dig or an out to a wide man is not that)
       ball.x = tgt.x; ball.y = tgt.y; ball.holder = f.target; tgt.mode = "carry"; S.catchAt = S.t; S.phase = "carry";
       if (d && dD < 2.5) { d.down = Math.max(d.down, clamp(0.4 - (dD < 0.8 ? 0.2 : 0) - K.edge(K.tackling(d.p)) * 0.005, 0.15, 0.6)); d.vx *= 0.3; d.vy *= 0.3; } // he played the ball, not the man
@@ -944,7 +947,7 @@ function arrive(S) {
     // engine agrees, a pass broken up if not
     const ballSk = K.ballSkills(d.p);
     // a lofted ball hangs for him; one he beat the receiver to is his to lose
-    const pInt = clamp(0.03 + (ballSk - 70) * 0.006 + (f.bullet ? 0 : 0.07) + (deepLob ? 0.07 : 0) + (f.tipped ? 0.08 : 0) + (dD < dR ? 0.07 : 0) - (dD > 1 ? 0.04 : 0) - dOff(S, "catch") * 0.4, 0.02, 0.55);
+    const pInt = clamp(0.03 + (ballSk - 70) * 0.006 + (f.bullet ? 0 : 0.07) + (deepLob ? 0.07 : 0) + (f.tipped ? 0.08 : 0) + (dD < dR ? 0.07 : 0) - (dD > 1 ? 0.04 : 0) - longK * 0.07 - dOff(S, "catch") * 0.4, 0.02, 0.6);
     want = { types: rnd(S) < pInt ? ["int"] : ["inc"], fallback: ["inc"] }; S.pick.open = false;
     const r = resolvePlay(S.g, S.call, want, { target: S.pick.target, open: false, defBy: d.p?.id ?? null }, want.types[0] === "int" ? 60 : 10); // a pick is rare in the engine: give it the rolls to find one // (the pick, or the breakup, to the man who made it)
     S.ev = r.ev; S.mismatch = r.ev && !["int", "inc", "penalty"].includes(r.ev.type);

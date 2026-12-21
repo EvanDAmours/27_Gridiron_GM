@@ -131,6 +131,13 @@ export class ArcadeGame {
     const cs = getComputedStyle(wrap), px = (k) => parseFloat(cs[k]) || 0;
     let W = Math.floor(wrap.clientWidth - px("paddingLeft") - px("paddingRight")), H = Math.floor(wrap.clientHeight - px("paddingTop") - px("paddingBottom"));
     if (!(W > 0 && H > 0)) return;
+    // a phone on its side: the field runs edge to edge, under the notch and the rounded corners too (the
+    // canvas reaches out over the padding); the score, the buttons and the words stay inside it (bleed)
+    // (out to the screen's edges, past any padding round it: the app's or the arcade page's)
+    const fill = this.mobile && W > H && W / H >= 1.7, vw = window.innerWidth || 0;
+    const bl = fill ? Math.max(0, Math.round(zr.left / z + px("paddingLeft"))) : 0, br = fill ? Math.max(0, Math.round((vw - zr.right) / z + px("paddingRight"))) : 0;
+    // (pinned to the screen there: a box round it that clips what spills out can't cut it off)
+    Object.assign(cv.style, bl || br ? { position: "fixed", left: "0px", top: `${Math.round(zr.top / z + px("paddingTop"))}px` } : { position: "", left: "", top: "" }); W += bl + br;
     // on a desktop window the game sits in a 16:9 frame (at most ~1000 px wide) in the middle of the
     // page, like a console game in a browser; on a phone, or in full screen, it fills the screen
     const full = !!(document.fullscreenElement || document.webkitFullscreenElement);
@@ -139,10 +146,10 @@ export class ArcadeGame {
       Object.assign(wrap.style, { display: "flex", alignItems: "center", justifyContent: "center" });
       cv.style.borderRadius = "6px"; cv.style.boxShadow = "0 0 0 2px #1d2433, 0 20px 60px rgba(0,0,0,.6)";
     } else { cv.style.borderRadius = ""; cv.style.boxShadow = ""; }
-    const key = `${W}x${H}@${dpr}${this.mirror ? "r" : ""}`; if (key === this.fitKey && this.cam) return; this.fitKey = key; // (nothing changed: the canvas keeps its picture)
+    const key = `${W}x${H}@${dpr}${this.mirror ? "r" : ""}${bl}/${br}`; if (key === this.fitKey && this.cam) return; this.fitKey = key; // (nothing changed: the canvas keeps its picture)
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.style.width = W + "px"; cv.style.height = H + "px";
     // (a phone on its side: the arcade's wider frame, 66 yards across; 54 was too close on a phone)
-    const cam = makeCamera(W, H, { span: this.live && !(this.mobile && W > H) ? 54 : 66, mirror: !!this.mirror }); cam.camX = this.cam?.camX ?? (this.S ? this.S.ball.x : this.g?.yard ?? 25) + cam.lead; this.cam = cam;
+    const cam = makeCamera(W, H, { span: this.live && !(this.mobile && W > H) ? 54 : 66, mirror: !!this.mirror, fill }); cam.bleedL = bl; cam.bleedR = br; this.hud = null; cam.camX = this.cam?.camX ?? (this.S ? this.S.ball.x : this.g?.yard ?? 25) + cam.lead; this.cam = cam;
   }
   // the scoreboard at the 50 shows the game as of the last booked play the app has (taken here, when
   // the play is handed over): the engine books a play at the tackle, before the runner is down, and the
@@ -335,11 +342,11 @@ export class ArcadeGame {
   release() { this.finishRunoff(); this.toQueued = false; if (this.two) { restore(this.g, this.two.snap); this.two = null; } this.S = null; this.auto = null; this.replay = null; this.pendingReplay = null; this.rec = null; this.unflip(); if (this.g) { this.g.userClock = null; this.g.hurryUp = null; } this.held = true; this.mode = "idle"; this.refresh(); }
   resume() { this.held = false; if (this.live && (this.mode === "idle" || this.mode === "result")) this.liveNext(); }
   setWatch(w) { if (this.live) this.live.watch = !!w; }
-  // audibles this half: 1 to 5 by the quarterback's overall (a franchise passer reads more and gets more);
-  // each one deals a fresh set of plays
+  // audibles this half: 2 to 5 by the quarterback's overall (a franchise passer reads more and gets more);
+  // each one deals a fresh set of plays (three to a down: the only way to see others)
   audibles() {
     const g = this.g; if (!g) return 0;
-    const half = g.ot ? 3 : g.qtr <= 2 ? 1 : 2, qb = g.sides?.h?.qb, ovr = qb?.ovr ?? 70, n = ovr >= 90 ? 5 : ovr >= 85 ? 4 : ovr >= 79 ? 3 : ovr >= 72 ? 2 : 1;
+    const half = g.ot ? 3 : g.qtr <= 2 ? 1 : 2, qb = g.sides?.h?.qb, ovr = qb?.ovr ?? 70, n = ovr >= 90 ? 5 : ovr >= 85 ? 4 : ovr >= 78 ? 3 : 2;
     if (!this.aud || this.aud.half !== half || this.aud.qb !== qb?.id) this.aud = { half, qb: qb?.id, left: this.aud?.half === half ? this.aud.left : n };
     return this.aud.left;
   }
@@ -515,6 +522,9 @@ export class ArcadeGame {
   // one step of the game (the browser loop and the playtest harness both use it)
   update(dt, now = performance.now()) {
     this.time += dt; this.fade = Math.max(0, this.fade - dt * 2.5); this.hype = Math.max(0, this.hype - dt * 0.5);
+    // a phone: the field's box can move without changing size (the app's layout settling after a turn of
+    // the phone), and the canvas pinned to the screen has to follow it; a look twice a second
+    if (this.mobile && (this.refitT = (this.refitT || 0) + dt) > 0.5) { this.refitT = 0; this.fit(); }
     if (this.paused || this.mode === "menu" || this.mode === "loading") { this.fx.step(dt); return; }
     if (this.mode === "replay") { this.fx.step(dt); this.stepReplay(dt); return; }
     if (this.cerNext && this.time >= this.cerAt) this.beginCeremony();
@@ -550,7 +560,7 @@ export class ArcadeGame {
         // a two-point try was played on a scratch copy of the game from the 2: put the game back and book the try
         if (this.two) { const good = !!ev?.td; restore(this.g, this.two.snap); this.two = null; ev = bookPat(this.g, true, good); P.text = ev?.text; P.pick = null; this.refresh(); }
         this.banner = withFlag({ wait: false, title: resultTitle(ev), text: P.text || ev?.text || "", sub: [P.fumNote || whyNote(ev), ev?.note ? String(ev.note).toUpperCase() : P.kind ? kickNote(P) : P.fumNote ? null : P.pick ? pickNote(P.pick) : null].filter(Boolean).join(" - ") || null, at: now, accent: ev?.td || ev?.type === "fg" ? "#ffd166" : ev?.turnover || ev?.type === "int" || ev?.type === "fumble" ? "#ff8a7a" : ev?.firstDown ? "#ffd166" : "#fff" }, ev);
-        this.startRunoff(); // (the clock: only the play's own seconds now; the rest runs off till the snap, or stops on a timeout)
+        this.tipsDone(); this.startRunoff(); // (the clock: only the play's own seconds now; the rest runs off till the snap, or stops on a timeout)
         this.mode = "result"; this.refresh();
         // saved the moment it's booked, so leaving now can't take the play back
         if (this.onPlay && !this.two) try { this.onPlay(this.g); } catch { /* best effort */ }
@@ -646,7 +656,8 @@ export class ArcadeGame {
     this.fx.k = uiPx(cam); // effects scale with the screen
     this.buttons = []; this.chips = {};
     if (this.intro && performance.now() < this.intro) { ctx.fillStyle = "#0b0e14"; ctx.fillRect(0, 0, cam.W, cam.H); return; }
-    if (this.mode === "menu") { this.buttons = drawMenu(ctx, cam, { teams: TEAMS, user: this.userTi, opp: this.oppTi, time: this.time, focus: this.menuFocus, mobile: this.mobile, fs: this.fsState, qMin: this.qMin, wxPick: wxName(this.wxPick), diff: DIFF_NAME[this.diff], sb: this.sbMode ? sbTitle() : null }); this.fx.draw(ctx, cam.W, cam.H, pixText); return; }
+    if (this.mode === "menu") { // (inside the safe box, like the scoreboard: nothing under the notch)
+      const hc = this.hudCam(cam), L = cam.bleedL || 0; if (L) { ctx.fillStyle = "#0b0e14"; ctx.fillRect(0, 0, cam.W, cam.H); } ctx.save(); ctx.translate(L, 0); this.buttons = drawMenu(ctx, hc, { teams: TEAMS, user: this.userTi, opp: this.oppTi, time: this.time, focus: this.menuFocus, mobile: this.mobile, fs: this.fsState, qMin: this.qMin, wxPick: wxName(this.wxPick), diff: DIFF_NAME[this.diff], sb: this.sbMode ? sbTitle() : null }); ctx.restore(); if (L) for (const b of this.buttons) b.x += L; this.fx.draw(ctx, cam.W, cam.H, pixText); return; }
     if (this.mode === "loading") { ctx.fillStyle = "#0b0e14"; ctx.fillRect(0, 0, cam.W, cam.H); const px = uiPx(cam); pixText(ctx, "SETTING UP THE GAME...", cam.W / 2, cam.H / 2 - px * 3, px, "rgba(255,255,255,.75)", "center"); return; }
     const m = this.mode, P = this.S, st = this.sit, teams = this.teams;
     // the field, with the shake and the zoom punch
@@ -666,13 +677,39 @@ export class ArcadeGame {
     ctx.restore();
     if (m === "play" && P && P.aim && this.touch?.moved > 12 && P.phase === "live") this.drawSling(ctx, this.touch);
     if (m === "play" && P && this.auto?.userD && this.touch?.def && (P.phase !== "presnap" || this.touch.moved >= 12) && P.userDef) this.drawStick(ctx, this.touch);
-    else if (m === "play" && P && this.auto?.userD && this.playD && P.userDef && !P.kind && P.phase !== "done" && (this.mobile || this.input === "touch")) this.drawRestStick(ctx, P);
-    if (fr) drawReplayTag(ctx, cam, this.time);
     if (this.sb && this.sbCardAt != null && m !== "ceremony") { const a = this.time - this.sbCardAt; if (a < 3.6) drawSbCard(ctx, cam, this.sb, teams, a); }
     if (cer && (!this.live || this.live.solo) && this.time - cer.t0 > 9) drawHint(ctx, cam, this.mobile ? "TAP TO CONTINUE" : "CLICK OR ENTER TO CONTINUE", cam.H * 0.72);
     if (cer) { const t = this.time - cer.t0; drawLowerThird(ctx, cam, `${String(cer.name || "SUPER BOWL").toUpperCase()} CHAMPIONS`, t < 8.2 ? "HERE COMES THE LOMBARDI TROPHY" : `THE ${String(cer.team.name || "").toUpperCase()} ARE WORLD CHAMPIONS`, cer.team.clr, { age: t, accent: "#ffd166", center: true }); }
     drawWeather(ctx, cam, { wx: this.g?.wxE, time: this.time, wind: windNow(this.g) });
     this.fx.draw(ctx, cam.W, cam.H, pixText);
+    // the scoreboard, buttons and words: inside the safe box (a phone on its side: clear of the notch)
+    const hc = this.hudCam(cam), L = cam.bleedL || 0; ctx.save(); ctx.translate(L, 0); this.cam = hc;
+    try { this.drawLayer(ctx, hc, { m, P, st, teams, full, fr, cer }); } finally { this.cam = cam; ctx.restore(); }
+    if (L) { const seen = new Set(); for (const o of [...(this.buttons || []), ...Object.values(this.chips)]) if (o && typeof o.x === "number" && !seen.has(o)) { seen.add(o); o.x += L; } }
+    if (this.fade > 0) { ctx.globalAlpha = this.fade; ctx.fillStyle = "#0b0e14"; ctx.fillRect(0, 0, cam.W, cam.H); ctx.globalAlpha = 1; }
+  }
+  // The how-to lines under the play: each shows on your first few snaps that need it, then goes (kept on
+  // this device). tip(k): show it this snap; the count goes up once per play it was on the screen.
+  tip(k) {
+    if (!this.tips) { try { this.tips = JSON.parse(localStorage.getItem("arcade_tips") || "{}") || {}; } catch { this.tips = {}; } }
+    if ((this.tips[k] || 0) >= 4) return false;
+    (this.tipsNow ||= new Set()).add(k); return true;
+  }
+  tipsDone() {
+    if (!this.tipsNow?.size) return;
+    for (const k of this.tipsNow) this.tips[k] = (this.tips[k] || 0) + 1;
+    this.tipsNow.clear(); try { localStorage.setItem("arcade_tips", JSON.stringify(this.tips)); } catch { /* ignore */ }
+  }
+  // the camera the scoreboard and buttons are drawn with: the safe box inside a field that runs under the notch
+  hudCam(cam) {
+    if (!cam.bleedL && !cam.bleedR) return cam;
+    if (this.hud?.cam === cam) return this.hud.hc;
+    const L = cam.bleedL, hc = Object.create(cam);
+    Object.assign(hc, { W: cam.W - L - cam.bleedR, toScreen: (x, y) => { const [a, b] = cam.toScreen(x, y); return [a - L, b]; }, toField: (x, y) => cam.toField(x + L, y), x0: -L, x1: cam.W - L });
+    this.hud = { cam, hc }; return hc;
+  }
+  drawLayer(ctx, cam, { m, P, st, teams, full, fr, cer }) {
+    if (fr) drawReplayTag(ctx, cam, this.time);
     let hudOut = null;
     if (!this.live || (full && !fr)) { // (the scorebug stays put too: your club on the left all game, whoever has the ball)
       // (a kickoff in the air or being run back: the board says KICKOFF, not where the engine has it ending up)
@@ -718,6 +755,7 @@ export class ArcadeGame {
         }
       } } // (a live game: the app's scoreboard, and the stadium's at the 50; in full screen, this strip) // (a live game: the app's scoreboard, and the stadium's at the 50)
     if (this.g && m !== "final") drawWxChip(ctx, cam, this.g.wxE, windNow(this.g));
+    if (m === "play" && P && this.auto?.userD && !(this.touch?.def && (P.phase !== "presnap" || this.touch.moved >= 12)) && this.playD && P.userDef && !P.kind && P.phase !== "done" && (this.mobile || this.input === "touch")) this.drawRestStick(ctx, P);
     const px = uiPx(cam), hintY = cam.H - px * 9, overHint = hintY - (cam.W < 560 ? px * 10 : 0); // (overHint: the buttons over the hint, clear of a two-line one)
     if (m === "play" && P && P.kind && !this.auto) this.drawKick(ctx, P, hintY);
     else if (m === "play" && P && this.auto?.userD) { // their snap, your defense
@@ -730,11 +768,12 @@ export class ArcadeGame {
       this.chips.simDrive = row.simDrive; this.chips.playD = row.playD; if (row.timeout) this.chips.timeout = row.timeout;
       const d = P.userDef && P.ents[P.userDef], nm = d ? `${String(d.p?.name || "").split(" ").pop().toUpperCase()} ${d.p?.pos || ""}` : "";
       if (!this.playD) drawHint(ctx, cam, "THE COMPUTER IS PLAYING YOUR DEFENSE", hintY);
-      else drawHint(ctx, cam, P.phase === "presnap" ? (d ? (this.mobile ? `YOU: ${nm} - HOLD A DIRECTION TO GET A JUMP - TAP ANOTHER MAN TO SWITCH` : `${DEF_SCHEMES[P.scheme]?.name || ""} - YOU: ${nm} - CLICK ANOTHER (OR TAB) TO SWITCH`) : this.mobile ? "TAP A DEFENDER TO PLAY HIM" : "CLICK A DEFENDER (OR TAB) TO PLAY HIM") : !d ? "" : this.mobile ? "DRAG ANYWHERE TO RUN - TAP OR 2ND FINGER: TACKLE, LEAP, SHED" : "HOLD THE MOUSE OR WASD TO MOVE HIM - SPACE: TACKLE, LEAP OR SHED A BLOCK", hintY);
+      // (the how-to goes once you've played a few snaps; who you are stays)
+      else drawHint(ctx, cam, P.phase === "presnap" ? (d ? (this.mobile ? (this.tip("dpre") ? `YOU: ${nm} - HOLD A DIRECTION TO GET A JUMP - TAP ANOTHER MAN TO SWITCH` : `YOU: ${nm}`) : this.tip("dpre") ? `${DEF_SCHEMES[P.scheme]?.name || ""} - YOU: ${nm} - CLICK ANOTHER (OR TAB) TO SWITCH` : `${DEF_SCHEMES[P.scheme]?.name || ""} - YOU: ${nm}`) : this.mobile ? "TAP A DEFENDER TO PLAY HIM" : "CLICK A DEFENDER (OR TAB) TO PLAY HIM") : !d || !this.tip("dlive") ? "" : this.mobile ? "DRAG ANYWHERE TO RUN - TAP OR 2ND FINGER: TACKLE, LEAP, SHED" : "HOLD THE MOUSE OR WASD TO MOVE HIM - SPACE: TACKLE, LEAP OR SHED A BLOCK", hintY);
     }
     else if (m === "play" && P && !this.auto) {
       const toGo = st.toGo >= 100 - st.yard ? "GOAL" : st.toGo;
-      drawDownBox(ctx, cam, P.phase === "presnap" ? `${ordinal(st.down)} & ${toGo} - ${playName(P.concept || P.call)}${P.box != null ? ` - ${P.box} IN THE BOX${P.dcall === "cover" ? ", 2 DEEP" : ""}` : ""}` : `${ordinal(st.down)} & ${toGo}`, P.phase === "presnap" ? "#fff" : "#ffd166", { left: !!this.live && !full });
+      if (P.phase === "presnap" || !cam.fill) drawDownBox(ctx, cam, P.phase === "presnap" ? `${ordinal(st.down)} & ${toGo} - ${playName(P.concept || P.call)}${P.box != null ? ` - ${P.box} IN THE BOX${P.dcall === "cover" ? ", 2 DEEP" : ""}` : ""}` : `${ordinal(st.down)} & ${toGo}`, P.phase === "presnap" ? "#fff" : "#ffd166", { left: !!this.live && !full });
       const throwing = P.phase === "live" && P.ball.holder === "QB" && P.call?.startsWith("pass"), isPass = P.call.startsWith("pass");
       // the pass type button: always there on a pass play, until the ball is thrown
       if (isPass && !this.auto && (P.phase === "presnap" || throwing)) { // (not on the computer's snaps)
@@ -747,13 +786,13 @@ export class ArcadeGame {
       }
       // before the snap: flip the play (and, on a pass, tap a receiver for a hot route)
       if (P.phase === "presnap" && !this.two) { const ch = this.mobile ? Math.max(px * 19, 48) : px * 11; this.chips.flip = drawChip(ctx, cam, cam.W - px * 3, overHint - px * 4 - ch, this.mobile ? "FLIP" : "FLIP (R)", { align: "right", big: this.mobile, color: P.flipped ? "#ffd166" : "#fff", active: !!P.flipped }); }
-      const hint = P.phase === "presnap" ? (isPass ? (this.mobile ? "TAP A RECEIVER: HOT ROUTE - TAP THE FIELD TO SNAP" : "CLICK A RECEIVER: HOT ROUTE - SPACE TO SNAP") : this.mobile ? "TOUCH THE FIELD TO SNAP" : "CLICK OR SPACE TO SNAP")
-        : throwing ? (this.mobile ? "TAP A RECEIVER - OR DRAG TO AIM" : "AIM - CLICK TO THROW - Q SWITCHES BULLET/LOB")
-        : P.phase === "carry" && P.ents[P.ball.holder]?.side === "off" ? (this.mobile ? "FLICK SIDEWAYS: JUKE - AHEAD: DIVE" : "STEER WITH MOUSE OR W/S - SPACE JUKES - E DIVES") : null;
+      const hint = P.phase === "presnap" ? (!this.tip(isPass ? "snapP" : "snap") ? null : isPass ? (this.mobile ? "TAP A RECEIVER: HOT ROUTE - TAP THE FIELD TO SNAP" : "CLICK A RECEIVER: HOT ROUTE - SPACE TO SNAP") : this.mobile ? "TOUCH THE FIELD TO SNAP" : "CLICK OR SPACE TO SNAP")
+        : throwing ? (!this.tip("throw") ? null : this.mobile ? "TAP A RECEIVER - OR DRAG TO AIM" : "AIM - CLICK TO THROW - Q SWITCHES BULLET/LOB")
+        : P.phase === "carry" && P.ents[P.ball.holder]?.side === "off" && this.tip("juke") ? (this.mobile ? "FLICK SIDEWAYS: JUKE - AHEAD: DIVE" : "STEER WITH MOUSE OR W/S - SPACE JUKES - E DIVES") : null;
       if (hint && !this.auto) drawHint(ctx, cam, hint, hintY);
     }
     if (m === "pick") {
-      // four pass concepts, drawn fresh each down (one quick, two intermediate, one shot), and the two runs
+      // three calls, drawn fresh each down: a quick pass, a longer one, a run (an audible deals three more)
       const key = `${this.g.plays}|${this.two ? 2 : 0}`; if (this.choicesFor !== key) { this.choicesFor = key; this.choices = conceptChoices(); }
       const aud = this.audibles(), items = [...this.choices.map((k) => [k, CONCEPTS[k].name, "play"]), ...(aud > 0 && !this.two ? [["audible", `AUDIBLE x${aud}`, "audible"]] : [])]; if (st.down === 4) items.push(st.yard >= 58 ? ["fg", `FIELD GOAL ${100 - st.yard + 17}`, "kick"] : ["punt", "PUNT", "kick"]);
       else if (!this.two && st.yard >= 55 && (st.ot || ((st.qtr === 2 || st.qtr === 4) && st.clock <= 120))) items.push(["fg", `FIELD GOAL ${100 - st.yard + 17}`, "kick"]); // (late in a half, or overtime: kick it on any down)
@@ -786,7 +825,6 @@ export class ArcadeGame {
     else if ((m === "result" || m === "final") && this.banner) { const b = stageOf(this.banner); drawBanner(ctx, cam, b.title, b.text, b.sub, teams.user.clr, { age: (performance.now() - b.at) / 1000, accent: b.accent || "#ffd166", hint: b.hint || (this.live && (this.live.watch || this.auto) ? "" : this.mobile ? "TAP TO CONTINUE" : "CLICK OR SPACE TO CONTINUE") }); }
     // the pause button, and the menu
     if (!this.paused && (!this.live || this.live.solo)) this.chips.pause = drawChip(ctx, cam, cam.W - px * 2, Math.round(px * 20.5), this.mobile ? "II" : "II  ESC", { align: "right", big: this.mobile });
-    if (this.fade > 0) { ctx.globalAlpha = this.fade; ctx.fillStyle = "#0b0e14"; ctx.fillRect(0, 0, cam.W, cam.H); ctx.globalAlpha = 1; }
     if (this.paused && (!this.live || this.live.solo)) this.buttons = drawPause(ctx, cam, [["resume", "RESUME"], ["mute", isMuted() ? "SOUND: OFF" : "SOUND: ON"], ...(this.locked ? [] : [["wx", `WEATHER: ${wxName(this.wxPick)}`]]), ["def", `DEFENSE: ${DEF_NAME[this.defCall]}`],  ["playd", this.playD ? "PLAY D: ON" : "PLAY D: OFF (COMPUTER)"], ["diff", `DIFFICULTY: ${DIFF_NAME[this.diff]}`], ["dir", this.mirror ? "DRIVE: RIGHT TO LEFT" : "DRIVE: LEFT TO RIGHT"], ...(this.fsState && this.fsState !== "ios" ? [["fs", this.fsState === "on" ? "EXIT FULL SCREEN" : "FULL SCREEN"]] : []), ...(this.franchise || this.live?.solo ? [["sim", "SIM TO THE END"]] : []), ...(this.franchise ? [] : [["quit", "QUIT GAME"]])], { mobile: this.mobile });
   }
   // a row of buttons from the right edge leftward; on a screen too narrow for them all, the rest go in a

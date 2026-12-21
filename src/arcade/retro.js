@@ -16,6 +16,8 @@ const POSE = { QB: "qb", RB: "rb", WR: "wr", TE: "te", LT: "ol", LG: "ol", C: "o
 // (playtesting: a hook that sees every man's frame as it's drawn; null in the game)
 export const poseProbe = { cb: null };
 export const PLAYER_H = 3.3; // a standing quarterback, in yards (big, like Retro Bowl, so a player reads at a glance)
+// a camera can draw the men smaller than that (man): a phone on its side zooms in on the field, the men stay their size on the screen
+const PH = (cam) => PLAYER_H * (cam?.man || 1);
 const SQUASH = 0.42; // the field's depth is foreshortened: a yard across is this much of a yard along
 
 // ---- sprite sheets (loaded once per club) ----
@@ -40,7 +42,7 @@ function sceneSprite(ctx, cam, team, away, name, x, y, facing = 1, scale = 1) {
   if (team) { const k = teamKey(team), kit = away ? "away" : "home"; r = SCENE.teams[k]?.[kit]?.f[name]; if (!r) return false; im = sceneImg(`${k}_${kit}`); }
   else { r = SCENE.common.f[name]; if (!r) return false; im = sceneImg("common"); }
   if (!im.complete || !im.naturalWidth) return false;
-  const [cx, cy, cw, ch, ax, ay] = r, sc = ((PLAYER_H * cam.s) / 160) * scale, [sx, sy] = cam.toScreen(x, y);
+  const [cx, cy, cw, ch, ax, ay] = r, sc = ((PH(cam) * cam.s) / 160) * scale, [sx, sy] = cam.toScreen(x, y);
   ctx.save(); ctx.translate(Math.round(sx), Math.round(sy)); if (facing * (cam.fx || 1) < 0) ctx.scale(-1, 1);
   ctx.drawImage(im, cx, cy, cw, ch, Math.round(-ax * sc), Math.round(-ay * sc), Math.round(cw * sc), Math.round(ch * sc));
   ctx.restore(); return true;
@@ -69,18 +71,22 @@ const TURNS = { pass: 6, kick: 2.2 }; // (turns a second: a tight spiral; a kick
 // mirror: the field the other way round on screen (the offense drives right to left, easier to swipe
 // with a right thumb). The yards are the same; only the screen's x is turned round, and fx (+1 / -1)
 // tells anything drawn with a direction (a man's facing, an arrow, the wind) which way is "forward".
-export function makeCamera(W, H, { span = 66, mirror = false } = {}) {
+export function makeCamera(W, H, { span = 66, mirror = false, fill = false } = {}) {
   // the whole width of the field fits under the scoreboard, and no more than ~40 yards show across
-  const hud = Math.max(2, Math.round(Math.min(W / 380, H / 215))) * 11;
+  // (fill: the score strip is one row, and all of it is above the field: nothing of the far sideline under it)
+  const hud = Math.max(2, Math.round(Math.min(W / 380, H / 215))) * (fill ? 14 : 11);
   // A phone held upright looks down on the field more steeply (sq: a yard across the field is more of the screen),
   // so the field fills the screen instead of the stands, and shows more of it: ~46 yards across, where it used to
   // be 34 (the receivers downfield are on the screen). A wide screen: ~66 yards across, the usual tilt.
-  const tall = H > W, sq = tall ? 0.62 : SQUASH;
-  const s = Math.min(tall ? W / 46 : W / span, (H - hud - 8) / (53.3 * sq + 1.4));
+  // A phone on its side (fill): framed like a handheld football game, the field from sideline to sideline
+  // filling the screen under the score strip (a flatter look down on it), ~48 yards across; no stands.
+  const tall = H > W, sq = tall ? 0.62 : fill ? 0.34 : SQUASH;
+  const s = fill ? Math.min(W / 42, (H - hud - 4) / (53.3 * sq + 1.7)) : Math.min(tall ? W / 46 : W / span, (H - hud - 8) / (53.3 * sq + 1.4));
   // the field sits low on a wide screen (stands above it) and in the middle of a tall one
-  const depth = 53.3 * sq * s, room = H - hud - depth - s * 1.2, top = hud + (H > W ? room * 0.5 : Math.min(room, s * 4.5)) + s * 0.2;
+  const man = fill ? 0.72 : 1; // (zoomed in: the men drawn smaller against the field, their size on the screen as before)
+  const depth = 53.3 * sq * s, room = H - hud - depth - s * 1.2, top = fill ? hud + Math.max(0, H - hud - depth) * 0.55 : hud + (H > W ? room * 0.5 : Math.min(room, s * 4.5)) + s * 0.2;
   const fx = mirror ? -1 : 1;
-  return { W, H, s, sq, depth, top, camX: 50, lead: 5, fx, toScreen(x, y) { const u = W * 0.42 + (x - this.camX) * s; return [fx > 0 ? u : W - u, top + (y + HALF) * sq * s]; }, toField(px, py) { const u = fx > 0 ? px : W - px; return { x: this.camX + (u - W * 0.42) / s, y: (py - top) / (sq * s) - HALF }; } };
+  return { W, H, s, sq, man, fill, depth, top, camX: 50, lead: 5, fx, toScreen(x, y) { const u = W * 0.42 + (x - this.camX) * s; return [fx > 0 ? u : W - u, top + (y + HALF) * sq * s]; }, toField(px, py) { const u = fx > 0 ? px : W - px; return { x: this.camX + (u - W * 0.42) / s, y: (py - top) / (sq * s) - HALF }; } };
 }
 
 // ---- drawing ----
@@ -217,7 +223,7 @@ function sprite(ctx, cam, team, away, pose, x, y, facing, act = false, scale = 1
   const r = sh?.[away ? "away" : "home"]?.[pose]; if (!r) return false;
   const im = load(k, act); if (!im.complete || !im.naturalWidth) return false;
   const [cx, cy, cw, ch] = r, ref = act ? sh.home.a8[3] : sh.home.qb[3];
-  const h = (ch / ref) * PLAYER_H * cam.s * scale, w = h * (cw / ch);
+  const h = (ch / ref) * PH(cam) * cam.s * scale, w = h * (cw / ch);
   const [sx, sy] = cam.toScreen(x, y);
   ctx.save(); ctx.translate(Math.round(sx), Math.round(sy));
   if (facing * (cam.fx || 1) < 0) ctx.scale(-1, 1);
@@ -225,7 +231,7 @@ function sprite(ctx, cam, team, away, pose, x, y, facing, act = false, scale = 1
   ctx.restore();
   return true;
 }
-const shadow = (ctx, cam, x, y, r = 0.9) => { const [sx, sy] = cam.toScreen(x, y); ctx.fillStyle = "rgba(0,0,0,.28)"; ctx.beginPath(); ctx.ellipse(sx, sy, r * cam.s, r * cam.s * 0.35, 0, 0, Math.PI * 2); ctx.fill(); };
+const shadow = (ctx, cam, x, y, r = 0.9) => { const [sx, sy] = cam.toScreen(x, y); ctx.fillStyle = "rgba(0,0,0,.28)"; ctx.beginPath(); ctx.ellipse(sx, sy, r * cam.s * (cam.man || 1), r * cam.s * (cam.man || 1) * 0.35, 0, 0, Math.PI * 2); ctx.fill(); };
 
 // Which frame a man is in: the club's stance art at the line, the action frames once he moves.
 // A frame from the second action sheet (clubs that have one): drawn with its foot point
@@ -234,7 +240,7 @@ const shadow = (ctx, cam, x, y, r = 0.9) => { const [sx, sy] = cam.toScreen(x, y
 function sprite2(ctx, cam, team, away, name, x, y, facing) {
   const k = teamKey(team), sh = ACTS2[k], r = sh?.[away ? "away" : "home"]?.[name]; if (!r) return false;
   const im = load(k, 2); if (!im.complete || !im.naturalWidth) return false;
-  const [cx, cy, cw, ch, ax = cw / 2, ay = ch] = r, ref = ACTS[k]?.home?.a8?.[3] || 160, sc = (PLAYER_H * cam.s) / ref;
+  const [cx, cy, cw, ch, ax = cw / 2, ay = ch] = r, ref = ACTS[k]?.home?.a8?.[3] || 160, sc = (PH(cam) * cam.s) / ref;
   const [sx, sy] = cam.toScreen(x, y);
   ctx.save(); ctx.translate(Math.round(sx), Math.round(sy)); if (facing * (cam.fx || 1) < 0) ctx.scale(-1, 1);
   ctx.drawImage(im, cx, cy, cw, ch, Math.round(-ax * sc), Math.round(-ay * sc), Math.round(cw * sc), Math.round(ch * sc));
@@ -593,7 +599,7 @@ const SIDE_POSES = ["c8", "c6", "c8", "a3", "c8", "c6", "c8", "c8", "c6", "c8", 
 // p shirt, w white (collar, play sheet), t trousers, s shoes
 const COACH = ["...ccc...", "..ccccc..", "..cccccc.", "..kkkkk..", ".hkkkkkh.", "..kkkkhh.", "...kkk...", "..pwwwp..", ".ppppppp.", "kppppppk.", "kppppppk.", "kppppppkw", "kppppppkw", ".pppppp.w", ".ppppppp.", ".ttttttt.", ".ttttttt.", ".ttt.ttt.", ".ttt.ttt.", ".ttt.ttt.", ".ttt.ttt.", ".tt...tt.", ".ss...ss.", "sss...sss"];
 function person(ctx, cam, x, y, facing, pal, scale = 0.72, { headset = true, sheet = true, cap = true } = {}) {
-  const [sx, sy] = cam.toScreen(x, y), u = (PLAYER_H * cam.s * scale) / COACH.length, w = COACH[0].length;
+  const [sx, sy] = cam.toScreen(x, y), u = (PH(cam) * cam.s * scale) / COACH.length, w = COACH[0].length;
   for (let r = 0; r < COACH.length; r++) for (let c = 0; c < w; c++) {
     let k = COACH[r][c]; if (k === ".") continue;
     if (k === "h" && !headset) k = r < 5 ? "k" : "."; if (k === "w" && c === 8 && !sheet) continue; if (k === "c" && !cap) k = r < 2 ? "." : "k";
@@ -1046,7 +1052,7 @@ export function drawRetro(ctx, cam, S, teams, g, opts = {}) {
     if (!ok) { const [sx, sy] = cam.toScreen(e.x, e.y); ctx.fillStyle = t.clr; ctx.fillRect(sx - s * 0.5, sy - s * 2.2, s, s * 2.2); }
     if (S.userDef === e.key && S.phase !== "done") { const [sx, sy] = cam.toScreen(e.x, e.y), lw = Math.max(2, Math.round(s * 0.14)); ctx.strokeStyle = "#ffd166"; ctx.lineWidth = lw; ctx.beginPath(); ctx.ellipse(sx, sy, s * 1.25, s * 1.25 * (cam.sq ?? SQUASH), 0, 0, Math.PI * 2); ctx.stroke(); // the man you're playing on defense: a gold ring, and a marker over his head
       // (the marker never smaller than a fingertip's worth on a phone: in a pile of eleven he has to be easy to find)
-      const ay = Math.round(sy - PLAYER_H * s * 0.95 - s * 0.6), u = Math.max(3, Math.round(s * 0.3)); for (const [c, o] of [["#0b0e14", Math.max(1, Math.round(u / 3))], ["#ffd166", 0]]) { ctx.fillStyle = c; ctx.fillRect(Math.round(sx - u * 2) + o, ay - u + o, u * 4, u); ctx.fillRect(Math.round(sx - u) + o, ay + o, u * 2, u); ctx.fillRect(Math.round(sx - u / 2) + o, ay + u + o, u, u); } } // (a dark shadow under it, so it reads on grass and in the stands)
+      const ay = Math.round(sy - PH(cam) * s * 0.95 - s * 0.6), u = Math.max(3, Math.round(s * 0.3)); for (const [c, o] of [["#0b0e14", Math.max(1, Math.round(u / 3))], ["#ffd166", 0]]) { ctx.fillStyle = c; ctx.fillRect(Math.round(sx - u * 2) + o, ay - u + o, u * 4, u); ctx.fillRect(Math.round(sx - u) + o, ay + o, u * 2, u); ctx.fillRect(Math.round(sx - u / 2) + o, ay + u + o, u, u); } } // (a dark shadow under it, so it reads on grass and in the stands)
     if (opts.ring && S.ball.holder === e.key && S.phase !== "presnap") { const [sx, sy] = cam.toScreen(e.x, e.y); ctx.strokeStyle = "#fff"; ctx.lineWidth = Math.max(1, s * 0.08); ctx.beginPath(); ctx.ellipse(sx, sy, s * 1.1, s * 1.1 * (cam.sq ?? SQUASH), 0, 0, Math.PI * 2); ctx.stroke(); }
   }
   if (!refDrawn) sceneSprite(ctx, cam, null, false, ref.pose, ref.x, ref.y, ref.face, 0.95);
@@ -1070,18 +1076,18 @@ export function drawRetro(ctx, cam, S, teams, g, opts = {}) {
   for (const f of S.flash || []) {
     if (S.t > f.until) continue; const e = S.ents[f.key]; if (!e) continue;
     const [fx, fy] = cam.toScreen(e.x, e.y), fp = Math.max(1, Math.round(s * 0.09)), w = pixWidth(f.text, fp) + fp * 4;
-    ctx.fillStyle = "rgba(8,10,16,.8)"; ctx.fillRect(Math.round(fx - w / 2), Math.round(fy - PLAYER_H * s - fp * 11), w, fp * 9);
-    pixText(ctx, f.text, fx, Math.round(fy - PLAYER_H * s - fp * 10), fp, f.text === "PICKED UP" ? "#7fd4ff" : "#ffd166", "center");
+    ctx.fillStyle = "rgba(8,10,16,.8)"; ctx.fillRect(Math.round(fx - w / 2), Math.round(fy - PH(cam) * s - fp * 11), w, fp * 9);
+    pixText(ctx, f.text, fx, Math.round(fy - PH(cam) * s - fp * 10), fp, f.text === "PICKED UP" ? "#7fd4ff" : "#ffd166", "center");
   }
   // the ball in flight, or on the turf after an incompletion (the art holds it otherwise)
   const b = S.ball;
   if (b.flight) {
-    (S.trail ||= []).push(cam.toScreen(b.x, b.y).concat([(b.h || 0) * s * 1.1 + PLAYER_H * s * 0.55])); if (S.trail.length > 9) S.trail.shift();
+    (S.trail ||= []).push(cam.toScreen(b.x, b.y).concat([(b.h || 0) * s * 1.1 + PH(cam) * s * 0.55])); if (S.trail.length > 9) S.trail.shift();
     S.trail.forEach(([tx, ty, tl], i) => { ctx.globalAlpha = (i / S.trail.length) * 0.45; ctx.fillStyle = b.flight.bullet ? "#bfefff" : "#fff2c4"; const d = Math.max(2, Math.round(s * 0.18 * (i / S.trail.length))); ctx.fillRect(Math.round(tx - d / 2), Math.round(ty - tl - d / 2), d, d); });
     ctx.globalAlpha = 1;
   } else S.trail = null;
   if (b.flight || b.holder == null) {
-    const [bx, by] = cam.toScreen(b.x, b.y), lift = b.flight ? (b.h || 0) * s * 1.1 + PLAYER_H * s * 0.55 : Math.max(0, (b.h || 0)) * s;
+    const [bx, by] = cam.toScreen(b.x, b.y), lift = b.flight ? (b.h || 0) * s * 1.1 + PH(cam) * s * 0.55 : Math.max(0, (b.h || 0)) * s;
     shadow(ctx, cam, b.x, b.y, 0.4);
     // a pixel football: pointed ends, two-tone leather, white stripes and laces, nose along its flight
     const px = Math.max(1, Math.round(s * 0.07));
@@ -1110,7 +1116,7 @@ export function drawRetro(ctx, cam, S, teams, g, opts = {}) {
 export const KIND_COLOR = { auto: "#9be29b", bullet: "#7fe3ff", lob: "#ffd166" };
 function drawAim(ctx, cam, S, kind) {
   const { s } = cam, qb = S.ents.QB, plan = passPlan(S, S.aim, kind), col = KIND_COLOR[plan.kind];
-  const [qx, qy] = cam.toScreen(qb.x, qb.y), [ax, ay] = cam.toScreen(plan.land.x, plan.land.y), hand = PLAYER_H * s * 0.62;
+  const [qx, qy] = cam.toScreen(qb.x, qb.y), [ax, ay] = cam.toScreen(plan.land.x, plan.land.y), hand = PH(cam) * s * 0.62;
   // in AUTO, the bullet range: inside it you get a bullet, outside a lob
   if (kind === "auto") { const [lx, l1] = cam.toScreen(S.los + BULLET_RANGE, -HALF), [, l2] = cam.toScreen(S.los + BULLET_RANGE, HALF); ctx.strokeStyle = "rgba(127,227,255,.28)"; ctx.lineWidth = Math.max(1, s * 0.08); ctx.setLineDash([4, 6]); ctx.beginPath(); ctx.moveTo(lx, l1); ctx.lineTo(lx, l2); ctx.stroke(); ctx.setLineDash([]); }
   // the path, dot by dot, at its real height: a bullet barely rises, a lob climbs
@@ -1145,7 +1151,8 @@ const hudPx = uiPx;
 export function drawHud(ctx, cam, sit, teams, { ot, to, out = null } = {}) {
   const { W } = cam, px = hudPx(cam), h = px * 7, pad = px * 2, px2 = Math.max(1, Math.round(px * 0.7)), tip = px * 4;
   // two rows: the clubs, scores and clock; under the clock the down and distance (whoever has the ball)
-  const bar = h + pad * 2 + px2 * 7 + px * 2;
+  // (a phone on its side: one row, the down and distance beside the clock, as big as the score)
+  const one = !!cam.fill, bar = one ? pad + h + px * 5 : h + pad * 2 + px2 * 7 + px * 2;
   ctx.fillStyle = "#0b0e14"; ctx.fillRect(0, 0, W, bar); ctx.fillStyle = "#1c2433"; ctx.fillRect(0, bar - px, W, px);
   const box = (x, t, n, right, poss, tos) => {
     const w = Math.max(px * 6 * 3 + pad * 2, tip * 3 + px * 2 * 2 + pad * 2), bx = right ? x - w : x;
@@ -1165,6 +1172,13 @@ export function drawHud(ctx, cam, sit, teams, { ot, to, out = null } = {}) {
   box(pad, teams.user, sit.score.h, false, sit.poss === "h" && !sit.done, to?.h); box(W - pad, teams.opp, sit.score.a, true, sit.poss === "a" && !sit.done, to?.a);
   const clock = `${Math.floor(sit.clock / 60)}:${String(sit.clock % 60).padStart(2, "0")}`;
   const qc = `${sit.ot || ot ? "OT" : "Q" + sit.qtr}  ${clock}`;
+  if (one) {
+    const ORD = ["", "1ST", "2ND", "3RD", "4TH"], toGo = sit.toGo >= 100 - sit.yard ? "GOAL" : sit.toGo, dd = sit.done ? "FINAL" : sit.koNext ? "KICKOFF" : `${ORD[sit.down] || sit.down} & ${toGo}`;
+    const a = pixWidth(qc, px), gap = px * 10, b = pixWidth(dd, px), x0 = Math.round(W / 2 - (a + gap + b) / 2);
+    pixShadow(ctx, qc, x0, pad, px, "#ffd166"); pixShadow(ctx, dd, x0 + a + gap, pad, px, "#fff");
+    if (out) { out.bar = bar; out.top = px; out.h = bar - px * 3; out.c0 = x0; out.c1 = x0 + a + gap + b; }
+    return bar;
+  }
   pixShadow(ctx, qc, W / 2, pad, px, "#ffd166", "center");
   if (out) { out.bar = bar; out.top = px; out.h = bar - px * 3; out.c0 = W / 2 - pixWidth(qc, px) / 2; out.c1 = W / 2 + pixWidth(qc, px) / 2; }
   // the down and distance, and where the ball is
@@ -1181,7 +1195,7 @@ export function drawHud(ctx, cam, sit, teams, { ot, to, out = null } = {}) {
 const shade = (hex, k) => { const n = parseInt(String(hex).replace("#", "").padEnd(6, "0").slice(0, 6), 16); const f = (c) => Math.max(0, Math.min(255, Math.round(c + (k < 0 ? c * k : (255 - c) * k)))); return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`; };
 
 export function drawDownBox(ctx, cam, text, color = "#fff", { left = false } = {}) {
-  const P0 = hudPx(cam), bar0 = left ? P0 * 2 : P0 * 7 + P0 * 4 + Math.max(1, Math.round(P0 * 0.7)) * 7 + P0 * 2; // (under the scorebug)
+  const P0 = hudPx(cam), bar0 = left ? P0 * 2 : cam.fill ? P0 * 14 : P0 * 7 + P0 * 4 + Math.max(1, Math.round(P0 * 0.7)) * 7 + P0 * 2; // (under the scorebug)
   // a long call on a narrow screen (a phone held upright): smaller letters, so it all fits, never cut off at the edges
   // (on a narrow screen it keeps clear of the pause button in the top right corner, and stays centred)
   const room = cam.W < 700 && !left ? cam.W - 2 * 60 : cam.W - 8;
@@ -1465,7 +1479,7 @@ export function drawCeremony(ctx, cam, team, away, t, { sb = "SUPER BOWL" } = {}
     ctx.fillStyle = "#e8c45a"; const gb = Math.max(2, px); ctx.fillRect(Math.round(x0), Math.round(yb - h), Math.round(x1 - x0), gb); ctx.fillRect(Math.round(x0), Math.round(yb - gb), Math.round(x1 - x0), gb);
     // the words sit low on it, just over the heads of the players on the stage, so the scorebug
     // across the top of the screen never covers them
-    const mid = (x0 + x1) / 2, big = Math.max(px, Math.round(px * 1.5)), heads = Math.round(sy(-10.5) - hS - PLAYER_H * s * 1.08);
+    const mid = (x0 + x1) / 2, big = Math.max(px, Math.round(px * 1.5)), heads = Math.round(sy(-10.5) - hS - PH(cam) * s * 1.08);
     // (the title itself is the banner along the bottom of the screen: SUPER BOWL ... CHAMPIONS)
     const nameY = Math.max(Math.round(yb - h + px * 4), heads - big * 7 - px * 3); void sb;
     // the champions' logo on it, low-res like the rest of the game (22 pixels across, blown up with no
@@ -1525,7 +1539,7 @@ export function drawCeremony(ctx, cam, team, away, t, { sb = "SUPER BOWL" } = {}
       const walking = t < 5.6, name = walking ? `comm_walk_${(Math.floor(t * 5) % 4) + 1}` : !handed ? "comm_present" : "comm_clap_2";
       if (!sceneSprite(ctx, cam, null, false, name, p.x, p.y, 1, 1)) {
         person(ctx, cam, p.x, p.y, 1, { c: "#111827", k: SKIN[0], h: "#111827", p: "#1f2937", w: "#f8fafc", t: "#111827", s: "#0b0b0b" }, 0.92, { headset: false, sheet: false, cap: false });
-        if (!handed) { const [tx, ty] = cam.toScreen(p.x + 0.9, p.y); drawLombardi(ctx, tx, Math.round(ty - PLAYER_H * s * 0.42), u); }
+        if (!handed) { const [tx, ty] = cam.toScreen(p.x + 0.9, p.y); drawLombardi(ctx, tx, Math.round(ty - PH(cam) * s * 0.42), u); }
       }
     } else {
       const facing = p.x < 50 ? 1 : -1;
@@ -1535,7 +1549,7 @@ export function drawCeremony(ctx, cam, team, away, t, { sb = "SUPER BOWL" } = {}
         ctx.translate(0, -up);
         const name = lift ? "catch_high" : hash(p.i, 62) < 0.5 ? "catch_high" : "td_dance_1";
         if (!sprite2(ctx, cam, team, away, name, p.x, p.y, facing)) sprite(ctx, cam, team, away, "c8", p.x, p.y, facing, true);
-        if (lift) { const [tx, ty] = cam.toScreen(p.x, p.y); drawLombardi(ctx, tx, Math.round(ty - PLAYER_H * s * 1.08), u * 1.05); }
+        if (lift) { const [tx, ty] = cam.toScreen(p.x, p.y); drawLombardi(ctx, tx, Math.round(ty - PH(cam) * s * 1.08), u * 1.05); }
       }
     }
     ctx.restore();

@@ -2906,4 +2906,11 @@ export const PATCH_NOTES = [
     "The stick in the corner no longer spins before the snap. It sits still until you use it.",
     "A quick tap on another defender before the snap still switches you to him.",
   ] },
+  { v: "7.27", date: "2026-12-21", title: "A handheld-style field, and fewer lucky bombs", notes: [
+    "On a phone held sideways, the field now runs edge to edge, past the notch and the rounded corners, and fills the screen from sideline to sideline. The camera sits closer, about 48 yards across, with the players kept at their size on the screen. The score, buttons and tips stay clear of the notch.",
+    "The score strip on a sideways phone is one row, with the down and distance beside the clock in big letters. The down box no longer sits over the far sideline during the play.",
+    "Play calling: three calls a down, a quick pass, a longer pass and a run. To see different plays, spend an audible. You now get at least two audibles a half.",
+    "Deep balls thrown into coverage come down much less often, and get picked a little more. A deep throw to a man who has beaten his defender is as good as ever. Throwing deep blind no longer pays better than finding the open man.",
+    "The how-to lines under the play (tap to snap, drag to aim, flick to juke, drag to run) go away after your first few snaps. On defense the line still says who you're playing.",
+  ] },
 ];
