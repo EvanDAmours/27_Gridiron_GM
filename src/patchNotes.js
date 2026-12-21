@@ -2913,4 +2913,8 @@ export const PATCH_NOTES = [
     "Deep balls thrown into coverage come down much less often, and get picked a little more. A deep throw to a man who has beaten his defender is as good as ever. Throwing deep blind no longer pays better than finding the open man.",
     "The how-to lines under the play (tap to snap, drag to aim, flick to juke, drag to run) go away after your first few snaps. On defense the line still says who you're playing.",
   ] },
+  { v: "7.28", date: "2026-12-21", title: "Force update", notes: [
+    "The title page has a Force update button next to Offline play. It loads the newest version of the game straight from the site, so an app on your home screen never gets stuck on an old copy and you don't have to delete it and add it again.",
+    "When a newer version is up, the button turns green and says which one. Your saves aren't touched, and the game saves itself for offline play again on its own.",
+  ] },
 ];

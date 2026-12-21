@@ -23,7 +23,9 @@ function offlineList() {
       // the player art isn't saved up front (about 60 MB); the Offline Play panel can fetch it all on request
       const art = files.filter((f) => /^(players|sprites)\//.test(f) && f.endsWith(".webp")).sort();
       list.push("players/manifest.json");
-      writeFileSync(join(root, "offline.json"), JSON.stringify({ version, files: list, art }));
+      // (app: the game's version, so the title page can say when a newer one is up)
+      const app = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8")).version.replace(/\.0$/, "");
+      writeFileSync(join(root, "offline.json"), JSON.stringify({ version, app, files: list, art }));
     },
   };
 }

@@ -28,6 +28,37 @@ export function OfflineChip() {
   return <span title="No connection. Everything works; your game saves on this device." style={{ fontSize: 12, fontWeight: 800, color: "#fde68a", background: "#78350f66", border: "1px solid #b453092e", borderRadius: 999, padding: "2px 9px", whiteSpace: "nowrap" }}>Offline</span>;
 }
 
+// Force update (the title page): an app on a phone's home screen can keep running an old copy of the
+// game. This drops this build's saved copy of the game's files and its offline helper, then opens the
+// game fresh from the site; the helper comes back and saves the new version for offline play again.
+// Your saves aren't in that copy (they're in the browser's storage) and aren't touched.
+export function UpdateButton() {
+  const online = useOnline(), cur = import.meta.env.VITE_APP_VERSION || "dev";
+  const [latest, setLatest] = useState(null), [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!navigator.onLine) return;
+    fetch(`${BASE}offline.json?t=${Date.now()}`, { cache: "no-store" }).then((r) => r.ok && r.json()).then((d) => d?.app && setLatest(String(d.app))).catch(() => {});
+  }, [online]);
+  const newer = !!latest && latest !== cur;
+  const go = async () => {
+    if (busy || !navigator.onLine) return;
+    setBusy(true);
+    try {
+      const scope = new URL(BASE, location.href).href;
+      for (const r of (await navigator.serviceWorker?.getRegistrations?.()) || []) if (r.scope === scope) await r.unregister();
+      if ("caches" in window) for (const k of await caches.keys()) if (k.startsWith("gridiron-gm") && (k.endsWith(` ${BASE}`) || !k.includes(" "))) await caches.delete(k);
+    } catch { /* the fresh page below still loads from the site */ }
+    const u = new URL(BASE, location.href); new URL(location.href).searchParams.forEach((v, k) => { if (k !== "update") u.searchParams.set(k, v); });
+    u.searchParams.set("update", String(Date.now())); location.replace(u.href); // (a fresh address: no saved copy of the page can answer it)
+  };
+  return (
+    <button onClick={go} disabled={busy || !online} title={`You have version ${cur}. Loads the newest version from the site. Your saves stay as they are.`}
+      style={{ background: newer ? C.gn : "transparent", color: newer ? "#fff" : "#94a3b8", border: 0, borderRadius: 999, padding: "6px 14px", fontSize: 13, fontWeight: 700, cursor: busy || !online ? "default" : "pointer", opacity: !online ? 0.6 : 1 }}>
+      {busy ? "Updating…" : !online ? `Version ${cur} · connect to update` : newer ? `Update to ${latest}` : `Force update · v${cur}`}
+    </button>
+  );
+}
+
 async function readyInfo() {
   try {
     if (!("caches" in window)) return null;

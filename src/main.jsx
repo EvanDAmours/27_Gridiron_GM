@@ -55,6 +55,8 @@ window.addEventListener('beforeinstallprompt', (e) => {
   window.dispatchEvent(new Event('gm-install-ready'));
 });
 
+// back from Force update: tidy the address (the mark that made it a fresh load has done its job)
+try { const u = new URL(location.href); if (u.searchParams.has('update')) { u.searchParams.delete('update'); history.replaceState(history.state, '', u.href); } } catch { /* ignore */ }
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => {});

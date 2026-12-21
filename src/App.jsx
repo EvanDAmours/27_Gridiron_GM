@@ -79,7 +79,7 @@ import { toPracticeSquad, fromPracticeSquad, releaseFromPracticeSquad, toInjured
 import ThreeWayTrade from "./ThreeWayTrade.jsx";
 import { swapProblem, executeSwap, addedSalary } from "./tradeExec.js";
 import { slimSave } from "./saveSlim.js";
-import OfflinePanel, { OfflineChip } from "./OfflinePanel.jsx";
+import OfflinePanel, { OfflineChip, UpdateButton } from "./OfflinePanel.jsx";
 import { canExtend, extRoom, nextYearRoom, applyExtensions } from "./extensions.js";
 import { retireEntry, ringCandidates, accoladesOf, careerHaul, draftPedigree, updateCareerRecords, franchiseRanks, CAREER_STATS, retiredCard } from "./history.js";
 import { seasonHonors, honorsById, honorBoost, HONOR_LABEL, stampPerformance } from "./honors.js";
@@ -1573,7 +1573,7 @@ const _def=defaultSaveState();Object.keys(_def).forEach(k=>{if(d[k]===undefined)
 <button onClick={()=>setNoFire(v=>{const n=!v;try{localStorage.setItem('gm_nofire',n?'1':'0');}catch{}return n;})} title="For new franchises: when off, the owner still judges your seasons but can never fire you" style={{background:"#ffffff10",color:noFire?"#94a3b8":"#e2e8f0",border:0,borderRadius:999,padding:"8px 14px",fontSize:13,fontWeight:700,cursor:"pointer",whiteSpace:"nowrap"}}>Owner can fire you: <b style={{color:noFire?"#94a3b8":"#86efac"}}>{noFire?"off":"on"}</b></button>
 <Pills label="Your first two draft classes" items={[[true,"Real 2027 & 28 classes","Real college prospects from current mock drafts and big boards, rated by Claude, with Claude's boom and bust calls hidden in them"],[false,"Generated","Every class is generated"]]} value={realDraft} onChange={v=>{setRealDraft(v);try{localStorage.setItem('gm_realdraft',v?'1':'0');}catch{}}}/>
 </div>
-<div style={{marginTop:16}}><button onClick={()=>setOfflineOpen(o=>!o)} style={{background:"transparent",border:0,color:"#94a3b8",borderRadius:999,padding:"6px 14px",fontSize:13,fontWeight:700,cursor:"pointer",display:"inline-flex",alignItems:"center",gap:6}}>Offline play {offlineOpen?"▴":"▾"}<OfflineChip/></button></div>{offlineOpen&&<div style={{maxWidth:520,margin:"12px auto 0",textAlign:"left"}}><OfflinePanel mobile={MOBILE}/></div>}
+<div style={{marginTop:16}}><button onClick={()=>setOfflineOpen(o=>!o)} style={{background:"transparent",border:0,color:"#94a3b8",borderRadius:999,padding:"6px 14px",fontSize:13,fontWeight:700,cursor:"pointer",display:"inline-flex",alignItems:"center",gap:6}}>Offline play {offlineOpen?"▴":"▾"}<OfflineChip/></button><UpdateButton/></div>{offlineOpen&&<div style={{maxWidth:520,margin:"12px auto 0",textAlign:"left"}}><OfflinePanel mobile={MOBILE}/></div>}
 <div style={{marginTop:18,fontSize:11,color:"#475569",letterSpacing:1}}>D'AMOURS UNLIMITED</div>
 </div></div>);
   /* step two of a new career: where to start, and injuries on or off */
