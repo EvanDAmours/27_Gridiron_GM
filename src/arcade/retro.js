@@ -1010,6 +1010,8 @@ export function drawRetro(ctx, cam, S, teams, g, opts = {}) {
   // the line of scrimmage and the line to gain
   const lw = Math.max(1, Math.round(s * 0.12)), vline = (yd, color) => { const x = Math.round(yardAt(yd)); if (x < 0 || x > W) return; ctx.fillStyle = color; ctx.fillRect(x, Math.round(top), Math.max(2, lw * 2), Math.round(depth)); };
   vline(S.los, "rgba(60,120,255,.8)"); if (S.firstDown < 100 && !S.kind) vline(S.firstDown, "rgba(255,220,0,.9)");
+  // the line to gain lights up the moment the runner crosses it
+  if (S.fdHit != null && S.firstDown < 100 && !S.kind) { const fl = Math.max(0, 1 - (S.t - S.fdHit) / 0.9), x = Math.round(yardAt(S.firstDown)); if (fl > 0 && x >= 0 && x <= W) { const w = Math.max(4, lw * 6); ctx.globalAlpha = fl * 0.65; ctx.fillStyle = "#fff3a0"; ctx.fillRect(Math.round(x - w / 2 + lw), Math.round(top), w, Math.round(depth)); ctx.globalAlpha = 1; } }
   // routes, shown faintly before the snap and while the quarterback holds it (Retro Bowl shows them)
   if (!S.cpuOff && (S.phase === "presnap" || (S.phase === "live" && S.ball.holder === "QB"))) { // (not the other team's: you're on defense)
     ctx.setLineDash([Math.max(2, s * 0.25), Math.max(2, s * 0.25)]); ctx.lineWidth = Math.max(1, s * 0.08); ctx.strokeStyle = "rgba(255,255,255,.45)";

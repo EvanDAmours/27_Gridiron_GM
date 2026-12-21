@@ -976,6 +976,7 @@ function sack(S, d) {
     S.ball.flight = { from: { x: qb.x, y: qb.y }, to, t0: S.t, T: 0.7, arc: 1.5, target: null, hurried: "hurried" };
     return;
   }
+  S.impact = { sp: 14, x: qb.x, y: qb.y, n: (S.impact?.n || 0) + 1, sack: true }; // (for the field: a sack lands hard)
   S.tackler = d; d.vx = d.vy = 0; qb.vx = qb.vy = 0; S.pick = { why: "sacked" };
   endAt(S, r.ev, "tackle", 1.1);
 }
@@ -984,6 +985,8 @@ function sack(S, d) {
 // big hit square on by a strong tackler stops him dead, or drives him back
 function tackle(S, d) {
   const c = S.ents[S.ball.holder], hitSp = hyp(d.vx, d.vy); S.tackler = d;
+  // for the field: how hard they met (how fast they closed on each other: head on is the big one, from behind a light one)
+  S.impact = { sp: -((d.vx - c.vx) * (d.x - c.x) + (d.vy - c.vy) * (d.y - c.y)) / (hyp(d.x - c.x, d.y - c.y) || 1), x: (c.x + d.x) / 2, y: (c.y + d.y) / 2, n: (S.impact?.n || 0) + 1 };
   const head = (d.x - c.x) * Math.sign(c.vx || 1) > 0.2, mom = Math.max(0, c.vx), edge = K.power(c.p) - K.hitPower(d.p);
   d.vx = d.vy = 0;
   if (fumbles(S, c, d, hitSp)) return;

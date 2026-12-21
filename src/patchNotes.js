@@ -2886,4 +2886,13 @@ export const PATCH_NOTES = [
     "Free agency on a phone: every player shows his age, and during the market each row says how many clubs have made him an offer and when he decides.",
     "In contract talks on a phone, the note at the top folds to two lines; tap it for the rest.",
   ] },
+  { v: "7.24", date: "2026-12-21", title: "Snaps that hit harder", notes: [
+    "The arcade field has a crowd: a murmur between plays that builds as your runner breaks into the open, louder late in a close game and in the playoffs, roaring on your touchdowns and groaning when you turn it over.",
+    "Every tackle lands with a freeze, a shake and a ring where the players meet, harder the faster they collide. A head-on shot at full speed is a BIG HIT, and the crowd lets you know.",
+    "Crossing the line to gain lights the yellow line up with a chime, right as it happens.",
+    "Slow motion on the big moments: the last strides into the end zone, a deep ball or a catch in traffic, an interception, a fumble.",
+    "Your touchdowns rain confetti, and a runner in the open kicks up turf behind him. The quarterback calls the snap.",
+    "The camera moves in a little whenever the ball is being carried.",
+    "The franchise game's field menu has a Sound switch, so you can turn the sound off on a phone.",
+  ] },
 ];
