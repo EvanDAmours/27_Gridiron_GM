@@ -16,12 +16,16 @@ import { resolvePlay } from "./bridge.js";
 export const CAL = { rush: 1.1, lag: 0.8, trail: 1, open: 0, yac: 1.15, yacCatch: 0.35, hands: 0.87 };
 // Difficulty (the arcade's ROOKIE / PRO / ALL-PRO): on your snaps, how loose the computer's coverage is (lag), how
 // much room counts as open (open) and how long your line holds (rush, seconds); on theirs, how often their
-// quarterback misses (miss) and how much help your defender gets tackling (tackle: reach in yards; lunge: chance)
+// quarterback misses (miss) and how much help your defender gets tackling (tackle: reach in yards; lunge: chance).
+// Your snaps only: deep (how much harder a covered man's catch gets on a long throw) and yac (your carrier's
+// chance to break or juke a tackle, x). Shown as EASY / MEDIUM / HARD: on HARD the coverage sits on your
+// receivers, the rush comes quicker, the long ball into coverage rarely comes down and yards after contact are hard.
 export const DIFF = {
-  rookie: { lag: 1.35, open: 0.5, rush: 0.5, catch: 0.1, miss: 0.1, tackle: 0.25, lunge: 0.08 },
-  pro: { lag: 1, open: 0, rush: 0, catch: 0, miss: 0, tackle: 0, lunge: 0 },
-  allpro: { lag: 0.82, open: -0.25, rush: -0.35, catch: -0.07, miss: -0.05, tackle: -0.1, lunge: -0.05 },
+  rookie: { lag: 1.35, open: 0.5, rush: 0.5, catch: 0.1, miss: 0.1, tackle: 0.25, lunge: 0.08, deep: -0.15, yac: 1.12 },
+  pro: { lag: 1, open: 0, rush: 0, catch: 0, miss: 0, tackle: 0, lunge: 0, deep: 0, yac: 1 },
+  allpro: { lag: 0.62, open: -0.55, rush: -0.6, catch: -0.1, miss: -0.07, tackle: -0.12, lunge: -0.06, deep: 0.22, yac: 0.7 },
 };
+const dYac = (S) => (S.userOff ? dLv(S).yac : 1), dDeep = (S) => (S.userOff ? dLv(S).deep : 0);
 // (on your snaps the coverage and line levers work for you; on theirs they flip round: a ROOKIE's computer
 // teammates cover tighter and rush faster, an ALL-PRO's give their quarterback more time and room)
 const dLv = (S) => DIFF[S.dlv] || DIFF.pro;
@@ -639,7 +643,8 @@ export function tick(S, dt) {
       else brake(d, dt);
       continue;
     }
-    if (carrier && carrier.key !== "QB") { const react = S.catchAt != null && false ? 0.85 : 1.0; steer(d, ...xy(intercept(d, carrier)), dt, react * clamp(1 + K.edge(K.pursuit(d.p)) * 0.002, 0.95, 1.04)); continue; }
+    if (carrier && carrier.key === "QB" && S.scrambled && carrier.x < S.los - 0.3 && coverRead(S, d) > 0) { /* (still on his man, eyes coming round) */ }
+    else if (carrier && (carrier.key !== "QB" || S.scrambled)) { const react = S.catchAt != null && false ? 0.85 : 1.0; steer(d, ...xy(intercept(d, carrier)), dt, react * clamp(1 + K.edge(K.pursuit(d.p)) * 0.002, 0.95, 1.04)); continue; }
     if (!isPass) { // the run: linebackers read it, then fill; the secondary comes late
       const read = k.startsWith("LB") ? 0.7 : k.startsWith("S") ? 1.0 : 1.4;
       if (S.t < read) { brake(d, dt); continue; }
@@ -695,6 +700,7 @@ export function tick(S, dt) {
         if (inLane < 1.0 && S.t - f.t0 < f.T * 0.8 && hyp(d.x - f.to.x, d.y - f.to.y) > 1.8 && hyp(d.x - ball.x, d.y - ball.y) < (zu ? 1.05 : 0.55) + (K.ballSkills(d.p) - 70) * 0.006 && !(f.tried ||= {})[d.key] && (f.tried[d.key] = true) && rnd(S) < clamp((zu ? 0.42 : 0.3) + (K.ballSkills(d.p) - 70) * 0.01, 0.12, 0.6)) { f.tipped = true; f.to = { x: ball.x, y: ball.y }; f.T = S.t - f.t0; S.log.push("in the lane"); break; }
       }
     }
+    laneJump(S, f, ball);
     const u = clamp((S.t - f.t0) / f.T, 0, 1);
     ball.x = f.from.x + (f.to.x - f.from.x) * u; ball.y = f.from.y + (f.to.y - f.from.y) * u; ball.h = f.arc * 4 * u * (1 - u);
     if (u >= 1) { arrive(S); return S.phase !== "done"; }
@@ -705,15 +711,17 @@ export function tick(S, dt) {
 
   // the man with the ball: a back or a receiver runs with your steering, and gets tackled
   if (carrier && S.wrap && !over) wrapTick(S, carrier, dt);
-  else if (carrier && carrier.key !== "QB" && carrier.side === "off" && !over) {
+  else if (carrier && (carrier.key !== "QB" || S.scrambled) && carrier.side === "off" && !over) {
     const cutting = S.jukeUntil > S.t;
+    // a scramble with no thumb on him: he looks for the open grass himself (a fresh look every so often)
+    if (S.scrambled && !S.cDir && !cutting && S.t >= (S.laneAt ?? 0)) { S.steer = openLane(S, carrier); S.laneAt = S.t + 0.45; }
     if (S.jukeTo != null && !cutting) { if (S.steer != null) S.steer += S.jukeTo - (S.jukeFrom ?? S.jukeTo); S.jukeTo = null; }
     const wantY = cutting ? S.jukeTo : S.steer != null ? S.steer : S.lane != null && !isPass ? S.lane : carrier.y;
     // the man you're playing: get to him and he's down (a wider reach than the computer's men, and only the
     // odd broken tackle, the runner's elusiveness and power against his tackling)
     { const u = S.userDef && ents[S.userDef]; if (u && u.down <= 0 && !(u.heldUntil > S.t)) { const du = hyp(u.x - carrier.x, u.y - carrier.y);
       if (du < 1.55 + dDef(S, "tackle")) { const el = Math.max(K.power(carrier.p), K.afterCatch(carrier.p)), tk = K.tackling(u.p);
-        if (!u.brokenBy && rnd(S) < clamp((0.05 + (el - tk) * 0.004) * (S.catchAt != null ? CAL.yacCatch * 1.6 : CAL.yac), 0.02, 0.18)) { u.brokenBy = true; u.down = 0.45; S.broke++; breakMove(S, carrier, u); }
+        if (!u.brokenBy && rnd(S) < clamp((0.05 + (el - tk) * 0.004) * (S.catchAt != null ? CAL.yacCatch * 1.6 : CAL.yac) * dYac(S), 0.02, 0.18)) { u.brokenBy = true; u.down = 0.45; S.broke++; breakMove(S, carrier, u); }
         else { S.diveTackle = du > 1.1; tackle(S, u); return true; } } } }
     const [d, dd] = nearestDef(S, carrier.x, carrier.y);
     // a loose runner leans away from a tackler in his path when you aren't steering
@@ -721,7 +729,9 @@ export function tick(S, dt) {
     // a receiver secures the catch before he's at full stride
     const fresh = S.catchAt != null && S.t - S.catchAt < 0.45 ? 0.7 : 1, stagger = S.stagger > S.t ? 0.7 : 1, burst = S.burstUntil > S.t ? 1.12 : 1;
     { const a0 = carrier.acc; carrier.acc *= cutting ? 3 : 1.35; // (the man with the ball cuts sharper than anyone chasing him)
-      steer(carrier, carrier.x + 8, clamp(wantY + lean, -HALF - 1.5, HALF + 1.5), dt, 0.94 * fresh * stagger * burst); carrier.acc = a0; } // (steer him over the sideline and he goes out: the clock stops) // (a man with the ball tucked is a step slower than running free)
+      // (S.cDir: the thumbstick, which way he goes and how hard; let go and he holds the line he's on)
+      const u = !cutting && S.cDir, tx = u ? carrier.x + u.x * 8 : carrier.x + 8, ty = u ? carrier.y + u.y * 8 : wantY + lean;
+      steer(carrier, tx, clamp(ty, -HALF - 1.5, HALF + 1.5), dt, 0.94 * fresh * stagger * burst * (u ? 0.82 + 0.18 * (u.k ?? 1) : 1)); carrier.acc = a0; } // (steer him over the sideline and he goes out: the clock stops) // (a man with the ball tucked is a step slower than running free)
     if (carrier.x >= 100) { score(S); return true; }
     if (Math.abs(carrier.y) >= HALF) { outOfBounds(S); return true; }
     const closing = d ? ((d.vx - carrier.vx) * (carrier.x - d.x) + (d.vy - carrier.vy) * (carrier.y - d.y)) / Math.max(0.1, dd) : 0; // yards/s he's gaining
@@ -730,7 +740,7 @@ export function tick(S, dt) {
       // the tackle, or a broken one: elusiveness against his tackling, and a man can't be broken twice
       const el = Math.max(K.power(carrier.p), K.afterCatch(carrier.p)), tk = K.tackling(d.p);
       // (a man who just caught it hasn't got his feet under him; a broken tackle still knocks him off stride)
-      const pBreak = d.missed ? 0 : clamp((0.085 + (el - tk) * 0.005 + (S.broke ? -0.05 : 0)) * (S.catchAt != null ? CAL.yacCatch : CAL.yac), 0.03, 0.35);
+      const pBreak = d.missed ? 0 : clamp((0.085 + (el - tk) * 0.005 + (S.broke ? -0.05 : 0)) * (S.catchAt != null ? CAL.yacCatch : CAL.yac) * dYac(S), 0.03, 0.35);
       if (rnd(S) < pBreak) { d.down = 0.7; d.missed = true; S.broke++; breakMove(S, carrier, d); }
       else { tackle(S, d); return true; }
     } else if (d && dd < 2.3 && dSpeed > 6 && closing < 0.4 && !d.dove && !d.missed && /* (only when he isn't running him down anyway) */ (d.x - carrier.x) * Math.sign(carrier.vx || 1) < 0.3) { // (from behind or alongside: a man in front just tackles him)
@@ -808,7 +818,7 @@ export function juke(S, dir = 0) {
     const el = K.elusive(c.p), tk = K.tackling(d.p);
     // a well-timed one works; each one after that on the same run is easier to read
     S.jukes = (S.jukes || 0) + 1;
-    if (rnd(S) < clamp((0.3 + (el - tk) * 0.006 - (S.jukes - 1) * 0.08) * (S.catchAt != null ? CAL.yacCatch : CAL.yac), 0.05, 0.5)) { d.down = 0.6; d.missed = true; S.broke++; S.log.push(`${d.p.name} juked`); return true; }
+    if (rnd(S) < clamp((0.3 + (el - tk) * 0.006 - (S.jukes - 1) * 0.08) * (S.catchAt != null ? CAL.yacCatch : CAL.yac) * dYac(S), 0.05, 0.5)) { d.down = 0.6; d.missed = true; S.broke++; S.log.push(`${d.p.name} juked`); return true; }
     S.stagger = S.t + 0.3; // he bit on nothing: the cut costs the runner a step
   }
   return false;
@@ -816,6 +826,34 @@ export function juke(S, dir = 0) {
 
 // A dive: the runner gives himself up for the last yard or two (Retro Bowl's swipe forward).
 // Up to ~2 yards, less with a tackler square in front of him; the play ends where he lands.
+// Nobody open: the quarterback tucks it and runs (a run from here on: no throw once he's gone). Only once
+// he's finished his drop and given his routes a second, and the defense isn't fooled for long: the cover men leave their men as soon as
+// they read it, and a slow quarterback is a slow runner (his own speed).
+export const canScramble = (S) => !!S && !S.kind && S.phase === "live" && S.ball.holder === "QB" && !S.ball.flight && S.call.startsWith("pass") && !S.scrambled && S.ents.QB.mode === "set" && S.t >= 1.0 && !S.booked;
+export function scramble(S) {
+  if (!canScramble(S)) return false;
+  const qb = S.ents.QB; S.scrambled = true; S.scrambleAt = S.t; S.phase = "carry"; qb.mode = "carry"; S.cDir = null;
+  S.steer = openLane(S, qb); S.laneAt = S.t + 0.45; S.pick = { why: "scramble" }; S.burstUntil = S.t + 0.5;
+  S.flash.push({ key: "QB", text: "SCRAMBLE", until: S.t + 0.8 }); S.log.push("scrambles");
+  return true;
+}
+// where the most grass is for a man running from here: a spot a few yards past the line in each lane across
+// the field, and how much sooner he gets there than the first defender who can (a race, in seconds). He
+// keeps the lane he's in unless another is clearly better.
+// a cover man's eyes are on his man (or his zone) when the quarterback takes off: how long until he's read it
+// and comes up (his read of the play; a linebacker, facing the backfield, sees it sooner). 0: he's coming.
+function coverRead(S, d) {
+  if (!S.scrambled || !/^(LB|CB|S)/.test(d.key) || d.mode === "blitz") return 0;
+  return Math.max(0, clamp(0.75 - K.edge(K.ballRead(d.p)) * 0.006, 0.4, 1.0) * (d.key.startsWith("LB") ? 0.85 : 1) - (S.t - S.scrambleAt));
+}
+function openLane(S, c) {
+  const race = (y) => { const sx = Math.max(c.x + 2, S.los + 1.5), tq = hyp(sx - c.x, y - c.y) / c.top; let m = 9;
+    for (const d of Object.values(S.ents)) if (d.side === "def") m = Math.min(m, (hyp(d.x - sx, d.y - y) - 1.2) / d.top + Math.max(0, d.down) + Math.max(0, (d.heldUntil ?? 0) - S.t) * 0.5 + (S.ents.QB === c && c.x < S.los ? coverRead(S, d) : 0) - tq);
+    return Math.min(m, 1.5); };
+  let best = S.steer ?? c.y, bs = race(best) + 0.15;
+  for (let y = -22; y <= 22; y += 2) { const r = race(y); if (r > bs) { bs = r; best = y; } }
+  return best;
+}
 export function dive(S) {
   const c = S.ball.holder && S.ents[S.ball.holder];
   if (S.wrap && c && !S.dived) { S.dived = true; S.log.push("dives"); endTackle(S, c, S.wrap.d, { ...S.wrap, mom: 0 }, 1.0); return true; } // (lunging forward out of the drag: the extra yard)
@@ -900,6 +938,31 @@ function forcedThrow(S) {
 
 // The ball comes down: a catch if the receiver's there and the defender isn't on it, a pick if
 // the defender beat him to it, otherwise it falls. Then the engine books it.
+// Jumping the throw: the man you're playing (a linebacker sitting in the throwing lane, most often) leaps
+// when you tap as the ball is thrown over or past him. The leap is good for a short window from the tap
+// (wider for a better player: his overall, how he reads the throw); the ball has to come by within his
+// reach while he's up, low enough to get to (a lob sails over, a rope is low but quick). Timed to the
+// middle of the window and close to him, he gets his hands on it more often; then it's a pick (his ball
+// skills and hands) or a tip that falls incomplete. One try a throw; not at the catch point (that's the
+// usual play on the ball when it arrives).
+function laneJump(S, f, ball) {
+  const d = S.userDef && S.ents[S.userDef];
+  if (!d || f.kick || f.userTry || f.tipped || d.leapAt == null || d.leapAt < f.t0 - 0.25 || d.down > 0 || d.heldUntil > S.t) return;
+  const ovr = d.p?.ovr ?? 70, read = K.ballRead(d.p), hawk = K.ballSkills(d.p), hops = K.skill(d.p, [["jmp", 0.7], ["agi", 0.3]], 0.2);
+  const win = clamp(0.2 + (ovr - 70) * 0.003 + (read - 70) * 0.003, 0.12, 0.34), since = S.t - d.leapAt;
+  if (since < 0 || since > win) return;
+  const uu = clamp((S.t - f.t0) / f.T, 0, 1), h = (f.lane ?? f.arc) * 4 * uu * (1 - uu); // (how high it is going by him)
+  const near = hyp(d.x - ball.x, d.y - ball.y), reach = 1.25 + (hops - 70) * 0.008, up = 1.7 + (hops - 70) * 0.012;
+  if (near > reach || h > up || hyp(d.x - f.to.x, d.y - f.to.y) < 1.6) return;
+  f.userTry = true;
+  const q = 1 - Math.abs(since - win * 0.5) / (win * 0.5); // (1: the jump timed to the middle of the window)
+  const pTouch = clamp(0.3 + q * 0.45 + (hawk - 70) * 0.008 - (near / reach) * 0.25 - (f.bullet ? 0.08 : 0) - Math.max(0, h - 1) * 0.25, 0.05, 0.9);
+  if (rnd(S) >= pTouch) { S.flash.push({ key: d.key, text: "JUST MISSED", until: S.t + 0.7 }); return; }
+  const hands = K.skill(d.p, [["ballSkills", 0.5], ["ballHawk", 0.5], ["catching", 0.4]], 0.3);
+  const pick = rnd(S) < clamp(0.3 + (hands - 70) * 0.012 + q * 0.25 - (f.bullet ? 0.1 : 0), 0.12, 0.8);
+  f.tipped = true; f.userPick = pick; f.userTip = !pick; f.to = { x: ball.x, y: ball.y }; f.T = Math.max(0.01, S.t - f.t0);
+  S.log.push("in the lane"); S.flash.push({ key: d.key, text: pick ? "PICKED!" : "TIPPED!", until: S.t + 0.8 });
+}
 function arrive(S) {
   const { ents, ball } = S, f = ball.flight, tgt = f.target ? ents[f.target] : null;
   const dR = tgt ? hyp(tgt.x - ball.x, tgt.y - ball.y) : 99;
@@ -933,7 +996,7 @@ function arrive(S) {
     const hands = K.hands(tgt.p), traffic = K.contested(tgt.p), ballSk = d ? K.ballSkills(d.p) : 50;
     const dive = dR > catchR ? 1 - (dR - catchR) / Math.max(0.5, reachR) : 1; // one just out of reach: a dive, less likely the further
     const first = tgt && d && dR < dD - 0.4 ? (deepLob ? 0.05 : 0.12) : 0; // he got to it first
-    const pCatch = (open ? clamp(0.995 - (85 - hands) * 0.0025, 0.93, 0.997) / CAL.hands /* (an open, on-target ball: a drop is rare, 1 to 7 in 100 by his hands) */ : clamp((deepLob ? 0.44 : 0.7) + first + dOff(S, "catch") + (traffic - ballSk) * 0.007 + (dD - 0.8) * (deepLob ? 0.1 : 0.22) - (dR > 1.2 ? 0.08 : 0), 0.18, 0.9) * (1 - 0.5 * longK)) * clamp(dive, 0, 1);
+    const pCatch = (open ? clamp(0.995 - (85 - hands) * 0.0025, 0.93, 0.997) / CAL.hands /* (an open, on-target ball: a drop is rare, 1 to 7 in 100 by his hands) */ : clamp((deepLob ? 0.44 : 0.7) + first + dOff(S, "catch") + (traffic - ballSk) * 0.007 + (dD - 0.8) * (deepLob ? 0.1 : 0.22) - (dR > 1.2 ? 0.08 : 0), 0.18, 0.9) * (1 - clamp(0.5 + dDeep(S), 0.2, 0.85) * longK)) * clamp(dive, 0, 1);
     if (rnd(S) < pCatch * CAL.hands * (f.bullet ? 1 - clamp((hyp(f.to.x - f.from.x, f.to.y - f.from.y) - 34) * 0.01, 0, 0.12) : 1) * (1 - 0.035 * (wxField(S.g).rain || 0) - 0.02 * (wxField(S.g).snow || 0))) { // (a wet ball is a slippery one) // (a really long rope, 35 yards and up, is a harder ball to hang on to; a dig or an out to a wide man is not that)
       ball.x = tgt.x; ball.y = tgt.y; ball.holder = f.target; tgt.mode = "carry"; S.catchAt = S.t; S.phase = "carry";
       if (d && dD < 2.5) { d.down = Math.max(d.down, clamp(0.4 - (dD < 0.8 ? 0.2 : 0) - K.edge(K.tackling(d.p)) * 0.005, 0.15, 0.6)); d.vx *= 0.3; d.vy *= 0.3; } // he played the ball, not the man
@@ -948,7 +1011,7 @@ function arrive(S) {
     const ballSk = K.ballSkills(d.p);
     // a lofted ball hangs for him; one he beat the receiver to is his to lose
     const pInt = clamp(0.03 + (ballSk - 70) * 0.006 + (f.bullet ? 0 : 0.07) + (deepLob ? 0.07 : 0) + (f.tipped ? 0.08 : 0) + (dD < dR ? 0.07 : 0) - (dD > 1 ? 0.04 : 0) - longK * 0.07 - dOff(S, "catch") * 0.4, 0.02, 0.6);
-    want = { types: rnd(S) < pInt ? ["int"] : ["inc"], fallback: ["inc"] }; S.pick.open = false;
+    want = { types: f.userPick && d.key === S.userDef ? ["int"] : f.userTip && d.key === S.userDef ? ["inc"] : rnd(S) < pInt ? ["int"] : ["inc"], fallback: ["inc"] }; S.pick.open = false;
     const r = resolvePlay(S.g, S.call, want, { target: S.pick.target, open: false, defBy: d.p?.id ?? null }, want.types[0] === "int" ? 60 : 10); // a pick is rare in the engine: give it the rolls to find one // (the pick, or the breakup, to the man who made it)
     S.ev = r.ev; S.mismatch = r.ev && !["int", "inc", "penalty"].includes(r.ev.type);
     if (r.ev?.type === "int") {
@@ -1119,7 +1182,7 @@ export function lunge(S) {
     return true;
   }
   const c = S.ball.holder && S.ents[S.ball.holder];
-  if (S.ball.flight) { const sp = hyp(d.vx, d.vy) || 1, k = Math.min(1.8, 1.2 / sp + 0.25); d.vx *= 1 + k * 0.3; d.vy *= 1 + k * 0.3; S.flash.push({ key: d.key, text: "LEAP", until: S.t + 0.6 }); return true; }
+  if (S.ball.flight) { d.leapAt = S.t; const sp = hyp(d.vx, d.vy) || 1, k = Math.min(1.8, 1.2 / sp + 0.25); d.vx *= 1 + k * 0.3; d.vy *= 1 + k * 0.3; S.flash.push({ key: d.key, text: "LEAP", until: S.t + 0.6 }); return true; }
   if (!c || c.side !== "off") return false;
   const lead = { x: c.x + c.vx * 0.15, y: c.y + c.vy * 0.15 }, dd = hyp(lead.x - d.x, lead.y - d.y);
   if (dd < 3.9) {
@@ -1148,13 +1211,13 @@ function tackledBy(S, c) {
 }
 function book(S, yards, how, hold = 1.0) {
   // (a catch or run into the end zone is a completion or run of `room` yards: the engine caps it there and calls it the touchdown)
-  const isPass = S.call.startsWith("pass"), td = S.los + yards >= 100;
+  const isPass = S.call.startsWith("pass") && !S.scrambled, td = S.los + yards >= 100;
   // the field decides whether it's a touchdown: into the end zone, the engine must call it one; down short
   // of the goal line, never (a 47-yard score is not "close enough" to a 42-yard catch-and-run)
   const types = td ? ["td"] : isPass ? ["pass"] : ["run"];
   if (!td) yards = Math.min(yards, 99 - S.los);
   const tol = td ? 0 : Math.max(1, Math.round(Math.abs(yards) * 0.1));
-  const r = resolvePlay(S.g, S.call, { types, yards, tol, fallback: isPass && S.catchAt == null ? ["inc"] : [] }, { ...(isPass ? { target: S.pick?.target, open: !!S.pick?.open } : { carrier: S.ents.RB?.p?.id }), oob: !!S.oob, inBounds: !S.oob, yards: td ? 100 - S.los : yards, tackleBy: td ? null : tackledBy(S, S.ents[S.ball.holder]), astBy: !td && S.assist?.side === "def" ? S.assist.p?.id ?? null : null }, isPass && S.catchAt != null ? 40 : td ? 30 : 12); // (yards: the engine books the spot the field shows, so the ball is spotted where he went down) // (out of bounds or down in the field of play: as it happened here, so the clock does what it should) // (a ball that was caught gets the rolls it needs to be booked a catch)
+  const r = resolvePlay(S.g, S.scrambled ? "scramble" : S.call, { types, yards, tol, fallback: isPass && S.catchAt == null ? ["inc"] : [] }, { ...(isPass ? { target: S.pick?.target, open: !!S.pick?.open } : { carrier: (S.scrambled ? S.ents.QB : S.ents.RB)?.p?.id }), oob: !!S.oob, inBounds: !S.oob, yards: td ? 100 - S.los : yards, tackleBy: td ? null : tackledBy(S, S.ents[S.ball.holder]), astBy: !td && S.assist?.side === "def" ? S.assist.p?.id ?? null : null }, isPass && S.catchAt != null ? 40 : td ? 30 : 12); // (yards: the engine books the spot the field shows, so the ball is spotted where he went down) // (out of bounds or down in the field of play: as it happened here, so the clock does what it should) // (a ball that was caught gets the rolls it needs to be booked a catch)
   S.ev = r.ev; S.exact = r.exact; S.mismatch = r.ev && !types.includes(r.ev.type) && r.ev.type !== "penalty";
   // the field follows the engine's number when it differs (a yard or two): the spot moves with it
   if (r.ev && (r.ev.type === "pass" || r.ev.type === "run" || r.ev.type === "td") && r.ev.yards !== yards && Math.abs(r.ev.yards - yards) <= 3) S.slideTo = S.los + r.ev.yards;

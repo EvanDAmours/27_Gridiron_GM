@@ -81,10 +81,12 @@ export function makeCamera(W, H, { span = 66, mirror = false, fill = false } = {
   // A phone on its side (fill): framed like a handheld football game, the field from sideline to sideline
   // filling the screen under the score strip (a flatter look down on it), ~48 yards across; no stands.
   const tall = H > W, sq = tall ? 0.62 : fill ? 0.34 : SQUASH;
-  const s = fill ? Math.min(W / 42, (H - hud - 4) / (53.3 * sq + 1.7)) : Math.min(tall ? W / 46 : W / span, (H - hud - 8) / (53.3 * sq + 1.4));
-  // the field sits low on a wide screen (stands above it) and in the middle of a tall one
+  // (fill: room above the far sideline for a whole man standing on it, a catch or a pick there is never cut off
+  // under the score strip, and a strip of the near sideline and the bench below)
   const man = fill ? 0.72 : 1; // (zoomed in: the men drawn smaller against the field, their size on the screen as before)
-  const depth = 53.3 * sq * s, room = H - hud - depth - s * 1.2, top = fill ? hud + Math.max(0, H - hud - depth) * 0.55 : hud + (H > W ? room * 0.5 : Math.min(room, s * 4.5)) + s * 0.2;
+  const s = fill ? Math.min(W / 42, (H - hud - 4) / (53.3 * sq + PLAYER_H * man * 1.1 + 1.2)) : Math.min(tall ? W / 46 : W / span, (H - hud - 8) / (53.3 * sq + 1.4));
+  // the field sits low on a wide screen (stands above it) and in the middle of a tall one
+  const depth = 53.3 * sq * s, room = H - hud - depth - s * 1.2, top = fill ? hud + PLAYER_H * man * 1.1 * s + Math.max(0, H - hud - depth - (PLAYER_H * man * 1.1 + 1.2) * s) * 0.5 : hud + (H > W ? room * 0.5 : Math.min(room, s * 4.5)) + s * 0.2;
   const fx = mirror ? -1 : 1;
   return { W, H, s, sq, man, fill, depth, top, camX: 50, lead: 5, fx, toScreen(x, y) { const u = W * 0.42 + (x - this.camX) * s; return [fx > 0 ? u : W - u, top + (y + HALF) * sq * s]; }, toField(px, py) { const u = fx > 0 ? px : W - px; return { x: this.camX + (u - W * 0.42) / s, y: (py - top) / (sq * s) - HALF }; } };
 }
@@ -945,6 +947,11 @@ function paintGround(ctx, cam, teams, opts, { apron, apronTop, nearEdge, wallTop
   // yard lines, hashes and numbers
   const lw = Math.max(1, Math.round(s * 0.12));
   for (let yd = 0; yd <= 100; yd += 5) { const x = Math.round(yardAt(yd)); if (x < -4 || x > W + 4) continue; ctx.fillStyle = yd % 10 === 0 ? "rgba(236,238,220,.86)" : "rgba(236,238,220,.7)"; ctx.fillRect(x, Math.round(top), lw, Math.round(depth)); }
+  // the end lines: the back of each end zone, as white as the sidelines (painted just outside it, so the
+  // photographers and the camera crew past it stand off the field, not in the end zone)
+  { const bw = Math.max(2, s * 0.25); ctx.fillStyle = "#e8e8e0";
+    for (const ex of [-10, 110]) { const x = yardAt(ex), out = yardAt(ex + (ex < 0 ? -1 : 1)) > x ? 1 : -1; if (x < -bw || x > W + bw) continue;
+      ctx.fillRect(Math.round(out > 0 ? x : x - bw), Math.round(top - bw), Math.round(bw), Math.round(depth + bw * 2)); } }
   ctx.fillStyle = "rgba(236,238,220,.72)";
   { const tk = Math.max(px * 2, Math.round(s * 0.32));
     for (let yd = 1; yd < 100; yd++) { if (yd % 5 === 0) continue; const x = Math.round(yardAt(yd)); if (x < 0 || x > W) continue;
@@ -1432,8 +1439,8 @@ export function drawPause(ctx, cam, items, { mobile } = {}) {
   const { W, H } = cam, px = hudPx(cam) + 1;
   ctx.fillStyle = "rgba(4,6,10,.82)"; ctx.fillRect(0, 0, W, H);
   pixShadow(ctx, "PAUSED", W / 2, H * 0.08, px * 2, "#ffd166", "center");
-  const help = mobile ? ["TOUCH THE FIELD TO SNAP", "TAP A RECEIVER TO THROW HIM THE BALL", "TAP BULLET OR LOB TO PICK THE THROW", "SWIPE TO STEER - FLICK SIDEWAYS TO JUKE, AHEAD TO DIVE"]
-    : ["SPACE OR CLICK TO SNAP", "AIM WITH THE MOUSE - CLICK TO THROW", "Q OR THE BUTTONS: BULLET OR LOB", "RUN: MOUSE OR W/S - SPACE JUKES - E DIVES", "KICK: HOLD THE MOUSE, AIM, RELEASE", "1-6 PICK A PLAY - M MUTES - ESC PAUSES"];
+  const help = mobile ? ["TOUCH THE FIELD TO SNAP", "TAP A RECEIVER TO THROW HIM THE BALL", "TAP BULLET OR LOB - NOBODY OPEN: SCRAMBLE", "WITH THE BALL: DRAG TO RUN - TAP TO JUKE"]
+    : ["SPACE OR CLICK TO SNAP", "AIM WITH THE MOUSE - CLICK TO THROW", "Q OR THE BUTTONS: BULLET OR LOB - X SCRAMBLES", "RUN: MOUSE OR W/S - SPACE JUKES - E DIVES", "KICK: HOLD THE MOUSE, AIM, RELEASE", "1-6 PICK A PLAY - M MUTES - ESC PAUSES"];
   const hp = Math.max(1, Math.min(px - 1, Math.floor((H * 0.3) / (help.length * 9)), ...help.map((t) => Math.floor((W - px * 6) / (6 * t.length))))); // (fits across, and in the bottom third)
   // the buttons get whatever room the title and the help leave (so it all fits on a short screen)
   const top0 = H * 0.08 + px * 18, room = H - top0 - help.length * hp * 9 - px * 6, gap = px * 2;

@@ -40,6 +40,8 @@ export default function LiveArcade({ g, userSide, watch, moments = false, onCloc
   // the sim button asks once more before it ends the game (a stray tap shouldn't); the ask lapses after a few seconds
   const [simArm, setSimArm] = useState(false), [defCall, setDefCall] = useState("balanced"), [sound, setSound] = useState(() => !isMuted());
   const [menu, setMenu] = useState(null); // the menu open under the MENU chip: the chip's box on the canvas
+  // how hard your snaps are (the arcade's setting, kept on this device): from the next snap on
+  const [diff, setDiff] = useState(() => { try { return localStorage.getItem("arcade_diff") || "pro"; } catch { return "pro"; } });
   useEffect(() => { if (game.current) game.current.menuOpen = !!menu; if (!menu) setSimArm(false); }, [menu]);
   useEffect(() => { if (game.current?.defCall) setDefCall(game.current.defCall); }, [g]);
   useEffect(() => { if (!simArm) return; const t = setTimeout(() => setSimArm(false), 3500); return () => clearTimeout(t); }, [simArm]);
@@ -73,6 +75,7 @@ export default function LiveArcade({ g, userSide, watch, moments = false, onCloc
           <div role="menu" style={{ position: "absolute", zIndex: 4, top: oy + menu.y + menu.h + 4, right: Math.max(4, (cv?.parentElement?.clientWidth || cv?.clientWidth || 0) - (ox + menu.x + menu.w)), minWidth: 190, ...(many ? { width: "min(400px, calc(100% - 8px))", display: "grid", gridTemplateColumns: "1fr 1fr" } : { display: "flex", flexDirection: "column" }), maxHeight: `calc(100% - ${oy + menu.y + menu.h + 10}px)`, overflowY: "auto", boxSizing: "border-box", gap: 6, padding: 8, borderRadius: 10, background: "#0b0e14f2", border: "1px solid #ffffff33", boxShadow: "0 10px 30px #000a" }}>
             {many && controls.map((c) => <button key={c.k} type="button" role="menuitem" onClick={() => { c.onClick(); if (!c.keep) close(); }} style={{ ...item, justifyContent: "center", textAlign: "center", ...(c.tone === "stop" ? { background: "#c2410c", borderColor: "#fb923c" } : c.tone === "go" ? { background: "#15803d", borderColor: "#4ade80" } : {}) }}>{c.label}</button>)}
             <button type="button" role="menuitem" onClick={() => { const c = game.current?.cycleDef(); if (c) setDefCall(c); }} title="Your defense: balanced, blitz heavy, coverage or stop the run" style={item}>Defense: {DEF_NAME[defCall] || "BALANCED"}</button>
+            <button type="button" role="menuitem" onClick={() => { const d = game.current?.cycleDiff?.(); if (d) setDiff(d); }} title="Easy: looser coverage and more time. Hard: tight coverage, a quick rush, and the long ball into coverage rarely comes down. From the next snap." style={item}>Difficulty: {{ rookie: "Easy", pro: "Medium", allpro: "Hard" }[diff] || "Medium"}</button>
             {/* the crowd and the sounds of the game (a phone has no M key) */}
             <button type="button" role="menuitem" onClick={() => setSound(!toggleMute())} style={item}>Sound: {sound ? "On" : "Off"}</button>
             {onSim && <button type="button" role="menuitem" onClick={() => { if (simArm) { setSimArm(false); close(); setPinned(false); if (natFs) game.current?.fullscreen(false); onSim(); } else setSimArm(true); }} style={{ ...item, ...(simArm ? { background: "#b45309", borderColor: "#fbbf24" } : {}) }}>

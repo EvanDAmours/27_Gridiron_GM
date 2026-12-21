@@ -2917,4 +2917,15 @@ export const PATCH_NOTES = [
     "The title page has a Force update button next to Offline play. It loads the newest version of the game straight from the site, so an app on your home screen never gets stuck on an old copy and you don't have to delete it and add it again.",
     "When a newer version is up, the button turns green and says which one. Your saves aren't touched, and the game saves itself for offline play again on its own.",
   ] },
+  { v: "7.29", date: "2026-12-21", title: "Scramble, steer and pick it off", notes: [
+    "Nobody open? A SCRAMBLE button now appears once your quarterback has set in the pocket. Tap it and he tucks the ball and runs, picking the open grass himself (X on a keyboard). Once he's gone he can't throw, the coverage comes off its men as soon as it reads it, and a slow quarterback is a slow runner, so it's an escape, not a cheat code.",
+    "With the ball in your hands on a phone, you now steer with a thumbstick: put a thumb down anywhere and drag the way you want to run, back or ahead, either way across. Let go and he holds his line. A quick tap jukes, and a second finger dives. Returns steer the same way.",
+    "Playing a linebacker or safety on defense, tap to jump the passing lane as the ball goes by. It's a timing play: leap in the window and you can tip it or pick it off, but early or late you'll just miss. Better players get a wider window and surer hands. Lobs sail over you.",
+    "Defensive calls now work like the offense: two calls to pick from plus Coach's Choice.",
+    "Difficulty: choose Easy, Medium or Hard from the game's MENU. On Hard the coverage is tighter, the rush gets home faster, and deep balls are much harder to complete.",
+    "Fixed the NORMAL, BULLET and LOB buttons on phones held sideways: on phones with a notch, taps landed off to one side, so you had to hit a perfect spot. They now respond across the whole button on every phone size.",
+    "Sideways on a phone, the field now leaves room above the far sideline, so a catch or a pick made right on the sideline is never cut off under the score.",
+    "A thin white end line now marks the back of each end zone, so the camera crews and photographers stand behind it instead of looking like they're in the end zone.",
+    "Phones now play the live game on the arcade field only, and the game controls are one tidy row: Pause, You play / Watching, Speed, Box score and Sim (to the end of the quarter or to the final).",
+  ] },
 ];

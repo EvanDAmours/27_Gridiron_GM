@@ -14,7 +14,7 @@
 import { TEAMS, newGame, franchiseGame, lineups, runPlay, simOpponentDrive, situation, snapshot, restore, patWaiting, bookPat, flipSides } from "./bridge.js";
 import { autoState, autoStep, autoCall } from "./autopilot.js";
 import { backForSnap, defStyle, callTimeout } from "../playsim.js";
-import { setupPlay, snap, tick, throwTo, juke, dive, lunge, hotRoute, flipPlay, ROUTE_LABEL, applyScheme, DEF_SCHEMES, SCHEME_KEYS, windNow, conceptChoices, playName, CONCEPTS, PLAY_NAMES, PASS_KINDS, passPlan, BULLET_RANGE, ELIGIBLE } from "./play.js";
+import { setupPlay, snap, tick, throwTo, juke, dive, lunge, scramble, canScramble, hotRoute, flipPlay, ROUTE_LABEL, applyScheme, DEF_SCHEMES, SCHEME_KEYS, windNow, conceptChoices, playName, CONCEPTS, PLAY_NAMES, PASS_KINDS, passPlan, BULLET_RANGE, ELIGIBLE } from "./play.js";
 import { setupKick, setupKickoff, kickFlick, tickKick, kickPlan, POSTS_X, kickMeter, kickAuto, meterZones, outOfRange } from "./kick.js";
 import { sbName, sbNumber } from "../data/superbowls.js";
 const sbTitle = () => { const d = new Date(), season = d.getMonth() < 2 ? d.getFullYear() - 1 : d.getFullYear(); return sbName(sbNumber(season)); };
@@ -40,7 +40,7 @@ export function windFor(wx, R = Math.random) {
   return mph ? { mph, x: Math.cos(ang) * mph * 0.49, y: Math.sin(ang) * mph * 0.49 } : null;
 }
 const wxName = (k) => (k === "auto" ? "AUTO" : (WX[k]?.label || k).toUpperCase());
-const DIFF_KEYS = ["rookie", "pro", "allpro"], DIFF_NAME = { rookie: "ROOKIE", pro: "PRO", allpro: "ALL-PRO" };
+const DIFF_KEYS = ["rookie", "pro", "allpro"], DIFF_NAME = { rookie: "EASY", pro: "MEDIUM", allpro: "HARD" };
 const DEF_CALLS = ["balanced", "blitz", "coverage", "run"], DEF_NAME = { balanced: "BALANCED", blitz: "BLITZ HEAVY", coverage: "COVERAGE", run: "STOP THE RUN" };
 export { DEF_CALLS, DEF_NAME };
 const WXPICKS = ["auto", "clear", "lightRain", "heavyRain", "lightSnow", "heavySnow", "wind", "frigid", "dome"];
@@ -586,7 +586,8 @@ export class ArcadeGame {
       const c = P.ents[P.ball.holder];
       if (up || down) { this.keySteer = (this.keySteer ?? c.y) + (down ? 1 : -1) * 22 * dt; this.keySteer = Math.max(-28.5, Math.min(28.5, this.keySteer)); /* (far enough to step out of bounds) */ P.steer = this.keySteer; }
       else if (this.input === "mouse" && this.mouse) { this.keySteer = null; P.steer = this.cam.toField(this.mouse.px, this.mouse.py).y; }
-    } else this.keySteer = null;
+      else this.runStick(P, c);
+    } else { this.keySteer = null; P.cDir = null; }
     if (!P.kind && P.phase === "live" && P.ball.holder === "QB" && P.call?.startsWith("pass") && this.input === "mouse" && this.mouse) {
       const f = this.cam.toField(this.mouse.px, this.mouse.py), qb = P.ents.QB;
       P.aim = { x: Math.max(qb.x - 1, f.x), y: Math.max(-26, Math.min(26, f.y)) };
@@ -596,6 +597,17 @@ export class ArcadeGame {
     if (P.kind && this.meter && this.meter.stop == null && P.phase === "presnap") this.meter.t += dt;
   }
 
+  // the runner's thumbstick (a phone): the finger's offset from where it went down is where he goes, the
+  // same dead zone and reach as the defender's stick. Back or ahead, either way across (a returner only
+  // steers across: he's running it back regardless). Inside the dead zone he holds his line.
+  runStick(P, c) {
+    const t = this.touch, cam = this.cam; if (!t || t.def || t.cx == null || !c) { P.cDir = null; return; }
+    const dx = t.cx - t.px, dy = t.cy - t.py, L = Math.hypot(dx, dy), m = Math.min(cam.W, cam.H), dead = Math.max(9, m * 0.02);
+    if (L <= dead) { if (P.cDir) { P.cDir = null; P.steer = c.y; } return; }
+    const a = cam.toField(t.px, t.py), b = cam.toField(t.px + dx, t.py + dy), fx = b.x - a.x, fy = b.y - a.y, n = Math.hypot(fx, fy) || 1, k = clamp((L - dead) / Math.max(30, m * 0.12), 0.35, 1);
+    if (P.kind) { P.steer = clamp(c.y + (fy / n) * 8 * k, -28.5, 28.5); return; }
+    P.cDir = { x: fx / n, y: fy / n, k }; P.steer = c.y;
+  }
   // sound and effects on what just happened on the field (compared with last frame)
   react(P) {
     const was = this.heard || {}, now = { phase: P.phase, flight: !!P.ball.flight, holder: P.ball.holder, broke: P.broke || 0, imp: P.impact?.n || 0 }, fx = this.fx, cam = this.cam;
@@ -677,6 +689,7 @@ export class ArcadeGame {
     ctx.restore();
     if (m === "play" && P && P.aim && this.touch?.moved > 12 && P.phase === "live") this.drawSling(ctx, this.touch);
     if (m === "play" && P && this.auto?.userD && this.touch?.def && (P.phase !== "presnap" || this.touch.moved >= 12) && P.userDef) this.drawStick(ctx, this.touch);
+    if (m === "play" && P && !this.auto && this.input === "touch" && this.touch && !this.touch.def && this.touch.moved >= 12 && this.runnerMine(P)) this.drawStick(ctx, this.touch);
     if (this.sb && this.sbCardAt != null && m !== "ceremony") { const a = this.time - this.sbCardAt; if (a < 3.6) drawSbCard(ctx, cam, this.sb, teams, a); }
     if (cer && (!this.live || this.live.solo) && this.time - cer.t0 > 9) drawHint(ctx, cam, this.mobile ? "TAP TO CONTINUE" : "CLICK OR ENTER TO CONTINUE", cam.H * 0.72);
     if (cer) { const t = this.time - cer.t0; drawLowerThird(ctx, cam, `${String(cer.name || "SUPER BOWL").toUpperCase()} CHAMPIONS`, t < 8.2 ? "HERE COMES THE LOMBARDI TROPHY" : `THE ${String(cer.team.name || "").toUpperCase()} ARE WORLD CHAMPIONS`, cer.team.clr, { age: t, accent: "#ffd166", center: true }); }
@@ -685,7 +698,7 @@ export class ArcadeGame {
     // the scoreboard, buttons and words: inside the safe box (a phone on its side: clear of the notch)
     const hc = this.hudCam(cam), L = cam.bleedL || 0; ctx.save(); ctx.translate(L, 0); this.cam = hc;
     try { this.drawLayer(ctx, hc, { m, P, st, teams, full, fr, cer }); } finally { this.cam = cam; ctx.restore(); }
-    if (L) { const seen = new Set(); for (const o of [...(this.buttons || []), ...Object.values(this.chips)]) if (o && typeof o.x === "number" && !seen.has(o)) { seen.add(o); o.x += L; } }
+    if (L) { const seen = new Set(); for (const o of [...(this.buttons || []), ...Object.values(this.chips), ...Object.values(this.chips.kinds || {})]) if (o && typeof o.x === "number" && !seen.has(o)) { seen.add(o); o.x += L; } }
     if (this.fade > 0) { ctx.globalAlpha = this.fade; ctx.fillStyle = "#0b0e14"; ctx.fillRect(0, 0, cam.W, cam.H); ctx.globalAlpha = 1; }
   }
   // The how-to lines under the play: each shows on your first few snaps that need it, then goes (kept on
@@ -756,6 +769,7 @@ export class ArcadeGame {
       } } // (a live game: the app's scoreboard, and the stadium's at the 50; in full screen, this strip) // (a live game: the app's scoreboard, and the stadium's at the 50)
     if (this.g && m !== "final") drawWxChip(ctx, cam, this.g.wxE, windNow(this.g));
     if (m === "play" && P && this.auto?.userD && !(this.touch?.def && (P.phase !== "presnap" || this.touch.moved >= 12)) && this.playD && P.userDef && !P.kind && P.phase !== "done" && (this.mobile || this.input === "touch")) this.drawRestStick(ctx, P);
+    if (m === "play" && P && !this.auto && (this.mobile || this.input === "touch") && this.runnerMine(P) && !(this.touch && !this.touch.def && this.touch.moved >= 12)) this.drawRestStick(ctx, P, "RUN"); // (you've got the ball: a thumb anywhere is the stick)
     const px = uiPx(cam), hintY = cam.H - px * 9, overHint = hintY - (cam.W < 560 ? px * 10 : 0); // (overHint: the buttons over the hint, clear of a two-line one)
     if (m === "play" && P && P.kind && !this.auto) this.drawKick(ctx, P, hintY);
     else if (m === "play" && P && this.auto?.userD) { // their snap, your defense
@@ -785,10 +799,12 @@ export class ArcadeGame {
         this.chips.kinds = drawSwitch(ctx, cam, px * 3, overHint - px * 4 - ch - (roomy || P.phase !== "presnap" ? 0 : ch + px * 3), items, this.passKind, { big });
       }
       // before the snap: flip the play (and, on a pass, tap a receiver for a hot route)
+      // nobody open: the quarterback can tuck it and run (once he's set, a beat after the snap)
+      if (!this.auto && canScramble(P)) { const ch = this.mobile ? Math.max(px * 19, 48) : px * 11; this.chips.scramble = drawChip(ctx, cam, cam.W - px * 3, overHint - px * 4 - ch, this.mobile ? "SCRAMBLE" : "SCRAMBLE (X)", { align: "right", big: this.mobile, color: "#ffd166" }); }
       if (P.phase === "presnap" && !this.two) { const ch = this.mobile ? Math.max(px * 19, 48) : px * 11; this.chips.flip = drawChip(ctx, cam, cam.W - px * 3, overHint - px * 4 - ch, this.mobile ? "FLIP" : "FLIP (R)", { align: "right", big: this.mobile, color: P.flipped ? "#ffd166" : "#fff", active: !!P.flipped }); }
       const hint = P.phase === "presnap" ? (!this.tip(isPass ? "snapP" : "snap") ? null : isPass ? (this.mobile ? "TAP A RECEIVER: HOT ROUTE - TAP THE FIELD TO SNAP" : "CLICK A RECEIVER: HOT ROUTE - SPACE TO SNAP") : this.mobile ? "TOUCH THE FIELD TO SNAP" : "CLICK OR SPACE TO SNAP")
         : throwing ? (!this.tip("throw") ? null : this.mobile ? "TAP A RECEIVER - OR DRAG TO AIM" : "AIM - CLICK TO THROW - Q SWITCHES BULLET/LOB")
-        : P.phase === "carry" && P.ents[P.ball.holder]?.side === "off" && this.tip("juke") ? (this.mobile ? "FLICK SIDEWAYS: JUKE - AHEAD: DIVE" : "STEER WITH MOUSE OR W/S - SPACE JUKES - E DIVES") : null;
+        : P.phase === "carry" && P.ents[P.ball.holder]?.side === "off" && this.tip("juke") ? (this.mobile ? "DRAG TO RUN - TAP: JUKE - 2ND FINGER: DIVE" : "STEER WITH MOUSE OR W/S - SPACE JUKES - E DIVES") : null;
       if (hint && !this.auto) drawHint(ctx, cam, hint, hintY);
     }
     if (m === "pick") {
@@ -805,7 +821,9 @@ export class ArcadeGame {
       this.lastButtons = this.buttons;
     }
     if (m === "dpick" && P) {
-      const items = [["auto", "COORDINATOR", "def"], ...SCHEME_KEYS.map((k) => [k, DEF_SCHEMES[k].name, "def"])], hover = this.input === "mouse" && this.mouse ? this.lastButtons?.find((b) => inside(this.mouse, b))?.key : null;
+      // three calls, like the offense: two of the schemes, drawn fresh each down, and the coach's choice (his call for the down)
+      const dk = `${this.g?.plays}|${st.down}|${st.toGo}`; if (this.dchoicesFor !== dk) { this.dchoicesFor = dk; this.dchoices = SCHEME_KEYS.slice().sort(() => Math.random() - 0.5).slice(0, 2); }
+      const items = [...this.dchoices.map((k) => [k, DEF_SCHEMES[k].name, "def"]), ["auto", "COACH'S CHOICE", "def"]], hover = this.input === "mouse" && this.mouse ? this.lastButtons?.find((b) => inside(this.mouse, b))?.key : null;
       this.buttons = drawPlayCards(ctx, cam, `THEIR BALL - ${ordinal(st.down)} & ${st.toGo >= 100 - st.yard ? "GOAL" : st.toGo} - CALL YOUR DEFENSE`, items, teams.opp?.clr || teams.user.clr, { keys: !this.mobile, hover: hover || null, sub: ((u) => (this.mobile && u ? `YOU: ${String(u.p?.name || "").split(" ").pop().toUpperCase()} ${u.p?.pos || ""} - TAP ANOTHER MAN TO SWITCH` : null))(P.userDef && P.ents[P.userDef]) || (this.lastDef && this.lastDef !== "auto" ? `LAST CALL: ${DEF_SCHEMES[this.lastDef]?.name || ""}` : null) });
       // the chips over the cards: SIM DRIVE, PLAY D, TIMEOUT
       { const big = this.mobile, ch = big ? Math.max(px * 19, 48) : px * 11, y = big ? this.topChipsY() : Math.round(Math.min(...this.buttons.map((b) => b.y)) - px * 10 - px * 16 - ch - (this.buttons.head || 0));
@@ -847,7 +865,7 @@ export class ArcadeGame {
   drawKick(ctx, P, hintY) {
     const cam = this.cam, px = uiPx(cam);
     // just after the kick, the meter stays up a moment where you stopped it
-    if (P.userRet && P.phase === "live") { drawHint(ctx, cam, P.fair ? "FAIR CATCH" : P.ball.holder === "S0" ? (this.mobile ? "SWIPE UP OR DOWN TO STEER THE RETURN" : "W / S OR THE MOUSE TO STEER") : P.kind === "ko" ? "YOUR RETURN - STEER HIM ONCE HE HAS IT" : (this.mobile ? "TAP FOR A FAIR CATCH - OR LET HIM FIELD IT" : "SPACE OR CLICK FOR A FAIR CATCH"), hintY); return; }
+    if (P.userRet && P.phase === "live") { drawHint(ctx, cam, P.fair ? "FAIR CATCH" : P.ball.holder === "S0" ? (this.mobile ? "DRAG TO STEER THE RETURN" : "W / S OR THE MOUSE TO STEER") : P.kind === "ko" ? "YOUR RETURN - STEER HIM ONCE HE HAS IT" : (this.mobile ? "TAP FOR A FAIR CATCH - OR LET HIM FIELD IT" : "SPACE OR CLICK FOR A FAIR CATCH"), hintY); return; }
     if (P.phase !== "presnap") { if (this.meter?.stop != null && this.time - (this.meter.at || 0) < 0.9) drawKickMeter(ctx, cam, px, this.meter.zones, this.meter.stop, true, hintY, this); return; }
     drawDownBox(ctx, cam, P.pat ? "EXTRA POINT" : P.kind === "fg" ? `${P.dist} YARD FIELD GOAL` : "PUNT", "#fff", { left: !!this.live && !(document.fullscreenElement || document.webkitFullscreenElement || this.live.fill) });
     // the kick meter (yours): a pixel arc, red at the ends, orange, then green in the middle as wide as his accuracy
@@ -898,6 +916,7 @@ export class ArcadeGame {
     if (this.chips.toLive && inside(p, this.chips.toLive)) { this.toQueued = !this.toQueued; sfx.select?.(); if (this.toQueued) this.fx.float("TIMEOUT AT THE WHISTLE", this.cam.W / 2, this.cam.H * 0.3, "#ffd166", 1); return true; }
     if (this.chips.menu && inside(p, this.chips.menu)) { const c = this.chips.menu; this.onMenu?.({ x: c.x, y: c.y, w: c.w, h: c.h }); return true; }
     for (const [k, b] of Object.entries(this.chips.kinds || {})) if (inside(p, b)) { this.setKind(k); return true; }
+    if (inside(p, this.chips.scramble) && canScramble(this.S)) { if (scramble(this.S)) sfx.select?.(); const t = this.touch; if (t) { t.px = t.cx ?? t.px; t.py = t.cy ?? t.py; t.moved = 0; t.at = performance.now(); t.snapped = true; } return true; } // (a thumb already down, aiming: it's the stick now)
     if (inside(p, this.chips.flip) && this.S?.phase === "presnap") { if (flipPlay(this.S)) sfx.select?.(); return true; }
     if (inside(p, this.chips.timeout)) { this.timeout(); return true; }
     if (inside(p, this.chips.simDrive)) { this.simDrive(); return true; }
@@ -944,11 +963,11 @@ export class ArcadeGame {
     if (!P.kind && P.phase === "presnap" && this.hotTap(P, p)) return; // (a tap on a receiver: his hot route, not the snap)
     if (this.input === "mouse") return this.mouseDown(P, e, p);
     // touch: one finger plays; a second finger only taps buttons
-    if (this.touch && this.touch.id !== e.pointerId) return;
-    if ((P.kind === "punt" || P.kind === "ko") && P.userRet) { if (P.kind === "punt" && this.fairCatch(P)) return; this.touch = { id: e.pointerId, ...p, moved: 0 }; if (P.ball.holder === "S0") this.grabRunner(P); return; } // your return
+    if (this.touch && this.touch.id !== e.pointerId) { if (!P.kind && P.phase === "carry" && P.ents[P.ball.holder]?.side === "off") dive(P); return; } // (a second finger as you run: dive for it)
+    if ((P.kind === "punt" || P.kind === "ko") && P.userRet) { if (P.kind === "punt" && this.fairCatch(P)) return; this.touch = { id: e.pointerId, ...p, moved: 0, at: performance.now() }; if (P.ball.holder === "S0") this.grabRunner(P); return; } // your return
     if (P.kind) { this.fireKick(P); return; } // a kick: tap to stop the meter
     const snapped = P.phase === "presnap"; if (snapped) snap(P);
-    this.touch = { id: e.pointerId, ...p, moved: 0, snapped }; // (the touch that snapped it isn't also a throw)
+    this.touch = { id: e.pointerId, ...p, moved: 0, snapped, at: performance.now() }; // (the touch that snapped it isn't also a throw)
     if (P.phase === "carry") this.grabRunner(P);
   }
   // your punt return: a tap (Space, a click) while the ball's in the air calls the fair catch
@@ -975,8 +994,8 @@ export class ArcadeGame {
       // pulling back from where you touched aims the throw the other way (the aim itself is worked
       // out every frame in slingAim, smoothed)
       t.pull = { x: t.px - p.px, y: t.py - p.py };
-    } else if (P.phase === "carry" || ((P.kind === "punt" || P.kind === "ko") && P.userRet && P.ball.holder === "S0")) {
-      // drag up or down anywhere to move him up or down the field from his line, as far as the finger
+    } else if (e.pointerType !== "touch" && (P.phase === "carry" || ((P.kind === "punt" || P.kind === "ko") && P.userRet && P.ball.holder === "S0"))) {
+      // (a pen) drag up or down anywhere to move him up or down the field from his line, as far as the finger
       // moves; he runs forward on his own
       if (t.ry == null) this.grabRunner(P);
       const yd = (p.py - t.ay) / ((cam.sq ?? SQUASH_) * cam.s); /* (one for one with the finger, on the screen) */ P.steer = Math.max(-28.5, Math.min(28.5, t.ry + yd));
@@ -1002,6 +1021,9 @@ export class ArcadeGame {
       const now = performance.now(), h = (t.aims || []).filter((a) => now - a.t >= 70).pop() || (t.aims || []).at(-1);
       if (h?.aim) throwTo(P, h.aim, null, this.passKind);
     } else if (passing && !t.snapped) this.tapThrow(P, t); // a tap: to the man you touched
+    const running = P.phase === "carry" && P.ents[P.ball.holder]?.side === "off" && !P.kind;
+    if (running && e.pointerType === "touch" && !t.snapped && t.moved < 18 && performance.now() - (t.at ?? 0) < 300) juke(P); // (a quick tap: a juke, away from the nearest tackler)
+    if (P.cDir) { P.cDir = null; const c = P.ents[P.ball.holder]; if (c) P.steer = c.y; }
     P.aim = null; if (P.phase !== "carry") P.steer = null; // (let go while running: he holds the line you put him on)
   }
   // the nearest of a side's men to a point on the screen, if one is within a finger's reach
@@ -1109,14 +1131,14 @@ export class ArcadeGame {
   // where it is, as far out as full speed (the same dead zone and reach defControls steers with)
   // the stick at rest, in the bottom corner, whenever you have a defender: so you can see he's yours to
   // move. A finger anywhere takes it (before the snap too: hold it the way you want him to go).
-  drawRestStick(ctx, P) {
+  runnerMine(P) { return (!P.kind && P.phase === "carry" && P.ents[P.ball.holder]?.side === "off") || ((P.kind === "punt" || P.kind === "ko") && P.userRet && P.ball.holder === "S0" && !P.retDone); }
+  drawRestStick(ctx, P, label = "MOVE") {
     const cam = this.cam, m = Math.min(cam.W, cam.H), px = uiPx(cam), reach = Math.max(9, m * 0.02) + Math.max(30, m * 0.12);
     const hintY = cam.H - px * 9 - (cam.W < 560 ? px * 10 : 0), cx = Math.round(reach + px * 4), cy = Math.round(hintY - reach - px * 4);
     ctx.save(); ctx.lineWidth = Math.max(2, m * 0.006);
     ctx.strokeStyle = "rgba(255,255,255,.4)"; ctx.fillStyle = "rgba(8,10,16,.3)"; ctx.beginPath(); ctx.arc(cx, cy, reach, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     ctx.fillStyle = "rgba(255,209,102,.8)"; ctx.beginPath(); ctx.arc(cx, cy, Math.max(10, m * 0.035), 0, Math.PI * 2); ctx.fill();
     ctx.restore();
-    const label = "MOVE";
     pixText(ctx, label, cx + px, cy - reach - px * 8 + px, px, "rgba(0,0,0,.6)", "center"); pixText(ctx, label, cx, cy - reach - px * 8, px, "#ffd166", "center");
   }
   drawStick(ctx, t) {
@@ -1187,6 +1209,7 @@ export class ArcadeGame {
     if (this.auto || this.autoKick) return; // (not your snap: the keys don't play it)
     if (k === "r" && !P.kind && P.phase === "presnap") { if (flipPlay(P)) sfx.select?.(); return; }
     if (k === "e" && !P.kind && P.phase === "carry") { dive(P); return; }
+    if (k === "x" && canScramble(P)) { if (scramble(P)) sfx.select?.(); return; }
     if (P.kind === "punt" && P.userRet) { if (k === " " || k === "enter" || k === "f") this.fairCatch(P); return; }
     if (P.kind) { if (k === " " || k === "enter") this.fireKick(P); return; } // (a kick: stop the meter)
     if (k === " " || k === "enter") {
