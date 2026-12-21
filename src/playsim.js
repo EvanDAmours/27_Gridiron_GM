@@ -1055,7 +1055,7 @@ function stepPlay(g, call, bonus = 1, pick = null) {
         if (Number.isFinite(pick?.yards)) { yards = pick.yards; if (Number.isFinite(pick.yac)) ev.yac = Math.max(0, Math.min(yards, pick.yac)); else if (ev.yac > yards) ev.yac = Math.max(0, yards); } // (the arcade: where the catch was brought down on the field)
         completed = true; carrier = target; type = "pass"; gk.comp = true;
         add(qbl, "comp", 1); add(tl, "rec", 1); st.comp++;
-        desc = `${qb?.name || "QB"} finds ${target?.name || "his receiver"} for ${yards}${matchupNote(cm, role, mm, yards, pkg)}.`;
+        desc = `${qb?.name || "QB"} finds ${target?.name || "his receiver"} for ${yards}${pick ? "" : matchupNote(cm, role, mm, yards, pkg)}.`;
       } else {
         type = "inc"; clockStops = true;
         if (told("defBy") ? pick.defBy != null && fieldDef(pick.defBy) : !F && rand() < 0.3) { const db = credit("defBy", () => (cm && rand() < 0.5 ? cm : pickW(rand, dP.covW))); if (db) add(line(g, def, db), "pd", 1); gk.pdBy = db; ev.db = db; desc = `${qb?.name || "QB"}'s pass for ${last(target)} is broken up${db ? ` by ${db.name}` : ""}.`; }
@@ -1107,7 +1107,7 @@ function stepPlay(g, call, bonus = 1, pick = null) {
     add(cl, "rushAtt", 1); st.rushAtt++;
     type = "run";
     ev._ol = { run: true };
-    desc = `${carrier?.name || "Runner"} ${keeper ? (call === "scramble" ? "scrambles" : "keeps it") : outside ? "bounces outside" : edgeRun ? ["off left tackle", "off right tackle", "around left end", "around right end"][Math.floor(rand() * 4)] : ["up the middle", "inside", "up the middle"][Math.floor(rand() * 3)]} for ${yards}${edgeRun && !keeper && yards >= 9 && !sam && nb ? `, getting outside the nickel, ${last(nb)}` : edgeRun && !keeper && yards <= 0 && sam ? `, the SAM ${last(sam)} sets the edge` : !edgeRun && !keeper && yards <= 0 && mike ? `, ${last(mike)} fills the hole` : ""}.`;
+    desc = `${carrier?.name || "Runner"} ${keeper ? (call === "scramble" ? "scrambles" : "keeps it") : outside ? "bounces outside" : edgeRun ? ["off left tackle", "off right tackle", "around left end", "around right end"][Math.floor(rand() * 4)] : ["up the middle", "inside", "up the middle"][Math.floor(rand() * 3)]} for ${yards}${pick ? "" : edgeRun && !keeper && yards >= 9 && !sam && nb ? `, getting outside the nickel, ${last(nb)}` : edgeRun && !keeper && yards <= 0 && sam ? `, the SAM ${last(sam)} sets the edge` : !edgeRun && !keeper && yards <= 0 && mike ? `, ${last(mike)} fills the hole` : ""}.`; // (the arcade: the field says who was where, so no matchup the engine made up)
     if (yards < 0) { const t = credit("tackleBy", () => pickW(rand, dP.tackleW)); if (t) add(line(g, def, t), "tfl", 1); ev.tkl = t; }
   }
 

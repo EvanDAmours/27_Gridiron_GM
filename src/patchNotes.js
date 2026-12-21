@@ -2958,4 +2958,12 @@ export const PATCH_NOTES = [
     "The MENU button in a franchise game on a phone sits just under the score bar instead of along the very top edge, where the phone could swallow the tap, and it has a bigger tap area.",
     "The ring where the ball will land is now see-through, so it marks the spot without covering the play.",
   ] },
+  { v: "7.34", date: "2026-12-21", title: "Small tags say who made the play", notes: [
+    "The big words that popped up in the middle of the field are gone. A small tag now appears over the player who made the play: CATCH, TACKLE, SACK, INTERCEPTED BY, BROKEN UP BY, DROPPED, OVERTHROWN and so on, with his name. Tags move out of each other's way, and a man near the far sideline gets his under his feet instead of up in the stands.",
+    "DROPPED now only appears when the ball actually reached the receiver's hands. If he had to dive for it and came up empty, he lays out for it on the field and the tag says JUST MISSED.",
+    "On a catch, the receiver reaches for the ball instead of the ball jumping over to him.",
+    "The play-by-play on field plays no longer names a linebacker filling the hole or a defender who got beaten when someone else made the play. The text now matches what happened on the field.",
+    "The grey line under a play's result can run onto a second line instead of being cut off, and it no longer repeats who broke up the pass.",
+    "On defense, the how-to hint goes away once the whistle blows.",
+  ] },
 ];

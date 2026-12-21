@@ -24,7 +24,7 @@ import { FX } from "./fx.js";
 import * as K from "./ratings.js";
 import { rollWeather, WX, wxOf } from "../weather.js";
 import { teamKey } from "../teamUniforms.js";
-import { makeCamera, drawRetro, drawLowerThird, drawHud, drawDownBox, drawBanner, drawPlayCards, drawChip, chipSize, drawSwitch, drawHint, drawWeather, drawWxChip, drawBoxScore, pixWidth, drawMenu, drawReplayTag, drawCeremony, drawSbCard, perfStats, drawPause, preload, pixText, KIND_COLOR, uiPx } from "./retro.js";
+import { makeCamera, drawRetro, drawLowerThird, drawHud, drawDownBox, drawBanner, drawPlayCards, drawChip, drawTags, chipSize, drawSwitch, drawHint, drawWeather, drawWxChip, drawBoxScore, pixWidth, drawMenu, drawReplayTag, drawCeremony, drawSbCard, perfStats, drawPause, preload, pixText, KIND_COLOR, uiPx } from "./retro.js";
 
 const PULL = 3.2, SQUASH_ = 0.42; // (the field's depth on screen, as retro.js draws it) // touch: the throw goes this many times the pull-back, the other way, on the screen
 const spotOf = (yard) => (yard === 50 ? "MIDFIELD" : yard < 50 ? `OWN ${yard}` : `OPP ${100 - yard}`);
@@ -559,7 +559,7 @@ export class ArcadeGame {
         let ev = P.result || P.ev;
         // a two-point try was played on a scratch copy of the game from the 2: put the game back and book the try
         if (this.two) { const good = !!ev?.td; restore(this.g, this.two.snap); this.two = null; ev = bookPat(this.g, true, good); P.text = ev?.text; P.pick = null; this.refresh(); }
-        this.banner = withFlag({ wait: false, title: resultTitle(ev), text: P.text || ev?.text || "", sub: [P.fumNote || whyNote(ev), ev?.note ? String(ev.note).toUpperCase() : P.kind ? kickNote(P) : P.fumNote ? null : P.pick ? pickNote(P.pick) : null].filter(Boolean).join(" - ") || null, at: now, accent: ev?.td || ev?.type === "fg" ? "#ffd166" : ev?.turnover || ev?.type === "int" || ev?.type === "fumble" ? "#ff8a7a" : ev?.firstDown ? "#ffd166" : "#fff" }, ev);
+        this.banner = withFlag({ wait: false, title: resultTitle(ev), text: P.text || ev?.text || "", sub: [P.fumNote || (/^BROKEN UP BY /.test(whyNote(ev)) && /broken up by/i.test(P.text || ev?.text || "") ? null : whyNote(ev)), ev?.note ? String(ev.note).toUpperCase() : P.kind ? kickNote(P) : P.fumNote ? null : P.pick ? pickNote(P.pick) : null].filter(Boolean).join(" - ") || null, at: now, accent: ev?.td || ev?.type === "fg" ? "#ffd166" : ev?.turnover || ev?.type === "int" || ev?.type === "fumble" ? "#ff8a7a" : ev?.firstDown ? "#ffd166" : "#fff" }, ev);
         this.tipsDone(); this.startRunoff(); // (the clock: only the play's own seconds now; the rest runs off till the snap, or stops on a timeout)
         this.mode = "result"; this.refresh();
         // saved the moment it's booked, so leaving now can't take the play back
@@ -609,6 +609,15 @@ export class ArcadeGame {
     P.cDir = { x: fx / n, y: fy / n, k }; P.steer = c.y;
   }
   // sound and effects on what just happened on the field (compared with last frame)
+  // a small tag over the man who made the play (see drawTags): one per man, the newest wins
+  tag(P, key, label, color = "#ffd166", dur = 2.2) {
+    const e = key && P.ents[key]; if (!e) return; const now = performance.now();
+    const w = String(e.p?.name || "").trim().split(/\s+/), suf = /^(JR|SR|II|III|IV|V)\.?$/i.test(w[w.length - 1] || "") && w.length > 2;
+    const name = (suf ? w.slice(-2).join(" ") : w[w.length - 1] || "").toUpperCase();
+    // (the play's over: the move he made on the way is old news next to who brought him down)
+    const done = /^(TACKLE|SACK)$/.test(label);
+    this.tags = (this.tags || []).filter((g) => g.S === P && g.key !== key && now < g.until && !(done && g.move));  this.tags.push({ S: P, key, label, name, color, at: now, until: now + dur * 1000, move: /^(JUKE|SPIN|STIFF ARM|BROKEN TACKLE)$/.test(label) });
+  }
   react(P) {
     const was = this.heard || {}, now = { phase: P.phase, flight: !!P.ball.flight, holder: P.ball.holder, broke: P.broke || 0, imp: P.impact?.n || 0 }, fx = this.fx, cam = this.cam;
     if (was.play !== P) { this.heard = { ...now, play: P }; return; }
@@ -620,7 +629,7 @@ export class ArcadeGame {
     if (now.imp > was.imp && P.impact) {
       const im = P.impact, pw = Math.max(0.35, Math.min(1.6, (im.sp - 6) / 8)), [x, y] = at(im); // (closing speed: about 7 from behind, 15 square, 17 and up head on at full tilt)
       sfx.hit(pw); fx.hit(pw); fx.stop = Math.max(fx.stop, 0.04 + 0.07 * pw); fx.ring(x, y - cam.s * 1.2, "#fff", 10 + pw * 10);
-      if (im.sp >= 16.6 && !im.sack) { fx.float("BIG HIT!", x, y - cam.s * 5, "#ffd166", 1.3); fx.punch(1.05, 0.35); sfx.ooh(); this.hype = Math.max(this.hype, 0.55); }
+      if (im.sp >= 16.6 && !im.sack) { fx.punch(1.05, 0.35); sfx.ooh(); this.hype = Math.max(this.hype, 0.55); }
     }
     // the ball carrier: past the line to gain (the line lights up, a chime), dust off his heels in the open,
     // and the last strides into the end zone in slow motion
@@ -632,18 +641,18 @@ export class ArcadeGame {
       if (ours && near > 4) this.hype = Math.max(this.hype, Math.min(0.85, (c.x - P.los) / 35));
       if (!P.tdSlow && c.x >= 96.5 && near > 1.5) { P.tdSlow = true; fx.slow(0.35, 0.9); fx.punch(1.06, 1.1); }
     }
-    if (now.phase === "loose" && was.phase !== "loose") { const [x, y] = at({ x: P.ball.x, y: P.ball.y }); sfx.turnover(); fx.hit(1.1); fx.slow(0.45, 0.4); fx.float("FUMBLE!", x, y - cam.s * 4, "#ff8a7a", 1.4); if (ours) sfx.groan(); else sfx.ooh(); this.hype = Math.max(this.hype, 0.6); }
+    if (now.phase === "loose" && was.phase !== "loose") { const [x, y] = at({ x: P.ball.x, y: P.ball.y }); sfx.turnover(); fx.hit(1.1); fx.slow(0.45, 0.4); void x; void y; this.tag(P, was.holder, "FUMBLE", "#ff8a7a", 2.4); if (ours) sfx.groan(); else sfx.ooh(); this.hype = Math.max(this.hype, 0.6); }
     if (now.phase === "carry" && was.phase !== "carry") {
       const h = P.ents[now.holder], [x, y] = at(h);
-      if (h.side === "def") { sfx.turnover(); fx.flashScreen(ours ? "#ff5a4a" : "#7fe3ff", 0.25); fx.hit(0.8); fx.slow(0.4, 0.5); fx.float("PICKED OFF!", x, y - cam.s * 4, ours ? "#ff8a7a" : "#7fe3ff", 1.3); if (ours) sfx.groan(); else sfx.roar(); this.hype = ours ? 0 : 0.8; }
+      if (h.side === "def") { sfx.turnover(); fx.flashScreen(ours ? "#ff5a4a" : "#7fe3ff", 0.25); fx.hit(0.8); fx.slow(0.4, 0.5); this.tag(P, now.holder, "INTERCEPTED BY", ours ? "#ff8a7a" : "#7fe3ff", 2.6); if (ours) sfx.groan(); else sfx.roar(); this.hype = ours ? 0 : 0.8; }
       else if (P.call?.startsWith("pass")) {
         sfx.catch(); fx.sparkle(x, y - cam.s * 2, "#fff");
         const air = h.x - (this.throwX ?? h.x), tight = Object.values(P.ents).some((d) => d.side === "def" && !d.down && Math.hypot(d.x - h.x, d.y - h.y) < 1.6);
-        if (air >= 22 || (tight && air >= 8) || P.catchKind === "dive") { fx.slow(0.45, 0.45); fx.punch(1.05, 0.4); fx.float(P.catchKind === "dive" ? "DIVING CATCH!" : air >= 22 ? "DEEP BALL!" : "WHAT A CATCH!", x, y - cam.s * 4, "#ffd166", 1.2); if (ours) this.hype = Math.max(this.hype, 0.6); }
-        else if (P.catchKind === "contested") fx.float("CONTESTED CATCH", x, y - cam.s * 4, "#ffd166", 1);
+        if (air >= 22 || (tight && air >= 8) || P.catchKind === "dive") { fx.slow(0.45, 0.45); fx.punch(1.05, 0.4); if (ours) this.hype = Math.max(this.hype, 0.6); }
+        this.tag(P, now.holder, P.catchKind === "dive" ? "DIVING CATCH" : tight && P.catchKind === "contested" ? "TOUGH CATCH" : "CATCH", "#9be29b");
       }
     }
-    if (now.broke > was.broke) { const h = P.ents[now.holder]; if (h) { const [x, y] = at(h); fx.burst(x, y, { n: 10, colors: ["#6aa84f", "#c9b79c", "#3f7f2f"], speed: 90 }); fx.float(P.log[P.log.length - 1]?.includes("juked") ? "JUKE!" : P.log[P.log.length - 1]?.includes("spins") ? "SPIN!" : P.log[P.log.length - 1]?.includes("stiff-arms") ? "STIFF ARM!" : "BROKEN TACKLE!", x, y - cam.s * 4, "#7fe3ff", 1); } sfx.juke(); this.hype = Math.max(this.hype, 0.4); }
+    if (now.broke > was.broke) { const h = P.ents[now.holder]; if (h) { const [x, y] = at(h); fx.burst(x, y, { n: 10, colors: ["#6aa84f", "#c9b79c", "#3f7f2f"], speed: 90 }); this.tag(P, now.holder, P.log[P.log.length - 1]?.includes("juked") ? "JUKE" : P.log[P.log.length - 1]?.includes("spins") ? "SPIN" : P.log[P.log.length - 1]?.includes("stiff-arms") ? "STIFF ARM" : "BROKEN TACKLE", "#7fe3ff", 1.4); } sfx.juke(); this.hype = Math.max(this.hype, 0.4); }
     if ((now.phase === "tackle" || now.phase === "fall") && was.phase !== now.phase) {
       const ev = P.result, h = P.ents[P.ball.holder] || P.ents.QB, [x, y] = at(h), gain = ev?.yards;
       if (ev?.td) { sfx.touchdown(); fx.punch(1.07, 1.2); fx.flashScreen("#fff", 0.3); if (ours) { sfx.roar(); fx.confetti(cam.W, ["#ffd166", "#ffffff", "#7fe3ff", "#ff8a7a", "#9be29b"]); this.hype = 1; } else { sfx.groan(); this.hype = 0; } }
@@ -651,15 +660,16 @@ export class ArcadeGame {
       else if (ev?.type === "fumble") { sfx.turnover(); fx.hit(1); }
       else if (now.phase === "tackle") {
         const big = ev?.type === "sack" ? 1.3 : 0.8; if (!P.impact) { sfx.tackle(); fx.hit(big); } fx.burst(x, y, { n: ev?.type === "sack" ? 18 : 12 });
-        if (ev?.type === "sack") { fx.float("SACK!", x, y - cam.s * 4, ours ? "#ff8a7a" : "#7fe3ff", 1.3); if (!ours) { sfx.roar(); this.hype = Math.max(this.hype, 0.7); } }
-        else if (gain != null && !P.kind) fx.float(`${gain >= 0 ? "+" : ""}${gain}`, x, y - cam.s * 4, ev?.firstDown ? "#ffd166" : "#fff", 1.2);
+        const tk = P.tackler?.key && P.ents[P.tackler.key] === P.tackler ? P.tackler.key : null;
+        if (ev?.type === "sack") { this.tag(P, tk, "SACK", ours ? "#ff8a7a" : "#7fe3ff", 2.6); if (!ours) { sfx.roar(); this.hype = Math.max(this.hype, 0.7); } }
+        else if (tk && (gain != null || P.kind === "ko" || P.kind === "punt")) this.tag(P, tk, "TACKLE", "#cbd5e1", 2.6);
         if (ev?.firstDown && P.fdHit == null) { setTimeout(sfx.firstDown, 300); if (ours) this.hype = Math.max(this.hype, 0.35); }
         if (gain >= 20) this.hype = Math.max(this.hype, 0.7);
       }
       else if (ev?.type === "inc" || ev?.type === "fg_miss") { sfx.incomplete(); fx.burst(x, y, { n: 6, colors: ["#8a4a22", "#c9b79c"], speed: 60 });
         // why it fell: dropped, broken up, blanket coverage, overthrown, underthrown, out of reach, out of bounds
         // (bad news for your offense in red; for theirs, your defense's win, in blue)
-        if (P.callout && !P.kind) { const e = P.ents[P.callout.key], [cx, cy] = e ? at(e) : at(P.ball); fx.float(P.callout.text, cx, cy - cam.s * 4, ours ? "#ff8a7a" : "#7fe3ff", 1.3); } }
+        if (P.callout && !P.kind && P.ents[P.callout.key]) this.tag(P, P.callout.key, P.callout.text.replace(/!$/, ""), ours ? "#ff8a7a" : "#7fe3ff", 2.8); }
       setTimeout(sfx.whistle, 450);
     }
     this.heard = { ...now, play: P };
@@ -690,6 +700,7 @@ export class ArcadeGame {
       else if (this.push > 1.002 && c) { const [bx, by] = cam.toScreen(c.x, c.y); const fx = Math.max(cam.W * 0.2, Math.min(cam.W * 0.8, bx)), fy = Math.max(cam.H * 0.3, Math.min(cam.H * 0.75, by)); ctx.translate(fx, fy); ctx.scale(this.push, this.push); ctx.translate(-fx, -fy); } }
     drawRetro(ctx, cam, cer ? null : PP, fr ? rp.teams : cer ? teams : P?.view || teams, this.g, { dpr: cv.width / cam.W, bench: this.benchTeams(), boardTeams: fr ? rp.teams : teams, noBoard: (!this.live || full) && !cer, sb: this.sb, board: fr ? rp.board : this.board, ring: true, time: fr ? fr.time : this.time, hype: this.hype, passKind: this.passKind, wx: this.g?.wxE, night: !!this.live?.night });
     if (cer) drawCeremony(ctx, cam, cer.team, cer.away, this.time - cer.t0, { sb: cer.name });
+    if (PP && !fr && this.tags?.length) drawTags(ctx, cam, PP, this.tags, performance.now());
     ctx.restore();
     if (m === "play" && P && P.aim && this.touch?.moved > 12 && P.phase === "live") this.drawSling(ctx, this.touch);
     if (m === "play" && P && this.auto?.userD && this.touch?.def && (P.phase !== "presnap" || this.touch.moved >= 12) && P.userDef) this.drawStick(ctx, this.touch);
@@ -790,7 +801,7 @@ export class ArcadeGame {
       const d = P.userDef && P.ents[P.userDef], nm = d ? `${String(d.p?.name || "").split(" ").pop().toUpperCase()} ${d.p?.pos || ""}` : "";
       if (!this.playD) drawHint(ctx, cam, "THE COMPUTER IS PLAYING YOUR DEFENSE", hintY);
       // (the how-to goes once you've played a few snaps; who you are stays)
-      else drawHint(ctx, cam, P.phase === "presnap" ? (d ? (this.mobile ? (this.tip("dpre") ? `YOU: ${nm} - HOLD A DIRECTION TO GET A JUMP - TAP ANOTHER MAN TO SWITCH` : `YOU: ${nm}`) : this.tip("dpre") ? `${DEF_SCHEMES[P.scheme]?.name || ""} - YOU: ${nm} - CLICK ANOTHER (OR TAB) TO SWITCH` : `${DEF_SCHEMES[P.scheme]?.name || ""} - YOU: ${nm}`) : this.mobile ? "TAP A DEFENDER TO PLAY HIM" : "CLICK A DEFENDER (OR TAB) TO PLAY HIM") : !d || !this.tip("dlive") ? "" : this.mobile ? "DRAG ANYWHERE TO RUN - TAP OR 2ND FINGER: TACKLE, LEAP, SHED" : "HOLD THE MOUSE OR WASD TO MOVE HIM - SPACE: TACKLE, LEAP OR SHED A BLOCK", hintY);
+      else drawHint(ctx, cam, P.phase === "presnap" ? (d ? (this.mobile ? (this.tip("dpre") ? `YOU: ${nm} - HOLD A DIRECTION TO GET A JUMP - TAP ANOTHER MAN TO SWITCH` : `YOU: ${nm}`) : this.tip("dpre") ? `${DEF_SCHEMES[P.scheme]?.name || ""} - YOU: ${nm} - CLICK ANOTHER (OR TAB) TO SWITCH` : `${DEF_SCHEMES[P.scheme]?.name || ""} - YOU: ${nm}`) : this.mobile ? "TAP A DEFENDER TO PLAY HIM" : "CLICK A DEFENDER (OR TAB) TO PLAY HIM") : !d || !this.tip("dlive") || !["live", "carry"].includes(P.phase) ? "" : this.mobile ? "DRAG ANYWHERE TO RUN - TAP OR 2ND FINGER: TACKLE, LEAP, SHED" : "HOLD THE MOUSE OR WASD TO MOVE HIM - SPACE: TACKLE, LEAP OR SHED A BLOCK", hintY);
     }
     else if (m === "play" && P && !this.auto) {
       const toGo = st.toGo >= 100 - st.yard ? "GOAL" : st.toGo;

@@ -1242,7 +1242,7 @@ export function drawLowerThird(ctx, cam, title, text, color, { age = 1, accent =
   const { W, H } = cam, u = uiPx(cam), px = Math.max(2, Math.round(u * 1.25)), px2 = Math.max(1, Math.round(u * 0.8));
   // up to three lines of the play, and a grey line under them saying why (never cut off: the box grows up from the bottom)
   const maxW = Math.min(W - u * 8, Math.max(u * 160, W * 0.86)), chars = Math.max(12, Math.floor((maxW - u * 14) / (6 * px2)));
-  const lines = wrap(text || "", chars).slice(0, 3), subL = sub ? wrap(sub, chars).slice(0, 1) : [];
+  const lines = wrap(text || "", chars).slice(0, 3), subL = sub ? wrap(sub, chars).slice(0, 2) : [];
   const h = px * 7 + u * 4 + (lines.length + subL.length) * px2 * 8 + u * 3;
   const k = 1 - Math.pow(1 - Math.min(1, age / 0.22), 3), y = Math.round(H - u * 4 - h + (1 - k) * (h + u * 4));
   const w = Math.round(Math.min(maxW, Math.max(pixWidth(title, px) + (hint ? pixWidth(hint, px2) + u * 10 : 0), ...lines.map((l) => pixWidth(l, px2)), ...subL.map((l) => pixWidth(l, px2))) + u * 14)), x = Math.round(W / 2 - w / 2);
@@ -1251,7 +1251,7 @@ export function drawLowerThird(ctx, cam, title, text, color, { age = 1, accent =
   const tx = center ? Math.round(x + w / 2) : x + u * 6, al = center ? "center" : "left";
   pixShadow(ctx, title, tx, y + u * 2, px, accent, al);
   lines.forEach((l, i) => pixText(ctx, l, tx, y + u * 3 + px * 7 + u + i * px2 * 8, px2, "#e5e7eb", al));
-  subL.forEach((l) => pixText(ctx, l, x + u * 6, y + u * 3 + px * 7 + u + lines.length * px2 * 8, px2, "#9aa7b2", "left"));
+  subL.forEach((l, i) => pixText(ctx, l, x + u * 6, y + u * 3 + px * 7 + u + (lines.length + i) * px2 * 8, px2, "#9aa7b2", "left"));
   // waiting on you: a blinking prompt in the box's top right corner
   if (hint && age > 0.5 && Math.floor(age * 2) % 2 === 0) pixText(ctx, hint, x + w - u * 4, y + u * 2.5, px2, "#ffd166", "right");
   ctx.restore();
@@ -1259,8 +1259,8 @@ export function drawLowerThird(ctx, cam, title, text, color, { age = 1, accent =
 export function drawBanner(ctx, cam, title, text, sub, color, { age = 1, accent = "#ffd166", hint = "TAP TO CONTINUE" } = {}) {
   const { W, H, s } = cam, big = /TOUCHDOWN|WIN|INTERCEPT|FIELD GOAL|SAFETY/.test(title);
   const u = uiPx(cam), px = big ? u * 2 : Math.round(u * 1.5), px2 = Math.max(1, Math.round(u * 0.85)); void s;
-  const lines = wrap(text, Math.floor((W * 0.92) / (6 * px2))).slice(0, 4);
-  const h = px * 7 + px * 4 + px2 * 8 * lines.length + (sub ? px2 * 9 : 0) + px * 3;
+  const lines = wrap(text, Math.floor((W * 0.92) / (6 * px2))).slice(0, 4), subs = sub ? wrap(sub, Math.floor((W * 0.92) / (6 * px2))).slice(0, 2) : [];
+  const h = px * 7 + px * 4 + px2 * 8 * lines.length + px2 * 9 * subs.length + px * 3;
   const ease = (u) => 1 - Math.pow(1 - Math.min(1, u), 3);
   const slide = ease(age / 0.28), y = Math.round(H * 0.5 - h / 2), x0 = Math.round((1 - slide) * -W);
   ctx.save(); ctx.translate(x0, 0);
@@ -1269,7 +1269,7 @@ export function drawBanner(ctx, cam, title, text, sub, color, { age = 1, accent 
   const pulse = big ? 1 + Math.max(0, 0.25 - age) * 1.2 : 1, tpx = Math.max(2, Math.round(px * pulse));
   pixShadow(ctx, title, W / 2, y + px * 2.5, tpx, accent, "center", color);
   lines.forEach((l, i) => pixShadow(ctx, l, W / 2, y + px * 2.5 + tpx * 7 + px * 1.5 + i * px2 * 8, px2, "#fff", "center"));
-  if (sub) pixText(ctx, wrap(sub, Math.floor((W * 0.92) / (6 * px2)))[0] || "", W / 2, y + h - px2 * 7 - px * 1.8, px2, "#9aa7b2", "center");
+  subs.forEach((l, i) => pixText(ctx, l, W / 2, y + h - px2 * 7 - px * 1.8 - (subs.length - 1 - i) * px2 * 9, px2, "#9aa7b2", "center"));
   ctx.restore();
   if (hint && age > 0.6) { ctx.globalAlpha = 0.5 + 0.3 * Math.sin(age * 5); pixText(ctx, hint, W / 2, y + h + px2 * 2, px2, "#fff", "center"); ctx.globalAlpha = 1; }
 }
@@ -1349,6 +1349,28 @@ export function chipSize(cam, label, big = false) {
   const px = hudPx(cam);
   if (big) { const padY = Math.max(px * 5, Math.round((44 - px * 7) / 2)); return { w: Math.max(pixWidth(label, px) + px * 10, 56), h: px * 7 + padY * 2 }; }
   return { w: pixWidth(label, px) + px * 6, h: px * 7 + px * 3 * 1.33 };
+}
+// Who made the play, small, over his head: "CATCH  NABERS", "TACKLE  MCFADDEN", "BROKEN UP  DIGGS" (what happened in
+// its colour, the name in white). It rides with him, fades out, and never stands over the middle of the screen.
+export function drawTags(ctx, cam, S, tags, now) {
+  const px = Math.max(1, Math.round(uiPx(cam) * 0.8)), s = cam.s, boxes = [];
+  for (const g of tags.slice().reverse()) { // (the newest first: it gets the spot over his head, an older one steps up out of its way)
+    if (g.S !== S || now > g.until) continue; const e = S.ents[g.key]; if (!e) continue;
+    const left = (g.until - now) / 1000, a = Math.min(1, left / 0.35, (now - g.at) / 120);
+    const name = g.name ? ` ${g.name}` : "", w = pixWidth(g.label + name, px) + px * 6, h = px * 10;
+    const [ex, ey] = cam.toScreen(e.x, e.y), x = Math.round(Math.max(px * 2, Math.min(cam.W - w - px * 2, ex - w / 2)));
+    // (over his head; a man up against the far sideline: under his feet, never up in the stands under the score bar)
+    const top = Math.min(cam.toScreen(e.x, -HALF)[1], cam.toScreen(e.x, HALF)[1]);
+    const hitAt = (yy) => boxes.find((b) => x < b.x + b.w && b.x < x + w && yy < b.y + b.h + px && b.y < yy + h + px);
+    let y = Math.round(ey - PH(cam) * s - h - px * 3), up = y >= top - px * 2;
+    if (up) for (let k = 0; k < 4; k++) { const hit = hitAt(y); if (!hit) break; y = hit.y - h - px * 2; if (y < top - px * 2) { up = false; break; } }
+    if (!up) { y = Math.round(ey + px * 4); for (let k = 0; k < 4; k++) { const hit = hitAt(y); if (!hit) break; y = hit.y + hit.h + px * 2; } }
+    boxes.push({ x, y, w, h });
+    ctx.globalAlpha = a; ctx.fillStyle = "rgba(6,8,14,.82)"; ctx.fillRect(x, y, w, h); ctx.fillStyle = g.color; ctx.fillRect(x, y + h - px, w, px);
+    pixText(ctx, g.label, x + px * 3, y + px * 1.5, px, g.color, "left");
+    if (name) pixText(ctx, name, x + px * 3 + pixWidth(g.label, px), y + px * 1.5, px, "#fff", "left");
+    ctx.globalAlpha = 1;
+  }
 }
 export function drawChip(ctx, cam, x, y, label, { color = "#fff", active = false, align = "left", big = false } = {}) {
   const px = hudPx(cam), { w, h } = chipSize(cam, label, big), bx = Math.round(align === "right" ? x - w : x);

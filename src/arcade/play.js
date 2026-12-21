@@ -1056,12 +1056,16 @@ function arrive(S) {
     const size = d && d.p?.ht && tgt.p?.ht ? clamp((tgt.p.ht - d.p.ht) * 0.025 + ((tgt.p.jmp ?? 70) - (d.p.jmp ?? 70)) * 0.002, -0.06, 0.12) : 0; // (a tall, springy target over a shorter man: he high-points it)
     const pCatch = (open ? clamp(0.995 - (85 - hands) * 0.0025, 0.93, 0.997) / CAL.hands /* (an open, on-target ball: a drop is rare, 1 to 7 in 100 by his hands) */ : clamp((deepLob ? 0.44 : 0.7) + first + dOff(S, "catch") + (traffic - ballSk) * 0.007 + size + (dD - 0.8) * (deepLob ? 0.1 : 0.22) - (dR > 1.2 ? 0.08 : 0), 0.18, 0.9) * (1 - clamp(0.5 + dDeep(S), 0.2, 0.85) * longK)) * clamp(dive, 0, 1);
     if (rnd(S) < pCatch * CAL.hands * (f.bullet ? 1 - clamp((hyp(f.to.x - f.from.x, f.to.y - f.from.y) - 34) * 0.01, 0, 0.12) : 1) * (1 - 0.035 * (wxField(S.g).rain || 0) - 0.02 * (wxField(S.g).snow || 0))) { // (a wet ball is a slippery one) // (a really long rope, 35 yards and up, is a harder ball to hang on to; a dig or an out to a wide man is not that)
+      { const l = Math.min(dR > catchR ? 2.2 : 1.2, dR * 0.65) / Math.max(0.01, dR); tgt.x += (ball.x - tgt.x) * l; tgt.y = clamp(tgt.y + (ball.y - tgt.y) * l, -HALF + 0.3, HALF - 0.3); } // (he reaches for it, or lays out: the ball doesn't jump to him)
       ball.x = tgt.x; ball.y = tgt.y; ball.holder = f.target; tgt.mode = "carry"; S.catchAt = S.t; S.catchX = tgt.x; S.phase = "carry";
       if (d && dD < 2.5) { d.down = Math.max(d.down, clamp(0.4 - (dD < 0.8 ? 0.2 : 0) - K.edge(K.tackling(d.p)) * 0.005, 0.15, 0.6)); d.vx *= 0.3; d.vy *= 0.3; } // he played the ball, not the man
       S.pick.open = open; S.log.push(`caught ${open ? "open" : "contested"}`); S.catchKind = dR > catchR ? "dive" : open ? "open" : "contested";
       return;
     }
-    if (open) { S.log.push("dropped"); S.pick.drop = true; S.callout = { text: "DROPPED!", key: tgt.key }; }
+    // (one he had to stretch for: he lays out for it and comes up empty, and that's what it looks like: no drop
+    // pinned on him for a ball that never reached his hands)
+    if (dR > catchR) { const k = Math.min(1, (dR - catchR * 0.6) / Math.max(0.1, dR)), sp = Math.max(3, hyp(tgt.vx, tgt.vy)); tgt.vx = ((ball.x - tgt.x) / Math.max(0.1, dR)) * sp * k + tgt.vx * (1 - k); tgt.vy = ((ball.y - tgt.y) / Math.max(0.1, dR)) * sp * k + tgt.vy * (1 - k); tgt.down = Math.max(tgt.down || 0, 0.7); { const l = Math.min(1.0, dR - catchR * 0.5) / Math.max(0.1, dR); tgt.x += (ball.x - tgt.x) * l; tgt.y += (ball.y - tgt.y) * l; } if (open) { S.log.push("can't reach it"); S.callout = { text: "JUST MISSED", key: tgt.key }; } }
+    else if (open) { S.log.push("dropped"); S.pick.drop = true; S.callout = { text: "DROPPED", key: tgt.key }; }
   }
   // on his hands and covered, and he didn't come down with it: the man on him got a hand in (never a ball
   // that just falls out of a covered man's arms for no reason you can see)
@@ -1081,7 +1085,7 @@ function arrive(S) {
       return; // (his return is played out: where he's brought down is the spot, rebookInt)
     }
     // (his own man, right on him: coverage that never gave him a chance)
-    S.breakup = { key: d.key, at: S.t }; S.callout = { text: tgt && S.cover[tgt.key] === d.key && dD < 1.0 ? "BLANKET COVERAGE!" : "BROKEN UP!", key: d.key };
+    S.breakup = { key: d.key, at: S.t }; S.callout = { text: tgt && S.cover[tgt.key] === d.key && dD < 1.0 ? "BLANKETED BY" : "BROKEN UP BY", key: d.key };
     endAt(S, r.ev, "fall", 0.8); S.log.push("broken up"); return;
   }
   // it falls incomplete (the engine's call stays "inc"; a flag is accepted): out of his reach, past him or short of him
