@@ -1043,7 +1043,8 @@ export function drawRetro(ctx, cam, S, teams, g, opts = {}) {
     if (poseProbe.cb) poseProbe.cb(S, e, { pose, act, p2: on2 ? p2.n : null, facing: on2 ? p2.face ?? facing : f1, team: t, ok });
     if (!ok) { const [sx, sy] = cam.toScreen(e.x, e.y); ctx.fillStyle = t.clr; ctx.fillRect(sx - s * 0.5, sy - s * 2.2, s, s * 2.2); }
     if (S.userDef === e.key && S.phase !== "done") { const [sx, sy] = cam.toScreen(e.x, e.y), lw = Math.max(2, Math.round(s * 0.14)); ctx.strokeStyle = "#ffd166"; ctx.lineWidth = lw; ctx.beginPath(); ctx.ellipse(sx, sy, s * 1.25, s * 1.25 * (cam.sq ?? SQUASH), 0, 0, Math.PI * 2); ctx.stroke(); // the man you're playing on defense: a gold ring, and a marker over his head
-      const ay = Math.round(sy - PLAYER_H * s * 0.95 - s * 0.6), u = Math.max(2, Math.round(s * 0.22)); ctx.fillStyle = "#ffd166"; ctx.fillRect(Math.round(sx - u * 1.5), ay, u * 3, u); ctx.fillRect(Math.round(sx - u / 2), ay + u, u, u); }
+      // (the marker never smaller than a fingertip's worth on a phone: in a pile of eleven he has to be easy to find)
+      const ay = Math.round(sy - PLAYER_H * s * 0.95 - s * 0.6), u = Math.max(3, Math.round(s * 0.3)); for (const [c, o] of [["#0b0e14", Math.max(1, Math.round(u / 3))], ["#ffd166", 0]]) { ctx.fillStyle = c; ctx.fillRect(Math.round(sx - u * 2) + o, ay - u + o, u * 4, u); ctx.fillRect(Math.round(sx - u) + o, ay + o, u * 2, u); ctx.fillRect(Math.round(sx - u / 2) + o, ay + u + o, u, u); } } // (a dark shadow under it, so it reads on grass and in the stands)
     if (opts.ring && S.ball.holder === e.key && S.phase !== "presnap") { const [sx, sy] = cam.toScreen(e.x, e.y); ctx.strokeStyle = "#fff"; ctx.lineWidth = Math.max(1, s * 0.08); ctx.beginPath(); ctx.ellipse(sx, sy, s * 1.1, s * 1.1 * (cam.sq ?? SQUASH), 0, 0, Math.PI * 2); ctx.stroke(); }
   }
   if (!refDrawn) sceneSprite(ctx, cam, null, false, ref.pose, ref.x, ref.y, ref.face, 0.95);
@@ -1340,9 +1341,19 @@ export function fitLines(text, px, room) {
   }
   return null;
 }
+// The words of a line too long for two, laid into as few lines as fit (null: a word alone is too wide).
+function wrapLines(text, px, room) {
+  const out = []; let cur = "";
+  for (const w of String(text).split(" ")) { const next = cur ? `${cur} ${w}` : w; if (pixWidth(next, px) <= room) cur = next; else { if (!cur) return null; out.push(cur); cur = w; if (pixWidth(cur, px) > room) return null; } }
+  if (cur) out.push(cur);
+  return out;
+}
 export function drawHint(ctx, cam, text, y) {
   let px = Math.max(2, Math.round(hudPx(cam) * 0.9)), lines = fitLines(text, px, cam.W - 12 - px * 6);
-  if (!lines) { px = Math.max(1, Math.floor((cam.W - 12) / (String(text).length * 6 + 6))); lines = [String(text)]; } // (no way to split it: smaller)
+  // too long for two lines on a narrow screen: three, then a size down (never cut off at the edges)
+  if (!lines) { const w3 = wrapLines(text, px, cam.W - 12 - px * 6); if (w3 && w3.length <= 3) lines = w3; }
+  while (!lines && px > 1) { px--; lines = fitLines(text, px, cam.W - 12 - px * 6) || ((l) => (l && l.length <= 3 ? l : null))(wrapLines(text, px, cam.W - 12 - px * 6)); }
+  if (!lines) lines = [String(text)];
   const w = Math.max(...lines.map((l) => pixWidth(l, px))) + px * 6, top = y - (lines.length - 1) * px * 10;
   ctx.fillStyle = "rgba(8,10,16,.7)"; ctx.fillRect(Math.round(cam.W / 2 - w / 2), Math.round(top - px * 2), Math.round(w), px * (1 + lines.length * 10));
   lines.forEach((l, i) => pixText(ctx, l, cam.W / 2, top + i * px * 10, px, "#fff", "center"));

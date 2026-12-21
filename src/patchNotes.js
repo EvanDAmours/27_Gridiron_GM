@@ -2870,4 +2870,14 @@ export const PATCH_NOTES = [
   { v: "7.21", date: "2026-12-20", title: "Injuries: saves already hit by the real report", notes: [
     "A franchise started at Week 1 that already took the real injury report won't take the next ones either. The injuries it brought heal on their usual schedule.",
   ] },
+  { v: "7.22", date: "2026-12-21", title: "Playing defense on a phone", notes: [
+    "Their snap waits about twice as long after you call your defense on a phone, so there is time to pick your man.",
+    "While you call your defense, tap any of your players on the field to take control of him. The cards no longer hide your defenders.",
+    "Steer with one thumb anywhere on the field; a ring and knob show where you're pushing. Tap with a second finger to tackle, leap or shed a block without letting go.",
+    "The man you control has a bigger arrow over his head.",
+    "Sim drive, Play D and Timeout sit up in the stands, away from the line, and step aside once the ball is snapped, so a thumb on the field can't hit them.",
+    "Game hints wrap to fit the screen instead of being cut off.",
+    "Contract talks on a phone: the buttons reach the bottom of the sheet, so nothing scrolls by underneath them. Once talks start, the sheet shows your last offer and his answer, with earlier offers a tap away, and the years he won't sign for are left out. Accept and Offer share one row.",
+    "Award, draft-night, signing-day and record pages on a phone: the player stands taller and the words sit just above the button, with no empty space below.",
+  ] },
 ];

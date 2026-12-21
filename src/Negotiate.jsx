@@ -148,9 +148,13 @@ function Wants({ t }) {
 }
 
 // The back-and-forth with his agent.
-function Thread({ p, talk, ask, yrs, rivalName }) {
+function Thread({ p, talk, ask, yrs, rivalName, compact }) {
   const first = String(p.name || "").split(" ")[0] || "He";
-  const log = talk.log?.length ? talk.log : talk.last ? [{ r: talk.last }] : [];
+  const full = talk.log?.length ? talk.log : talk.last ? [{ r: talk.last }] : [];
+  // phones: just your last offer and his answer, with the earlier rounds a tap away
+  const [all, setAll] = useState(false);
+  const fold = compact && !all && full.length > 0;
+  const log = fold ? full.slice(-1) : full;
   const reply = (r) => r.result === "lost" ? `He signed with the ${rivalName?.(r.team) || "other club"}: ${money(r.sal)} a year${r.why ? ` (${r.why})` : ""}.`
     : r.rivalBid ? <>"We have <b>{money(r.sal)} a year for {r.yrs} years</b> from the {rivalName?.(r.team) || "another club"}{r.why ? ` (${r.why})` : ""}. Give him a reason to choose you." <span style={{ display: "block", fontSize: 12.5, color: "#cbd5e1", marginTop: 3, fontWeight: 600 }}>About {money(r.counter)} would make it close. Even then it's his call.</span></>
     : r.msg;
@@ -161,8 +165,11 @@ function Thread({ p, talk, ask, yrs, rivalName }) {
   );
   return (
     <div style={{ ...card, paddingBottom: 6 }}>
-      <div style={label}>His agent</div>
-      {bubble(false, <>"{first} is looking for about <b>{money(ask)}</b> a year on a {yrs}-year deal."</>)}
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+        <div style={label}>His agent</div>
+        {fold && full.length > 1 && <button onClick={() => setAll(true)} style={{ background: "none", border: 0, color: "#93c5fd", fontSize: 13, fontWeight: 700, padding: "4px 0", minHeight: 32, cursor: "pointer", fontFamily: "inherit" }}>Earlier offers ({full.length - 1})</button>}
+      </div>
+      {!fold && bubble(false, <>"{first} is looking for about <b>{money(ask)}</b> a year on a {yrs}-year deal."</>)}
       {log.map((e, i) => (
         <React.Fragment key={i}>
           {e.sal != null && bubble(true, `${money(e.sal)} a year · ${e.yrs} yr${e.yrs === 1 ? "" : "s"}`)}
@@ -259,7 +266,7 @@ export default function Negotiate({ p, mode, cap, nowRoom = Infinity, t, talk = 
   const builder = !done && (
     <>
       <Track round style={{ marginBottom: 10 }}>
-        {[1, 2, 3, 4, 5].map((y) => <Chip key={y} on={yrs === y} disabled={y > maxYears(p)} onClick={() => { setYrs(y); setSal(r1(yearlyAsk(p, y, mode) * 0.9)); }} sub={y > maxYears(p) ? "-" : money(yearlyAsk(p, y, mode))}>{y} yr{y > 1 ? "s" : ""}</Chip>)}
+        {[1, 2, 3, 4, 5].filter((y) => !MOBILE || y <= maxYears(p)).map((y) => <Chip key={y} on={yrs === y} disabled={y > maxYears(p)} onClick={() => { setYrs(y); setSal(r1(yearlyAsk(p, y, mode) * 0.9)); }} sub={y > maxYears(p) ? "-" : money(yearlyAsk(p, y, mode))}>{y} yr{y > 1 ? "s" : ""}</Chip>)}
       </Track>
 
       <div style={{ ...card, padding: "10px 12px 8px" }}>
@@ -327,7 +334,7 @@ export default function Negotiate({ p, mode, cap, nowRoom = Infinity, t, talk = 
 
   // phones: once talks have started, his agent's last word sits above your next offer
   const talking = MOBILE && (talk.log?.length || talk.last);
-  const thread = <Thread p={p} talk={talk} ask={ask} yrs={yrs} rivalName={rivalName} />;
+  const thread = <Thread p={p} talk={talk} ask={ask} yrs={yrs} rivalName={rivalName} compact={MOBILE} />;
   const room = <>
     {!talking && thread}
     {!done && <Wants t={t} />}
@@ -336,8 +343,11 @@ export default function Negotiate({ p, mode, cap, nowRoom = Infinity, t, talk = 
 
   const btn = (bg, c) => ({ flex: "2 1 160px", minHeight: MOBILE ? 48 : 42, borderRadius: 14, border: 0, background: bg, color: c, fontSize: 15, fontWeight: 900, cursor: "pointer" });
   const footer = (
-    <div style={{ display: "flex", gap: 8, flexWrap: "wrap", position: "sticky", bottom: MOBILE ? -14 : -16, background: "#0d1424", padding: "8px 0 6px", marginBottom: -6, boxShadow: "0 -12px 18px -8px #0d1424" }}>
-      <button onClick={onClose} style={{ ...btn("#ffffff14", "#e2e8f0"), flex: "1 1 100px", fontWeight: 800 }}>{done ? "Close" : "Not now"}</button>
+    <div style={{ display: "flex", gap: 8, flexWrap: "wrap", position: "sticky", zIndex: 2, background: "#0d1424", boxShadow: "0 -12px 18px -8px #0d1424",
+      // phones: down over the sheet's bottom padding, so nothing scrolls by beneath the buttons
+      ...(MOBILE ? { bottom: "calc(-16px - env(safe-area-inset-bottom))", margin: "0 -14px calc(-16px - env(safe-area-inset-bottom))", padding: "8px 14px calc(10px + env(safe-area-inset-bottom))" } : { bottom: -16, padding: "8px 0 6px", marginBottom: -6 }) }}>
+      {/* phones: the X and the grip close it, so the offers get the whole row */}
+      {(done || !MOBILE) && <button onClick={onClose} style={{ ...btn("#ffffff14", "#e2e8f0"), flex: "1 1 100px", fontWeight: 800 }}>{done ? "Close" : "Not now"}</button>}
       {!done && last?.result === "counter" && <button onClick={() => offer(last.counter)} disabled={!fits(last.counter)} style={{ ...btn("#facc15", "#111"), opacity: fits(last.counter) ? 1 : 0.5 }}>{last.rivalBid ? "Offer" : "Accept"} {money(last.counter)}</button>}
       {!done && <button onClick={() => offer(sal)} disabled={!fits(sal)} style={{ ...btn("#16a34a", "#fff"), opacity: fits(sal) ? 1 : 0.5 }}>{fits(sal) ? `Offer ${money(sal)} × ${yrs}` : after < 0 ? (ext && share < BONUS_SHARES[BONUS_SHARES.length - 1] ? "Not enough cap: add a bonus" : "Not enough cap") : "Not enough room this season"}</button>}
     </div>
@@ -350,7 +360,7 @@ export default function Negotiate({ p, mode, cap, nowRoom = Infinity, t, talk = 
         {MOBILE && <SheetGrip onClose={onClose} />}
         <CloseX onClick={onClose} />
         {header}
-        {notes}
+        {!talking && notes}
         {MOBILE ? <>{talking && thread}{builder}{room}</> : (
           <div style={{ display: "grid", gridTemplateColumns: done ? "1fr" : "minmax(0,1fr) minmax(0,1.1fr)", gap: 12, alignItems: "start" }}>
             <div>{room}</div>

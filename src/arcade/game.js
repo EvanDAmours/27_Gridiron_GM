@@ -633,6 +633,7 @@ export class ArcadeGame {
     if (cer) drawCeremony(ctx, cam, cer.team, cer.away, this.time - cer.t0, { sb: cer.name });
     ctx.restore();
     if (m === "play" && P && P.aim && this.touch?.moved > 12 && P.phase === "live") this.drawSling(ctx, this.touch);
+    if (m === "play" && P && this.auto?.userD && this.touch?.def && P.phase !== "presnap" && P.userDef) this.drawStick(ctx, this.touch);
     if (fr) drawReplayTag(ctx, cam, this.time);
     if (this.sb && this.sbCardAt != null && m !== "ceremony") { const a = this.time - this.sbCardAt; if (a < 3.6) drawSbCard(ctx, cam, this.sb, teams, a); }
     if (cer && (!this.live || this.live.solo) && this.time - cer.t0 > 9) drawHint(ctx, cam, this.mobile ? "TAP TO CONTINUE" : "CLICK OR ENTER TO CONTINUE", cam.H * 0.72);
@@ -688,13 +689,15 @@ export class ArcadeGame {
     if (m === "play" && P && P.kind && !this.auto) this.drawKick(ctx, P, hintY);
     else if (m === "play" && P && this.auto?.userD) { // their snap, your defense
       const cy_ = overHint - px * 4 - (this.mobile ? Math.max(px * 19, 48) : px * 11);
-      const row = this.chipRow(ctx, cy_, [["simDrive", this.simAfter ? "SIMMING..." : this.mobile ? "SIM DRIVE" : "SIM DRIVE (N)", { color: "#7fe3ff", active: !!this.simAfter }],
+      // (a phone: the chips only until the snap, so a thumb steering your man can't land on SIM DRIVE or PLAY D)
+      const top = this.mobile && P.phase === "presnap" && this.playD;
+      const row = this.mobile && P.phase !== "presnap" && this.playD ? {} : this.chipRow(ctx, top ? this.topChipsY() : cy_, [["simDrive", this.simAfter ? "SIMMING..." : this.mobile ? "SIM DRIVE" : "SIM DRIVE (N)", { color: "#7fe3ff", active: !!this.simAfter }],
         ["playD", this.playD ? "PLAY D: ON" : "PLAY D: OFF", { color: this.playD ? "#9be29b" : "#cbd5e1", active: this.playD }],
-        ...(P.phase === "presnap" && (this.g?.to?.[this.mySide()] ?? 0) > 0 ? [["timeout", `TIMEOUT (${this.g.to[this.mySide()]})`, { color: "#ffd166" }]] : [])], this.mobile);
+        ...(P.phase === "presnap" && (this.g?.to?.[this.mySide()] ?? 0) > 0 ? [["timeout", this.mobile ? `TIMEOUT ${this.g.to[this.mySide()]}` : `TIMEOUT (${this.g.to[this.mySide()]})`, { color: "#ffd166" }]] : [])], this.mobile, top, top && this.defOnLeft(P));
       this.chips.simDrive = row.simDrive; this.chips.playD = row.playD; if (row.timeout) this.chips.timeout = row.timeout;
       const d = P.userDef && P.ents[P.userDef], nm = d ? `${String(d.p?.name || "").split(" ").pop().toUpperCase()} ${d.p?.pos || ""}` : "";
       if (!this.playD) drawHint(ctx, cam, "THE COMPUTER IS PLAYING YOUR DEFENSE", hintY);
-      else drawHint(ctx, cam, P.phase === "presnap" ? (d ? (this.mobile ? `${DEF_SCHEMES[P.scheme]?.name || ""} - YOU: ${nm} - TAP ANOTHER TO SWITCH` : `${DEF_SCHEMES[P.scheme]?.name || ""} - YOU: ${nm} - CLICK ANOTHER (OR TAB) TO SWITCH`) : this.mobile ? "TAP A DEFENDER TO PLAY HIM" : "CLICK A DEFENDER (OR TAB) TO PLAY HIM") : !d ? "" : this.mobile ? "DRAG TO MOVE HIM (FURTHER: FASTER) - TAP: TACKLE, LEAP OR SHED A BLOCK" : "HOLD THE MOUSE OR WASD TO MOVE HIM - SPACE: TACKLE, LEAP OR SHED A BLOCK", hintY);
+      else drawHint(ctx, cam, P.phase === "presnap" ? (d ? (this.mobile ? `YOU: ${nm} - TAP ANOTHER MAN TO SWITCH` : `${DEF_SCHEMES[P.scheme]?.name || ""} - YOU: ${nm} - CLICK ANOTHER (OR TAB) TO SWITCH`) : this.mobile ? "TAP A DEFENDER TO PLAY HIM" : "CLICK A DEFENDER (OR TAB) TO PLAY HIM") : !d ? "" : this.mobile ? "DRAG ANYWHERE TO RUN - TAP OR 2ND FINGER: TACKLE, LEAP, SHED" : "HOLD THE MOUSE OR WASD TO MOVE HIM - SPACE: TACKLE, LEAP OR SHED A BLOCK", hintY);
     }
     else if (m === "play" && P && !this.auto) {
       const toGo = st.toGo >= 100 - st.yard ? "GOAL" : st.toGo;
@@ -731,11 +734,11 @@ export class ArcadeGame {
     }
     if (m === "dpick" && P) {
       const items = [["auto", "COORDINATOR", "def"], ...SCHEME_KEYS.map((k) => [k, DEF_SCHEMES[k].name, "def"])], hover = this.input === "mouse" && this.mouse ? this.lastButtons?.find((b) => inside(this.mouse, b))?.key : null;
-      this.buttons = drawPlayCards(ctx, cam, `THEIR BALL - ${ordinal(st.down)} & ${st.toGo >= 100 - st.yard ? "GOAL" : st.toGo} - CALL YOUR DEFENSE`, items, teams.opp?.clr || teams.user.clr, { keys: !this.mobile, hover: hover || null, sub: this.lastDef && this.lastDef !== "auto" ? `LAST CALL: ${DEF_SCHEMES[this.lastDef]?.name || ""}` : null });
+      this.buttons = drawPlayCards(ctx, cam, `THEIR BALL - ${ordinal(st.down)} & ${st.toGo >= 100 - st.yard ? "GOAL" : st.toGo} - CALL YOUR DEFENSE`, items, teams.opp?.clr || teams.user.clr, { keys: !this.mobile, hover: hover || null, sub: ((u) => (this.mobile && u ? `YOU: ${String(u.p?.name || "").split(" ").pop().toUpperCase()} ${u.p?.pos || ""} - TAP ANOTHER MAN TO SWITCH` : null))(P.userDef && P.ents[P.userDef]) || (this.lastDef && this.lastDef !== "auto" ? `LAST CALL: ${DEF_SCHEMES[this.lastDef]?.name || ""}` : null) });
       // the chips over the cards: SIM DRIVE, PLAY D, TIMEOUT
-      { const big = this.mobile, ch = big ? Math.max(px * 19, 48) : px * 11, y = Math.round(Math.min(...this.buttons.map((b) => b.y)) - px * 10 - px * 16 - ch - (this.buttons.head || 0));
+      { const big = this.mobile, ch = big ? Math.max(px * 19, 48) : px * 11, y = big ? this.topChipsY() : Math.round(Math.min(...this.buttons.map((b) => b.y)) - px * 10 - px * 16 - ch - (this.buttons.head || 0));
         const row = this.chipRow(ctx, y, [["simDrive", this.mobile ? "SIM DRIVE" : "SIM DRIVE (N)", { color: "#7fe3ff" }], ["playD", "PLAY D: ON", { color: "#9be29b", active: true }],
-          ...((this.g?.to?.[this.mySide()] ?? 0) > 0 ? [["timeout", `TIMEOUT (${this.g.to[this.mySide()]})`, { color: "#ffd166" }]] : [])], big);
+          ...((this.g?.to?.[this.mySide()] ?? 0) > 0 ? [["timeout", this.mobile ? `TIMEOUT ${this.g.to[this.mySide()]}` : `TIMEOUT (${this.g.to[this.mySide()]})`, { color: "#ffd166" }]] : [])], big, big, big && this.defOnLeft(P));
         this.chips.simDrive = row.simDrive; this.chips.playD = row.playD; if (row.timeout) this.chips.timeout = row.timeout; }
       this.lastButtons = this.buttons;
     }
@@ -755,15 +758,21 @@ export class ArcadeGame {
   }
   // a row of buttons from the right edge leftward; on a screen too narrow for them all, the rest go in a
   // row above (never off the screen's left edge). specs: [key, label, opts] in order from the right
-  chipRow(ctx, y, specs, big) {
-    const cam = this.cam, px = uiPx(cam), out = {}; let x = cam.W - px * 3, rowY = y;
+  // down: a row hung from the top of the screen wraps downward (one over the field wraps up)
+  chipRow(ctx, y, specs, big, down = false, left = false) {
+    const cam = this.cam, px = uiPx(cam), out = {}; let x = left ? px * 3 : cam.W - px * 3, rowY = y;
     for (const [k, label, o] of specs) {
       const { w, h } = chipSize(cam, label, big);
-      if (x - w < px * 3 && x < cam.W - px * 3) { x = cam.W - px * 3; rowY -= h + px * 2; }
-      out[k] = drawChip(ctx, cam, x, rowY, label, { ...o, align: "right", big }); x = out[k].x - px * 2;
+      if (left ? x + w > cam.W - px * 3 && x > px * 3 : x - w < px * 3 && x < cam.W - px * 3) { x = left ? px * 3 : cam.W - px * 3; rowY += (down ? 1 : -1) * (h + px * 2); }
+      out[k] = drawChip(ctx, cam, x, rowY, label, { ...o, align: left ? "left" : "right", big }); x = left ? out[k].x + out[k].w + px * 2 : out[k].x - px * 2;
     }
     return out;
   }
+  // which side of the screen your defense lines up on (their offense is on the other): true for the left
+  defOnLeft(P) { const [a] = this.cam.toScreen((P.los ?? 50) + 8, 0), [b] = this.cam.toScreen((P.los ?? 50) - 8, 0); return a < b; }
+  // a phone's chips while you set your defense: under the score strip (and the MENU), up where the stands
+  // are, instead of over the line of scrimmage where the offense lines up
+  topChipsY() { const mc = this.chips.menu, px = uiPx(this.cam); return Math.round(mc ? mc.y + mc.h + px * 3 : px * 24); }
   drawKick(ctx, P, hintY) {
     const cam = this.cam, px = uiPx(cam);
     // just after the kick, the meter stays up a moment where you stopped it
@@ -826,7 +835,7 @@ export class ArcadeGame {
     if (m === "menu") { const b = this.buttons.find((b) => inside(p, b)); if (b) this.menuAction(b.key); return true; }
     if (m === "ceremony" && (!this.live || this.live.solo)) { if (this.time - this.ceremony.t0 > 2) this.leaveCeremony(); return true; }
     if (m === "pick") { const b = this.buttons.find((b) => inside(p, b)); if (b) this.call(b.key); return true; }
-    if (m === "dpick") { const b = this.buttons.find((b) => inside(p, b)); if (b) this.callDef(b.key); return true; }
+    if (m === "dpick") { const b = this.buttons.find((b) => inside(p, b)); if (b) this.callDef(b.key); else if (this.S && this.playD) { const k = this.manAt(this.S, p, "def"); if (k) this.setDefPick(this.S, k); } return true; } // (off the cards: a tap on one of your men picks him while you call it)
     if (m === "pat") { const b = this.buttons.find((b) => inside(p, b)); if (b) this.patChoice(b.key); return true; }
     if (m === "result") { const b = this.banner; if (b?.stages && performance.now() - b.at < b.stages[0].dur * 1000) { b.at = performance.now() - b.stages[0].dur * 1000; return true; } this.pendingReplay = null; this.advance(); return true; }
     if (m === "replay") { this.endReplay(); return true; }
@@ -943,7 +952,8 @@ export class ArcadeGame {
   callDef(k) {
     const P = this.S; if (!P || this.mode !== "dpick") return;
     if (k !== "auto" && DEF_SCHEMES[k]) applyScheme(P, k);
-    this.lastDef = k; this.mode = "play"; this.fade = 0; if (this.auto) this.auto.snapAt = this.time + 1.5 / (this.speed || 1); sfx.select?.();
+    // a phone gets longer before their snap: time to tap the man you want to play (a mouse is quicker)
+    this.lastDef = k; this.mode = "play"; this.fade = 0; if (this.auto) this.auto.snapAt = this.time + (this.mobile ? 3 : 1.5) / (this.speed || 1); sfx.select?.();
   }
   // PLAY D on or off; at once, on this snap too (off: the computer has him from here)
   togglePlayD() {
@@ -953,13 +963,17 @@ export class ArcadeGame {
     if (!this.playD && this.mode === "dpick") this.callDef("auto"); // (off during the call: the coordinator's call stands)
     return this.playD;
   }
-  setDefPick(P, k) { this.defPick = k || "none"; P.userDef = k || null; P.uIn = null; try { localStorage.setItem("arcade_defpick", this.defPick); } catch { /* ignore */ } sfx.select?.(); }
+  setDefPick(P, k) {
+    this.defPick = k || "none"; P.userDef = k || null; P.uIn = null; try { localStorage.setItem("arcade_defpick", this.defPick); } catch { /* ignore */ } sfx.select?.();
+    // (just picked him before their snap: a beat to get your thumb ready before the ball moves)
+    if (this.auto && P.phase === "presnap" && Number.isFinite(this.auto.snapAt)) this.auto.snapAt = Math.max(this.auto.snapAt, this.time + 1.2 / (this.speed || 1));
+  }
   defDown(P, e, p) {
     if (!this.playD) return; // (the computer's playing your defense: the field is just to watch)
     if (P.phase === "presnap") { const k = this.manAt(P, p, "def"); if (k) this.setDefPick(P, k === P.userDef ? null : k); return; }
     if (!P.userDef) return;
     if (this.input === "mouse") { if (e.button === 2) { lunge(P); return; } this.mouseHeld = true; return; }
-    if (this.touch && this.touch.id !== e.pointerId) return;
+    if (this.touch && this.touch.id !== e.pointerId) { if (this.touch.def) lunge(P); return; } // (a second finger while the first steers: tackle, leap or shed, without letting him stop)
     this.touch = { id: e.pointerId, ...p, moved: 0, def: true, picked: false, at: performance.now() };
   }
   // every frame of their snap: where your man is going (null: he plays his assignment)
@@ -1013,6 +1027,16 @@ export class ArcadeGame {
     }
     P.aim = aim;
     const now = performance.now(); t.aims = (t.aims || []).filter((a) => now - a.t < 250); t.aims.push({ t: now, aim });
+  }
+  // your defender's thumbstick: a ring where the finger went down (its middle: stand still) and a knob
+  // where it is, as far out as full speed (the same dead zone and reach defControls steers with)
+  drawStick(ctx, t) {
+    const cam = this.cam, m = Math.min(cam.W, cam.H), dead = Math.max(9, m * 0.02), reach = dead + Math.max(30, m * 0.12);
+    const dx = (t.cx ?? t.px) - t.px, dy = (t.cy ?? t.py) - t.py, L = Math.hypot(dx, dy) || 1, k = Math.min(1, L / reach);
+    ctx.save(); ctx.lineWidth = Math.max(2, m * 0.006);
+    ctx.strokeStyle = "rgba(255,255,255,.35)"; ctx.fillStyle = "rgba(8,10,16,.22)"; ctx.beginPath(); ctx.arc(t.px, t.py, reach, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "rgba(255,209,102,.85)"; ctx.beginPath(); ctx.arc(t.px + (dx / L) * reach * k, t.py + (dy / L) * reach * k, Math.max(10, m * 0.035), 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
   }
   // the slingshot itself: a band from where you touched to your finger, thicker the harder you pull
   drawSling(ctx, t) {

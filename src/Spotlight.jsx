@@ -26,9 +26,10 @@ const FOOT = "linear-gradient(#000 84%, transparent)";
 const BITS = Array.from({ length: 46 }, (_, i) => ({ left: (i * 37) % 100, delay: (i * 0.13) % 2.4, dur: 2.8 + ((i * 7) % 10) / 10, rot: (i * 47) % 360, w: 6 + (i % 3) * 2 }));
 
 function useVh() {
-  const [vh, setVh] = useState(() => (typeof window === "undefined" ? 800 : window.innerHeight));
-  useEffect(() => { const f = () => setVh(window.innerHeight); addEventListener("resize", f); return () => removeEventListener("resize", f); }, []);
-  return vh;
+  const read = () => (typeof window === "undefined" ? [800, 400] : [window.innerHeight, window.innerWidth]);
+  const [v, setV] = useState(read);
+  useEffect(() => { const f = () => setV(read()); addEventListener("resize", f); return () => removeEventListener("resize", f); }, []);
+  return v;
 }
 
 // kicker: the small gold line on top. title: the big words (a string; "\n" breaks lines).
@@ -38,7 +39,7 @@ function useVh() {
 // backdrop: a layer behind everything (a holiday sky). art: drawn instead of the player (a holiday
 // piece when there is no player to stand there).
 export default function Spotlight({ p, team, num, kicker, title, children, bg, side, confetti, gold, smoke, cta = "CONTINUE →", onNext, label, more, backdrop, art }) {
-  const vh = useVh();
+  const [vh, vw] = useVh();
   // phones: the page behind stays put while this is up (a swipe used to scroll it, not this)
   useEffect(() => {
     if (!MOBILE) return;
@@ -47,7 +48,9 @@ export default function Spotlight({ p, team, num, kicker, title, children, bg, s
     return () => { [b.style.overflow, h.style.overflow, b.style.overscrollBehavior] = was; };
   }, []);
   const clr = gold ? "#a16207" : team?.clr || "#1e3a8a";
-  const artH = MOBILE ? Math.round(vh * 0.42) : Math.min(Math.round(vh * 0.92), 900);
+  // phones: he fills the screen down to about where the words begin (they sit just above the
+  // button), never wider than the screen
+  const artH = MOBILE ? Math.round(Math.max(vh * 0.42, Math.min(vh * 0.6, vh - 330, (vw - 12) / 0.75))) : Math.min(Math.round(vh * 0.92), 900);
   const who = num != null ? { ...p, num } : p;
   const buttons = <SpotButtons gold={gold} cta={cta} onNext={onNext} more={more} />;
   const fallback = (
@@ -75,13 +78,14 @@ export default function Spotlight({ p, team, num, kicker, title, children, bg, s
         {art || <PlayerArt p={who} ab={team?.ab} width={Math.round(artH * 0.75)} style={{ filter: `brightness(.8) contrast(1.08) saturate(.85) drop-shadow(0 0 40px ${clr}55) drop-shadow(0 20px 30px #000c)`, maskImage: FOOT, WebkitMaskImage: FOOT }} fallback={fallback} />}
         {!art && <div aria-hidden style={{ position: "absolute", left: 0, top: 0, pointerEvents: "none" }}><PlayerArt p={who} ab={team?.ab} width={Math.round(artH * 0.75)} style={{ filter: "brightness(0)", maskImage: SHADE, WebkitMaskImage: SHADE }} /></div>}
         {/* hung off his side, so it never pushes him toward the words */}
-        {side && <div style={{ position: "absolute", left: MOBILE ? "72%" : "78%", bottom: MOBILE ? 24 : "5vh", width: MOBILE ? 120 : "19vw", zIndex: 1 }}>{side}</div>}
+        {side && <div style={{ position: "absolute", ...(MOBILE ? { right: -6, bottom: 18, width: Math.min(120, Math.round(vw * 0.28)) } : { left: "78%", bottom: "5vh", width: "19vw" }), zIndex: 1 }}>{side}</div>}
         </div>
       </div>
       {smoke && <div aria-hidden style={{ position: "absolute", left: 0, right: 0, top: 0, height: MOBILE ? artH + 12 : "100%", pointerEvents: "none" }}><SpotlightSmoke color={clr} front cannons={false} /></div>}
       {/* the words */}
-      <div onClick={(e) => e.stopPropagation()} style={{ position: "absolute", cursor: "default", ...(MOBILE ? { left: 0, right: 0, top: artH - 10, bottom: "calc(84px + env(safe-area-inset-bottom))", padding: "0 18px 16px", overflowY: "auto", overscrollBehavior: "contain", touchAction: "pan-y", WebkitOverflowScrolling: "touch", maskImage: "linear-gradient(transparent, #000 14px, #000 calc(100% - 18px), transparent)", WebkitMaskImage: "linear-gradient(transparent, #000 14px, #000 calc(100% - 18px), transparent)" } : { left: "6%", top: 0, bottom: 0, width: "40%", display: "flex", flexDirection: "column", justifyContent: "center" }) }}>
-        <div style={{ animation: "spIn .6s .25s ease-out both" }}>
+      <div onClick={(e) => e.stopPropagation()} style={{ position: "absolute", cursor: "default", ...(MOBILE ? { left: 0, right: 0, top: artH - 10, bottom: "calc(84px + env(safe-area-inset-bottom))", padding: "0 18px 16px", display: "flex", flexDirection: "column", overflowY: "auto", overscrollBehavior: "contain", touchAction: "pan-y", WebkitOverflowScrolling: "touch", maskImage: "linear-gradient(transparent, #000 14px, #000 calc(100% - 18px), transparent)", WebkitMaskImage: "linear-gradient(transparent, #000 14px, #000 calc(100% - 18px), transparent)" } : { left: "6%", top: 0, bottom: 0, width: "40%", display: "flex", flexDirection: "column", justifyContent: "center" }) }}>
+        {/* phones: the words settle at the bottom, just above the button (they scroll if long) */}
+        <div style={{ animation: "spIn .6s .25s ease-out both", ...(MOBILE ? { marginTop: "auto" } : {}) }}>
           {kicker && <div style={{ fontSize: MOBILE ? 12 : 15, fontWeight: 900, letterSpacing: MOBILE ? 2.5 : 4, color: "#fcd34d", textTransform: "uppercase" }}>{kicker}</div>}
           <div style={{ fontFamily: BLOCK, fontWeight: 700, fontSize: MOBILE ? Math.min(54, vh * 0.065) : Math.min(108, vh * 0.12), lineHeight: 0.98, letterSpacing: 0.5, marginTop: MOBILE ? 4 : 8, textTransform: "uppercase", whiteSpace: "pre-line", textShadow: "0 4px 24px #0008" }}>{title}</div>
           <div style={{ marginTop: MOBILE ? 8 : 14, fontSize: MOBILE ? 15 : 20, lineHeight: 1.45, color: "#e2e8f0" }}>{children}</div>
