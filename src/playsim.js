@@ -1146,7 +1146,7 @@ function stepPlay(g, call, bonus = 1, pick = null) {
   }
 
   if (gk) gradeBook(g, off, def, dP, gk, yards);
-  ev.type = ev.td ? "td" : type; ev.yards = yards; ev.player = carrier; ev.passer = completed ? qb : null; ev.text = desc;
+  ev.type = ev.td ? "td" : type; ev.yards = yards; ev.player = carrier; ev.passer = completed ? qb : null; ev.text = tidyYards(desc);
 
   let tackOn = 0;
   if (flag && type !== "fumble") {
@@ -1285,6 +1285,8 @@ const pickOne = (rand, list) => (list.length ? list[Math.floor(rand() * list.len
 const sideName = (g, side) => g.sides[side]?.team?.name || (side === "h" ? "home" : "away");
 
 // Play a whole game instantly.
+// the play-by-play in plain words: "for a loss of 3" not "for -3", "for no gain" not "for 0", "an 8-yard"
+export const tidyYards = (s) => String(s).replace(/ for -(\d+)/g, " for a loss of $1").replace(/ for 0(?=[.,!\s]|$)/g, " for no gain").replace(/\bfor a (8|11|18|8\d)-yard/g, "for an $1-yard");
 export function playGame(g) {
   let guard = 0;
   while (!g.done && guard++ < 400) step(g);

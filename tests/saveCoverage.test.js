@@ -12,6 +12,7 @@ const src = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
 const SESSION_ONLY = new Set([
   "coordGate", // the hire-your-coordinators gate before kickoff (it opens again on the next Start Season)
   "coordNote", // the coordinator contract notice (the inbox keeps the reminder)
+  "specOpen", // the sign-a-punter/kicker/QB sheet (the inbox item opens it again)
   "flyIntro", // the stadium flyover before a live game (only while it plays)
   "keysOpen", // the keyboard shortcuts list (open only while you read it)
   "ezOffers", // Easy Mode deadline-day offers (made fresh for the day; a reload deals a new set)

@@ -2981,4 +2981,14 @@ export const PATCH_NOTES = [
     "Contract reminders for your coordinators: when the Combine opens you're told whose deal is up (they leave when the new league year starts unless you extend them), and at kickoff you're told who is in his last year. Both have an Extend button, and the inbox keeps the reminder until it's settled.",
     "Your club's grades are on Home: overall, offense and defense as small numbers under your team, and the opponent's on game weeks. From next season on, a small plus or minus shows the change since last season's kickoff.",
   ] },
+  { v: "7.37", date: "2026-12-22", title: "A full season on the phone, fixed up", notes: [
+    "Every season after your first now has a real calendar: the opener on the Thursday after Labor Day, Thursday, Sunday and Monday night games, Sunday afternoon kickoffs, the holiday games on the day itself (Detroit and Dallas on Thanksgiving), and a Saturday doubleheader in Week 18. No more 'Kickoff TBD' from year two on.",
+    "Night games are shared around: no club gets more than five, or two weeks in a row.",
+    "No punter, kicker or quarterback on your roster? Tap the inbox item and the best ones you can afford come up, each with a Sign button.",
+    "Draft: once your own picks are in, the main button finishes the draft (Pause is still under the arrow). Home says when the draft is done.",
+    "Arcade: results read naturally: NO GAIN, LOSS OF 2, +1 YARD, and TURNOVER ON DOWNS when a fourth-down try comes up short.",
+    "Play-by-play says 'for a loss of 3' and 'for no gain' instead of 'for -3' and 'for 0', and 'an 8-yard' or 'an 18-yard' gain.",
+    "A catch the receiver had to adjust for says so, instead of calling a completed pass off target. A result banner no longer repeats the same note twice.",
+    "The computer's quarterback drops back a little deeper or shallower snap to snap, so sacks no longer all lose exactly 8 yards.",
+  ] },
 ];

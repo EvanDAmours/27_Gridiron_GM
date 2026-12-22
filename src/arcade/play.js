@@ -616,7 +616,9 @@ export function tick(S, dt) {
   if (!isPass && !over) for (const r of ELIGIBLE) { const e = ents[r]; if (e && e.mode === "block") seekBlock(S, e, dt, 9); }
 
   // the quarterback: drops, sets, throws; on a run he hands off and watches
-  if (qb.mode === "dropback") { if (steer(qb, S.los - (S.call === "pass_quick" ? 5.5 : 7.5), 0, dt, 0.85) < 0.3) qb.mode = "set"; }
+  // the drop: a quick game from about five yards, a regular one from about seven and a half, and never
+  // quite the same spot twice (so a sack isn't always the same loss)
+  if (qb.mode === "dropback") { S.dropD ??= (S.call === "pass_quick" ? 4.8 : 6.6) + rnd(S) * 1.8; if (steer(qb, S.los - S.dropD, 0, dt, 0.85) < 0.3) qb.mode = "set"; }
   else if (qb.mode === "set" || qb.mode === "watch") brake(qb, dt);
   else if (qb.mode === "handoff") { brake(qb, dt); const rb = ents.RB; if (rb.mode === "back" && (hyp(rb.x - qb.x, rb.y - qb.y) < 2.0 || S.t >= 0.65)) handoff(S); } // (an early, clean exchange: the ball is the back's before he hits the line)
   if (ents.RB.mode === "back") steer(ents.RB, S.los + 1, S.lane * 0.6, dt, 0.95);

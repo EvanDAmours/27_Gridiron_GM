@@ -559,7 +559,7 @@ export class ArcadeGame {
         let ev = P.result || P.ev;
         // a two-point try was played on a scratch copy of the game from the 2: put the game back and book the try
         if (this.two) { const good = !!ev?.td; restore(this.g, this.two.snap); this.two = null; ev = bookPat(this.g, true, good); P.text = ev?.text; P.pick = null; this.refresh(); }
-        this.banner = withFlag({ wait: false, title: resultTitle(ev), text: P.text || ev?.text || "", sub: [P.fumNote || (/^BROKEN UP BY /.test(whyNote(ev)) && /broken up by/i.test(P.text || ev?.text || "") ? null : whyNote(ev)), ev?.note ? String(ev.note).toUpperCase() : P.kind ? kickNote(P) : P.fumNote ? null : P.pick ? pickNote(P.pick) : null].filter(Boolean).join(" - ") || null, at: now, accent: ev?.td || ev?.type === "fg" ? "#ffd166" : ev?.turnover || ev?.type === "int" || ev?.type === "fumble" ? "#ff8a7a" : ev?.firstDown ? "#ffd166" : "#fff" }, ev);
+        this.banner = withFlag({ wait: false, title: resultTitle(ev), text: P.text || ev?.text || "", sub: [P.fumNote || (/^BROKEN UP BY /.test(whyNote(ev)) && /broken up by/i.test(P.text || ev?.text || "") ? null : whyNote(ev)), ev?.note ? String(ev.note).toUpperCase() : P.kind ? kickNote(P) : P.fumNote ? null : P.pick ? pickNote(P.pick, ev) : null].filter(Boolean).join(" - ").split(" - ").filter((x, i, all) => x && all.indexOf(x) === i).join(" - ") || null, at: now, accent: ev?.td || ev?.type === "fg" ? "#ffd166" : ev?.turnover || ev?.type === "int" || ev?.type === "fumble" ? "#ff8a7a" : ev?.firstDown ? "#ffd166" : "#fff" }, ev);
         this.tipsDone(); this.startRunoff(); // (the clock: only the play's own seconds now; the rest runs off till the snap, or stops on a timeout)
         this.mode = "result"; this.refresh();
         // saved the moment it's booked, so leaving now can't take the play back
@@ -1242,8 +1242,10 @@ export class ArcadeGame {
 }
 
 export const kickNote = (P) => P.kind === "fg" && P.flick ? (P.flick.made ? "RIGHT DOWN THE MIDDLE" : P.flick.short ? "SHORT - KICK IT HARDER" : P.flick.wide ? "WIDE - AIM STRAIGHTER" : "PUSHED IT") : "";
-export const resultTitle = (ev) => !ev ? "" : ev.type === "kickoff" ? (ev.onside ? "ONSIDE KICK" : "KICKOFF") : ev.kneel ? "KNEEL" : ev.spike ? "SPIKE" : ev.type === "pat" ? (ev.pat?.good ? (ev.pat.two ? "TWO POINTS!" : "IT'S GOOD!") : "NO GOOD") : ev.td ? "TOUCHDOWN!" : ev.type === "int" ? "INTERCEPTED" : ev.type === "sack" ? "SACKED" : ev.type === "fumble" ? "FUMBLE" : ev.type === "inc" ? "INCOMPLETE" : ev.type === "fg" ? "FIELD GOAL!" : ev.type === "fg_miss" ? "NO GOOD" : ev.type === "punt" ? "PUNT" : ev.type === "penalty" ? "FLAG" : ev.firstDown ? "FIRST DOWN" : `${ev.yards >= 0 ? "+" : ""}${ev.yards} YARDS`;
-export const pickNote = (p) => p.why === "sacked" ? "THE RUSH GOT HOME" : p.oob ? "THE WIND CARRIED IT OUT OF BOUNDS" : p.target == null ? "" : `${p.open ? "OPEN" : "COVERED"}${p.def != null ? ` BY ${p.def} YD` : ""}${p.err != null ? ` - ${p.err <= 1 ? "ON THE MONEY" : p.err <= 2.2 ? "CATCHABLE" : "OFF TARGET"}` : ""}${p.why === "hurried" ? " - HURRIED" : p.why === "late" ? " - HELD IT TOO LONG" : ""}`;
+export const resultTitle = (ev) => !ev ? "" : ev.type === "kickoff" ? (ev.onside ? "ONSIDE KICK" : "KICKOFF") : ev.kneel ? "KNEEL" : ev.spike ? "SPIKE" : ev.type === "pat" ? (ev.pat?.good ? (ev.pat.two ? "TWO POINTS!" : "IT'S GOOD!") : "NO GOOD") : ev.td ? "TOUCHDOWN!" : ev.type === "int" ? "INTERCEPTED" : ev.type === "sack" ? "SACKED" : ev.type === "fumble" ? "FUMBLE" : ev.type === "inc" ? "INCOMPLETE" : ev.type === "fg" ? "FIELD GOAL!" : ev.type === "fg_miss" ? "NO GOOD" : ev.type === "punt" ? "PUNT" : ev.type === "penalty" ? "FLAG" : ev.downs ? "TURNOVER ON DOWNS" : ev.firstDown ? "FIRST DOWN" : yardsTitle(ev.yards);
+// "+4 YARDS", "+1 YARD", "NO GAIN", "LOSS OF 2"
+export const yardsTitle = (y) => (!y ? "NO GAIN" : y < 0 ? `LOSS OF ${-y}` : `+${y} YARD${y === 1 ? "" : "S"}`);
+export const pickNote = (p, ev) => p.why === "sacked" ? "THE RUSH GOT HOME" : p.oob ? "THE WIND CARRIED IT OUT OF BOUNDS" : p.target == null ? "" : `${p.open ? "OPEN" : "COVERED"}${p.def != null ? ` BY ${p.def} YD` : ""}${p.err != null ? ` - ${p.err <= 1 ? "ON THE MONEY" : p.err <= 2.2 ? "CATCHABLE" : ev && (ev.type === "pass" || (ev.td && ev.passer)) ? "HE HAD TO ADJUST" : "OFF TARGET"}` : ""}${p.why === "hurried" ? " - HURRIED" : p.why === "late" ? " - HELD IT TOO LONG" : ""}`;
 export { passPlan, BULLET_RANGE };
 
 // The kick meter: an arc of chunky pixels (cached; it only changes with the kicker and the distance),
@@ -1291,7 +1293,7 @@ export function withFlag(b, ev) {
   const pen = ev?.pen;
   if (!b || !pen || !pen.accepted || pen.pre || !pen.play || !pen.label) return b;
   const t = ev.text || "", i = t.indexOf(pen.label), pl = pen.play;
-  const playTitle = pl.td ? "TOUCHDOWN!" : pl.type === "inc" ? "INCOMPLETE" : pl.type === "sack" ? "SACKED" : pl.type === "int" ? "INTERCEPTED" : `${pl.yards >= 0 ? "+" : ""}${pl.yards} YARDS`;
+  const playTitle = pl.td ? "TOUCHDOWN!" : pl.type === "inc" ? "INCOMPLETE" : pl.type === "sack" ? "SACKED" : pl.type === "int" ? "INTERCEPTED" : yardsTitle(pl.yards);
   const flagSub = `ON THE ${pen.side === "off" ? "OFFENSE" : "DEFENSE"}${ev.type === "penalty" ? (pen.side === "off" ? (pl.td ? " - THE TOUCHDOWN IS WIPED OUT" : " - THE PLAY COMES BACK") : " - AUTOMATIC FIRST DOWN") : pen.tack ? " - 15 YARDS ADDED ON" : ""}`;
   return { ...b, stages: [{ title: playTitle, text: i > 0 ? t.slice(0, i).trim().replace(/,$/, ".") : "", sub: b.sub, dur: 1.7 }, { title: `FLAG - ${pen.label.toUpperCase()}`, text: i >= 0 ? t.slice(i) : t, sub: flagSub, accent: "#ffd23a" }] };
 }

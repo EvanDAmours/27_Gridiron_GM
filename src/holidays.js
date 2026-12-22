@@ -45,7 +45,7 @@ const nyDay = (iso) => { const d = new Date(iso); if (isNaN(d)) return null; con
 // in Detroit and Dallas are flipped so they host (with the other meeting flipped too when the two
 // clubs play twice, so home games stay even). abOf(i): a club's abbreviation.
 // Safe to run again on a tagged season: a holiday that already has its games is left alone.
-export const HOLIDAY_TAGS = 3; // bump when a holiday is added, so running seasons pick it up
+export const HOLIDAY_TAGS = 4; // bump when a holiday is added, so running seasons pick it up (4: generated seasons get dates)
 export function tagHolidays(sched, yr, teams, abOf) {
   const out = sched.map((g) => ({ ...g }));
   const has = (...keys) => out.some((g) => keys.includes(g.holiday));
@@ -87,6 +87,36 @@ export function tagHolidays(sched, yr, teams, abOf) {
   if (!dated && wk.newyear <= 18 && !has("nye", "nyd")) { const two = best(reg(wk.newyear), 2); if (two[0]) eve.push(two[0]); if (two[1]) day.push(two[1]); }
   eve.forEach((g) => { if (!g.holiday) g.holiday = "nye"; });
   day.forEach((g) => { if (!g.holiday) g.holiday = "nyd"; });
+  if (!dated) dateSeason(out, yr, teams, abOf);
   if (out[0]) out[0].holTag = HOLIDAY_TAGS;
   return out;
+}
+
+// A wall-clock time in New York on a calendar day (UTC midnight ms) as an ISO string: daylight time
+// from the second Sunday of March to the first Sunday of November.
+const firstSun = (y, m) => utc(y, m, 1 + ((7 - new Date(utc(y, m, 1)).getUTCDay()) % 7));
+const et = (day, h, m = 0) => { const y = new Date(day).getUTCFullYear(); const off = day >= firstSun(y, 2) + 7 * DAY && day < firstSun(y, 10) ? 4 : 5; return new Date(day + (h + off) * 3600000 + m * 60000).toISOString(); };
+// A made-up season (no real schedule) gets the league's calendar: the opener on the Thursday after
+// Labor Day, a Thursday, Sunday and Monday night game each week (the best matchups), the rest on
+// Sunday afternoon (a game in Europe in the morning), the holiday games on the day itself, and a Saturday
+// doubleheader in Week 18. A club
+// gets five night games at most, never two weeks running.
+function dateSeason(out, yr, teams, abOf) {
+  const T0 = kickoff(yr), at = { thanksgiving: [[12, 30], [16, 30], [20, 20]], christmas: [[13, 0], [16, 30], [20, 15]] }, used = {}, prime = {}, last = {};
+  const fixed = { halloween: [utc(yr, 9, 31), 20, 15], nye: [utc(yr, 11, 31), 20, 15], nyd: [utc(yr + 1, 0, 1), 16, 30] };
+  for (let w = 1; w <= 18; w++) {
+    const thu = T0 + (w - 1) * 7 * DAY, sat = thu + 2 * DAY, sun = thu + 3 * DAY, mon = thu + 4 * DAY, games = out.filter((g) => g.wk === w && !g.date);
+    const night = new Set();
+    const tgOrder = (g) => (abOf(g.h) === "DET" ? 0 : abOf(g.h) === "DAL" ? 1 : 2);
+    for (const g of [...games.filter((x) => x.holiday === "thanksgiving").sort((a, b) => tgOrder(a) - tgOrder(b)), ...games.filter((x) => x.holiday !== "thanksgiving")]) {
+      if (g.holiday === "thanksgiving" || g.holiday === "christmas") { const day = g.holiday === "thanksgiving" ? thanksgiving(yr) : utc(yr, 11, 25), k = (used[g.holiday] = (used[g.holiday] || 0) + 1) - 1, [h, m] = at[g.holiday][Math.min(k, 2)]; g.date = et(day, h, m); if (h >= 19) night.add(day); }
+      else if (fixed[g.holiday]) { const [day, h, m] = fixed[g.holiday]; g.date = et(day, h, m); night.add(day); }
+    }
+    for (const g of games) if (!g.date && g.intl && /London|Munich|Madrid|Dublin|Berlin|Frankfurt|Paris/.test(g.city || "")) g.date = et(sun, 9, 30); // (Europe: the morning game back home)
+    const rest = games.filter((g) => !g.date).sort((a, b) => strength(teams[b.h]) + strength(teams[b.a]) - strength(teams[a.h]) - strength(teams[a.a]));
+    const slots = w === 18 ? [[sun, 20, 20], [sat, 20, 0], [sat, 16, 30]] : [[sun, 20, 20], [mon, 20, 15], [thu, 20, w === 1 ? 20 : 15]];
+    const ok = (g) => [g.h, g.a].every((i) => (prime[i] || 0) < 5 && last[i] !== w - 1);
+    for (const [day, h, m] of slots) if (!night.has(day) && !(day === thu && games.some((g) => g.date && nyDay(g.date) === nyDay(et(thu, 12))))) { const k = rest.findIndex(ok); if (k < 0) continue; const [g] = rest.splice(k, 1); g.date = et(day, h, m); for (const i of [g.h, g.a]) { prime[i] = (prime[i] || 0) + 1; last[i] = w; } }
+    rest.forEach((g, i) => { g.date = i % 3 === 2 ? et(sun, 16, i % 2 ? 5 : 25) : et(sun, 13); });
+  }
 }
