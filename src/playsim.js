@@ -990,7 +990,9 @@ function stepPlay(g, call, bonus = 1, pick = null) {
         if (rand() < 0.55) { add(qbl, "fum", 1); st.fumLost++; type = "fumble"; ev.turnover = true; desc += " FUMBLE — recovered by the defense!"; }
       }
     } else if (!F && !screen && !call && rand() < (qb?.spd >= 78 ? 0.05 : 0.02)) { // scramble
-      yards = Math.round(clamp(3 + expo(rand, 4.5) + passE * 0.3, -2, 40));
+      // (a quick, mobile quarterback gets more out of it, and now and then breaks one)
+      const mob = clamp(((qb?.spd || 75) - 80) * 0.09 + ((qb?.posAttrs?.mobility ?? 70) - 70) * 0.03, -1.5, 2);
+      yards = Math.round(clamp(2 + mob + expo(rand, 4.5 + Math.max(0, mob) * 0.6) + passE * 0.3, -3, 60));
       add(qbl, "rushAtt", 1); st.rushAtt++;
       carrier = qb; type = "run"; desc = `${qb?.name || "QB"} scrambles for ${yards}.`; gk.scr = yards; ev.scramble = true;
     } else {
@@ -1094,7 +1096,8 @@ function stepPlay(g, call, bonus = 1, pick = null) {
     const poa = edgeRun ? (sam ? ((sam.ovr || 75) - 74) * 0.045 : nb ? ((nb.posAttrs?.tackling ?? 65) - 68) * 0.03 - 0.15 : 0) : mike ? ((mike.ovr || 75) - 76) * 0.035 : 0;
     // in short yardage a back's power counts (the pile, the last yard), on top of his rating
     const pow = oShort && !keeper && carrier ? (powerOf(carrier) - 76) * 0.035 : 0;
-    const mean = 3.85 - poa + runE * 0.3 + ((carrier?.ovr || 75) - 75) * 0.022 + pow + (keeper ? 0.6 : 0) - load * 0.06 + (X ? -0.9 : V ? 0.6 : B ? -0.3 : 0) + (g.wxE?.runYds || 0);
+    // (a quarterback keeping it runs on his legs, not his passing grade)
+    const mean = 3.85 - poa + runE * 0.3 + (keeper ? clamp(((carrier?.spd || 75) - 80) * 0.07 + ((carrier?.posAttrs?.mobility ?? 70) - 70) * 0.02, -1.5, 1.6) : ((carrier?.ovr || 75) - 75) * 0.022) + pow + (keeper ? 0.6 : 0) - load * 0.06 + (X ? -0.9 : V ? 0.6 : B ? -0.3 : 0) + (g.wxE?.runYds || 0);
     { // the grades' baselines: an average back on this run; an average front against it (its chance of a stop)
       const sd = outside ? 3.3 : 2.5, mD = mean + poa - runE * 0.3 + gx.runE0 * 0.3 - 0.6;
       gk = { run: true, carrier, keeper, yA: mean + 0.2, yR0: mean - ((carrier?.ovr || 75) - AVG.rb) * 0.022 + 0.2, stopP0: phi((1.5 - mD) / sd) };

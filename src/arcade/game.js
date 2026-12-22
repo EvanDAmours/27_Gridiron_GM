@@ -14,7 +14,7 @@
 import { TEAMS, newGame, franchiseGame, lineups, runPlay, simOpponentDrive, situation, snapshot, restore, patWaiting, bookPat, flipSides } from "./bridge.js";
 import { autoState, autoStep, autoCall } from "./autopilot.js";
 import { backForSnap, defStyle, callTimeout } from "../playsim.js";
-import { setupPlay, snap, tick, throwTo, juke, dive, lunge, scramble, canScramble, hotRoute, flipPlay, ROUTE_LABEL, applyScheme, DEF_SCHEMES, SCHEME_KEYS, windNow, conceptChoices, playName, CONCEPTS, PLAY_NAMES, PASS_KINDS, passPlan, routeAhead, BULLET_RANGE, ELIGIBLE } from "./play.js";
+import { setupPlay, snap, tick, throwTo, juke, dive, qbDown, lunge, scramble, canScramble, hotRoute, flipPlay, ROUTE_LABEL, applyScheme, DEF_SCHEMES, SCHEME_KEYS, windNow, conceptChoices, playName, CONCEPTS, PLAY_NAMES, PASS_KINDS, passPlan, routeAhead, BULLET_RANGE, ELIGIBLE } from "./play.js";
 import { setupKick, setupKickoff, kickFlick, tickKick, kickPlan, POSTS_X, kickMeter, kickAuto, meterZones, outOfRange } from "./kick.js";
 import { sbName, sbNumber } from "../data/superbowls.js";
 const sbTitle = () => { const d = new Date(), season = d.getMonth() < 2 ? d.getFullYear() - 1 : d.getFullYear(); return sbName(sbNumber(season)); };
@@ -63,7 +63,7 @@ export class ArcadeGame {
     this.franchise = game; this.locked = locked || !!game || !!live; this.onPlay = onPlay; this.onFinish = onFinish; this.onSimRest = onSimRest;
     this.userTi = userTi; this.oppTi = oppTi; this.teams = teams || { user: TEAMS[userTi], opp: TEAMS[oppTi] };
     this.fx = new FX(); this.time = 0; this.hype = 0; this.fade = 1;
-    this.sbMode = false; try { this.sbMode = localStorage.getItem("arcade_sb") === "1"; } catch { /* storage unavailable */ } this.wxPick = "auto"; try { const w = localStorage.getItem("arcade_wx"); if (WXPICKS.includes(w)) this.wxPick = w; } catch { /* storage unavailable */ } this.qMin = 5; try { const q = +localStorage.getItem("arcade_qmin"); if (QMINS.includes(q)) this.qMin = q; } catch { /* storage unavailable */ } this.passKind = "auto"; try { const k = localStorage.getItem("arcade_pass2"); if (k === "auto" || k === "bullet" || k === "lob") this.passKind = k; } catch { /* storage unavailable */ } this.input = matchMedia?.("(pointer: coarse)").matches ? "touch" : "mouse";
+    this.sbMode = false; try { this.sbMode = localStorage.getItem("arcade_sb") === "1"; } catch { /* storage unavailable */ } this.wxPick = "auto"; try { const w = localStorage.getItem("arcade_wx"); if (WXPICKS.includes(w)) this.wxPick = w; } catch { /* storage unavailable */ } this.qMin = 5; try { const q = +localStorage.getItem("arcade_qmin"); if (QMINS.includes(q)) this.qMin = q; } catch { /* storage unavailable */ } this.passKind = "bullet"; try { const k = localStorage.getItem("arcade_pass2"); if (k === "bullet" || k === "lob") this.passKind = k; } catch { /* storage unavailable */ } this.input = matchMedia?.("(pointer: coarse)").matches ? "touch" : "mouse";
     // which way your offense drives across the screen: right to left on a phone (an easy swipe for a right
     // thumb), left to right with a mouse; the pause menu turns it round, and it's remembered
     this.defCall = "balanced"; try { const d = localStorage.getItem("arcade_def"); if (DEF_CALLS.includes(d)) this.defCall = d; } catch { /* storage unavailable */ }
@@ -336,7 +336,9 @@ export class ArcadeGame {
     this.mode = "opp"; this.refresh(); return true;
   }
   // a play the engine ran without the field (a kickoff, a punt, a field goal, a kneel): its result
-  showEngine(ev) { this.S = null; this.banner = ev ? withFlag({ engine: true, wait: false, title: resultTitle(ev), text: ev.text || "", sub: [whyNote(ev), ev.note ? String(ev.note).toUpperCase() : null].filter(Boolean).join(" - ") || null, at: performance.now(), accent: ev.td || ev.type === "fg" ? "#ffd166" : "#fff" }, ev) : null; this.mode = "result"; this.refresh(); }
+  // a result card with a flag on it: the full call on a computer, the short one on a phone
+  flagged(b, ev) { const f = withFlag(b, ev); return this.mobile ? phoneFlag(f, ev) : f; }
+  showEngine(ev) { this.S = null; this.banner = ev ? this.flagged({ engine: true, wait: false, title: resultTitle(ev), text: ev.text || "", sub: [whyNote(ev), ev.note ? String(ev.note).toUpperCase() : null].filter(Boolean).join(" - ") || null, at: performance.now(), accent: ev.td || ev.type === "fg" ? "#ffd166" : "#fff" }, ev) : null; this.mode = "result"; this.refresh(); }
   // the app needs the game (Finish game, Sim to the end of the quarter): drop the play on the field
   // (it hasn't been booked) and hand the game back the real way round; resume() picks it up again
   release() { this.finishRunoff(); this.toQueued = false; if (this.two) { restore(this.g, this.two.snap); this.two = null; } this.S = null; this.auto = null; this.replay = null; this.pendingReplay = null; this.rec = null; this.unflip(); if (this.g) { this.g.userClock = null; this.g.hurryUp = null; } this.held = true; this.mode = "idle"; this.refresh(); }
@@ -559,7 +561,7 @@ export class ArcadeGame {
         let ev = P.result || P.ev;
         // a two-point try was played on a scratch copy of the game from the 2: put the game back and book the try
         if (this.two) { const good = !!ev?.td; restore(this.g, this.two.snap); this.two = null; ev = bookPat(this.g, true, good); P.text = ev?.text; P.pick = null; this.refresh(); }
-        this.banner = withFlag({ wait: false, title: resultTitle(ev), text: P.text || ev?.text || "", sub: [P.fumNote || (/^BROKEN UP BY /.test(whyNote(ev)) && /broken up by/i.test(P.text || ev?.text || "") ? null : whyNote(ev)), ev?.note ? String(ev.note).toUpperCase() : P.kind ? kickNote(P) : P.fumNote ? null : P.pick ? pickNote(P.pick, ev) : null].filter(Boolean).join(" - ").split(" - ").filter((x, i, all) => x && all.indexOf(x) === i).join(" - ") || null, at: now, accent: ev?.td || ev?.type === "fg" ? "#ffd166" : ev?.turnover || ev?.type === "int" || ev?.type === "fumble" ? "#ff8a7a" : ev?.firstDown ? "#ffd166" : "#fff" }, ev);
+        this.banner = this.flagged({ wait: false, title: resultTitle(ev), text: P.text || ev?.text || "", sub: [P.fumNote || (/^BROKEN UP BY /.test(whyNote(ev)) && /broken up by/i.test(P.text || ev?.text || "") ? null : whyNote(ev)), ev?.note ? String(ev.note).toUpperCase() : P.kind ? kickNote(P) : P.fumNote ? null : P.pick ? pickNote(P.pick, ev) : null].filter(Boolean).join(" - ").split(" - ").filter((x, i, all) => x && all.indexOf(x) === i).join(" - ") || null, at: now, accent: ev?.td || ev?.type === "fg" ? "#ffd166" : ev?.turnover || ev?.type === "int" || ev?.type === "fumble" ? "#ff8a7a" : ev?.firstDown ? "#ffd166" : "#fff" }, ev);
         this.tipsDone(); this.startRunoff(); // (the clock: only the play's own seconds now; the rest runs off till the snap, or stops on a timeout)
         this.mode = "result"; this.refresh();
         // saved the moment it's booked, so leaving now can't take the play back
@@ -645,6 +647,7 @@ export class ArcadeGame {
     if (now.phase === "carry" && was.phase !== "carry") {
       const h = P.ents[now.holder], [x, y] = at(h);
       if (h.side === "def") { sfx.turnover(); fx.flashScreen(ours ? "#ff5a4a" : "#7fe3ff", 0.25); fx.hit(0.8); fx.slow(0.4, 0.5); this.tag(P, now.holder, "INTERCEPTED BY", ours ? "#ff8a7a" : "#7fe3ff", 2.6); if (ours) sfx.groan(); else sfx.roar(); this.hype = ours ? 0 : 0.8; }
+      else if (P.scrambled && now.holder === "QB") { /* (the quarterback taking off: no catch to call; his flash says SCRAMBLE) */ }
       else if (P.call?.startsWith("pass")) {
         sfx.catch(); fx.sparkle(x, y - cam.s * 2, "#fff");
         const air = h.x - (this.throwX ?? h.x), tight = Object.values(P.ents).some((d) => d.side === "def" && !d.down && Math.hypot(d.x - h.x, d.y - h.y) < 1.6);
@@ -810,11 +813,12 @@ export class ArcadeGame {
       // the pass type button: always there on a pass play, until the ball is thrown
       if (isPass && !this.auto && (P.phase === "presnap" || throwing)) { // (not on the computer's snaps)
         const big = this.mobile, ch = big ? Math.max(px * 19, 48) : px * 11;
-        // NORMAL (the default: it floats over the line, a touch pass downfield), BULLET (low and fast), LOB (high, hanging)
-        const items = [{ key: "auto", label: "NORMAL", color: KIND_COLOR.auto }, { key: "bullet", label: "BULLET", color: KIND_COLOR.bullet }, { key: "lob", label: "LOB", color: KIND_COLOR.lob }];
+        // BULLET (low and fast) or LOB (high, hanging): your call, from the snap (no pass type picks for you)
+        const items = [{ key: "bullet", label: "BULLET", color: KIND_COLOR.bullet }, { key: "lob", label: "LOB", color: KIND_COLOR.lob }];
         // (a narrow phone: up a row, clear of the FLIP button on the right)
-        const up = uiPx(cam), sw = (pixWidth("NORMAL", up) + (big ? up * 10 : up * 6)) * items.length, roomy = sw + px * 3 + (big ? 110 : 90) < cam.W;
-        this.chips.kinds = drawSwitch(ctx, cam, px * 3, overHint - px * 4 - ch - (roomy || P.phase !== "presnap" ? 0 : ch + px * 3), items, this.passKind, { big });
+        const up = uiPx(cam), sw = (pixWidth("BULLET", up) + (big ? up * 10 : up * 6)) * items.length, roomy = sw + px * 3 + (big ? 110 : 90) < cam.W;
+        const compact = big && cam.W > cam.H, kh = compact ? Math.max(40, Math.round(chipSize(cam, "", true).h * 0.84)) : ch;
+        this.chips.kinds = drawSwitch(ctx, cam, px * 3, overHint - px * 4 - kh - (roomy || P.phase !== "presnap" ? 0 : ch + px * 3), items, this.passKind, { big, compact });
       }
       // before the snap: flip the play (and, on a pass, tap a receiver for a hot route)
       // nobody open: the quarterback can tuck it and run (once he's set, a beat after the snap)
@@ -824,7 +828,8 @@ export class ArcadeGame {
       if (P.phase === "presnap" && !this.two) { const ch = this.mobile ? Math.max(px * 19, 48) : px * 11; this.chips.flip = drawChip(ctx, cam, cam.W - px * 3, overHint - px * 4 - ch, this.mobile ? "FLIP" : "FLIP (R)", { align: "right", big: this.mobile, color: P.flipped ? "#ffd166" : "#fff", active: !!P.flipped }); }
       const hint = P.phase === "presnap" ? (!this.tip(isPass ? "snapP" : "snap") ? null : isPass ? (this.mobile ? "TAP A RECEIVER: HOT ROUTE - TAP THE FIELD TO SNAP" : "CLICK A RECEIVER: HOT ROUTE - SPACE TO SNAP") : this.mobile ? "TOUCH THE FIELD TO SNAP" : "CLICK OR SPACE TO SNAP")
         : throwing ? (!this.tip("throw") ? null : this.mobile ? "TAP A RECEIVER - OR DRAG TO AIM" : "AIM - CLICK TO THROW - Q SWITCHES BULLET/LOB")
-        : P.phase === "carry" && P.ents[P.ball.holder]?.side === "off" && this.tip("juke") ? (this.mobile ? "DRAG TO RUN - TAP: JUKE - 2ND FINGER: DIVE" : "STEER WITH MOUSE OR W/S - SPACE JUKES - E DIVES") : null;
+        : P.phase === "carry" && P.scrambled && P.ball.holder === "QB" && this.tip("scrambleRun") ? (this.mobile ? "DRAG TO RUN - TAP: SLIDE OR DIVE" : "STEER WITH MOUSE OR W/S - E: SLIDE OR DIVE")
+        : P.phase === "carry" && P.ents[P.ball.holder]?.side === "off" && !(P.scrambled && P.ball.holder === "QB") && this.tip("juke") ? (this.mobile ? "DRAG TO RUN - TAP: JUKE - 2ND FINGER: DIVE" : "STEER WITH MOUSE OR W/S - SPACE JUKES - E DIVES") : null;
       if (hint && !this.auto) drawHint(ctx, cam, hint, hintY);
     }
     if (m === "pick") {
@@ -954,7 +959,7 @@ export class ArcadeGame {
     return false;
   }
   setKind(k) { if (this.passKind !== k) sfx.select?.(); this.passKind = k; try { localStorage.setItem("arcade_pass2", k); } catch { /* ignore */ } }
-  cycleKind() { this.setKind(this.passKind === "auto" ? "bullet" : this.passKind === "bullet" ? "lob" : "auto"); }
+  cycleKind() { this.setKind(this.passKind === "bullet" ? "lob" : "bullet"); }
   menuAction(k) {
     if (k === "fs") { this.fullscreen(this.fsState !== "on"); return; }
     if (k === "wx") { this.cycleWx(); return; }
@@ -983,7 +988,7 @@ export class ArcadeGame {
     if (!P.kind && P.phase === "presnap" && this.hotTap(P, p)) return; // (a tap on a receiver: his hot route, not the snap)
     if (this.input === "mouse") return this.mouseDown(P, e, p);
     // touch: one finger plays; a second finger only taps buttons
-    if (this.touch && this.touch.id !== e.pointerId) { if (!P.kind && P.phase === "carry" && P.ents[P.ball.holder]?.side === "off") dive(P); return; } // (a second finger as you run: dive for it)
+    if (this.touch && this.touch.id !== e.pointerId) { if (!P.kind && P.phase === "carry" && P.ents[P.ball.holder]?.side === "off") qbDown(P); return; } // (a second finger as you run: dive for it; a quarterback on the run: slide or dive)
     if ((P.kind === "punt" || P.kind === "ko") && P.userRet) { if (P.kind === "punt" && this.fairCatch(P)) return; this.touch = { id: e.pointerId, ...p, moved: 0, at: performance.now() }; if (P.ball.holder === "S0") this.grabRunner(P); return; } // your return
     if (P.kind) { this.fireKick(P); return; } // a kick: tap to stop the meter
     const snapped = P.phase === "presnap"; if (snapped) snap(P);
@@ -1042,7 +1047,7 @@ export class ArcadeGame {
       if (h?.aim) throwTo(P, h.aim, null, this.passKind);
     } else if (passing && !t.snapped) this.tapThrow(P, t); // a tap: to the man you touched
     const running = P.phase === "carry" && P.ents[P.ball.holder]?.side === "off" && !P.kind;
-    if (running && e.pointerType === "touch" && !t.snapped && t.moved < 18 && performance.now() - (t.at ?? 0) < 300) juke(P); // (a quick tap: a juke, away from the nearest tackler)
+    if (running && e.pointerType === "touch" && !t.snapped && t.moved < 18 && performance.now() - (t.at ?? 0) < 300) { if (P.scrambled && P.ball.holder === "QB") qbDown(P); else juke(P); } // (a quick tap: a juke, away from the nearest tackler; a quarterback on the run gets down: a dive for the line, or a slide)
     if (P.cDir) { P.cDir = null; const c = P.ents[P.ball.holder]; if (c) P.steer = c.y; }
     P.aim = null; if (P.phase !== "carry") P.steer = null; // (let go while running: he holds the line you put him on)
   }
@@ -1228,7 +1233,7 @@ export class ArcadeGame {
     }
     if (this.auto || this.autoKick) return; // (not your snap: the keys don't play it)
     if (k === "r" && !P.kind && P.phase === "presnap") { if (flipPlay(P)) sfx.select?.(); return; }
-    if (k === "e" && !P.kind && P.phase === "carry") { dive(P); return; }
+    if (k === "e" && !P.kind && P.phase === "carry") { qbDown(P); return; }
     if (k === "x" && canScramble(P)) { if (scramble(P)) sfx.select?.(); return; }
     if (P.kind === "punt" && P.userRet) { if (k === " " || k === "enter" || k === "f") this.fairCatch(P); return; }
     if (P.kind) { if (k === " " || k === "enter") this.fireKick(P); return; } // (a kick: stop the meter)
@@ -1296,6 +1301,25 @@ export function withFlag(b, ev) {
   const playTitle = pl.td ? "TOUCHDOWN!" : pl.type === "inc" ? "INCOMPLETE" : pl.type === "sack" ? "SACKED" : pl.type === "int" ? "INTERCEPTED" : yardsTitle(pl.yards);
   const flagSub = `ON THE ${pen.side === "off" ? "OFFENSE" : "DEFENSE"}${ev.type === "penalty" ? (pen.side === "off" ? (pl.td ? " - THE TOUCHDOWN IS WIPED OUT" : " - THE PLAY COMES BACK") : " - AUTOMATIC FIRST DOWN") : pen.tack ? " - 15 YARDS ADDED ON" : ""}`;
   return { ...b, stages: [{ title: playTitle, text: i > 0 ? t.slice(0, i).trim().replace(/,$/, ".") : "", sub: b.sub, dur: 1.7 }, { title: `FLAG - ${pen.label.toUpperCase()}`, text: i >= 0 ? t.slice(i) : t, sub: flagSub, accent: "#ffd23a" }] };
+}
+// A phone's flag card, short: FLAG, the foul and who did it, and what it cost in a few words
+// ("HOLDING (R. GREEN)" / "ACCEPTED - +5 YDS, 1ST DOWN"). A computer keeps the full call.
+const penShort = (l) => String(l || "").replace(/^(Defensive|Offensive) (holding)$/i, "$2").replace(/^Illegal block in the back$/i, "Block in the back").toUpperCase();
+const initial = (n) => { const p = String(n || "").trim().split(/\s+/); return p.length > 1 ? `${p[0][0]}. ${p.slice(1).join(" ")}` : p[0] || ""; };
+export function phoneFlag(b, ev) {
+  const pen = ev?.pen; if (!b || !pen?.label) return b;
+  const who = pen.player?.name ? ` (${initial(pen.player.name).toUpperCase()})` : "", foul = `${penShort(pen.label)}${who}`;
+  const yd = (n) => `${n} YD${n === 1 ? "" : "S"}`, mv = Math.abs(ev.yards || 0);
+  if (!pen.accepted) { // declined: the play stands; the flag is a footnote
+    const t = String(b.text || ""), i = t.indexOf(pen.label);
+    return { ...b, text: i > 0 ? t.slice(0, i).trim().replace(/,$/, ".") : t, sub: `FLAG: ${foul} - DECLINED` };
+  }
+  const cost = pen.onKick ? "ENFORCED ON THE KICKOFF" : pen.tack ? "15 YDS ADDED, 1ST DOWN"
+    : pen.side === "off" ? `${pen.play?.td ? "TD WIPED OUT - " : ""}${yd(mv)} BACK${pen.pre ? "" : ", REPLAY DOWN"}`
+    : `+${yd(mv)}${ev.firstDown || (pen.pre && /first down/i.test(ev.text || "")) || pen.kind === "dpi" ? ", 1ST DOWN" : ""}`;
+  const card = { title: "FLAG", text: foul, sub: `ACCEPTED - ${cost}`, accent: "#ffd23a" };
+  if (b.stages) return { ...b, stages: [b.stages[0], { ...b.stages[1], ...card }] };
+  return pen.pre ? { ...b, ...card } : { ...b, sub: `FLAG: ${foul} - ${cost}` };
 }
 // the card on screen now (a flag's two cards one after the other; each slides in when it starts)
 export function stageOf(b) {

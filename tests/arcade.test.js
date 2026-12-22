@@ -159,3 +159,14 @@ test("the pass you choose is the pass you get", async () => {
   const f = throwTo(S, far, null, "lob");
   assert.ok(f && !f.bullet && Math.abs(f.T - l.T) < 1e-9, "the throw flies the planned path");
 });
+
+test("a phone's flag card is short: the foul, who, and what it cost", async () => {
+  const { phoneFlag, withFlag, resultTitle } = await import("../src/arcade/game.js");
+  const card = (ev) => { const p = phoneFlag(withFlag({ title: resultTitle(ev), text: ev.text, sub: null, at: 0 }, ev), ev); return p.stages ? p.stages[1] : p; };
+  const hold = card({ type: "penalty", yards: 5, firstDown: true, text: "Pass for 3. Defensive holding, Renardo Green, defense. 5 yards and an automatic first down.", pen: { side: "def", kind: "def_holding", label: "Defensive holding", player: { name: "Renardo Green" }, accepted: true, play: { yards: 3, type: "pass" } } });
+  assert.equal(hold.title, "FLAG"); assert.equal(hold.text, "HOLDING (R. GREEN)"); assert.equal(hold.sub, "ACCEPTED - +5 YDS, 1ST DOWN");
+  const fs = card({ type: "penalty", yards: -5, text: "False start, Andrew Thomas, offense. 5-yard penalty.", pen: { side: "off", kind: "false_start", label: "False start", player: { name: "Andrew Thomas" }, accepted: true, pre: true } });
+  assert.equal(fs.sub, "ACCEPTED - 5 YDS BACK");
+  const dec = card({ type: "pass", yards: 14, text: "Pass for 14. Defensive holding, Renardo Green, defense. Declined.", pen: { side: "def", label: "Defensive holding", player: { name: "Renardo Green" }, accepted: false, play: { yards: 14 } } });
+  assert.equal(dec.text, "Pass for 14."); assert.equal(dec.sub, "FLAG: HOLDING (R. GREEN) - DECLINED");
+});

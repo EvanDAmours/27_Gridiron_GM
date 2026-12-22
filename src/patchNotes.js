@@ -2996,4 +2996,13 @@ export const PATCH_NOTES = [
     "If you're in the middle of a game, it waits. When the game is over, a small 'New version ready' bar offers the update, and it installs by itself the next time you open the game.",
     "Your saves are never touched by an update.",
   ] },
+  { v: "7.39", date: "2026-12-22", title: "Cleaner game screen and better scrambles", notes: [
+    "On the phone, a penalty now shows a short card: FLAG, the foul and who did it, and whether it was accepted or declined, with the result in a few words. The computer keeps the full write-up.",
+    "Playing a game with the phone upright, the tab bar at the bottom hides, and the game controls are now retro tiles like the ones on the field: Pause, Play or Watch, the speed, and More (box score, sim the quarter, sim to the end, home).",
+    "The Normal pass type is gone: every throw is your call, Bullet or Lob (Bullet to start). With the phone on its side the Bullet and Lob buttons are a little smaller.",
+    "Scrambling: once you hit Scramble the joystick steers your quarterback, and a tap gets him down safely: he dives when he's short of the line or a stride from the first down, and slides (no hit) otherwise.",
+    "Scrambles are smarter: the quarterback finds a lane out of the pocket, rushers still locked in blocks have to come off them, and defenders in coverage are slow to turn around. A quick, mobile quarterback picks up real yards and can break a long one; a pocket passer still struggles.",
+    "Simmed games: a quarterback's speed and mobility now decide how far his scrambles and keepers go.",
+    "Fixed: a scramble no longer shows a Catch tag over the quarterback."
+  ] },
 ];

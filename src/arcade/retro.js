@@ -1381,9 +1381,10 @@ export function drawChip(ctx, cam, x, y, label, { color = "#fff", active = false
 }
 // A segmented switch (BULLET | LOB): each side is its own button, the chosen one lit in its
 // colour. Returns a box per side, keyed by item.
-export function drawSwitch(ctx, cam, x, y, items, pick, { big = false } = {}) {
-  const px = hudPx(cam), h = chipSize(cam, "", big).h;
-  const w = Math.max(...items.map((it) => pixWidth(it.label, px))) + (big ? px * 10 : px * 6), boxes = {};
+export function drawSwitch(ctx, cam, x, y, items, pick, { big = false, compact = false } = {}) {
+  // (compact: a phone held sideways, a little smaller, still a thumb's height)
+  const px = hudPx(cam), h = compact ? Math.max(40, Math.round(chipSize(cam, "", big).h * 0.84)) : chipSize(cam, "", big).h;
+  const w = Math.max(...items.map((it) => pixWidth(it.label, px))) + (compact ? px * 7 : big ? px * 10 : px * 6), boxes = {};
   ctx.fillStyle = "rgba(8,10,16,.85)"; ctx.fillRect(x - px, y - px, w * items.length + px * 2, h + px * 2);
   items.forEach((it, i) => {
     const bx = x + i * w, on = it.key === pick;
@@ -1480,8 +1481,8 @@ export function drawPause(ctx, cam, items, { mobile } = {}) {
   const { W, H } = cam, px = hudPx(cam) + 1;
   ctx.fillStyle = "rgba(4,6,10,.82)"; ctx.fillRect(0, 0, W, H);
   pixShadow(ctx, "PAUSED", W / 2, H * 0.08, px * 2, "#ffd166", "center");
-  const help = mobile ? ["TOUCH THE FIELD TO SNAP", "TAP A RECEIVER TO THROW HIM THE BALL", "TAP BULLET OR LOB - NOBODY OPEN: SCRAMBLE", "WITH THE BALL: DRAG TO RUN - TAP TO JUKE"]
-    : ["SPACE OR CLICK TO SNAP", "AIM WITH THE MOUSE - CLICK TO THROW", "Q OR THE BUTTONS: BULLET OR LOB - X SCRAMBLES", "RUN: MOUSE OR W/S - SPACE JUKES - E DIVES", "KICK: HOLD THE MOUSE, AIM, RELEASE", "1-6 PICK A PLAY - M MUTES - ESC PAUSES"];
+  const help = mobile ? ["TOUCH THE FIELD TO SNAP", "TAP A RECEIVER TO THROW HIM THE BALL", "TAP BULLET OR LOB - NOBODY OPEN: SCRAMBLE", "WITH THE BALL: DRAG TO RUN - TAP TO JUKE", "QB ON THE RUN: TAP TO SLIDE OR DIVE"]
+    : ["SPACE OR CLICK TO SNAP", "AIM WITH THE MOUSE - CLICK TO THROW", "Q OR THE BUTTONS: BULLET OR LOB - X SCRAMBLES", "RUN: MOUSE OR W/S - SPACE JUKES - E DIVES (A QB SLIDES)", "KICK: HOLD THE MOUSE, AIM, RELEASE", "1-6 PICK A PLAY - M MUTES - ESC PAUSES"];
   const hp = Math.max(1, Math.min(px - 1, Math.floor((H * 0.3) / (help.length * 9)), ...help.map((t) => Math.floor((W - px * 6) / (6 * t.length))))); // (fits across, and in the bottom third)
   // the buttons get whatever room the title and the help leave (so it all fits on a short screen)
   const top0 = H * 0.08 + px * 18, room = H - top0 - help.length * hp * 9 - px * 6, gap = px * 2;

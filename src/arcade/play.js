@@ -508,7 +508,7 @@ export function routeAhead(S, e, T) {
 }
 // where to run to meet a moving man: the point he reaches when the chaser, at full speed, can
 // be there too (the usual quadratic); if he can't be caught, cut off his lane up the field
-function intercept(d, c) {
+function intercept(d, c, lead = 1) {
   const rx = c.x - d.x, ry = c.y - d.y, v = Math.max(d.top * 0.98, 1);
   if (hyp(rx, ry) < 3.5) return { x: c.x + c.vx * 0.15, y: c.y + c.vy * 0.15 }; // on him: go get him
   const a = c.vx * c.vx + c.vy * c.vy - v * v, b = 2 * (rx * c.vx + ry * c.vy), cc = rx * rx + ry * ry;
@@ -516,7 +516,7 @@ function intercept(d, c) {
   if (Math.abs(a) < 1e-6) T = -cc / (b || -1);
   else { const disc = b * b - 4 * a * cc; if (disc < 0) T = -1; else { const q = Math.sqrt(disc), t1 = (-b - q) / (2 * a), t2 = (-b + q) / (2 * a); T = Math.min(...[t1, t2].filter((t) => t > 0)); } }
   if (!(T > 0) || !Number.isFinite(T)) T = clamp(hyp(rx, ry) / v, 0, 2.5) + 0.4; // can't get there: aim ahead of him anyway
-  T = Math.min(T, 3);
+  T = Math.min(T, 3) * lead;
   return { x: c.x + c.vx * T, y: clamp(c.y + c.vy * T, -HALF, HALF) };
 }
 // The day's weather on the field (g.wxE from weather.js; g.wind set by the arcade): snow takes the
@@ -684,7 +684,12 @@ export function tick(S, dt) {
     // a catch: the men around him close at once; the rest of the coverage (backs turned, carrying their men)
     // has to see it and turn first (a quick-reading man turns sooner)
     else if (carrier && carrier.side === "off" && S.catchAt != null && S.t - S.catchAt < clamp(0.34 - K.edge(K.ballRead(d.p)) * 0.004, 0.12, 0.5) * CAL.turn && hyp(d.x - carrier.x, d.y - carrier.y) > 3.5) { drift(d, dt); continue; }
-    else if (carrier && (carrier.key !== "QB" || S.scrambled)) { const react = S.catchAt != null && false ? 0.85 : 1.0; steer(d, ...xy(intercept(d, carrier)), dt, react * clamp(1 + K.edge(K.pursuit(d.p)) * 0.002, 0.95, 1.04)); continue; }
+    else if (carrier && (carrier.key !== "QB" || S.scrambled)) {
+      // (a quarterback on the run is the one ball carrier a defense isn't built to chase: the men who were
+      // in coverage come up at him and take too flat an angle, a poor pursuer more so, for the first moments)
+      const lead = carrier.key === "QB" && S.t - S.scrambleAt < 1.6 ? clamp(0.6 + K.edge(K.pursuit(d.p)) * 0.012, 0.4, 1) : 1;
+      steer(d, ...xy(intercept(d, carrier, lead)), dt, clamp(1 + K.edge(K.pursuit(d.p)) * 0.002, 0.95, 1.04)); continue;
+    }
     if (!isPass) { // the run: linebackers read it, then fill; the secondary comes late
       const read = k.startsWith("LB") ? 0.7 : k.startsWith("S") ? 1.0 : 1.4;
       if (S.t < read) { brake(d, dt); continue; }
@@ -767,10 +772,11 @@ export function tick(S, dt) {
     // a loose runner leans away from a tackler in his path when you aren't steering
     const lean = S.steer == null && d && dd < 4 && d.x > carrier.x - 0.5 ? (carrier.y > d.y ? 2 : -2) * clamp((K.vision(carrier.p) - 45) / 40, 0.3, 1.3) : 0;
     // a receiver secures the catch before he's at full stride
-    const fresh = S.catchAt != null && S.t - S.catchAt < 0.35 ? 0.8 : 1, stagger = S.stagger > S.t ? 0.7 : 1, burst = S.burstUntil > S.t ? 1.12 : 1;
+    const fresh = S.catchAt != null && S.t - S.catchAt < 0.35 ? 0.8 : 1, stagger = S.stagger > S.t ? 0.7 : 1, burst = S.burstUntil > S.t ? S.burstK ?? 1.12 : 1;
     { const a0 = carrier.acc; carrier.acc *= cutting ? 3 : 1.35; // (the man with the ball cuts sharper than anyone chasing him)
       // (S.cDir: the thumbstick, which way he goes and how hard; let go and he holds the line he's on)
-      const u = !cutting && S.cDir, tx = u ? carrier.x + u.x * 8 : carrier.x + 8, ty = u ? carrier.y + u.y * 8 : wantY + lean;
+      const u = !cutting && S.cDir, roll = !u && S.scrambled && carrier.key === "QB" && carrier.x < S.los - 0.5 && Math.abs(wantY - carrier.y) > 2.5; // (a quarterback out of the pocket: across first, then up)
+      const tx = u ? carrier.x + u.x * 8 : carrier.x + (roll ? 1.6 : 8), ty = u ? carrier.y + u.y * 8 : wantY + lean;
       steer(carrier, tx, clamp(ty, -HALF - 1.5, HALF + 1.5), dt, 0.94 * fresh * stagger * burst * (u ? 0.82 + 0.18 * (u.k ?? 1) : 1)); carrier.acc = a0; } // (steer him over the sideline and he goes out: the clock stops) // (a man with the ball tucked is a step slower than running free)
     if (carrier.x >= 100) { score(S); return true; }
     if (Math.abs(carrier.y) >= HALF) { outOfBounds(S); return true; }
@@ -860,7 +866,7 @@ function breakMove(S, c, d) {
 export function juke(S, dir = 0) {
   const c = S.ball.holder && S.ents[S.ball.holder]; if (!c || c.side !== "off" || S.phase !== "carry" || S.wrap) return false;
   if (S.jukeAt != null && S.t - S.jukeAt < 0.5) return false;
-  S.jukeAt = S.t; S.burstUntil = S.t + 0.35;
+  S.jukeAt = S.t; S.burstUntil = S.t + 0.35; S.burstK = 1.12;
   // the cut itself: a hard plant and a quick step sideways (about two and a half yards), keeping his speed up the field
   { const [n] = nearestDef(S, c.x, c.y), side = dir || (n ? (c.y > n.y ? 1 : -1) : 1), q = clamp((K.elusive(c.p) - 40) / 50, 0.4, 1.2);
     c.vy = side * (7 + 3 * q); S.jukeFrom = c.y; S.jukeTo = clamp(c.y + side * (2 + 1.2 * q), -HALF - 1, HALF + 1); S.jukeUntil = S.t + 0.28; }
@@ -884,7 +890,19 @@ export const canScramble = (S) => !!S && !S.kind && S.phase === "live" && S.ball
 export function scramble(S) {
   if (!canScramble(S)) return false;
   const qb = S.ents.QB; S.scrambled = true; S.scrambleAt = S.t; S.phase = "carry"; qb.mode = "carry"; S.cDir = null;
-  S.steer = openLane(S, qb); S.laneAt = S.t + 0.45; S.pick = { why: "scramble" }; S.burstUntil = S.t + 0.5;
+  // the line is still in its blocks: a rusher who hasn't beaten his man has to come off him and turn to chase
+  // (a moment, and longer for the slower to react), and the one who has is close, so a quick, slippery
+  // quarterback can make him miss on the way out (his speed and elusiveness against the rusher's)
+  const spd = qb.p?.spd ?? 75, slip = K.skill(qb.p, [["mobility", 0.6], ["elusiveness", 0.4], ["agi", 0.3]]);
+  const escapes = (d) => hyp(d.x - qb.x, d.y - qb.y) < 4.2 && rnd(S) < clamp(0.3 + (slip - 75) * 0.012 + (spd - 80) * 0.01 - K.edge(K.tackling(d.p)) * 0.006, 0.08, 0.7);
+  for (const d of Object.values(S.ents)) {
+    if (d.side !== "def" || d.down > 0) continue;
+    if (d.mode === "rush" && S.shed?.[d.key] != null && S.t < S.shed[d.key]) S.shed[d.key] += clamp(0.65 - K.edge(K.pursuit(d.p)) * 0.008, 0.35, 0.95);
+    else if ((d.mode === "free" || d.mode === "blitz") && escapes(d)) { d.down = 0.5; d.missed = true; S.flash.push({ key: d.key, text: "MISSED", until: S.t + 0.8 }); }
+  }
+  S.steer = openLane(S, qb); S.laneAt = S.t + 0.45; S.pick = { why: "scramble" };
+  // the first steps out of the pocket: a quick quarterback is gone (longer and harder, by his speed)
+  S.burstUntil = S.t + clamp(0.5 + (spd - 80) * 0.025, 0.3, 0.95); S.burstK = 1.12 + clamp((spd - 80) * 0.005, -0.05, 0.08);
   S.flash.push({ key: "QB", text: "SCRAMBLE", until: S.t + 0.8 }); S.log.push("scrambles");
   return true;
 }
@@ -895,15 +913,43 @@ export function scramble(S) {
 // and comes up (his read of the play; a linebacker, facing the backfield, sees it sooner). 0: he's coming.
 function coverRead(S, d) {
   if (!S.scrambled || !/^(LB|CB|S)/.test(d.key) || d.mode === "blitz") return 0;
-  return Math.max(0, clamp(0.75 - K.edge(K.ballRead(d.p)) * 0.006, 0.4, 1.0) * (d.key.startsWith("LB") ? 0.85 : 1) - (S.t - S.scrambleAt));
+  // (a man in coverage with his back to the quarterback, running with a receiver, sees it last; a zone man
+  // facing the play sooner; and the longer the quarterback held it, the further downfield they all are)
+  const man = Object.values(S.cover || {}).includes(d.key) && !S.zone?.[d.key], base = man ? 1.0 : 0.7;
+  return Math.max(0, clamp(base - K.edge(K.ballRead(d.p)) * 0.006, 0.4, 1.25) * (d.key.startsWith("LB") ? 0.85 : 1) - (S.t - S.scrambleAt));
 }
 function openLane(S, c) {
-  const race = (y) => { const sx = Math.max(c.x + 2, S.los + 1.5), tq = hyp(sx - c.x, y - c.y) / c.top; let m = 9;
-    for (const d of Object.values(S.ents)) if (d.side === "def") m = Math.min(m, (hyp(d.x - sx, d.y - y) - 1.2) / d.top + Math.max(0, d.down) + Math.max(0, (d.heldUntil ?? 0) - S.t) * 0.5 + (S.ents.QB === c && c.x < S.los ? coverRead(S, d) : 0) - tq);
-    return Math.min(m, 1.5); };
+  const back = c.key === "QB" && c.x < S.los - 0.5, defs = Object.values(S.ents).filter((d) => d.side === "def");
+  // how long a man is tied up: on the ground, in a block (a rusher still engaged until he sheds), or (a cover
+  // man, when the quarterback takes off) turned round with his receiver
+  // (a man who hasn't seen him yet is no help to a runner who goes right past him: he's there to make the tackle anyway)
+  const busy = (d, dd) => Math.max(0, d.down) + Math.max(0, (d.heldUntil ?? 0) - S.t) * 0.5 + (d.mode === "rush" ? Math.max(0, (S.shed?.[d.key] ?? 0) - S.t) * 0.7 : 0) + (back ? coverRead(S, d) * clamp((dd - 1.8) / 2.5, 0, 1) : 0);
+  // his head start at a spot: how much sooner he's there than the nearest man who can get there
+  const margin = (x, y, tq) => { let m = 9; for (const d of defs) { const dd = hyp(d.x - x, d.y - y); m = Math.min(m, (dd - 1.2) / d.top + busy(d, dd) - tq); } return m; };
+  const race = (y) => {
+    if (!back) { const sx = Math.max(c.x + 2, S.los + 1.5); return Math.min(margin(sx, y, hyp(sx - c.x, y - c.y) / c.top), 1.5); }
+    // out of the pocket, the way a quarterback gets out: across to the lane at about his depth, then up
+    // through the line. The lane is only as good as the worst spot on the way.
+    const ex = c.x + 1, t1 = hyp(ex - c.x, y - c.y) / c.top, sx = S.los + 2, t2 = t1 + (sx - ex) / c.top;
+    return Math.min(margin((c.x + ex) / 2, (c.y + y) / 2, t1 / 2), margin(ex, y, t1), margin(S.los, y, t1 + (S.los - ex) / c.top), margin(sx, y, t2), margin(sx + 5, y, t2 + 5 / c.top) + 0.3, 3); // (and the second level: room past the line, not just to it)
+  };
+  // (his vision: a sharp-eyed runner finds the best of it; a poor one sometimes settles for less)
+  const fog = clamp((85 - (c.key === "QB" ? K.skill(c.p, [["mobility", 0.6], ["readDef", 0.4]]) : K.vision(c.p))) / 100, 0, 0.35); // (a quarterback: his feel for it, his mobility and his read of the defense)
   let best = S.steer ?? c.y, bs = race(best) + 0.15;
-  for (let y = -22; y <= 22; y += 2) { const r = race(y); if (r > bs) { bs = r; best = y; } }
+  for (let y = -22; y <= 22; y += 2) { const r = race(y) - rnd(S) * fog; if (r > bs) { bs = r; best = y; } }
   return best;
+}
+// a tap with the quarterback on the run: he gets down. Short of the line, or a stride or two short of the
+// first down, he dives forward for it; otherwise he slides, gives himself up where he is, and takes no hit.
+export function qbDown(S) {
+  const c = S.ball.holder && S.ents[S.ball.holder];
+  if (!c || c.key !== "QB" || !S.scrambled || S.phase !== "carry" || S.dived || S.wrap) return dive(S);
+  const toGo = S.firstDown - c.x;
+  if (c.x < S.los + 0.5 || (toGo > 0 && toGo < 2.6) || S.firstDown >= 100 && 100 - c.x < 2.6) return dive(S);
+  S.dived = true; S.slid = true; c.x = Math.min(99.4, c.x + 0.4); c.vx = Math.min(c.vx, 2); c.vy *= 0.3;
+  S.flash.push({ key: "QB", text: "SLIDE", until: S.t + 0.9 }); S.log.push("slides");
+  book(S, Math.round(c.x - S.los), "fall", 0.9);
+  return true;
 }
 export function dive(S) {
   const c = S.ball.holder && S.ents[S.ball.holder];
