@@ -9,7 +9,7 @@ import SCENE from "../pixel/sceneSprites.json" with { type: "json" };
 import { teamKey } from "../teamUniforms.js";
 import { pixText, pixWidth, pixShadow, FIELD_GL } from "./pixfont.js";
 import { drawLombardi } from "./lombardi.js";
-import { HALF, ELIGIBLE, passPlan, throwSpread, BULLET_RANGE, BULLET_MAX, playDiagram, defDiagram } from "./play.js";
+import { HALF, ELIGIBLE, passPlan, throwSpread, routeAhead, BULLET_RANGE, BULLET_MAX, playDiagram, defDiagram } from "./play.js";
 
 const BASE = `${import.meta.env?.BASE_URL ?? "/"}sprites/`;
 const POSE = { QB: "qb", RB: "rb", WR: "wr", TE: "te", LT: "ol", LG: "ol", C: "ol", RG: "ol", RT: "ol", DL: "dl", LB: "lb", CB: "db", S: "db" };
@@ -1046,7 +1046,7 @@ export function drawRetro(ctx, cam, S, teams, g, opts = {}) {
   }
   // the throw you're lining up: its real path (a flat bullet or a high lob), where it comes down,
   // and how far off it might be; in AUTO, a faint ring shows where it changes from bullet to lob
-  if (S.aim && S.phase === "live" && S.ball.holder === "QB") drawAim(ctx, cam, S, opts.passKind || "auto");
+  if (S.aim && S.phase === "live" && S.ball.holder === "QB") (AIM_STYLES[opts.aimStyle] || drawAim)(ctx, cam, S, opts.passKind || "auto");
   // the team areas along both sidelines: benches, coolers, the cup table and the players watching
   const sideOpts = { ...opts, ballX: S.ball?.x, los: S.kind ? null : S.los, toGain: S.kind ? null : S.firstDown, down: g?.down, phase: S.phase, td: !!S.result?.td };
   drawSidelines(ctx, cam, teams, { ...sideOpts, side: "far" });
@@ -1163,6 +1163,92 @@ function drawAim(ctx, cam, S, kind) {
   ctx.fillStyle = "rgba(8,10,16,.85)"; ctx.fillRect(lx, ly, w, px * 9); ctx.fillStyle = col; ctx.fillRect(lx, ly + px * 9 - px, w, px);
   pixText(ctx, label, lx + w / 2, ly + px, px, plan.short ? "#ff8a7a" : col, "center");
 }
+
+// ---- the aim, three other looks (trial) ----
+// What the throw meets when it comes down, read off the field: the receiver nearest the spot by the time the
+// ball gets there (where his route takes him), and the defender who can get there soonest (how far he still is
+// from it once he's run at it for the time the ball hangs, less the beat it takes him to read it)
+function aimRead(S, plan) {
+  const { T, land } = plan; let rec = null, def = null;
+  for (const k of ELIGIBLE) { const e = S.ents[k]; if (!e || ["block", "protect"].includes(e.mode)) continue; const at = routeAhead(S, e, T), d = Math.hypot(at.x - land.x, at.y - land.y); if (!rec || d < rec.d) rec = { e, at, d }; }
+  for (const e of Object.values(S.ents)) { if (e.side !== "def") continue; const raw = Math.hypot(e.x - land.x, e.y - land.y), run = (e.top || 7) * 0.8 * Math.max(0, T - 0.45), d = Math.max(0, raw - run); if (!def || d < def.d) def = { e, d, raw, run }; }
+  const there = rec && rec.d <= 2.4;
+  const verdict = !there ? "NOBODY THERE" : def && def.d < 0.9 && def.d <= rec.d + 0.4 ? "COVERED" : def && def.d < 2.2 ? "TIGHT" : "OPEN";
+  const vcol = verdict === "OPEN" ? "#7dff8a" : verdict === "TIGHT" ? "#ffd166" : verdict === "COVERED" ? "#ff6b5e" : "#c8ccd4";
+  return { rec, def, there, verdict, vcol };
+}
+const pxDot = (ctx, x, y, d) => ctx.fillRect(Math.round(x - d / 2), Math.round(y - d / 2), d, d);
+function aimLabel(ctx, cam, x, y, text, col, avoid = 0) {
+  const px = uiPx(cam), w = pixWidth(text, px) + px * 4, flip = x + avoid + px * 3 + w > cam.W, lx = Math.round(flip ? x - avoid - px * 3 - w : x + avoid + px * 3), ly = Math.round(y - px * 4.5);
+  ctx.fillStyle = "rgba(8,10,16,.85)"; ctx.fillRect(lx, ly, w, px * 9); ctx.fillStyle = col; ctx.fillRect(lx, ly + px * 8, w, px);
+  pixText(ctx, text, lx + w / 2, ly + px, px, col, "center");
+}
+const secs = (T) => `${T.toFixed(1)}S`;
+// A: TARGET. No arc at all: a faint straight line along the ground, a crosshair where it comes down (as wide as
+// nine throws in ten like it), a ghost of your receiver where he'll be when it gets there, and the defender's
+// run at it. The crosshair takes the colour of what's waiting: OPEN, TIGHT, COVERED or NOBODY THERE.
+function aimTarget(ctx, cam, S, kind) {
+  const { s } = cam, qb = S.ents.QB, plan = passPlan(S, S.aim, kind), sp = throwSpread(S, plan), R = aimRead(S, plan), px = uiPx(cam);
+  const [qx, qy] = cam.toScreen(qb.x, qb.y), [ax, ay] = cam.toScreen(plan.land.x, plan.land.y), sq = cam.sq ?? SQUASH;
+  const n = Math.max(6, Math.round(Math.hypot(ax - qx, ay - qy) / (px * 4)));
+  for (let i = 1; i < n; i++) { const u = i / n, x = qx + (ax - qx) * u, y = qy + (ay - qy) * u; ctx.fillStyle = "rgba(0,0,0,.45)"; pxDot(ctx, x + 1, y + 1, Math.max(2, px * 1.2)); ctx.fillStyle = "rgba(255,255,255,.8)"; pxDot(ctx, x, y, Math.max(2, px * 1.2)); }
+  if (R.def) { const e = R.def.e, [dx, dy] = cam.toScreen(e.x, e.y), k = Math.min(1, R.def.run / Math.max(0.1, R.def.raw)), [ex, ey] = [dx + (ax - dx) * k, dy + (ay - dy) * k];
+    ctx.strokeStyle = "rgba(255,107,94,.8)"; ctx.lineWidth = Math.max(1.5, px * 0.8); ctx.setLineDash([px * 2, px * 2]); ctx.beginPath(); ctx.moveTo(dx, dy); ctx.lineTo(ex, ey); ctx.stroke(); ctx.setLineDash([]);
+    const c = px * 1.8; for (const [fc, o] of [["rgba(0,0,0,.6)", 1], ["#ff6b5e", 0]]) { ctx.fillStyle = fc; for (let i = -1; i <= 1; i++) { pxDot(ctx, ex + i * c + o, ey + i * c + o, px * 1.6); pxDot(ctx, ex + i * c + o, ey - i * c + o, px * 1.6); } } }
+  if (R.rec) { const e = R.rec.e, [rx, ry] = cam.toScreen(e.x, e.y), [gx, gy] = cam.toScreen(R.rec.at.x, R.rec.at.y);
+    ctx.strokeStyle = "rgba(255,255,255,.75)"; ctx.lineWidth = Math.max(1.5, px * 0.8); ctx.setLineDash([px * 2, px * 2]); ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(gx, gy); ctx.stroke(); ctx.setLineDash([]);
+    ctx.strokeStyle = "rgba(0,0,0,.6)"; ctx.lineWidth = Math.max(3, px * 1.8); ctx.beginPath(); ctx.ellipse(gx, gy, s * 0.95, s * 0.95 * sq, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = "#fff"; ctx.lineWidth = Math.max(2, px); ctx.stroke();
+    const h = px * 2.2, ty = gy - s * 0.95 * sq - px * 1.5; ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.moveTo(gx - h, ty - h * 1.4); ctx.lineTo(gx + h, ty - h * 1.4); ctx.lineTo(gx, ty); ctx.closePath(); ctx.fill(); }
+  const r = s * Math.max(0.8, sp.r90), col = R.vcol;
+  ctx.strokeStyle = "rgba(0,0,0,.55)"; ctx.lineWidth = Math.max(3, px * 1.8); ctx.beginPath(); ctx.ellipse(ax, ay, r, r * sq, 0, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = col; ctx.lineWidth = Math.max(2, px); ctx.beginPath(); ctx.ellipse(ax, ay, r, r * sq, 0, 0, Math.PI * 2); ctx.stroke();
+  ctx.globalAlpha = 0.14; ctx.fillStyle = col; ctx.fill(); ctx.globalAlpha = 1;
+  ctx.fillStyle = col; const g = px * 2.2;
+  ctx.fillRect(Math.round(ax - r - g), Math.round(ay - px / 2), Math.round(g * 1.6), px); ctx.fillRect(Math.round(ax + r - g * 0.6), Math.round(ay - px / 2), Math.round(g * 1.6), px);
+  ctx.fillRect(Math.round(ax - px / 2), Math.round(ay - r * sq - g * 0.8), px, Math.round(g * 1.3)); ctx.fillRect(Math.round(ax - px / 2), Math.round(ay + r * sq - g * 0.5), px, Math.round(g * 1.3));
+  pxDot(ctx, ax, ay, px * 1.5);
+  aimLabel(ctx, cam, ax, ay, plan.short ? "TOO FAR" : `${R.verdict} ${secs(plan.T)}`, plan.short ? "#ff8a7a" : col, r);
+}
+// B: SHADOW. The ball's real path: its shadow runs straight along the ground (that's where it goes), the dots
+// above it are how high it flies, with a ball at the top of the flight over its shadow. It comes down in an
+// oval stretched along the throw (a miss is mostly long or short), coloured by what's waiting there.
+function aimShadow(ctx, cam, S, kind) {
+  const { s } = cam, qb = S.ents.QB, plan = passPlan(S, S.aim, kind), sp = throwSpread(S, plan), R = aimRead(S, plan), px = uiPx(cam), col = KIND_COLOR[plan.kind];
+  const [qx, qy] = cam.toScreen(qb.x, qb.y), [ax, ay] = cam.toScreen(plan.land.x, plan.land.y), sq = cam.sq ?? SQUASH, hand = PH(cam) * s * 0.62, peak = plan.arc * s * 1.1, n = 22;
+  for (let i = 1; i < n; i++) { const u = i / n, gx = qx + (ax - qx) * u, gy = qy + (ay - qy) * u; ctx.fillStyle = "rgba(0,0,0,.6)"; ctx.beginPath(); ctx.ellipse(gx, gy, px * 1.8, px * 1.8 * sq, 0, 0, Math.PI * 2); ctx.fill(); }
+  for (let i = 1; i < n; i++) { const u = i / n, gx = qx + (ax - qx) * u, gy = qy + (ay - qy) * u - hand * (1 - u) - peak * 4 * u * (1 - u), sure = u <= sp.sure + 1e-6, d = Math.max(3, Math.round(px * 1.4)); ctx.globalAlpha = 1; ctx.fillStyle = "rgba(0,0,0,.5)"; pxDot(ctx, gx + 1, gy + 1, d); ctx.fillStyle = col; ctx.globalAlpha = sure ? 1 : 0.6; pxDot(ctx, gx, gy, d); }
+  ctx.globalAlpha = 1;
+  { const u = 0.5, gx = qx + (ax - qx) * u, gy = qy + (ay - qy) * u, hy = gy - hand * 0.5 - peak; if (gy - hy > px * 4) { ctx.fillStyle = "rgba(255,255,255,.35)"; for (let y = hy + px * 2; y < gy - px; y += px * 2) ctx.fillRect(Math.round(gx - px / 4), Math.round(y), Math.max(1, Math.round(px / 2)), px); }
+    ctx.fillStyle = "rgba(0,0,0,.6)"; ctx.beginPath(); ctx.ellipse(gx + 1, hy + 1, px * 2.6, px * 1.6, -0.3, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = "#8a4b22"; ctx.beginPath(); ctx.ellipse(gx, hy, px * 2.6, px * 1.6, -0.3, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = "#fff"; ctx.fillRect(Math.round(gx - px), Math.round(hy - px * 0.3), Math.round(px * 2), Math.max(1, Math.round(px * 0.6))); }
+  const r = s * Math.max(0.8, sp.r90), vc = R.vcol;
+  ctx.save(); ctx.translate(ax, ay); ctx.scale(1, sq); ctx.rotate(Math.atan2((ay - qy) / sq, ax - qx));
+  ctx.fillStyle = vc; ctx.globalAlpha = 0.22; ctx.beginPath(); ctx.ellipse(0, 0, r * 1.35, r * 0.75, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.globalAlpha = 0.9; ctx.strokeStyle = vc; ctx.lineWidth = Math.max(2, px); ctx.stroke(); ctx.restore(); ctx.globalAlpha = 1;
+  ctx.fillStyle = vc; pxDot(ctx, ax, ay, px * 1.5);
+  aimLabel(ctx, cam, ax, ay, plan.short ? "TOO FAR" : `${plan.kind.toUpperCase()} - ${R.verdict}`, plan.short ? "#ff8a7a" : vc, r * 1.35);
+}
+// C: TIMING. A wedge from the quarterback that widens as his aim gets less sure (narrow from a pinpoint passer,
+// wide on a hurried long ball), ticks across it every quarter second the ball's in the air, and a chevron on your
+// receiver where he'll be when it gets there: lead him into the bracket.
+function aimTiming(ctx, cam, S, kind) {
+  const { s } = cam, qb = S.ents.QB, plan = passPlan(S, S.aim, kind), sp = throwSpread(S, plan), R = aimRead(S, plan), px = uiPx(cam), col = R.vcol;
+  const [qx, qy] = cam.toScreen(qb.x, qb.y), [ax, ay] = cam.toScreen(plan.land.x, plan.land.y), sq = cam.sq ?? SQUASH;
+  const L = Math.hypot(ax - qx, ay - qy) || 1, ux = (ax - qx) / L, uy = (ay - qy) / L, nx = -uy, ny = ux, r = s * Math.max(0.8, sp.r90);
+  ctx.fillStyle = col; ctx.globalAlpha = 0.2; ctx.beginPath(); ctx.moveTo(qx + nx * px, qy + ny * px); ctx.lineTo(ax + nx * r, ay + ny * r * sq); ctx.lineTo(ax - nx * r, ay - ny * r * sq); ctx.lineTo(qx - nx * px, qy - ny * px); ctx.closePath(); ctx.fill();
+  ctx.globalAlpha = 0.7; ctx.strokeStyle = col; ctx.lineWidth = Math.max(1.5, px * 0.7); ctx.beginPath(); ctx.moveTo(qx, qy); ctx.lineTo(ax + nx * r, ay + ny * r * sq); ctx.moveTo(qx, qy); ctx.lineTo(ax - nx * r, ay - ny * r * sq); ctx.stroke(); ctx.globalAlpha = 1;
+  const ticks = Math.floor(plan.T / 0.25); ctx.fillStyle = "rgba(255,255,255,.85)";
+  ctx.strokeStyle = "rgba(255,255,255,.9)"; ctx.lineWidth = Math.max(2, px);
+  for (let i = 1; i <= ticks; i++) { const u = (i * 0.25) / plan.T; if (u >= 0.97) break; const cx = qx + (ax - qx) * u, cy = qy + (ay - qy) * u, wx = nx * (px + (r - px) * u) * 0.8, wy = ny * (px + (r - px) * u) * sq * 0.8; ctx.beginPath(); ctx.moveTo(cx - wx, cy - wy); ctx.lineTo(cx + wx, cy + wy); ctx.stroke(); }
+  ctx.strokeStyle = col; ctx.lineWidth = Math.max(2, px * 1.1); const b = r * 0.45;
+  for (const sgn of [-1, 1]) { const ex = ax + nx * r * sgn, ey = ay + ny * r * sq * sgn; ctx.beginPath(); ctx.moveTo(ex - ux * b, ey - uy * b); ctx.lineTo(ex, ey); ctx.lineTo(ex + ux * b, ey + uy * b); ctx.stroke(); }
+  pxDot(ctx, ax, ay, px * 1.5);
+  if (R.rec) { const [gx, gy] = cam.toScreen(R.rec.at.x, R.rec.at.y), [rx, ry] = cam.toScreen(R.rec.e.x, R.rec.e.y), h = px * 3;
+    ctx.strokeStyle = "rgba(255,255,255,.6)"; ctx.lineWidth = Math.max(1, px * 0.6); ctx.setLineDash([px * 1.5, px * 1.5]); ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(gx, gy); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.moveTo(gx - h, gy - h * 1.6); ctx.lineTo(gx, gy - h * 0.6); ctx.lineTo(gx + h, gy - h * 1.6); ctx.lineTo(gx + h, gy - h * 1.0); ctx.lineTo(gx, gy); ctx.lineTo(gx - h, gy - h * 1.0); ctx.closePath(); ctx.fill(); }
+  aimLabel(ctx, cam, ax, ay, plan.short ? "TOO FAR" : `${R.verdict} - ${secs(plan.T)} IN THE AIR`, plan.short ? "#ff8a7a" : col, r);
+}
+export const AIM_STYLES = { target: aimTarget, shadow: aimShadow, timing: aimTiming };
 
 // ---- the scoreboard ----
 // Retro Bowl's score bug: both clubs with their scores and timeouts, the quarter and clock in the
