@@ -739,7 +739,15 @@ export function tick(S, dt) {
     // a bullet stays low: a defender standing in its lane can get a hand to it (a lob goes over him)
     if (f.bullet && !f.kick && !f.tipped && S.t - f.t0 > 0.12 && S.t - f.t0 < f.T - 0.12) {
       for (const d of Object.values(ents)) {
-        if (d.side !== "def" || d.down > 0 || d.heldUntil > S.t || d.mode === "rush") continue;
+        if (d.side !== "def" || d.down > 0 || d.heldUntil > S.t) continue;
+        // at the line the ball is still up where it left his hand, over the linemen's heads: one with his hands
+        // up can bat it now and then (a tall, springy one more often), never the way a man downfield in its
+        // path plays it. Engaged or free, a rusher gets one try.
+        const lineman = d.mode === "rush" || ["DL", "DE", "DT", "EDGE"].includes(d.p?.pos) || d.x < S.los + 2;
+        if (lineman) {
+          if (!(f.tried ||= {})[d.key] && hyp(d.x - ball.x, d.y - ball.y) < 0.8) { f.tried[d.key] = true; if (rnd(S) < clamp(0.04 + ((d.p?.ht ?? 75) - 76) * 0.012 + ((d.p?.jmp ?? 70) - 70) * 0.002, 0.02, 0.15)) { f.tipped = true; f.to = { x: ball.x, y: ball.y }; f.T = S.t - f.t0; S.log.push("batted at the line"); S.flash.push({ key: d.key, text: "BATTED!", until: S.t + 0.8 }); break; } }
+          continue;
+        }
         // (in between, not on the man: a cover man on the catch point plays it there)
         // (one chance each to get a hand on it: a rope gets by most of the time)
         // (an underneath zone man is reading the quarterback, facing the throw: a ball through his area, like a slant
@@ -1006,10 +1014,10 @@ export function passPlan(S, P, kind = "auto") {
 export const CATCH_TOL = 1.9;
 export function throwSpread(S, plan, why = null) {
   const qb = S.ents.QB, { dist, bullet } = plan, W = wxField(S.g);
-  const accu = K.qbAccuracy(qb.p, !bullet), wild = bullet && dist > BULLET_MAX ? 1 + (dist - BULLET_MAX) / 10 : 1;
-  // a rope downfield is the hardest ball to place (past ~18 yards it strays more with every yard, and past its
-  // range it sprays); a lob, with touch on it, is placed better the further it goes (it hangs, and he drops it in)
-  const sig = CAL.spread * (0.25 + Math.max(0, 95 - accu) * 0.05) * (0.5 + dist / 18) * wild * (bullet ? 1 + Math.max(0, dist - 18) / 20 : CAL.lobTouch) * (1 + 0.08 * ((W.rain || 0) + (W.snow || 0)));
+  const accu = K.qbAccuracy(qb.p, !bullet), wild = bullet && dist > BULLET_MAX ? 1 + (dist - BULLET_MAX) / 300 : 1;
+  // a rope downfield is a little harder to place than a lob (past ~18 yards it strays a touch more with every yard:
+  // about four tenths wider than a lob at 40); a lob, with touch on it, is dropped in (it hangs, and he places it)
+  const sig = CAL.spread * (0.25 + Math.max(0, 95 - accu) * 0.05) * (0.5 + dist / 18) * wild * (bullet ? 1 + Math.max(0, dist - 18) / 150 : CAL.lobTouch) * (1 + 0.08 * ((W.rain || 0) + (W.snow || 0)));
   const [rusher, near] = nearestDef(S, qb.x, qb.y);
   const hurried = why || (rusher && near < 1.5 ? "hurried" : null); // a man in his face as he lets it go
   const sail = hurried ? (why === "late" ? 3 : 2) * clamp(1 + (80 - K.qbPoise(qb.p)) * 0.025, 0.45, 1.8) : 0;
@@ -1023,7 +1031,7 @@ export function throwTo(S, P, why = null, kind = "auto", want = null) { // want:
   let { land } = plan; const { dist, bullet, T } = plan;
   const aimed = { ...land };
   // his accuracy (and touch, on a lofted ball): the ball drifts from the spot, more on a long throw
-  // (a bullet fired a long way is hard to put on a man: past BULLET_MAX it sprays)
+  // (a bullet fired a long way strays a little more than a lob dropped in)
   const spr = throwSpread(S, plan, why), { sig, hurried } = spr, g1 = () => (rnd(S) + rnd(S) + rnd(S) - 1.5) * 1.6;
   // (by the sideline a passer misses inside, where his man can still come back for it: most of the miss that
   // would carry it out of bounds stays in the field)

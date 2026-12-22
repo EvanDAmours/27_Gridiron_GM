@@ -3023,4 +3023,11 @@ export const PATCH_NOTES = [
     "Sharp route runners now get a step on lesser cover men on every kind of route, not just the ones that break inside.",
     "Simmed games use the same matchup: the receiver's and defender's skills, height and speed change how often a pass is caught and who gets credit for a breakup."
   ] },
+  { v: "7.42", date: "2026-12-22", title: "A new throwing aim", notes: [
+    "New throwing aim. The ball's shadow runs straight along the ground, which is where the throw actually goes, and the arc above it shows how high it flies. A football marks the top of the flight.",
+    "The landing spot is an oval stretched along the throw, because a miss is usually long or short. Nine throws in ten land inside it.",
+    "The oval and its label tell you what's waiting where the ball comes down: OPEN, TIGHT, COVERED or NOBODY THERE. In testing, about 8 in 10 OPEN balls were caught, 6 in 10 TIGHT and under half COVERED.",
+    "Short bullets no longer get knocked down at the line all the time. The ball leaves the quarterback's hand above the linemen, so only now and then does one bat it down, and tall ones do it more often.",
+    "Deep bullets are far less wild. A 40-yard bullet now strays a little more than a 40-yard lob, instead of spraying across half the field."
+  ] },
 ];
