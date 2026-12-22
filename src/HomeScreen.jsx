@@ -34,6 +34,34 @@ export function teamRatings(t, depthOrder, snaps) {
 // tiles for everything else (each opens a bottom sheet), and the top story. The record and cap
 // room already sit in the app header; the week's big button is the action bar above the tab bar.
 const ORD = ["", "1st", "2nd", "3rd", "4th"];
+// Your club's grades in three small numbers (overall, offense, defense), with the change since last
+// season's kickoff when there is one, so you can see at a glance whether the club is getting better.
+export function Grades({ r, prev, center = true, size = 15, stack = false }) {
+  if (!r || !Number.isFinite(r.ovr)) return null;
+  const d = (k) => (prev && Number.isFinite(prev[k]) ? r[k] - prev[k] : null);
+  // narrow spots (each side of the game hero): the number over its label, three small columns
+  if (stack) return (
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 2, marginTop: 6, maxWidth: 132, marginLeft: "auto", marginRight: "auto" }}>
+      {[["ovr", "OVR"], ["off", "OFF"], ["def", "DEF"]].map(([k, l]) => { const x = d(k); return (
+        <span key={k} style={{ display: "block", textAlign: "center", lineHeight: 1.1 }}>
+          <b style={{ display: "block", fontSize: size, color: k === "ovr" ? "#fff" : "#e2e8f0", fontVariantNumeric: "tabular-nums" }}>{r[k]}{x ? <span style={{ fontSize: 9, fontWeight: 900, color: x > 0 ? "#4ade80" : "#f87171", marginLeft: 1 }}>{x > 0 ? `+${x}` : x}</span> : null}</b>
+          <span style={{ fontSize: 9, fontWeight: 900, letterSpacing: 0.8, color: "#ffffff99" }}>{l}</span>
+        </span>
+      ); })}
+    </div>
+  );
+  return (
+    <div style={{ display: "flex", justifyContent: center ? "center" : "flex-start", gap: 12, marginTop: 6 }}>
+      {[["ovr", "OVR"], ["off", "OFF"], ["def", "DEF"]].map(([k, l]) => { const x = d(k); return (
+        <span key={k} style={{ display: "inline-flex", alignItems: "baseline", gap: 3, whiteSpace: "nowrap" }}>
+          <b style={{ fontSize: size, color: k === "ovr" ? "#fff" : "#e2e8f0", fontVariantNumeric: "tabular-nums" }}>{r[k]}</b>
+          <span style={{ fontSize: 10, fontWeight: 900, letterSpacing: 0.8, color: "#ffffff99" }}>{l}</span>
+          {x ? <span style={{ fontSize: 10, fontWeight: 900, color: x > 0 ? "#4ade80" : "#f87171" }}>{x > 0 ? `+${x}` : x}</span> : null}
+        </span>
+      ); })}
+    </div>
+  );
+}
 // to-do labels carry a leading emoji for the desktop list; the phone cards don't need it
 const plain = (s) => (typeof s === "string" ? s.replace(/^[\p{Extended_Pictographic}️‍\s]+/u, "") : s);
 const TONE = { urgent: [C.rd, "Needs you"], action: [C.gd, "To do"], info: ["#38bdf8", "Heads up"] };
@@ -53,7 +81,7 @@ const Icon = ({ k, c }) => (
 const clamp = (n) => ({ display: "-webkit-box", WebkitLineClamp: n, WebkitBoxOrient: "vertical", overflow: "hidden" });
 const eyebrow = { fontSize: 12, fontWeight: 900, letterSpacing: 1.6, textTransform: "uppercase", color: "#ffffffb3" };
 
-function PhoneHome({ me, teams, ui, sp, yr, wk, pb, game, away, home, ra, rh, forecast, menu, side, planCard, rest, stories, news, onStory, onNav, fa, capRoom, onFa, sched, rivalId, devFocus }) {
+function PhoneHome({ me, rme, teams, ui, sp, yr, wk, pb, game, away, home, ra, rh, forecast, menu, side, planCard, rest, stories, news, onStory, onNav, fa, capRoom, onFa, sched, rivalId, devFocus }) {
   const [sheet, setSheet] = useState(null);
   const [panel, setPanel] = useState("stories");
   const close = () => setSheet(null);
@@ -86,11 +114,13 @@ function PhoneHome({ me, teams, ui, sp, yr, wk, pb, game, away, home, ra, rh, fo
   }
   const nextGame = !game && sp === "regular" ? sched.find((g) => g.wk > wk + 1 && (g.h === ui || g.a === ui)) : null;
 
-  const Team = ({ t }) => (
+  const prevG = me.gradeLog?.[yr - 1] || null;
+  const Team = ({ t, r }) => (
     <div style={{ minWidth: 0, textAlign: "center" }}>
       <div style={{ display: "inline-flex" }}><TeamLogo t={t} sz={84} glow /></div>
       <div style={{ fontSize: (t.name || "").length > 9 ? 16 : (t.name || "").length > 8 ? 18 : 20, fontWeight: 900, marginTop: 6, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{t.name}</div>{/* (a long nickname, Commanders or Buccaneers, in a smaller size: the whole name, never cut off) */}
       <div style={{ fontSize: 14, color: "#ffffffb3" }}>{rec(t)}</div>
+      <Grades r={r} prev={t === me ? prevG : null} size={15} stack />
     </div>
   );
   const todos = menu.slice(0, 3);
@@ -123,13 +153,13 @@ function PhoneHome({ me, teams, ui, sp, yr, wk, pb, game, away, home, ra, rh, fo
             {hero.tags.join("  ·  ")}
           </div>
           <div style={{ display: "grid", gridTemplateColumns: "1fr auto 1fr", alignItems: "center", gap: 6, marginTop: 18 }}>
-            <Team t={away} />
+            <Team t={away} r={ra} />
             <div style={{ padding: "0 4px", minWidth: 92 }}>
               <div style={{ fontSize: 14, fontWeight: 800, color: "#ffffffb3" }}>{hero.day || "Kickoff"}</div>
               <div style={{ fontSize: 28, fontWeight: 900, lineHeight: 1.1, whiteSpace: "nowrap" }}>{hero.time}</div>
               {hero.line && <div style={{ display: "inline-block", fontSize: 12, fontWeight: 800, color: "#fff", background: "#00000055", borderRadius: 999, padding: "3px 9px", marginTop: 8, whiteSpace: "nowrap" }}>{hero.line}</div>}
             </div>
-            <Team t={home} />
+            <Team t={home} r={rh} />
           </div>
           {/* the day it's played on and the weather it's played in, big enough to plan around */}
           {(HOLIDAYS[game.holiday] || (forecast && forecast.kind !== "clear")) && <div style={{ display: "flex", justifyContent: "center", gap: 8, flexWrap: "wrap", marginTop: 16 }}>
@@ -144,6 +174,7 @@ function PhoneHome({ me, teams, ui, sp, yr, wk, pb, game, away, home, ra, rh, fo
           <div style={{ ...eyebrow, marginTop: 14 }}>{sp === "regular" ? `${yr} · Week ${wk + 1}` : `${yr} · ${playoff ? "Playoffs" : "Offseason"}`}</div>
           <div style={{ fontSize: 28, fontWeight: 900, textTransform: "uppercase", lineHeight: 1.05, marginTop: 4 }}>{sp === "regular" ? "Bye week" : playoff ? "Season over" : PHASE[sp]?.replace("Offseason: ", "") || "Season complete"}</div>
           <div style={{ fontSize: 14, color: "#ffffffb3", marginTop: 6 }}>{nextGame ? `Next: Week ${nextGame.wk} ${nextGame.h === ui ? "vs" : "at"} ${teams[nextGame.h === ui ? nextGame.a : nextGame.h].name}` : `${me.city} ${me.name} · ${rec(me)}`}</div>
+          <Grades r={rme} prev={prevG} />
         </div>
       )}
 
@@ -393,6 +424,7 @@ export default function HomeScreen({ rest = null, fa = [], capRoom = 0, onFa, mo
   const away = game && teams[game.a], home = game && teams[game.h];
   const mine = (t) => (t === me ? [depthOrder, playingTime] : []);
   const ra = away && teamRatings(away, ...mine(away)), rh = home && teamRatings(home, ...mine(home));
+  const rme = me ? (away === me ? ra : home === me ? rh : teamRatings(me, depthOrder, playingTime)) : null;
   // the forecast: the weather this game is played in (weather.js), and what it means for it
   const forecast = (() => {
     if (!game || !home || (sp === "playoffs" && pb?.rd === 4)) return null;
@@ -401,7 +433,7 @@ export default function HomeScreen({ rest = null, fa = [], capRoom = 0, onFa, mo
     const note = w.snow === 2 || w.rain === 2 ? "expect a ground game and a loose ball" : w.snow || w.rain ? "a slick ball: more runs, fewer completions" : k === "wind" ? "tough day to throw deep or kick long" : w.cold ? "a hard, cold ball: tougher to throw, hold and kick" : null;
     return { kind, icon: w.icon, label: w.label, note };
   })();
-  if (mobile) return <PhoneHome {...{ me, teams, ui, sp, yr, wk, pb, game, away, home, ra, rh, forecast, menu, side, planCard, rest, stories, news, onStory, onNav, fa, capRoom, onFa, sched, rivalId, devFocus }} />;
+  if (mobile) return <PhoneHome {...{ me, rme, teams, ui, sp, yr, wk, pb, game, away, home, ra, rh, forecast, menu, side, planCard, rest, stories, news, onStory, onNav, fa, capRoom, onFa, sched, rivalId, devFocus }} />;
   // desktop game weeks: the broadcast Home (DeskHome); no game this week gets DeskHome's phase hero
   if (game && away && home) {
     const playoff = sp === "playoffs", neutral = !!game.neutral || (playoff && pb?.rd === 4);

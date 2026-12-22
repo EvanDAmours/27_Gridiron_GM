@@ -587,6 +587,68 @@ export function ScoutShortlist({ g, isNeed, compact }) {
   );
 }
 
+// Phones: the scouting to-do. Pick what you're spending (an interview, a private workout, a scouting
+// report), and the players worth spending it on are right there (the ones likely at your picks, then your
+// needs), each with its own button. One tap arms it, the second spends it, so a slot is never used by a
+// stray thumb. Who you've already seen stays in the list with what you found.
+function PhoneWorkbench({ g, cy, combine }) {
+  const a = useActions(g), sc = g.scouting || {};
+  const live = combine && g.sp === "combine";
+  const modes = [...(live ? [["intv", "Interview", sc.interviewsLeft || 0, "#c4b5fd"], ["wo", "Workout", sc.workoutsLeft || 0, "#7dd3fc"]] : []), ["scout", "Scout", sc.pts || 0, C.gd]];
+  const [mode, setMode] = useState(modes.find((m) => m[2] > 0)?.[0] || modes[0][0]);
+  const [arm, setArm] = useState(null), [n, setN] = useState(6);
+  useEffect(() => { if (!arm) return; const t = setTimeout(() => setArm(null), 3000); return () => clearTimeout(t); }, [arm]);
+  const me = g.teams[g.ui], needs = topNeeds(me?.roster || [], 3), slots = mySlots(g);
+  const atPick = (p) => slots.some((pk) => { const [lo, hi] = pickWindow(pk); return csRank(p) >= lo && csRank(p) <= hi; });
+  const reach = slots.length ? pickWindow(slots[0])[0] : 1;
+  const pool = (g.dc[cy] || []).filter((p) => !p.drafted && (mode === "scout" || p.combine) && csRank(p) >= reach - 2);
+  const done = (p) => (mode === "intv" ? !!p.scout?.intv : mode === "wo" ? (p.scout?.lvl || 0) >= 2 : !prospectRead(sc, p).cost);
+  const pri = (p) => (atPick(p) ? 0 : 1000) + (fillsNeed(needs, p) ? 0 : 400) + csRank(p);
+  const todo = pool.filter((p) => !done(p)).sort((x, y) => pri(x) - pri(y));
+  const seen = pool.filter((p) => (mode === "intv" ? p.scout?.intv : mode === "wo" ? p.scout?.lvl >= 2 && p.scout?.wo !== false : p.scout?.lvl > 0)).sort((x, y) => csRank(x) - csRank(y)).slice(0, 8);
+  const cur = modes.find((m) => m[0] === mode), left = cur[2];
+  const go = (p) => { setArm(null); if (mode === "intv") a.interview(p); else if (mode === "wo") a.workout(p); else a.scout(p); };
+  const btnLabel = (p) => { if (mode === "scout") { const r = prospectRead(sc, p); return `${r.lvl === 0 ? "Scout" : "Workup"} · ${r.cost}`; } return mode === "intv" ? "Interview" : "Work out"; };
+  const canGo = (p) => (mode === "scout" ? (sc.pts || 0) >= prospectRead(sc, p).cost : left > 0);
+  const row = (p, i, right) => (
+    <div key={p.id} onClick={() => g.setSel(p)} style={{ display: "flex", alignItems: "center", gap: 10, minHeight: 60, padding: "6px 0", borderTop: i ? "1px solid #ffffff10" : 0, cursor: "pointer" }}>
+      <Face s={p.face} sz={36} />
+      <span style={{ flex: 1, minWidth: 0 }}>
+        <span style={{ display: "block", fontSize: 15, fontWeight: 800, lineHeight: 1.2, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{p.name}</span>
+        <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: "#94a3b8", marginTop: 3, whiteSpace: "nowrap" }}><Bdg pos={posTag(p)} />#{csRank(p)}{atPick(p) && <b style={{ color: "#7dd3fc" }}>At your pick</b>}{!atPick(p) && fillsNeed(needs, p) && <b style={{ color: C.gd }}>Need</b>}</span>
+      </span>
+      <span onClick={(e) => e.stopPropagation()}>{right}</span>
+    </div>
+  );
+  const soft = { background: "#ffffff0f", borderRadius: 18, padding: "0 14px" };
+  const verdict = (iv) => <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, color: "#cbd5e1" }}>{iv.verdict}<GradeChip g={iv.overall} small /></span>;
+  return (
+    <div style={{ marginBottom: 18 }}>
+      <div style={{ display: "grid", gridTemplateColumns: `repeat(${modes.length}, 1fr)`, gap: 8 }}>
+        {modes.map(([k, l, v, c]) => <button key={k} onClick={() => { setMode(k); setN(6); setArm(null); }} aria-pressed={mode === k} style={{ minHeight: 64, borderRadius: 16, border: mode === k ? `2px solid ${c}` : "2px solid transparent", background: mode === k ? "#ffffff1a" : "#ffffff0d", color: "#fff", cursor: "pointer", padding: "6px 4px" }}>
+          <div style={{ fontSize: 22, fontWeight: 900, color: c, lineHeight: 1 }}>{v}</div>
+          <div style={{ fontSize: 11, fontWeight: 900, letterSpacing: 0.8, color: "#cbd5e1", marginTop: 4 }}>{(k === "scout" ? "POINTS" : l.toUpperCase() + "S") + " LEFT"}</div>
+        </button>)}
+      </div>
+      <div style={{ fontSize: 13, color: "#94a3b8", margin: "10px 2px 8px", lineHeight: 1.4 }}>
+        {mode === "intv" ? "Sit down with him: work ethic, football IQ, leadership, coachability, and any red flag." : mode === "wo" ? "A private workout: your scouts get his exact ratings and development trait, free." : "A report narrows what you know about him; a second look gets the full read."}
+        {" "}Players likely there at your picks come first, then your needs.
+      </div>
+      <div style={soft}>
+        {todo.slice(0, n).map((p, i) => row(p, i, (
+          <button onClick={() => { if (arm !== p.id) setArm(p.id); else go(p); }} disabled={!canGo(p)} style={{ minWidth: 104, minHeight: 44, padding: "0 12px", borderRadius: 12, border: 0, background: !canGo(p) ? "#ffffff0a" : arm === p.id ? "#b45309" : "#ffffff1f", color: !canGo(p) ? "#64748b" : arm === p.id ? "#fff7ed" : "#fff", fontSize: 14, fontWeight: 800, cursor: canGo(p) ? "pointer" : "default", whiteSpace: "nowrap" }}>{arm === p.id ? "Tap to confirm" : btnLabel(p)}</button>
+        )))}
+        {!todo.length && <div style={{ padding: "16px 0", color: "#94a3b8", fontSize: 14 }}>Nobody left to {mode === "intv" ? "interview" : mode === "wo" ? "work out" : "scout"} near your picks.</div>}
+      </div>
+      {todo.length > n && <button onClick={() => setN(n + 8)} style={{ width: "100%", minHeight: 44, marginTop: 8, borderRadius: 14, border: 0, background: "#ffffff0a", color: "#cbd5e1", fontSize: 14, fontWeight: 800, cursor: "pointer" }}>More players</button>}
+      {seen.length > 0 && <>
+        <div style={{ fontSize: 14, fontWeight: 800, color: "#94a3b8", margin: "16px 2px 8px" }}>{mode === "intv" ? "Interviewed" : mode === "wo" ? "Fully scouted" : "Scouted"}</div>
+        <div style={soft}>{seen.map((p, i) => row(p, i, mode === "intv" ? verdict(p.scout.intv) : <span style={{ fontSize: 13, fontWeight: 800, color: C.gn }}>{prospectRead(sc, p).ovr}</span>))}</div>
+      </>}
+    </div>
+  );
+}
+
 export function CombineView({ g, buzz }) {
   const a = useActions(g);
   const live = g.sp === "combine";
@@ -638,14 +700,14 @@ export function CombineView({ g, buzz }) {
         <Face s={p.face} sz={38} />
         <span style={{ flex: 1, minWidth: 0 }}>
           <span style={{ display: "block", fontSize: 16, fontWeight: 800, lineHeight: 1.2 }}>{p.name}</span>
-          <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: "#94a3b8", marginTop: 3 }}><Bdg pos={posTag(p)} />{isNeed(p) && <b style={{ color: C.gd }}>Need</b>}<span>#{csRank(p)} on the board</span></span>
+          <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: "#94a3b8", marginTop: 3 }}><Bdg pos={posTag(p)} />{isNeed(p) && <b style={{ color: C.gd }}>Need</b>}<span>#{csRank(p)} on the board</span>{p.scout?.intv && <b style={{ color: "#c4b5fd" }}>Met</b>}{(p.scout?.lvl || 0) >= 2 && <b style={{ color: "#7dd3fc" }}>Full read</b>}</span>
         </span>
         {right}
       </div>
     );
     return (
       <div>
-        {live && <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8, marginBottom: 4 }}>{[["INTERVIEWS", sc.interviewsLeft || 0, "#c4b5fd"], ["WORKOUTS", sc.workoutsLeft || 0, "#7dd3fc"], ["POINTS", sc.pts || 0, C.gd]].map(([k, v, c]) => <div key={k} style={{ background: "#ffffff0f", borderRadius: 16, padding: "12px 0", textAlign: "center" }}><div style={{ fontSize: 28, fontWeight: 900, color: v ? c : "#64748b", lineHeight: 1 }}>{v}</div><div style={{ fontSize: 10, fontWeight: 900, letterSpacing: 1.2, color: "#94a3b8", marginTop: 4 }}>{k} LEFT</div></div>)}</div>}
+        {live && <PhoneWorkbench g={g} cy={g.yr} combine />}
         {up.length > 0 && <><div style={{...label, color: "#4ade80" }}>Stock up</div><div style={soft}>{up.map((p, i) => row(p, i, <span style={{ display: "flex", alignItems: "center", gap: 8 }}><span style={{ fontSize: 14, color: "#94a3b8" }}>{p.cons?.mid && p.cons.mid !== csRank(p) ? `#${p.cons.mid} → #${csRank(p)}` : ""}</span><GradeChip g={p.combGrade} /></span>))}</div></>}
         {down.length > 0 && <><div style={{...label, color: "#f87171" }}>Stock down</div><div style={soft}>{down.map((p, i) => row(p, i, <span style={{ display: "flex", alignItems: "center", gap: 8 }}><span style={{ fontSize: 14, color: "#94a3b8" }}>{p.cons?.mid && p.cons.mid !== csRank(p) ? `#${p.cons.mid} → #${csRank(p)}` : ""}</span><GradeChip g={p.combGrade} /></span>))}</div></>}
         <div style={{ display: "flex", alignItems: "baseline", margin: "26px 2px 10px" }}><span style={{ fontSize: 20, fontWeight: 900 }}>Results</span><button onClick={() => setSortOpen(true)} style={{ marginLeft: "auto", background: "transparent", border: 0, color: "#7dd3fc", fontSize: 14, fontWeight: 700, cursor: "pointer", padding: "12px 0 12px 18px", marginTop: -12, marginBottom: -12 }}>{sort === "rank" ? "Board order" : sort === "grade" ? "Combine grade" : t?.name} ▾</button></div>
@@ -1705,6 +1767,7 @@ function PhoneProspectPage({ g, p, onClose }) {
   const kv = (k, v, c) => <div key={k} style={{ display: "flex", alignItems: "center", minHeight: 44, borderTop: "1px solid #ffffff10", fontSize: 16 }}><span style={{ color: "#94a3b8" }}>{k}</span><b style={{ marginLeft: "auto", color: c || "#fff", textAlign: "right" }}>{v}</b></div>;
   const tool = (k) => { const sk = skills[k]; return <div key={k} style={{ display: "flex", alignItems: "center", minHeight: 44, borderTop: "1px solid #ffffff10", fontSize: 16 }}><span style={{ color: "#cbd5e1" }}>{PA_LABELS[k] || k}</span><b style={{ marginLeft: "auto", fontSize: 20, color: sk ? TONE[gradeTone(sk.g)] : "#475569" }}>{sk ? sk.g : "?"}</b></div>; };
   const cost = read.cost, pts = g.scouting?.pts || 0;
+  const combineWk = g.sp === "combine" && !!p.combine && p.draftYear === g.yr;
   return createPortal(
     <div className="keep-dark" style={{ position: "fixed", inset: 0, zIndex: 1000, background: C.bg, overflowY: "auto", color: "#fff", fontFamily: C.f }}>
       <div style={{ padding: "calc(10px + env(safe-area-inset-top)) 16px 18px", background: `linear-gradient(180deg, transparent 40%, ${C.bg} 100%), radial-gradient(120% 100% at 0% 0%, #1e3a8acc, #1e3a8a22 70%)` }}>
@@ -1729,8 +1792,25 @@ function PhoneProspectPage({ g, p, onClose }) {
         </div>}
       </div>
       <div style={{ padding: "0 14px 170px" }}>
+        {combineWk && <div style={{ ...soft, padding: "12px 14px", marginBottom: 14 }}>
+          <div style={{ fontSize: 12, fontWeight: 900, letterSpacing: 1.2, color: "#94a3b8", marginBottom: 10 }}>COMBINE WEEK</div>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+            {s.intv ? <div style={{ minHeight: 50, borderRadius: 14, background: "#7c3aed22", display: "flex", alignItems: "center", justifyContent: "center", gap: 8, fontSize: 14, fontWeight: 800, color: "#ddd6fe" }}>Interview {s.intv.verdict.toLowerCase()} <GradeChip g={s.intv.overall} small /></div>
+              : <button onClick={() => { a.interview(p); setTab("report"); }} disabled={!(g.scouting?.interviewsLeft > 0)} style={{ minHeight: 50, borderRadius: 14, border: 0, background: g.scouting?.interviewsLeft > 0 ? "#7c3aed" : "#ffffff12", color: g.scouting?.interviewsLeft > 0 ? "#fff" : "#64748b", fontSize: 15, fontWeight: 900, cursor: "pointer" }}>Interview · {g.scouting?.interviewsLeft || 0} left</button>}
+            {read.lvl >= 2 ? <div style={{ minHeight: 50, borderRadius: 14, background: "#0c4a6e55", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 14, fontWeight: 800, color: "#bae6fd" }}>Fully scouted</div>
+              : <button onClick={() => a.workout(p)} disabled={!(g.scouting?.workoutsLeft > 0)} style={{ minHeight: 50, borderRadius: 14, border: 0, background: g.scouting?.workoutsLeft > 0 ? "#0369a1" : "#ffffff12", color: g.scouting?.workoutsLeft > 0 ? "#fff" : "#64748b", fontSize: 15, fontWeight: 900, cursor: "pointer" }}>Workout · {g.scouting?.workoutsLeft || 0} left</button>}
+          </div>
+        </div>}
         <Segments items={[["report", "Report"], ["tools", "Tools"], ["testing", "Testing"]]} value={tab} onChange={setTab} />
         {tab === "report" && <>
+          {s.intv && <div style={{ ...soft, padding: "12px 14px", marginBottom: 12, fontSize: 14, lineHeight: 1.5 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}><b style={{ fontSize: 15 }}>The interview</b><span style={{ marginLeft: "auto", color: "#cbd5e1" }}>{s.intv.verdict}</span><GradeChip g={s.intv.overall} small /></div>
+            {s.intv.flag && <div style={{ color: "#fca5a5", fontWeight: 800 }}>{s.intv.flag}</div>}
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "4px 14px", margin: "4px 0 8px" }}>{(s.intv.traits || []).map((x) => <span key={x.label} style={{ display: "flex", alignItems: "center", color: "#cbd5e1" }}>{x.label}<span style={{ marginLeft: "auto" }}><GradeChip g={x.grade} small /></span></span>)}</div>
+            {(s.intv.good || []).map((x) => <div key={x}>+ {x}</div>)}
+            {(s.intv.bad || []).map((x) => <div key={x} style={{ color: "#fdba74" }}>− {x}</div>)}
+            {s.intv.note && <div style={{ color: "#94a3b8", marginTop: 4, fontStyle: "italic" }}>{s.intv.note}</div>}
+          </div>}
           <div style={{ ...soft, padding: "12px 14px", fontSize: 14, lineHeight: 1.5 }}>
             {s.notes?.flag && <div style={{ color: "#fca5a5", fontWeight: 800 }}>{s.notes.flag}</div>}
             {s.notes?.gem && <div style={{ color: "#f9a8d4", fontWeight: 700 }}>{s.notes.gem}</div>}
@@ -1749,8 +1829,6 @@ function PhoneProspectPage({ g, p, onClose }) {
         {tab === "testing" && (tested(p) && (p.combine || p.proDay)
           ? <>{[["NFL COMBINE", p.combine], ["PRO DAY", p.proDay]].filter(([, r]) => r).map(([h, r]) => <div key={h} style={{ marginBottom: 12 }}><div style={{ fontSize: 12, fontWeight: 900, letterSpacing: 1.4, color: "#94a3b8", margin: "0 2px 8px" }}>{h}</div><div style={soft}>{COMBINE_TESTS.map((t) => { const v = r[t.k]; if (v == null) return null; const rk = combineRank(g.dc?.[p.draftYear], p, t, r); return kv(t.short, <>{(+v).toFixed(t.dp)}{t.unit === "s" ? "s" : t.unit === "in" ? '"' : ""}{rk && <span style={{ marginLeft: 8, fontSize: 14, fontWeight: 800, color: rankColor(rk) }}>({rk.rank} of {rk.n})</span>}</>); })}</div></div>)}{s.intv?.verdict && <div style={soft}>{kv("Interview", s.intv.verdict, { Impressive: C.gn, Solid: "#7dd3fc", Mixed: C.gd, Concerning: C.rd }[s.intv.verdict])}</div>}<div style={{ fontSize: 14, color: C.mt, padding: "10px 2px" }}>Ranked against every {p.pos} in the class who tested.</div></>
           : <div style={{ ...soft, padding: "18px 14px", fontSize: 14, color: "#94a3b8" }}>Testing numbers come in at the Combine and his pro day.</div>)}
-        {tab === "testing" && g.sp === "combine" && p.combine && p.draftYear === g.yr && read.lvl < 2 && <button onClick={() => a.workout(p)} disabled={!(g.scouting?.workoutsLeft > 0)} style={{ width: "100%", minHeight: 50, marginTop: 12, borderRadius: 14, border: 0, background: "#0c4a6e", color: "#bae6fd", fontSize: 16, fontWeight: 900 }}>Free workout · {g.scouting?.workoutsLeft || 0} left</button>}
-        {tab === "testing" && g.sp === "combine" && p.combine && p.draftYear === g.yr && !s.intv && <button onClick={() => a.interview(p)} disabled={!(g.scouting?.interviewsLeft > 0)} style={{ width: "100%", minHeight: 50, marginTop: 12, borderRadius: 14, border: 0, background: "#7c3aed33", color: "#ddd6fe", fontSize: 16, fontWeight: 900 }}>Interview him · {g.scouting?.interviewsLeft || 0} left</button>}
       </div>
       <div style={{ position: "fixed", left: 0, right: 0, bottom: 0, zIndex: 1001, background: "#0d1424", borderTop: "1px solid #ffffff14", padding: "10px 14px calc(12px + env(safe-area-inset-bottom))", display: "flex", gap: 10 }}>
         <button onClick={() => a.toggle(p)} aria-pressed={listed} style={{ width: 120, minHeight: 52, borderRadius: 14, border: 0, background: listed ? "#b4530944" : "#ffffff12", color: listed ? "#fde68a" : "#e2e8f0", fontSize: 14, fontWeight: 900 }}>{listed ? "★ Listed" : "☆ My list"}</button>

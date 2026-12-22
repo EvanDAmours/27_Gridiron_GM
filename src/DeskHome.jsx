@@ -24,7 +24,7 @@ function Side({ t, rating, right, star, teams }) {
       <div style={{ display: "flex", justifyContent: right ? "flex-end" : "flex-start" }}><TeamLogo t={t} sz={104} glow /></div>
       <div style={{ fontSize: 14, fontWeight: 800, letterSpacing: 2, color: "#ffffffb3", marginTop: 14, textTransform: "uppercase" }}>{t.city}</div>
       <div style={{ fontFamily: BLOCK, fontSize: 52, fontWeight: 700, lineHeight: 1, textTransform: "uppercase", textShadow: "0 4px 24px #0009" }}>{t.name}</div>
-      <div style={{ fontSize: 20, color: "#ffffffcc", marginTop: 6 }}>{rec(t)}{Number.isFinite(rating?.ovr) ? ` · ${Math.round(rating.ovr)} OVR` : ""}</div>
+      <div style={{ fontSize: 20, color: "#ffffffcc", marginTop: 6 }}>{rec(t)}{Number.isFinite(rating?.ovr) ? ` · ${Math.round(rating.ovr)} OVR · ${rating.off} OFF · ${rating.def} DEF` : ""}</div>
       {star && <div style={{ marginTop: 22 }}>
         <div style={{ fontFamily: BLOCK, fontSize: 28, fontWeight: 700, lineHeight: 1.05, textTransform: "uppercase" }}>{star.name}</div>
         <div style={{ fontSize: 16, color: "#ffffffcc", marginTop: 2 }}>{star.pos} · {star.ovr} OVR</div>

@@ -31,13 +31,13 @@ export default function PhoneCoaching({ hcNote, hcExtOk = true, staff, yr, scPts
       <Section title="Staff" style={{ marginTop: 18 }}>
         <div style={soft}>
           {roles.map((r, i) => { const c = coachOf(r); return (
-            <button key={r} onClick={() => c && setPick(r)} style={{ ...row, borderTop: i ? "1px solid #ffffff10" : 0, cursor: c ? "pointer" : "default" }}>
+            <button key={r} onClick={() => setPick(c ? r : { vacant: r })} style={{ ...row, borderTop: i ? "1px solid #ffffff10" : 0 }}>
               {c ? <Face s={c.face} coach={c.name} sz={40} /> : <span style={{ width: 40, height: 40, borderRadius: 20, border: "2px dashed #475569" }} />}
               <span style={{ flex: 1, minWidth: 0 }}>
-                <span style={{ display: "block", fontWeight: 800, fontSize: 16, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", color: c ? "#f1f5f9" : C.mt }}>{c ? c.name : "Vacant"}{hotSeat.includes(r) && <span style={{ color: "#fca5a5", fontSize: 12, marginLeft: 6 }}>hot seat</span>}</span>
-                <span style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 3, flexWrap: "wrap" }}>{tag(r, "#60a5fa")}{c && r !== "HC" && c.scheme && tag(c.scheme, "#a78bfa")}{c && r === "HC" && hcTrait(c) && tag(c.trait, "#fbbf24")}{c && (c.contract || 0) <= 1 && <span style={{ fontSize: 12, color: C.rd }}>last year</span>}</span>
+                <span style={{ display: "block", fontWeight: 800, fontSize: 16, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", color: c ? "#f1f5f9" : C.mt }}>{c ? c.name : (r === "OC" || r === "DC") ? "Vacant · needed before kickoff" : "Vacant"}{hotSeat.includes(r) && <span style={{ color: "#fca5a5", fontSize: 12, marginLeft: 6 }}>hot seat</span>}</span>
+                <span style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 3, flexWrap: "wrap" }}>{tag(r, "#60a5fa")}{c && r !== "HC" && c.scheme && tag(c.scheme, "#a78bfa")}{c && r === "HC" && hcTrait(c) && tag(c.trait, "#fbbf24")}{c && (c.contract ?? 2) <= 1 && <span style={{ fontSize: 12, fontWeight: 800, color: "#fbbf24" }}>Last year · tap to extend</span>}{!c && <span style={{ fontSize: 12, fontWeight: 800, color: "#7dd3fc" }}>Tap to hire</span>}</span>
               </span>
-              {c && <b style={{ fontSize: 20, color: oC(c.rating) }}>{c.rating}</b>}
+              {c ? <b style={{ fontSize: 20, color: oC(c.rating) }}>{c.rating}</b> : <span style={{ fontSize: 20, color: "#64748b" }}>›</span>}
             </button>
           ); })}
         </div>
@@ -86,6 +86,23 @@ export default function PhoneCoaching({ hcNote, hcExtOk = true, staff, yr, scPts
           <div style={{ height: 8 }} />
         </Sheet>
       )}
+      {pick?.vacant && (() => { const r = pick.vacant, list = pool.filter((c) => c.role === r).sort((a, b) => b.rating - a.rating).slice(0, 5); return (
+        <Sheet title={`Hire ${r === "HC" ? "a head coach" : r === "ST" ? "a special teams coach" : `an ${ROLE_NAME[r].toLowerCase()}`}`} onClose={() => setPick(null)}>
+          {(r === "OC" || r === "DC") && <div style={{ fontSize: 14, color: "#cbd5e1", lineHeight: 1.45, marginBottom: 8 }}>The season can't start without one.</div>}
+          {list.map((c, i) => (
+            <button key={c.id} onClick={() => setPick({ hire: c })} style={{ ...row, borderTop: i ? "1px solid #ffffff10" : 0 }}>
+              <Face s={c.face} coach={c.name} sz={40} />
+              <span style={{ flex: 1, minWidth: 0 }}>
+                <span style={{ display: "block", fontWeight: 800, fontSize: 16, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{c.name}</span>
+                <span style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 3, flexWrap: "wrap" }}>{c.scheme && r !== "HC" && tag(c.scheme, "#a78bfa")}<span style={{ fontSize: 12, color: "#94a3b8" }}>${c.salary}M · {c.contract || 1} yr</span></span>
+              </span>
+              <b style={{ fontSize: 20, color: oC(c.rating) }}>{c.rating}</b>
+            </button>
+          ))}
+          {!list.length && <div style={{ padding: "12px 0", fontSize: 14, color: "#94a3b8" }}>No one on the market for this job right now.</div>}
+          <div style={{ height: 8 }} />
+        </Sheet>
+      ); })()}
       {pick?.hire && (() => { const c = pick.hire, ok = true; return (
         <Sheet onClose={() => setPick(null)}>
           <div style={{ display: "flex", alignItems: "center", gap: 14, marginBottom: 10, paddingRight: 40 }}>

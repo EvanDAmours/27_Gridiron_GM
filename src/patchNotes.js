@@ -2972,4 +2972,13 @@ export const PATCH_NOTES = [
     "Talent matters more against the computer. A weak quarterback misses noticeably more throws and an elite one fewer, so a worse team struggles against your defense the way it should.",
     "Difficulty now affects the computer's ball carriers too. On Easy they go down easier after contact, and on Hard they're harder to bring down. Hard was also toning down your defense too much on the computer's snaps (it completed four passes in five and scored about 30 a game). It's still the hardest setting, just not a blowout.",
   ] },
+  { v: "7.36", date: "2026-12-22", title: "Combine week on your phone, coordinators, and team grades", notes: [
+    "Combine week on a phone: the Combine tab now opens on a to-do list. Pick Interview, Workout or Scout, and the players worth your time are right there (the ones likely at your picks first, then your needs), each with its own button. Tap once, tap again to confirm, and he moves to the Interviewed or Fully scouted list with what you found.",
+    "A prospect's page on a phone puts Interview and Workout at the top during Combine week, with how many you have left. They used to be hidden under the Testing tab.",
+    "Interview results now show on a prospect's page on a phone: the four grades (work ethic, football IQ, leadership, coachability), the good and the bad, and any red flag.",
+    "You can't start a season without an offensive and a defensive coordinator any more. Start Season lists the best ones on the market so you can hire right there.",
+    "Coaching on a phone: an empty job says so and opens the best candidates when you tap it. A coordinator in the last year of his deal is marked, and a tap takes you to the extension.",
+    "Contract reminders for your coordinators: when the Combine opens you're told whose deal is up (they leave when the new league year starts unless you extend them), and at kickoff you're told who is in his last year. Both have an Extend button, and the inbox keeps the reminder until it's settled.",
+    "Your club's grades are on Home: overall, offense and defense as small numbers under your team, and the opponent's on game weeks. From next season on, a small plus or minus shows the change since last season's kickoff.",
+  ] },
 ];
