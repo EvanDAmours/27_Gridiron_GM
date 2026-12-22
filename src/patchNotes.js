@@ -2991,4 +2991,9 @@ export const PATCH_NOTES = [
     "A catch the receiver had to adjust for says so, instead of calling a completed pass off target. A result banner no longer repeats the same note twice.",
     "The computer's quarterback drops back a little deeper or shallower snap to snap, so sacks no longer all lose exactly 8 yards.",
   ] },
+  { v: "7.38", date: "2026-12-22", title: "Updates install themselves", notes: [
+    "The game now checks for a new version every time you open it, including from your home screen. If there is one, it saves your franchise and loads the new version straight away. No more Force update or re-adding the app.",
+    "If you're in the middle of a game, it waits. When the game is over, a small 'New version ready' bar offers the update, and it installs by itself the next time you open the game.",
+    "Your saves are never touched by an update.",
+  ] },
 ];

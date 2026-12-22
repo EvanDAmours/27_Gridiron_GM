@@ -4,6 +4,7 @@ import GridironGM from "./App.jsx";
 import { applyTheme, getTheme } from "./theme.js";
 import { applyDisplay, getDisplay } from "./display.js";
 import { errorDetails } from "./Boundary.jsx";
+import { startAutoUpdate } from "./autoUpdate.js";
 
 // Light or dark before the first paint, so there's no flash.
 applyTheme(getTheme());
@@ -57,6 +58,7 @@ window.addEventListener('beforeinstallprompt', (e) => {
 
 // back from Force update: tidy the address (the mark that made it a fresh load has done its job)
 try { const u = new URL(location.href); if (u.searchParams.has('update')) { u.searchParams.delete('update'); history.replaceState(history.state, '', u.href); } } catch { /* ignore */ }
+startAutoUpdate(); // a newer build on the site: load it whenever the game is opened (see autoUpdate.js)
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => {});

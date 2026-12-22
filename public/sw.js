@@ -1,6 +1,7 @@
 // Offline play. On install it saves every file the game needs (listed in offline.json at build
 // time: code, data, logos, icons), so after one visit the game runs with no connection at all.
-// The page comes from the network first (a new version is picked up as soon as it's deployed) and
+// The page comes from the network first (a new version is picked up as soon as it's deployed; see also
+// src/autoUpdate.js, which reloads a home-screen app that was only resumed) and
 // falls back to the saved copy offline. Built files are versioned by name, so the saved copy is
 // used straight away. Matchup portraits are saved as they're shown.
 const BASE = new URL('./', self.registration.scope).pathname;
@@ -54,7 +55,8 @@ self.addEventListener('message', (e) => {
   if (e.data?.type === 'save-urls') e.waitUntil(caches.open(CACHE).then((c) => Promise.all((e.data.urls || []).map((u) => c.match(u).then((hit) => hit || fetch(u).then((r) => r.ok && c.put(u, r)).catch(() => {}))))));
 });
 
-const networkFirst = (req) => fetch(req)
+// (no-cache: the site's copy is checked every time, not a copy the browser kept for ten minutes)
+const networkFirst = (req) => fetch(req, { cache: 'no-cache' }).catch(() => fetch(req))
   .then((r) => { if (r.ok) { const rc = r.clone(); caches.open(CACHE).then((c) => c.put(req, rc)); } return r; })
   .catch(() => caches.match(req, { ignoreSearch: true }).then((r) => r || caches.match(BASE)));
 // a file whose name doesn't change when it does (sprite sheets, logos, the game's data): the saved copy
