@@ -1046,7 +1046,15 @@ function stepPlay(g, call, bonus = 1, pick = null) {
         ev.intAt = g.yard; ev.intSide = g.poss;
         return ev;
       }
-      const compP = clamp(compAt(passE, target?.ovr || 75, mm) + plC, 0.12, 0.95);
+      // the catch itself is a duel between him and the man on him: hands in traffic, sure hands, body control and
+      // route craft against ball skills, coverage and instincts, then height (more on a ball in the air a while)
+      // and speed (more on a deep one). Centred so the league's average matchup is where it was.
+      const pa = target?.posAttrs || {}, ca = cm?.posAttrs || {};
+      const recvK = (pa.catchTraffic ?? pa.catching ?? 72) * 0.45 + (pa.catching ?? pa.receiving ?? 72) * 0.25 + (pa.bodyCtrl ?? 72) * 0.15 + (pa.routeRun ?? 72) * 0.15;
+      const defK = (ca.ballSkills ?? ca.ballHawk ?? 70) * 0.55 + (ca.manCov ?? ca.coverage ?? 70) * 0.3 + (ca.playRec ?? ca.instincts ?? 70) * 0.15;
+      const duel = cm && !screen ? clamp((recvK - defK - 7) * 0.0025 + ((target?.ht ?? 73) - (cm.ht ?? 72) - 1.5) * (deep ? 0.007 : 0.004) + ((target?.spd ?? 85) - (cm.spd ?? 85)) * (deep ? 0.004 : 0.0015), -0.07, 0.07) : 0;
+      ev.duel = +duel.toFixed(3);
+      const compP = clamp(compAt(passE, target?.ovr || 75, mm) + plC + duel, 0.12, 0.95);
       if (F ? F === "pass" || F === "td" : rand() < compP) {
         const mean = yMean;
         yards = Math.round((2 + expo(rand, mean - 2 + passE * 0.45 + mm * 0.06 + ((target?.ovr || 75) - 75) * 0.035 + Math.max(0, (target?.ovr || 75) - 90) * 0.08)) * (bonus || 1));
@@ -1060,7 +1068,7 @@ function stepPlay(g, call, bonus = 1, pick = null) {
         desc = `${qb?.name || "QB"} finds ${target?.name || "his receiver"} for ${yards}${pick ? "" : matchupNote(cm, role, mm, yards, pkg)}.`;
       } else {
         type = "inc"; clockStops = true;
-        if (told("defBy") ? pick.defBy != null && fieldDef(pick.defBy) : !F && rand() < 0.3) { const db = credit("defBy", () => (cm && rand() < 0.5 ? cm : pickW(rand, dP.covW))); if (db) add(line(g, def, db), "pd", 1); gk.pdBy = db; ev.db = db; desc = `${qb?.name || "QB"}'s pass for ${last(target)} is broken up${db ? ` by ${db.name}` : ""}.`; }
+        if (told("defBy") ? pick.defBy != null && fieldDef(pick.defBy) : !F && rand() < (cm ? clamp(0.3 + (defK - 72) * 0.008 + ((cm.ht ?? 72) - (target?.ht ?? 73)) * 0.01, 0.15, 0.5) : 0.3)) { const db = credit("defBy", () => (cm && rand() < 0.5 ? cm : pickW(rand, dP.covW))); if (db) add(line(g, def, db), "pd", 1); gk.pdBy = db; ev.db = db; desc = `${qb?.name || "QB"}'s pass for ${last(target)} is broken up${db ? ` by ${db.name}` : ""}.`; }
         else {
           // not broken up: dropped (hands decide it; about a fifth of incompletions, like the real
           // league's drop rate) or simply off target

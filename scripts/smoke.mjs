@@ -70,6 +70,14 @@ async function advance(text, wait = 1500) {
 // Starting the season without opening training camp asks first: start anyway.
 async function startSeason() {
   await must("Start Season", 600);
+  // a coordinator who left in the off-season: the game asks you to hire one first (take the best on offer)
+  for (let i = 0; i < 2 && (await page.locator('[role=dialog]', { hasText: "Hire your coordinators first" }).count()); i++) {
+    const hire = page.locator('[role=dialog] button', { hasText: /^Hire$/ });
+    if (!(await hire.count())) fail("a coordinator is missing and nobody is on the market");
+    await hire.first().click(); await page.waitForTimeout(600);
+  }
+  const set = page.locator('[role=dialog] button', { hasText: /^Start the season$/ });
+  if (await set.count()) { await set.first().click(); await page.waitForTimeout(800); }
   const go = page.locator("button", { hasText: "Start the season anyway" });
   if (await go.count()) { await go.first().click(); await page.waitForTimeout(1200); }
 }

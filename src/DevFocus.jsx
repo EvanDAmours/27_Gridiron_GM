@@ -8,6 +8,7 @@ import { devOf, DEV_TRAITS } from "./scouting.js";
 import { OFFENSE, DEFENSE, focusChance, perSeason } from "./development.js";
 import { DevChip } from "./ScoutingUI.jsx";
 import { posTag } from "./dline.js";
+import { autoFocus } from "./camp.js";
 
 // The order positions are listed in the picker.
 const POS_ORDER = ["QB", "RB", "WR", "TE", "LT", "LG", "C", "RG", "RT", "OL", "EDGE", "DL", "DT", "LB", "CB", "S", "K", "P"];
@@ -55,7 +56,7 @@ function Picker({ label, groups, current, onPick, onClose, by, setBy }) {
 
 function FocusSlot({ label, side, players, focus, setFocus, setSel }) {
   const p = players.find((x) => focus?.[side] != null && String(x.id) === String(focus[side]));
-  const [by, setBy] = useState("pos"); // "pos": grouped by position; "growth": fastest growers first
+  const [by, setBy] = useState(MOBILE ? "growth" : "pos"); // "pos": grouped by position; "growth": fastest growers first (a phone opens on the growers: that's the choice)
   const [picking, setPicking] = useState(false);
   const best = (a, b) => focusChance(b) - focusChance(a) || b.ovr - a.ovr;
   const options = [...players].sort(best);
@@ -70,9 +71,15 @@ function FocusSlot({ label, side, players, focus, setFocus, setSel }) {
           <Bdg pos={posTag(p)} />
           <span style={{ flex: 1, minWidth: 0 }}><b style={{ display: "block", fontSize: 16, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{p.name}</b><span style={{ display: "block", fontSize: 13, color: "#fbbf24", marginTop: 2 }}>{(DEV_TRAITS[devOf(p)]?.name || "Normal")} · {p.labGains ? `+${p.labGains} OVR from the lab` : `~${perSeason(p)}/season`}</span></span>
           <b style={{ fontSize: 24, color: oC(p.ovr) }}>{p.ovr}</b>
-        </> : <span style={{ flex: 1, fontSize: 16, fontWeight: 700, color: "#cbd5e1" }}>Choose a player</span>}
+        </> : <span style={{ flex: 1, fontSize: 16, fontWeight: 700, color: "#cbd5e1" }}>Choose who trains</span>}
         <span style={{ fontSize: 20, color: "#64748b" }}>›</span>
       </button>
+      {/* nobody picked: the staff's best bet, one tap away (the young player with the most room to grow) */}
+      {!p && (() => { const id = autoFocus(players, focusChance, OFFENSE, DEFENSE)[side], s = id != null && players.find((x) => x.id === id); return s ? (
+        <button onClick={() => setFocus((f) => ({ ...f, [side]: s.id }))} style={{ width: "100%", display: "flex", alignItems: "center", gap: 10, minHeight: 52, marginTop: 6, padding: "8px 14px", borderRadius: 14, border: `1px solid ${C.gn}55`, background: `${C.gn}12`, color: "#fff", textAlign: "left", cursor: "pointer" }}>
+          <span style={{ flex: 1, minWidth: 0 }}><span style={{ display: "block", fontSize: 12, fontWeight: 800, color: C.gn }}>STAFF'S BEST BET</span><span style={{ display: "block", fontSize: 16, fontWeight: 800, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{s.name}</span><span style={{ display: "block", color: "#94a3b8", fontSize: 13, marginTop: 1 }}>{posTag(s)}, age {s.age} · {s.ovr} now, about +{perSeason(s)} a season</span></span>
+          <span style={{ fontSize: 14, fontWeight: 900, color: C.gn }}>Use</span>
+        </button>) : null; })()}
       {picking && <Picker label={label} by={by} setBy={setBy} groups={by === "pos" ? groups : [["Fastest growers first", options]]} current={p?.id} onClose={() => setPicking(false)} onPick={(id) => { setFocus((f) => ({ ...f, [side]: id })); setPicking(false); }} />}
     </div>
   );
@@ -126,7 +133,7 @@ export default function DevFocusCard({ roster, focus, setFocus, setSel }) {
     <div>
       <FocusSlot label="Offense" side="off" players={roster.filter((p) => OFFENSE.includes(p.pos))} focus={focus} setFocus={setFocus} setSel={setSel} />
       <FocusSlot label="Defense" side="def" players={roster.filter((p) => DEFENSE.includes(p.pos))} focus={focus} setFocus={setFocus} setSel={setSel} />
-      <div style={{ fontSize: 14, color: "#94a3b8", lineHeight: 1.45, margin: "4px 2px 8px" }}>Each regular-season week a focused player can gain a point. Young players with a high development trait grow fastest.</div>
+      <div style={{ fontSize: 14, color: "#94a3b8", lineHeight: 1.45, margin: "4px 2px 8px" }}>Pick one player on each side to get extra coaching. Every regular-season week he can gain a rating point, so over a season it adds up. Young players with room to grow (their potential well above their rating) gain the most.</div>
     </div>
   );
   return (

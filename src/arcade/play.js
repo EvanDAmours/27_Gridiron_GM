@@ -27,7 +27,8 @@ export const CAL = { spread: 1, lobTouch: 0.85, lbMan: 1.5, rush: 1.1, lag: 0.8,
 // receivers, the rush comes quicker, the long ball into coverage rarely comes down and yards after contact are hard.
 export const DIFF = {
   rookie: { lag: 1.35, open: 0.5, rush: 0.5, catch: 0.1, miss: 0.1, tackle: 0.25, lunge: 0.08, deep: -0.15, yac: 1.12 },
-  pro: { lag: 1, open: 0, rush: 0, catch: 0, miss: 0, tackle: 0, lunge: 0, deep: 0, yac: 1 },
+  // (MEDIUM on your snaps: a touch looser than the as-built coverage, a covered star wins a few more; on theirs it stays as built: PRO0)
+  pro: { lag: 1.22, open: 0.35, rush: 0, catch: 0.05, miss: 0, tackle: 0, lunge: 0, deep: 0, yac: 1 },
   allpro: { lag: 0.62, open: -0.55, rush: -0.15, catch: -0.1, miss: -0.07, tackle: -0.12, lunge: -0.06, deep: 0.22, yac: 0.7 },
 };
 // (yards after contact: on your snaps the difficulty's own number; on theirs it works the other way round, so
@@ -36,10 +37,11 @@ const dYac = (S) => (S.userOff ? dLv(S).yac : S.userOff === false ? (dLv(S).yac 
 // (on your snaps the coverage and line levers work for you; on theirs they flip round: a ROOKIE's computer
 // teammates cover tighter and rush faster, an ALL-PRO's give their quarterback more time and room)
 const dLv = (S) => DIFF[S.dlv] || DIFF.pro;
+const PRO0 = { lag: 1, open: 0, rush: 0, catch: 0, miss: 0, tackle: 0, lunge: 0, deep: 0, yac: 1 }, dLvCpu = (S) => (DIFF[S.dlv] && S.dlv !== "pro" ? DIFF[S.dlv] : PRO0);
 // (on their snaps HARD loosens your defense at under a third of what it does for their coverage on yours: a full
 // turn of it had the computer completing four in five and scoring 30 a game)
 const dW = (S) => (S.dlv === "allpro" ? 0.3 : 1);
-const dOff = (S, k) => (S.userOff ? dLv(S)[k] : S.userOff === false ? (k === "lag" ? 1 / (1 - (1 - dLv(S).lag) * dW(S)) : -dLv(S)[k] * dW(S)) : DIFF.pro[k]), dDef = (S, k) => (S.userOff === false ? dLv(S)[k] * dW(S) : DIFF.pro[k]);
+const dOff = (S, k) => (S.userOff ? dLv(S)[k] : S.userOff === false ? (k === "lag" ? 1 / (1 - (1 - dLvCpu(S).lag) * dW(S)) : -dLvCpu(S)[k] * dW(S)) : PRO0[k]), dDef = (S, k) => (S.userOff === false ? dLvCpu(S)[k] * dW(S) : PRO0[k]);
 export const diffDef = dDef;
 import * as K from "./ratings.js";
 
@@ -394,7 +396,9 @@ function manCover(S, d, r, dt) {
   // (a sharp route runner still wins the inside break against a lesser cover man: the slant against man)
   const lever = r.vy * in_ > 1 ? clamp(0.55 + (K.routeSkill(r.p) - cov) * 0.025, 0.5, 1.2) : r.vy * in_ < -1 ? 1.25 : 1;
   const under = r.x - S.los < 9 ? 0.75 : 1; // (underneath he's squatting on the short stuff: he reacts quicker)
-  const lag = (0.36 + Math.max(0, 90 - cov) * 0.012) * lever * CAL.lag * under * dOff(S, "lag") * (lbMan ? 1 + CAL.lbMan * 0.35 : 1), k = Math.min(1, dt / lag);
+  // (on every other break too, a sharp route runner against a lesser cover man buys a step; a great cover man takes it back)
+  const craft = r.vy * in_ > 1 ? 1 : clamp(1 + (K.routeSkill(r.p) - cov) * 0.012, 0.85, 1.3);
+  const lag = (0.36 + Math.max(0, 90 - cov) * 0.012) * lever * craft * CAL.lag * under * dOff(S, "lag") * (lbMan ? 1 + CAL.lbMan * 0.35 : 1), k = Math.min(1, dt / lag);
   if (d.rvFor !== r.key) { d.rv = { vx: d.vx, vy: d.vy }; d.rvFor = r.key; } // (a new man: he starts from his own feet)
   d.rv.vx += (r.vx - d.rv.vx) * k; d.rv.vy += (r.vy - d.rv.vy) * k;
   // a man running across the field: he takes the angle that cuts him off, a step ahead, rather than chasing
@@ -1076,13 +1080,27 @@ function laneJump(S, f, ball) {
   f.tipped = true; f.userPick = pick; f.userTip = !pick; f.to = { x: ball.x, y: ball.y }; f.T = Math.max(0.01, S.t - f.t0);
   S.log.push("in the lane"); S.flash.push({ key: d.key, text: pick ? "PICKED!" : "TIPPED!", until: S.t + 0.8 });
 }
+// A covered catch is a duel, and every rating in it counts. skill: the receiver's hands in traffic, sure hands,
+// body control and route craft against the defender's ball skills, cover skill and instincts. size: height and
+// leaping (worth more on a lob he can high-point than on a rope). speed: on a longer throw, the receiver's deep
+// speed against the defender's speed to recover (who gets there first is in the positions too; this is the last step)
+export function catchDuel(tgt, d, f, longK = 0) {
+  if (!tgt || !d) return { skill: 0, size: 0, speed: 0 };
+  const recv = K.contested(tgt.p) * 0.45 + K.hands(tgt.p) * 0.25 + K.bodyCtrl(tgt.p) * 0.15 + K.routeSkill(tgt.p) * 0.15;
+  const defn = K.ballSkills(d.p) * 0.55 + K.coverMan(d.p) * 0.3 + K.ballRead(d.p) * 0.15;
+  const skill = clamp((recv - defn) * 0.012, -0.2, 0.22);
+  const lob = f && !f.bullet ? 1.8 : 1;
+  const size = clamp((((tgt.p?.ht ?? 73) - (d.p?.ht ?? 72)) * 0.035 + ((tgt.p?.jmp ?? 70) - (d.p?.jmp ?? 70)) * 0.003) * lob, -0.2, 0.22);
+  const speed = clamp((K.deepSpeed(tgt.p) - (K.deepSpeed(d.p) * 0.6 + K.recovery(d.p) * 0.4)) * 0.01, -0.12, 0.12) * (0.3 + 0.7 * longK);
+  return { skill, size, speed };
+}
 function arrive(S) {
   const { ents, ball } = S, f = ball.flight, tgt = f.target ? ents[f.target] : null;
   const dR = tgt ? hyp(tgt.x - ball.x, tgt.y - ball.y) : 99;
   let [d, dD] = nearestDef(S, ball.x, ball.y);
   // your man leapt for it just as it got there: he's in on it
   { const u = S.userDef && ents[S.userDef]; if (u && u.lungeAt != null && S.t - u.lungeAt < 0.6 && u.down <= 0 && hyp(u.x - ball.x, u.y - ball.y) < 2.3) { d = u; dD = Math.min(hyp(u.x - ball.x, u.y - ball.y), 1.0); } }
-  const catchR = tgt ? 1.9 + (K.hands(tgt.p) - 70) * 0.015 : 0, reachR = tgt ? 1.0 + (K.bodyCtrl(tgt.p) - 70) * 0.012 : 0; // a dive reaches further with body control
+  const catchR = tgt ? 1.9 + (K.hands(tgt.p) - 70) * 0.015 + clamp(((tgt.p?.ht ?? 73) - 73) * 0.04, -0.2, 0.25) : 0, reachR = tgt ? 1.0 + (K.bodyCtrl(tgt.p) - 70) * 0.012 : 0; // a dive reaches further with body control
   ball.flight = null; ball.h = 0;
   if (S.booked) { S.callout = { text: "THROWN AWAY", key: null }; endAt(S, S.ev, "fall", 0.8); S.log.push("thrown away"); return; }
   // it came down past the sideline (the wind took it, or it sailed): nobody can catch it in bounds
@@ -1101,16 +1119,19 @@ function arrive(S) {
   // a long ball thrown into coverage is a long shot: past ~15 yards in the air, a covered man comes down with it
   // less and less often (about one in five at 35), and the man on him picks it more (throw it to the open man)
   const longK = clamp((hyp(f.to.x - f.from.x, f.to.y - f.from.y) - 15) / 20, 0, 1);
-  const open = dD > (deepLob ? 2.5 : short ? 1.9 : 1.6) + CAL.open - dOff(S, "open") || (trailing && !deepLob && dD > 0.9 + CAL.open);
+  // (a rangy ball hawk gets a hand in from a step further away; a stiff one needs to be right on him)
+  const range = d ? clamp((K.ballSkills(d.p) * 0.4 + K.recovery(d.p) * 0.3 + K.ballRead(d.p) * 0.3 - 75) * 0.02 + ((d.p?.ht ?? 72) - (tgt?.p?.ht ?? 73)) * 0.04 + ((d.p?.jmp ?? 70) - 70) * 0.004, -0.45, 0.5) : 0;
+  const open = dD > (deepLob ? 2.5 : short ? 1.9 : 1.6) + range + CAL.open - dOff(S, "open") || (trailing && !deepLob && dD > 0.9 + range * 0.5 + CAL.open);
   let want; const onHands = tgt && dR <= catchR + reachR;
   if (onHands) {
     // on his hands: an open man catches it (the odd drop); a covered one wins it on his hands
     // against the defender's ball skills, or it's knocked away
-    const hands = K.hands(tgt.p), traffic = K.contested(tgt.p), ballSk = d ? K.ballSkills(d.p) : 50;
+    const hands = K.hands(tgt.p);
     const dive = dR > catchR ? 1 - (dR - catchR) / Math.max(0.5, reachR) : 1; // one just out of reach: a dive, less likely the further
     const first = tgt && d && dR < dD - 0.4 ? (deepLob ? 0.05 : 0.12) : 0; // he got to it first
-    const size = d && d.p?.ht && tgt.p?.ht ? clamp((tgt.p.ht - d.p.ht) * 0.025 + ((tgt.p.jmp ?? 70) - (d.p.jmp ?? 70)) * 0.002, -0.06, 0.12) : 0; // (a tall, springy target over a shorter man: he high-points it)
-    const pCatch = (open ? clamp(0.995 - (85 - hands) * 0.0025, 0.93, 0.997) / CAL.hands /* (an open, on-target ball: a drop is rare, 1 to 7 in 100 by his hands) */ : clamp((deepLob ? 0.44 : 0.7) + first + dOff(S, "catch") + (traffic - ballSk) * 0.007 + size + (dD - 0.8) * (deepLob ? 0.1 : 0.22) - (dR > 1.2 ? 0.08 : 0), 0.18, 0.9) * (1 - clamp(0.5 + dDeep(S), 0.2, 0.85) * longK)) * clamp(dive, 0, 1);
+    const duel = catchDuel(tgt, d, f, longK); // (every rating that counts in a covered catch: his hands, size, speed against the man on him)
+    const size = duel.size;
+    const pCatch = (open ? clamp(0.995 - (85 - hands) * 0.0025, 0.93, 0.997) / CAL.hands /* (an open, on-target ball: a drop is rare, 1 to 7 in 100 by his hands) */ : clamp((deepLob ? 0.44 : 0.7) + first + dOff(S, "catch") + duel.skill + duel.speed + size + (dD - 0.8) * (deepLob ? 0.1 : 0.22) - (dR > 1.2 ? 0.08 : 0), 0.18, 0.9) * (1 - clamp(0.5 + dDeep(S), 0.2, 0.85) * longK)) * clamp(dive, 0, 1);
     if (rnd(S) < pCatch * CAL.hands * (f.bullet ? 1 - clamp((hyp(f.to.x - f.from.x, f.to.y - f.from.y) - 34) * 0.01, 0, 0.12) : 1) * (1 - 0.035 * (wxField(S.g).rain || 0) - 0.02 * (wxField(S.g).snow || 0))) { // (a wet ball is a slippery one) // (a really long rope, 35 yards and up, is a harder ball to hang on to; a dig or an out to a wide man is not that)
       { const l = Math.min(dR > catchR ? 2.2 : 1.2, dR * 0.65) / Math.max(0.01, dR); tgt.x += (ball.x - tgt.x) * l; tgt.y = clamp(tgt.y + (ball.y - tgt.y) * l, -HALF + 0.3, HALF - 0.3); } // (he reaches for it, or lays out: the ball doesn't jump to him)
       ball.x = tgt.x; ball.y = tgt.y; ball.holder = f.target; tgt.mode = "carry"; S.catchAt = S.t; S.catchX = tgt.x; S.phase = "carry";
@@ -1131,7 +1152,7 @@ function arrive(S) {
     // engine agrees, a pass broken up if not
     const ballSk = K.ballSkills(d.p);
     // a lofted ball hangs for him; one he beat the receiver to is his to lose
-    const pInt = clamp(0.03 + (ballSk - 70) * 0.006 + (f.bullet ? 0 : 0.07) + (deepLob ? 0.07 : 0) + (f.tipped ? 0.08 : 0) + (dD < dR ? 0.07 : 0) - (dD > 1 ? 0.04 : 0) - longK * 0.07 - dOff(S, "catch") * 0.4, 0.02, 0.6);
+    const pInt = clamp(0.03 + (ballSk - 70) * 0.006 + (f.bullet ? 0 : 0.07) + (deepLob ? 0.07 : 0) + (f.tipped ? 0.08 : 0) + (dD < dR ? 0.07 : 0) - (dD > 1 ? 0.04 : 0) - longK * 0.07 - dOff(S, "catch") * 0.4 - (tgt ? catchDuel(tgt, d, f, longK).size * 0.5 + catchDuel(tgt, d, f, longK).skill * 0.25 : 0), 0.02, 0.6);
     want = { types: f.userPick && d.key === S.userDef ? ["int"] : f.userTip && d.key === S.userDef ? ["inc"] : dD < 1.4 && rnd(S) < pInt ? ["int"] : ["inc"], force: true }; S.pick.open = false;
     const r = resolvePlay(S.g, S.call, want, { target: S.pick.target, open: false, defBy: d.p?.id ?? null, drop: false, intAt: Math.round(clamp(d.x, 1, 99)) }); // (the pick, or the breakup, to the man who made it; a pick where he caught it)
     S.ev = r.ev; S.mismatch = r.ev && !["int", "inc", "penalty"].includes(r.ev.type);

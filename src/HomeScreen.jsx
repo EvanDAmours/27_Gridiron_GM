@@ -130,7 +130,7 @@ function PhoneHome({ me, rme, teams, ui, sp, yr, wk, pb, game, away, home, ra, r
     plan && { k: "build", icon: "roster", c: plan.open ? C.gd : C.gn, label: "Build your 53", value: `${plan.count} of ${plan.target}` },
     { k: "hurt", icon: "hurt", c: hurt ? C.rd : C.gn, label: "Injuries", value: hurt ? `${hurt} out` : "All healthy" },
     // a focused player only grows in regular-season weeks
-    side && (sp === "preseason" || sp === "regular") && { k: "dev", icon: "dev", c: "#38bdf8", label: "Development", value: focused === 2 ? "Both set" : focused ? "1 of 2 set" : "Staff's picks", tour: "devfocus" },
+    side && (sp === "preseason" || sp === "regular") && { k: "dev", icon: "dev", c: "#38bdf8", label: "Grow your players", value: focused === 2 ? "2 in training" : focused ? "1 of 2 picked" : "Pick 2 to train", tour: "devfocus" },
     // in season and at the combine Standings is already a tab in the bottom bar
     sp !== "regular" && sp !== "combine" && { k: "table", icon: "table", c: "#94a3b8", label: "Standings", value: `${ORD[rank] || rank} in ${me.c} ${me.d}`, tour: "strip" },
   ].filter(Boolean);
@@ -271,7 +271,7 @@ function PhoneHome({ me, rme, teams, ui, sp, yr, wk, pb, game, away, home, ra, r
           {panel === "stories" ? <Stories stories={stories} news={news} teams={teams} onStory={then(onStory)} /> : <Injuries teams={teams} ui={ui} onNav={then(onNav)} wk={wk} />}
         </Sheet>
       )}
-      {sheet === "dev" && <Sheet title="Development focus" onClose={close}>{side}<div style={{ height: 8 }} /></Sheet>}
+      {sheet === "dev" && <Sheet title="Grow your players" onClose={close}>{side}<div style={{ height: 8 }} /></Sheet>}
     </div>
   );
 }

@@ -358,6 +358,8 @@ export default function DepthChart({ roster, depthOrder, setDepthOrder, setSel, 
           {!pick || MOBILE ? (
             <>
               <div style={{ fontSize: 16, fontWeight: 800, marginBottom: 6 }}>Who plays</div>
+              {/* (a phone: what the numbers mean, once, in plain words) */}
+              {MOBILE && <div style={{ fontSize: 13, color: "#94a3b8", lineHeight: 1.45, margin: "-2px 0 6px" }}>The big number is his rating (out of 99); the % is how much of the game he plays. Tap a spot to change who starts.</div>}
               {sidePositions.map((pos) => {
                 const o = order(pos), sh = single(pos) ? {} : shares(pos), n = STARTERS[pos] || 1;
                 const rot = o.filter((p, i) => i >= n && (sh[p.id] || 0) > 0);

@@ -2,7 +2,7 @@
 // Current overall beside his ceiling, where the board has him, whether he'll last to your next
 // pick, how many of your scouts are behind him and why. Beside it: what the scouts weighed.
 import React from "react";
-import { Face, oC, card, cardTitle, actBtn, TeamLogo, pC } from "./ui.jsx";
+import { C, Face, oC, card, cardTitle, actBtn, TeamLogo, pC } from "./ui.jsx";
 import { MOBILE } from "./mobile.js";
 import { csRank, potGrade, DEV_TRAITS } from "./scouting.js";
 import { ovrText, intelRuns } from "./draftScouts.js";
@@ -68,13 +68,18 @@ export function ScoutsPicks({ room, g, onDraft, canDraft }) {
   const open = (p) => g.setSel?.(p);
   const why = (x) => <><b style={{ color: TONE[x.why.lead[0][1]], fontWeight: 800 }}>{x.why.lead[0][0]}.</b> {x.why.rest ? `${x.why.rest[0].toUpperCase()}${x.why.rest.slice(1)}.` : ""}{x.why.wait && !upAt ? <span style={{ color: "#94a3b8" }}> Can wait.</span> : null}</>;
   const dev = (x) => (x.r.dev && DEV_C[x.r.dev] ? <span style={{ color: DEV_C[x.r.dev] }}>{DEV_TRAITS[x.r.dev]?.name}</span> : null);
+  // (in plain words: will he still be there when you pick?)
+  const plain = (v) => upAt ? (v >= 0.65 ? `Likely still there at #${atPk.overall}` : v <= 0.25 ? `Likely gone before #${atPk.overall}` : `Maybe gone before #${atPk.overall}`)
+    : (v >= 0.65 ? `Likely still there at your next pick (#${atPk.overall})` : v <= 0.2 ? `Gone before your next pick: take him now` : `Maybe gone before your next pick (#${atPk.overall})`);
   if (MOBILE) return (<>
+    <div style={{ fontSize: 13, color: "#94a3b8", lineHeight: 1.45, margin: "0 2px 8px" }}>Your scouts' best fits, best first. The number is how good he is now (their range, out of 99); his ceiling is how good he could become (A is a future star).</div>
     <div style={{ background: "#ffffff0f", borderRadius: 18, padding: "0 14px" }}>
       {five.map((x, i) => (
         <div key={x.p.id} style={{ padding: "10px 0", borderTop: i ? "1px solid #ffffff10" : 0 }}>
           <div onClick={() => open(x.p)} style={{ display: "flex", alignItems: "center", gap: 10, cursor: "pointer" }}>
             <Face s={x.p.face} sz={38} />
             <span style={{ flex: 1, minWidth: 0 }}>
+              {i === 0 && <span style={{ display: "inline-block", fontSize: 11, fontWeight: 900, letterSpacing: 0.8, color: "#0b0e14", background: C.gn, borderRadius: 6, padding: "1px 7px", marginBottom: 3 }}>BEST PICK</span>}
               <span style={{ display: "block", fontSize: 16, fontWeight: 800, lineHeight: 1.2 }}>{x.p.name}</span>
               <span style={{ display: "block", fontSize: 12.5, color: "#94a3b8", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{posTag(x.p)} · #{csRank(x.p)} · ceiling <b style={{ color: "#e2e8f0" }}>{potGrade(x.ceil)}</b></span>
             </span>
@@ -82,9 +87,9 @@ export function ScoutsPicks({ room, g, onDraft, canDraft }) {
             {canDraft && <button onClick={(e) => { e.stopPropagation(); onDraft(x.p); }} style={{ ...actBtn("#22c55e", true), minHeight: 40, padding: "0 14px" }}>Draft</button>}
           </div>
           <div style={{ fontSize: 13.5, color: "#cbd5e1", lineHeight: 1.4, margin: "6px 0 2px" }}>{why(x)}</div>
-          <div style={{ display: "flex", gap: 10, fontSize: 12.5, color: "#94a3b8" }}>
-            <span>{x.votes.length} of {scouts.length} scouts</span>
-            {atPk && <span style={{ color: laterTone(odds(x)) }}>There at #{atPk.overall}: {pct(odds(x))}</span>}
+          <div style={{ display: "flex", gap: 10, flexWrap: "wrap", fontSize: 12.5, color: "#94a3b8" }}>
+            {x.votes.length > 0 && <span>Picked by {x.votes.length} of {scouts.length} scouts</span>}
+            {atPk && <span style={{ color: laterTone(odds(x)) }}>{plain(odds(x))}</span>}
           </div>
         </div>
       ))}

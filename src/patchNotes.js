@@ -3011,4 +3011,16 @@ export const PATCH_NOTES = [
     "Phone scouting: in free agency and the preseason, when your scouts can still be moved, Scouting opens on your scouts, with where they work first. Once the season starts it goes back to the scouting HQ.",
     "Training camp on the phone has a link to send your scouts out for next year's draft class."
   ] },
+  { v: "7.41", date: "2026-12-22", title: "Easier to grow players and draft", notes: [
+    "Phone: player development is easier to find. The Home tile is now Grow your players, and it tells you when you haven't picked anyone to train.",
+    "Picking who trains: the screen explains in plain words what extra coaching does, offers the staff's best bet on each side with one tap, and the full list opens with the fastest growers first.",
+    "Phone draft: the scouts' list starts with a short explanation of the numbers, the top player is marked Best pick, and instead of a percentage each player says whether he'll likely still be there at your next pick or you should take him now.",
+    "Phone depth chart: one line explains the rating and the playing-time percentage, and that you tap a spot to change who starts.",
+    "After a game with the phone on its side, the empty right-hand column now holds the top performers and key plays above the Box score and Back to the season buttons.",
+    "Medium difficulty: the coverage on your throws is a little looser, and fewer balls get broken up. A good receiver is open more often.",
+    "Catches and breakups now come down to the two players involved. A receiver's catching in traffic, hands, body control and route running go up against the defender's ball skills, coverage and instincts.",
+    "Height matters: taller receivers reach further and win more jump balls, especially on lobs, and a tall defender can get a hand in from further away. Speed matters on deep balls: a fast receiver wins the race, and a fast defender can close the gap.",
+    "Sharp route runners now get a step on lesser cover men on every kind of route, not just the ones that break inside.",
+    "Simmed games use the same matchup: the receiver's and defender's skills, height and speed change how often a pass is caught and who gets credit for a breakup."
+  ] },
 ];
