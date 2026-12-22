@@ -2966,4 +2966,10 @@ export const PATCH_NOTES = [
     "The grey line under a play's result can run onto a second line instead of being cut off, and it no longer repeats who broke up the pass.",
     "On defense, the how-to hint goes away once the whistle blows.",
   ] },
+  { v: "7.35", date: "2026-12-22", title: "The computer's offense plays fair", notes: [
+    "The computer's quarterback no longer has a sixth sense for your pass rush. He used to feel every rusher and get the ball out in time, so he was almost never sacked. Now he only sometimes feels the rush in time (a poised quarterback more often), and a good pass rush gets home about as often as it does on you.",
+    "A pass rusher who badly outclasses his blocker still wins faster, but he no longer reaches the quarterback the instant the ball is snapped on every play. This works the same on your offense.",
+    "Talent matters more against the computer. A weak quarterback misses noticeably more throws and an elite one fewer, so a worse team struggles against your defense the way it should.",
+    "Difficulty now affects the computer's ball carriers too. On Easy they go down easier after contact, and on Hard they're harder to bring down. Hard was also toning down your defense too much on the computer's snaps (it completed four passes in five and scored about 30 a game). It's still the hardest setting, just not a blowout.",
+  ] },
 ];

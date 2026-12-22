@@ -30,11 +30,16 @@ export const DIFF = {
   pro: { lag: 1, open: 0, rush: 0, catch: 0, miss: 0, tackle: 0, lunge: 0, deep: 0, yac: 1 },
   allpro: { lag: 0.62, open: -0.55, rush: -0.15, catch: -0.1, miss: -0.07, tackle: -0.12, lunge: -0.06, deep: 0.22, yac: 0.7 },
 };
-const dYac = (S) => (S.userOff ? dLv(S).yac : 1), dDeep = (S) => (S.userOff ? dLv(S).deep : 0);
+// (yards after contact: on your snaps the difficulty's own number; on theirs it works the other way round, so
+// on EASY their runners go down easier and on HARD they're harder to bring down)
+const dYac = (S) => (S.userOff ? dLv(S).yac : S.userOff === false ? (dLv(S).yac >= 1 ? 2 - dLv(S).yac : 1 + (1 - dLv(S).yac) * 0.5) : 1), dDeep = (S) => (S.userOff ? dLv(S).deep : 0);
 // (on your snaps the coverage and line levers work for you; on theirs they flip round: a ROOKIE's computer
 // teammates cover tighter and rush faster, an ALL-PRO's give their quarterback more time and room)
 const dLv = (S) => DIFF[S.dlv] || DIFF.pro;
-const dOff = (S, k) => (S.userOff ? dLv(S)[k] : S.userOff === false ? (k === "lag" ? 1 / dLv(S).lag : -dLv(S)[k]) : DIFF.pro[k]), dDef = (S, k) => (S.userOff === false ? dLv(S)[k] : DIFF.pro[k]);
+// (on their snaps HARD loosens your defense at under a third of what it does for their coverage on yours: a full
+// turn of it had the computer completing four in five and scoring 30 a game)
+const dW = (S) => (S.dlv === "allpro" ? 0.3 : 1);
+const dOff = (S, k) => (S.userOff ? dLv(S)[k] : S.userOff === false ? (k === "lag" ? 1 / (1 - (1 - dLv(S).lag) * dW(S)) : -dLv(S)[k] * dW(S)) : DIFF.pro[k]), dDef = (S, k) => (S.userOff === false ? dLv(S)[k] * dW(S) : DIFF.pro[k]);
 export const diffDef = dDef;
 import * as K from "./ratings.js";
 
@@ -326,7 +331,10 @@ export function snap(S) {
       const rush = K.skill(d.p, [["passRush", 0.75], ["getOff", 0.25], ["blitzing", 1]], 0.15) * 0.5 + K.skill(d.p, [[move, 1]], 0.1) * 0.5;
       const blk = o ? K.passBlock(o.p) * 0.55 + K.skill(o.p, [[counter, 1]], 0.1) * 0.45 : 50;
       // (a blitz brings games up front too: twists and slants free a rusher a beat sooner; dropping eight gives the line time)
-      S.shed[k] = clamp(1.95 + CAL.rush + dOff(S, "rush") + (blk - rush) * 0.1 - K.edge(K.getOff(d.p)) * 0.02 + rnd(S) * 1.8 + (S.dcall === "cover" ? 0.35 : S.dcall === "blitz" ? -0.15 - Math.min(0.8, Math.max(0, rush - 60) * 0.035) : 0), 1.15, 6.5); // (on a blitz a great rusher is on the quarterback much sooner)
+      // (the gap between them: a tenth of a second a point up to 10 points, less after that, so a mismatch on paper
+      // is a man who wins quicker, not one who's on the quarterback the instant the ball's snapped every time)
+      const gap = blk - rush, gapT = Math.abs(gap) <= 10 ? gap * 0.1 : Math.sign(gap) * (1 + (Math.abs(gap) - 10) * 0.04);
+      S.shed[k] = clamp(1.95 + CAL.rush + dOff(S, "rush") + gapT - K.edge(K.getOff(d.p)) * 0.02 + rnd(S) * 1.8 + (S.dcall === "cover" ? 0.35 : S.dcall === "blitz" ? -0.15 - Math.min(0.8, Math.max(0, rush - 60) * 0.035) : 0), 1.15, 6.5); // (on a blitz a great rusher is on the quarterback much sooner)
       d.move = label;
     } else {
       // the run: who wins at the point of attack, and by how much: the line drives him back, or he walks it into the backfield

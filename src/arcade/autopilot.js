@@ -32,8 +32,12 @@ export function autoStep(S, call, state, R = Math.random) {
     // about to be hit: a rusher a step or two away (a poised quarterback feels it and gets it out)
     let rd = 99; for (const d of Object.values(S.ents)) if (d.side === "def" && d.down <= 0 && (d.mode === "free" || d.mode === "blitz" || d.penetrating)) rd = Math.min(rd, Math.hypot(d.x - S.ents.QB.x, d.y - S.ents.QB.y));
     // he has to feel it first: a rusher close for a beat (shorter for a poised one) before he reacts
+    // (and only some snaps does he feel the one coming from his blind side in time: a poised one more often. A
+    // quarterback with a sixth sense for every rusher is never sacked; a real one goes down about one dropback in 15)
+    state.sense ??= R() < Math.max(0.6, Math.min(0.92, 0.78 + (iq - 70) * 0.01));
     if (rd < 2.6) state.feltAt ??= S.t; else state.feltAt = null;
-    const imminent = state.feltAt != null && S.t - state.feltAt > Math.max(0.15, Math.min(0.75, 0.42 - (iq - 70) * 0.012));
+    state.feel ??= Math.max(0.1, Math.min(0.6, 0.3 - (iq - 70) * 0.008)) + R() * 0.22; // (how quick he is to it, this snap)
+    const imminent = state.sense && state.feltAt != null && S.t - state.feltAt > state.feel;
     const open = bs > 2.6, pressed = (S.pressureAt && S.t - S.pressureAt > SKILL.react) || imminent, clock = S.t > (call === "pass_quick" ? 1.25 : 1.6 + state.patience) || pressed;
     // nobody open and time's up: a smart one finds the check-down, or throws it away rather than
     // forcing it into coverage or eating the sack (a poor decision-maker forces it more often)
@@ -51,8 +55,8 @@ export function autoStep(S, call, state, R = Math.random) {
       const tx = settled ? e.x : end ? end.x : e.x + e.vx * T, ty = settled ? e.y : end ? end.y : e.y + e.vy * T;
       // (never led out of bounds or out the back of the end zone: he puts it where his man can catch it)
       // he misses some, more the lower his overall: an overthrow, one behind his man or short of him, one
-      // wide; an elite passer misses about one throw in eight, a backup one in three or four
-      const ovr = qbp?.ovr ?? 75, err = SKILL.aimErr * (1 + Math.max(0, 85 - ovr) * 0.025), miss = R() < Math.max(0.07, Math.min(0.38, 0.19 + (88 - ovr) * 0.009 + diffDef(S, "miss"))); // (the difficulty shifts it)
+      // wide; an elite passer misses about one throw in twelve, a backup two in five (the gap between them shows)
+      const ovr = qbp?.ovr ?? 75, err = SKILL.aimErr * (1 + Math.max(0, 85 - ovr) * 0.025), miss = R() < Math.max(0.06, Math.min(0.42, 0.19 + (86 - ovr) * 0.016 + diffDef(S, "miss"))); // (the difficulty shifts it)
       let mx = 0, my = 0;
       if (miss) { const u = R(), dir = Math.sign(e.vy || 0) || (R() < 0.5 ? -1 : 1); if (u < 0.4) mx = 4.5 + R() * 3.5; else if (u < 0.7) mx = -(3.8 + R() * 2.2); else my = dir * (3.8 + R() * 2.4) * (R() < 0.5 ? 1 : -1); /* (far enough off that he can't get to it, or only just) */ state.missed = true; }
       throwTo(S, { x: Math.min(108, tx + err * (R() - 0.5) + mx), y: Math.max(-HALF + 1.5, Math.min(HALF - 1.5, ty + err * (R() - 0.5) + my)) }); // (on a man by the sideline he throws it to the inside, where it can't drift out)
