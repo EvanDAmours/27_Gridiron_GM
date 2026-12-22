@@ -1,3 +1,4 @@
+/* global NodeFilter */
 // Run: npx vite build --outDir node_modules/.dist2 && SP=<dir> node scripts/phone-audit.mjs
 // Phone readability audit: walk every phone screen, screenshot it, and report text under 12px,
 // low contrast, truncated text and sideways overflow. SP=dir for output. TAG=name for the run.
