@@ -18,7 +18,7 @@ const campList = (roster, alloc) => roster.filter((p) => !p.injured && sessionOd
   .map((p) => ({ p, n: alloc[p.id] || 0, next: expectedGain(p, (alloc[p.id] || 0) + 1) - expectedGain(p, alloc[p.id] || 0) }))
   .sort((a, b) => (b.n > 0) - (a.n > 0) || b.next - a.next || b.p.ovr - a.p.ovr);
 
-export default function TrainingCamp({ team, yr, sp, games, risk, onRisk, onSimGame, onReport, sessions, alloc = {}, onCamp, onStaffCamp, onExtend, setSel }) {
+export default function TrainingCamp({ team, yr, sp, games, risk, onRisk, onSimGame, onReport, sessions, alloc = {}, onCamp, onStaffCamp, onExtend, setSel, onScouts, scoutsDue }) {
   const roster = team.roster;
   const [allExt, setAllExt] = useState(false);
   const [allCamp, setAllCamp] = useState(false);
@@ -37,7 +37,7 @@ export default function TrainingCamp({ team, yr, sp, games, risk, onRisk, onSimG
       {extra}
     </div>
   );
-  if (MOBILE) return <PhoneCamp {...{ team, yr, games, risk, onRisk, onSimGame, onReport, onExtend, onStaffCamp, onCamp, setSel, expiring, extDone, pre, camp }} />;
+  if (MOBILE) return <PhoneCamp {...{ team, yr, games, risk, onRisk, onSimGame, onReport, onExtend, onStaffCamp, onCamp, setSel, expiring, extDone, pre, camp, onScouts, scoutsDue }} />;
   const more = (open, set, n, k = 5) => n > k && <button onClick={() => set((v) => !v)} style={{ marginTop: 8, background: "#ffffff12", border: 0, color: "#e2e8f0", borderRadius: 999, padding: "6px 14px", fontSize: 13, fontWeight: 800, cursor: "pointer" }}>{open ? "Fewer" : `Show all ${n}`}</button>;
   const step = (on) => ({ width: 28, height: 28, borderRadius: 8, border: 0, background: on ? "#ffffff1f" : "#ffffff08", color: on ? "#fff" : "#475569", fontSize: 16, fontWeight: 900, cursor: on ? "pointer" : "default", lineHeight: 1 });
   return (
@@ -103,7 +103,7 @@ export default function TrainingCamp({ team, yr, sp, games, risk, onRisk, onSimG
 
 // Phones: camp in the Home screen's look. A hero with the sessions left, then each part of camp as
 // a section of clean rows; the session steppers are their own buttons (never the whole row).
-function PhoneCamp({ team, yr, games, risk, onRisk, onSimGame, onReport, onExtend, onStaffCamp, onCamp, setSel, expiring, extDone, pre, camp }) {
+function PhoneCamp({ team, yr, games, risk, onRisk, onSimGame, onReport, onExtend, onStaffCamp, onCamp, setSel, expiring, extDone, pre, camp, onScouts, scoutsDue }) {
   const [allCamp, setAllCamp] = useState(false), [allExt, setAllExt] = useState(false);
   const { list, used, left, total, bump, sessions } = camp;
   const soft = { background: "#ffffff0f", borderRadius: 18, padding: "0 14px" };
@@ -120,6 +120,17 @@ function PhoneCamp({ team, yr, games, risk, onRisk, onSimGame, onReport, onExten
     <div>
       <Hero clr={team.clr} logo={team} eyebrow={pre ? "Preseason" : "Camp is closed"} title="Training Camp" sub={pre ? "Get the roster ready for week 1" : "Your sessions pay off at season's end"}
         right={<div style={{ textAlign: "right" }}><div style={{ fontSize: 34, fontWeight: 900, lineHeight: 1, color: "#93c5fd" }}>{left}</div><div style={{ fontSize: 12, fontWeight: 800, letterSpacing: 1.2, color: "#ffffffb3", marginTop: 4 }}>SESSIONS LEFT</div></div>} />
+
+      {/* the scouts go out from camp: where they work this year is set now, then they're on the road till the draft */}
+      {pre && onScouts && (
+        <button onClick={onScouts} style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", marginTop: 14, textAlign: "left", background: scoutsDue ? `${C.bl}22` : "#ffffff0f", border: 0, borderRadius: 14, padding: "12px 14px", color: "#fff", cursor: "pointer" }}>
+          <span style={{ flex: 1, minWidth: 0 }}>
+            <span style={{ display: "block", fontSize: 16, fontWeight: 800 }}>{scoutsDue ? "Send your scouts out" : "Your scouts"}</span>
+            <span style={{ display: "block", fontSize: 14, color: "#94a3b8", marginTop: 2 }}>{scoutsDue ? `Pick where they look for the ${yr + 1} draft class. Locked once the season starts.` : `On the road for the ${yr + 1} draft. You can still move them until week 1.`}</span>
+          </span>
+          <span style={{ fontSize: 20, color: "#7dd3fc" }}>›</span>
+        </button>
+      )}
 
       <Section title={`Preseason games · ${games.length}/4`} action={games.length ? "Report" : null} onAction={onReport} style={{ marginTop: 18 }}>
         {games.length > 0 && <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 10 }}>{games.map((g, i) => <span key={i} style={{ fontSize: 14, fontWeight: 800, padding: "6px 10px", borderRadius: 10, background: g.us > g.them ? "#14532d55" : "#7f1d1d55", color: g.us > g.them ? C.gn : "#fca5a5" }}>{g.us > g.them ? "W" : "L"} {g.us}–{g.them} {g.opp}</span>)}</div>}

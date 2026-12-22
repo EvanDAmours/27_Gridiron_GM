@@ -3005,4 +3005,10 @@ export const PATCH_NOTES = [
     "Simmed games: a quarterback's speed and mobility now decide how far his scrambles and keepers go.",
     "Fixed: a scramble no longer shows a Catch tag over the quarterback."
   ] },
+  { v: "7.40", date: "2026-12-22", title: "Trades by position, scouts up front", notes: [
+    "Trades, on the phone and the computer: each side has one dropdown to show a single position (quarterback down to punter, with how many players the team has there), its draft picks, or everyone. No more scrolling to the bottom of a long roster for the picks.",
+    "A trade opens on the other team's players at the spot you most need filled, and on your draft picks for your side.",
+    "Phone scouting: in free agency and the preseason, when your scouts can still be moved, Scouting opens on your scouts, with where they work first. Once the season starts it goes back to the scouting HQ.",
+    "Training camp on the phone has a link to send your scouts out for next year's draft class."
+  ] },
 ];

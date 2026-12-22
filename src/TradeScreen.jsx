@@ -24,6 +24,21 @@ const SORTS = {
   age: { label: "Age", key: (p) => p.age, dir: 1 },
 };
 const money = (n) => `$${(+n || 0).toFixed(1)}M`;
+const plural = (w) => (/s$/.test(w) ? w : /y$/.test(w) ? `${w.slice(0, -1)}ies` : `${w}s`);
+// What a side shows: one position at a time (quarterback down to the punter, with how many he has), or the
+// club's draft picks, or everyone. One dropdown, so the picks are never at the bottom of a long list.
+function ShowPick({ value, onChange, players, picks, style }) {
+  const n = (x) => (players || []).filter((p) => posTag(p) === x).length;
+  return (
+    <Select value={value} onChange={(e) => onChange(e.target.value)} aria-label="Show" style={style}>
+      <option value="PICKS">Draft picks ({picks.length})</option>
+      {POS.map((x) => <option key={x} value={x}>{x} - {plural(needName(x)).replace(/^./, (c) => c.toUpperCase())} ({n(x)})</option>)}
+      <option value="ALL">All players ({(players || []).length})</option>
+    </Select>
+  );
+}
+// where a side opens: their side on the spot you most need filled; yours on your picks (what most deals spend)
+const openOn = (mine, roster, players) => { if (mine) return "PICKS"; const need = topNeeds(roster || [], 3).find((x) => POS.includes(x) && (players || []).some((p) => posTag(p) === x)); return need || "QB"; };
 
 // The league's best at one position (other clubs' players): pick one and he's loaded into a trade
 // with his team.
@@ -51,13 +66,13 @@ function BestAt({ teams, ui, pos, setPos, onPick, setSel }) {
 }
 
 // One club's side of the deal: its players as calm rows (tap to add or take off), its picks last.
-function Side({ title, color, team, players, picks, chosen, chosenPk, toggle, togglePk, pickVal, setSel }) {
-  const [pos, setPos] = useState("ALL");
+function Side({ title, color, team, players, picks, chosen, chosenPk, toggle, togglePk, pickVal, setSel, start = "ALL" }) {
+  const [pos, setPos] = useState(start);
   const [sort, setSort] = useState("ovr");
   const [q, setQ] = useState("");
   const needle = q.trim().toLowerCase();
   const rows = [...(players || [])]
-    .filter((p) => (pos === "ALL" || posTag(p) === pos) && (!needle || p.name.toLowerCase().includes(needle)))
+    .filter((p) => (needle ? true : pos === "ALL" || posTag(p) === pos) && (!needle || p.name.toLowerCase().includes(needle)))
     .sort((a, b) => SORTS[sort].dir * (SORTS[sort].key(a) - SORTS[sort].key(b)) || b.ovr - a.ovr);
   const tick = (on, c) => <span style={{ width: 22, height: 22, borderRadius: 11, flexShrink: 0, border: on ? 0 : "2px solid #475569", background: on ? c : "transparent", color: "#fff", fontSize: 13, fontWeight: 900, display: "inline-flex", alignItems: "center", justifyContent: "center" }}>{on ? "✓" : ""}</span>;
   return (
@@ -71,12 +86,10 @@ function Side({ title, color, team, players, picks, chosen, chosenPk, toggle, to
       </div>
       <div style={{ display: "flex", gap: 8, marginBottom: 8 }}>
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search" aria-label="Search players" style={{ ...field, flex: "1 1 100px", minWidth: 0 }} />
-        <Select value={pos} onChange={(e) => setPos(e.target.value)} aria-label="Position" style={field}>
-          {["ALL", ...POS].map((x) => <option key={x} value={x}>{x === "ALL" ? "All positions" : x}</option>)}
-        </Select>
-        <Select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort by" style={field}>
+        <ShowPick value={pos} onChange={setPos} players={players} picks={picks} style={field} />
+        {pos !== "PICKS" && <Select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort by" style={field}>
           {Object.entries(SORTS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
-        </Select>
+        </Select>}
       </div>
       <div style={{ display: "flex", gap: 12, padding: "2px 8px 4px 2px", fontSize: 11.5, fontWeight: 800, letterSpacing: 0.6, color: "#64748b" }}><span style={{ flex: 1 }} /><span style={{ width: 44, textAlign: "right" }} title="What he's worth in a trade">VALUE</span><span style={{ width: 30, textAlign: "right" }}>OVR</span></div>
       <div style={{ overflowY: "auto", minHeight: 0, flex: 1, margin: "0 -6px" }}>
@@ -95,9 +108,9 @@ function Side({ title, color, team, players, picks, chosen, chosenPk, toggle, to
             </div>
           );
         })}
-        {!rows.length && <div style={{ fontSize: 14, color: "#94a3b8", padding: 10 }}>{needle ? `No one named "${q.trim()}"` : "No players"}</div>}
-        {!needle && pos === "ALL" && picks.length > 0 && <div style={{ ...cardTitle, fontSize: 15, padding: "12px 8px 4px" }}>Draft picks</div>}
-        {!needle && pos === "ALL" && picks.map((pk) => {
+        {!rows.length && pos !== "PICKS" && <div style={{ fontSize: 14, color: "#94a3b8", padding: 10 }}>{needle ? `No one named "${q.trim()}"` : "No players"}</div>}
+        {!needle && pos === "PICKS" && !picks.length && <div style={{ fontSize: 14, color: "#94a3b8", padding: 10 }}>No draft picks to trade</div>}
+        {!needle && pos === "PICKS" && picks.map((pk) => {
           const on = chosenPk.some((x) => x.id === pk.id);
           return (
             <div key={pk.id} className="calm-row" onClick={() => togglePk(pk)} style={{ display: "flex", alignItems: "center", gap: 12, padding: "8px 8px", cursor: "pointer", background: on ? `${C.gd}1a` : undefined }}>
@@ -215,8 +228,8 @@ export default function TradeScreen({ teams, ui, trTm, setTrTm, trOff, setTrOff,
         </div>
         <Segments items={[["them", `${them.ab} players`], ["me", "Your players"]]} value={side} onChange={setSide} />
         {side === "them"
-          ? <PhoneSide key="them" team={them} players={them.roster} picks={draftPicks.filter((pk) => pk.owner === trTm).map(withAb)} chosen={trOff.r} chosenPk={trOff.rPk} toggle={(p) => flip("r", p)} togglePk={(pk) => flip("rPk", pk)} pickVal={pickVal} color={C.gn} />
-          : <PhoneSide key="me" team={me} players={me.roster} picks={draftPicks.filter((pk) => pk.owner === ui).map(withAb)} chosen={trOff.g} chosenPk={trOff.gPk} toggle={(p) => flip("g", p)} togglePk={(pk) => flip("gPk", pk)} pickVal={pickVal} color={C.rd} />}
+          ? <PhoneSide key={`them${trTm}`} start={openOn(false, me.roster, them.roster)} team={them} players={them.roster} picks={draftPicks.filter((pk) => pk.owner === trTm).map(withAb)} chosen={trOff.r} chosenPk={trOff.rPk} toggle={(p) => flip("r", p)} togglePk={(pk) => flip("rPk", pk)} pickVal={pickVal} color={C.gn} />
+          : <PhoneSide key="me" start={openOn(true)} team={me} players={me.roster} picks={draftPicks.filter((pk) => pk.owner === ui).map(withAb)} chosen={trOff.g} chosenPk={trOff.gPk} toggle={(p) => flip("g", p)} togglePk={(pk) => flip("gPk", pk)} pickVal={pickVal} color={C.rd} />}
         <div style={{ height: 150 }} />
         {/* the deal, pinned by your thumb while you browse the rosters */}
         <div className="keep-dark" style={{ position: "fixed", left: 0, right: 0, bottom: "calc(58px + env(safe-area-inset-bottom))", zIndex: 396, background: "#0d1424", borderTop: "1px solid #ffffff14", padding: "12px 14px 10px", boxShadow: "0 -10px 30px #0008" }}>
@@ -289,8 +302,8 @@ export default function TradeScreen({ teams, ui, trTm, setTrTm, trOff, setTrOff,
           </div>
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14, height: "calc(100vh - 360px)", minHeight: 380 }}>
-          <Side title="YOU SEND" color={C.rd} team={me} players={me.roster} picks={draftPicks.filter((pk) => pk.owner === ui).map(withAb)} chosen={trOff.g} chosenPk={trOff.gPk} toggle={(p) => flip("g", p)} togglePk={(pk) => flip("gPk", pk)} pickVal={pickVal} setSel={setSel} />
-          <Side title="YOU GET" color={C.gn} team={them} players={them.roster} picks={draftPicks.filter((pk) => pk.owner === trTm).map(withAb)} chosen={trOff.r} chosenPk={trOff.rPk} toggle={(p) => flip("r", p)} togglePk={(pk) => flip("rPk", pk)} pickVal={pickVal} setSel={setSel} />
+          <Side key="me" start={openOn(true)} title="YOU SEND" color={C.rd} team={me} players={me.roster} picks={draftPicks.filter((pk) => pk.owner === ui).map(withAb)} chosen={trOff.g} chosenPk={trOff.gPk} toggle={(p) => flip("g", p)} togglePk={(pk) => flip("gPk", pk)} pickVal={pickVal} setSel={setSel} />
+          <Side key={`them${trTm}`} start={openOn(false, me.roster, them.roster)} title="YOU GET" color={C.gn} team={them} players={them.roster} picks={draftPicks.filter((pk) => pk.owner === trTm).map(withAb)} chosen={trOff.r} chosenPk={trOff.rPk} toggle={(p) => flip("r", p)} togglePk={(pk) => flip("rPk", pk)} pickVal={pickVal} setSel={setSel} />
         </div>
       </> : (<>
         <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 12 }}>
@@ -346,14 +359,14 @@ export default function TradeScreen({ teams, ui, trTm, setTrTm, trOff, setTrOff,
 
 // Phones: one roster at a time as clean rows; a tap adds him to the deal (or takes him off). Picks
 // come last.
-function PhoneSide({ team, players, picks, chosen, chosenPk, toggle, togglePk, pickVal, color }) {
-  const [pos, setPos] = useState("ALL");
-  const rows = [...(players || [])].filter((p) => pos === "ALL" || posTag(p) === pos).sort((a, b) => b.ovr - a.ovr);
+function PhoneSide({ team, players, picks, chosen, chosenPk, toggle, togglePk, pickVal, color, start = "ALL" }) {
+  const [pos, setPos] = useState(start);
+  const rows = pos === "PICKS" ? [] : [...(players || [])].filter((p) => pos === "ALL" || posTag(p) === pos).sort((a, b) => b.ovr - a.ovr);
   const tick = (on) => <span style={{ width: 24, height: 24, borderRadius: 12, flexShrink: 0, border: on ? 0 : "2px solid #475569", background: on ? color : "transparent", color: "#fff", fontSize: 14, fontWeight: 900, display: "inline-flex", alignItems: "center", justifyContent: "center" }}>{on ? "✓" : ""}</span>;
   return (
     <div>
-      <Chips items={[["ALL", "All"], ...POS.map((x) => [x, x])]} value={pos} onChange={setPos} />
-      <div style={{ background: "#ffffff0f", borderRadius: 18, padding: "0 14px", marginTop: 10 }}>
+      <ShowPick value={pos} onChange={setPos} players={players} picks={picks} style={{ ...field, width: "100%", minHeight: 48, fontSize: 16, fontWeight: 800, marginTop: 12 }} />
+      {pos !== "PICKS" && <div style={{ background: "#ffffff0f", borderRadius: 18, padding: "0 14px", marginTop: 10 }}>
         {rows.map((p, i) => { const on = chosen.some((x) => x.id === p.id); return (
           <button key={p.id} onClick={() => toggle(p)} style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", minHeight: 62, textAlign: "left", background: "transparent", border: 0, borderTop: i ? "1px solid #ffffff10" : 0, padding: "8px 0", color: C.tx, cursor: "pointer", whiteSpace: "normal" }}>
             {tick(on)}
@@ -366,10 +379,10 @@ function PhoneSide({ team, players, picks, chosen, chosenPk, toggle, togglePk, p
           </button>
         ); })}
         {!rows.length && <div style={{ padding: "16px 0", color: C.mt, fontSize: 14 }}>Nobody here.</div>}
-      </div>
-      {pos === "ALL" && picks.length > 0 && <>
-        <div style={{ fontSize: 20, fontWeight: 900, margin: "22px 2px 10px" }}>Draft picks</div>
-        <div style={{ background: "#ffffff0f", borderRadius: 18, padding: "0 14px" }}>
+      </div>}
+      {pos === "PICKS" && <>
+        {!picks.length && <div style={{ padding: "16px 2px", color: C.mt, fontSize: 14 }}>No draft picks to trade.</div>}
+        <div style={{ background: "#ffffff0f", borderRadius: 18, padding: "0 14px", marginTop: 10 }}>
           {picks.map((pk, i) => { const on = chosenPk.some((x) => x.id === pk.id); return (
             <button key={pk.id} onClick={() => togglePk(pk)} style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", minHeight: 54, textAlign: "left", background: "transparent", border: 0, borderTop: i ? "1px solid #ffffff10" : 0, color: C.tx, cursor: "pointer" }}>
               {tick(on)}

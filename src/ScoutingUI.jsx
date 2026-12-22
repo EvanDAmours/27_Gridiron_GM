@@ -1132,6 +1132,28 @@ function PhoneScouts({ g }) {
   const c = cand && (s.pool || []).find((p) => p.id === cand);
   return (
     <div>
+      {/* while they can be moved (free agency, the preseason) where they work comes first; last year's report card waits at the bottom */}
+      {open ? <>
+        <div style={{ fontSize: 14, color: "#94a3b8", margin: "2px 2px 12px", lineHeight: 1.45 }}>Each scout works a region (a major scout two) and reads his own positions sharpest. Where they go now is where they look all season. Auto-assign sends them to their best fits.</div>
+        <RegionsView g={g} />
+        <div style={{ ...label, marginTop: 24 }}>Your scouts</div>
+      <div style={soft}>
+        {SCOUT_SLOTS.map((sl, i) => { const sc = s[sl]; return (
+          <button key={sl} onClick={() => (sc ? setCard(sl) : open && (setSlot(sl), setHiring(true)))} style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", minHeight: 70, padding: "8px 0", background: "transparent", border: 0, borderTop: i ? "1px solid #ffffff10" : 0, color: "#fff", textAlign: "left", cursor: sc || open ? "pointer" : "default" }}>
+            {sc ? <Face s={sc.face} sz={42} /> : <span style={{ width: 42, height: 42, borderRadius: 21, border: "2px dashed #475569", flexShrink: 0 }} />}
+            <span style={{ flex: 1, minWidth: 0 }}>
+              <span style={{ display: "block", fontSize: 16, fontWeight: 800, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{sc ? sc.name : open ? "Hire a scout" : "Vacant"}</span>
+              <span style={{ display: "block", fontSize: 14, color: "#94a3b8", marginTop: 2, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}><b style={{ color: slotKind(sl) === "major" ? "#f5c542" : "#60a5fa" }}>{slotKind(sl) === "major" ? "Major" : "Minor"}</b>{sc ? <> · knows <b style={{ color: "#fff" }}>{SCOUT_GROUP_SHORT[sc.group] || "—"}</b> · {ar[sl].length ? ar[sl].map((r, i) => <React.Fragment key={r}>{i ? ", " : ""}<span style={{ color: REGION_CLR[r], fontWeight: 700 }}>{REGIONS_SHORT[r]}</span></React.Fragment>) : "no region"}</> : ` · covers ${areaCap(sl)} region${areaCap(sl) > 1 ? "s" : ""}`}</span>
+            </span>
+            {sc && <Stars ev={sc.eval} />}
+            <span style={{ fontSize: 20, color: "#64748b" }}>›</span>
+          </button>
+        ); })}
+      </div>
+      {open && <div style={{ ...soft, marginTop: 10 }}><Row first label="Scouts for hire" value={`${(s.pool || []).length} available`} onClick={() => setHiring(true)} /></div>}
+      <div style={{ fontSize: 14, color: C.mt, margin: "8px 2px 0" }}>{open ? "Staff and regions can change now." : "Your scouts are on the road: changes open in free agency and the preseason."}</div>
+        {g.scouting?.reports && Object.keys(g.scouting.reports).length > 0 && <div style={{ marginTop: 24 }}><ScoutReportCard g={g} /></div>}
+      </> : <>
       {g.scouting?.reports && Object.keys(g.scouting.reports).length > 0 && <ScoutReportCard g={g} />}
       <div style={label}>Your scouts</div>
       <div style={soft}>
@@ -1150,7 +1172,8 @@ function PhoneScouts({ g }) {
       {open && <div style={{ ...soft, marginTop: 10 }}><Row first label="Scouts for hire" value={`${(s.pool || []).length} available`} onClick={() => setHiring(true)} /></div>}
       <div style={{ fontSize: 14, color: C.mt, margin: "8px 2px 0" }}>{open ? "Staff and regions can change now." : "Your scouts are on the road: changes open in free agency and the preseason."}</div>
       <div style={{ ...label, marginTop: 24 }}>Where they're working</div>
-      <RegionsView g={g} />
+        <RegionsView g={g} />
+      </>}
       {x && <Sheet title={x.name} onClose={() => setCard(null)}>
         <div style={{ display: "flex", alignItems: "center", gap: 14, margin: "0 2px 14px" }}><Face s={x.face} sz={64} /><div><div style={{ fontSize: 14, fontWeight: 900, color: slotKind(card) === "major" ? "#f5c542" : "#60a5fa" }}>{SCOUT_ROLES[card].name}</div><div style={{ fontSize: 14, color: "#94a3b8", marginTop: 2 }}>{ar[card].length ? `Working ${ar[card].map((r) => REGIONS_SHORT[r]).join(" and ")}` : "No region yet"}</div></div></div>
         {facts(x)}
@@ -1481,7 +1504,9 @@ export function Stars({ ev }) {
 
 export function ScoutingPage({ g }) {
   const hasCombine = (g.dc[g.yr] || []).some((p) => tested(p) && p.combine);
-  const [view, setView] = useState(g.sp === "combine" ? "combine" : "hq");
+  // (on a phone, while the scouts can still be moved, before the season, scouting opens on them: where they
+  // work this year is the one thing to settle then; once they're on the road it goes back to the HQ)
+  const [view, setView] = useState(g.sp === "combine" ? "combine" : MOBILE && staffWindowOpen(g.sp) ? "staff" : "hq");
   // combine week opens on the combine results (interviews, workouts) whenever you arrive
   useEffect(() => { if (g.sp === "combine") setView("combine"); }, [g.sp]);
   // the to-do list can open a view directly ("Send your scouts to their regions")
