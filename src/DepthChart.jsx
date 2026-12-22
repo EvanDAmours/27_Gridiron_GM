@@ -4,14 +4,14 @@
 import React, { useState } from "react";
 import { C, oC, pC, inkOn, Btn, Face, Segments, Sheet, Row, Chips, quietPill } from "./ui.jsx";
 import { MOBILE } from "./mobile.js";
-import { DL_SLOTS, slotKind, dlOvrAt, naturalDL, posTag } from "./dline.js";
+import { DL_SLOTS, slotKind, dlOvrAt, naturalDL, posTag, arrangeDL } from "./dline.js";
 
 export { STARTERS, byDepth, depthOrderFor, depthSlots } from "./depth.js";
 import { STARTERS as STARTERS0, depthOrderFor } from "./depth.js";
 import { retRating } from "./special.js";
 import { positionSnaps, snapBudget, SNAP_SLOTS } from "./snaps.js";
 import { SplitBars, PhoneSnaps, snapColor } from "./SnapBars.jsx";
-import { ROLE_SLOTS, roleOvr, naturalRole, ROLE_WANTS, ROLE_NAME, roleKind } from "./roles.js";
+import { ROLE_SLOTS, roleOvr, naturalRole, ROLE_WANTS, ROLE_NAME, roleKind, arrangeRoles } from "./roles.js";
 import { pickFB } from "./gamesim.js";
 import { viewFor, DEF_SETS } from "./personnel.js";
 import { SPEC_ROLES, SPEC_KEYS, isSpec, specFit, resolveSpecs } from "./specialists.js";
@@ -28,6 +28,7 @@ export const openDepthSide = (k) => { SIDE0 = k; };
 
 // Kick and punt returners: any receiver, back or defensive back, rated as a returner.
 const RET = { KR: "kick returner", PR: "punt returner" };
+const POS_TITLE = { QB: "Quarterbacks", RB: "Running backs", WR: "Wide receivers", TE: "Tight ends", LT: "Left tackle", LG: "Left guard", C: "Center", RG: "Right guard", RT: "Right tackle", DL: "Defensive line", LB: "Linebackers", CB: "Cornerbacks", S: "Safeties" };
 const STARTERS = { ...STARTERS0, KR: 1, PR: 1, ...Object.fromEntries(SPEC_KEYS.map((k) => [k, 1])) };
 // Situational specialists (specialists.js): one man each, rated for the job (no snap sliders: the
 // downs he plays decide his snaps)
@@ -147,6 +148,7 @@ export default function DepthChart({ roster, depthOrder, setDepthOrder, setSel, 
   const [side, setSide] = useState(() => { const k = SIDE0 || "offense"; SIDE0 = null; return k; });
   const [pick, setPick] = useState(null); // [pos, idx]
   const [opts, setOpts] = useState(false); // phones: the ⋯ sheet (auto-fill, formation, game plan)
+  const [swapSel, setSwapSel] = useState(null); // phones: the player you tapped first (tap another to swap them)
   const [form, setForm0] = useState(VIEW.form);
   const setForm = (k) => { VIEW.form = k; setForm0(k); }; // the personnel grouping the offense field shows
   const set0 = SETS[side] || SETS.offense;
@@ -318,6 +320,77 @@ export default function DepthChart({ roster, depthOrder, setDepthOrder, setSel, 
               </div>}
             </>
   ) : null;
+  // Phones: one position at a time, one list. The starters (each at his spot), the backups in order, then the
+  // injured. Tap a player, then tap the one he should trade places with; Best lineup hands the order back to
+  // the staff (by rating at each spot). Playing time and players from other positions sit below, folded.
+  const phoneView = MOBILE && pick && !single(pick[0]) && pick[0] !== "FB" ? (() => {
+    const P = pick[0], full = order(P), healthy = fieldOrder(P), n = STARTERS[P] || 1, sh = shares(P);
+    const starters = healthy.slice(0, n), backups = healthy.slice(n), out = full.filter((q) => q.injured);
+    const sel = swapSel && full.find((q) => q.id === swapSel);
+    // the best lineup: by rating (a fullback behind the halfbacks: he's the blocker, not the RB2), each at the spot
+    // he fits best (the same as Auto-fill by overall, for this position); playing time back to the staff
+    const best = (() => { const ps = full.filter((q) => q.pos === P).sort((a, b) => (P === "RB" ? (a.mpos === "FB") - (b.mpos === "FB") : 0) || b.ovr - a.ovr); return (P === "DL" ? arrangeDL(ps) : ROLE_SLOTS[P] ? arrangeRoles(P, ps) : ps).map((q) => q.id); })();
+    const wideTE = full.filter((q) => q.pos !== P).map((q) => q.id); // (a tight end split out stays out)
+    const okIds = new Set(healthy.map((q) => q.id)), bestOk = best.filter((id) => okIds.has(id)); // (the injured sit out either way)
+    const isBest = healthy.filter((q) => q.pos === P).every((q, i) => q.id === bestOk[i]) && !full.some((q) => snaps?.[q.id] != null);
+    const custom = !isBest;
+    const tap = (q) => {
+      if (!sel) return setSwapSel(q.id);
+      if (sel.id === q.id) return setSwapSel(null);
+      place(P, full.findIndex((x) => x.id === q.id), sel); setSwapSel(null);
+    };
+    const rating = (q, i) => (i != null && i < n && (P === "DL" || ROLE_SLOTS[P]) ? spotOvr(q, P, i) : shown(q, P));
+    const row = (q, label, i, lead) => {
+      const on = sel?.id === q.id, v = rating(q, i), pct = q.injured ? null : sh[q.id] ?? 0;
+      return (
+        <button key={q.id} type="button" onClick={() => tap(q)} aria-pressed={on} style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", minHeight: 58, padding: "8px 10px", margin: "0 0 6px", textAlign: "left", cursor: "pointer", borderRadius: 12, border: `2px solid ${on ? "#facc15" : sel ? "#ffffff1f" : "transparent"}`, background: on ? "#facc1522" : lead ? "#22c55e12" : "#ffffff08", color: "#e2e8f0" }}>
+          <span style={{ width: 46, flexShrink: 0, fontSize: 12, fontWeight: 900, color: q.injured ? C.rd : lead ? C.gn : C.mt }}>{label}</span>
+          <Face s={q.face} sz={28} />
+          <span style={{ flex: 1, minWidth: 0 }}>
+            <span style={{ display: "flex", alignItems: "center", minWidth: 0 }}><span style={{ fontSize: 15, fontWeight: 800, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{q.name}</span><NameTags p={q} yr={yr} /></span>
+            <span style={{ display: "block", fontSize: 12, color: C.mt, marginTop: 1 }}>{q.pos !== P ? `${posTag(q)} · ` : ""}{q.pos === "DL" ? `${naturalDL(q)} · ` : ""}age {q.age}{pct ? ` · plays ${pct}%` : q.injured ? " · injured" : lead ? "" : " · not playing"}</span>
+          </span>
+          <b style={{ fontSize: 20, color: oC(v), minWidth: 30, textAlign: "right" }}>{v}</b>
+        </button>
+      );
+    };
+    const head = (txt, sub) => <div style={{ fontSize: 12, fontWeight: 900, letterSpacing: 1, color: C.mt, margin: "14px 2px 6px" }}>{txt}{sub && <span style={{ letterSpacing: 0, fontWeight: 600, marginLeft: 6 }}>{sub}</span>}</div>;
+    const extras = (chosen || []).filter((c) => c.at !== P || c.move || c.wide || c.back);
+    return (
+      <div style={{ paddingBottom: sel ? 70 : 8 }}>
+        <div style={{ fontSize: 14, color: "#cbd5e1", lineHeight: 1.45, margin: "0 2px 10px" }}>Tap a player, then tap the one he should swap with. The big number is his rating at that spot.</div>
+        <button type="button" onClick={() => { setDepthOrder((d) => ({ ...d, [P]: [...best, ...wideTE] })); clearSnaps(P); setSwapSel(null); }} disabled={!custom} style={{ width: "100%", minHeight: 46, borderRadius: 12, border: 0, background: custom ? C.bl : "#ffffff0d", color: custom ? "#fff" : C.mt, fontSize: 15, fontWeight: 800, cursor: custom ? "pointer" : "default" }}>{custom ? "Best lineup (by rating)" : "Already your best lineup by rating"}</button>
+        {head(n > 1 ? "STARTERS" : "STARTER")}
+        {starters.map((q, i) => row(q, spotName(P, i), i, true))}
+        {backups.length > 0 && head("BACKUPS", "in the order they come in")}
+        {backups.map((q, i) => row(q, `#${n + i + 1}`, n + i, false))}
+        {out.length > 0 && head("INJURED")}
+        {out.map((q) => row(q, "OUT", null, false))}
+        {setSnaps && healthy.length > 0 && <details style={{ marginTop: 14, background: "#ffffff08", borderRadius: 12, padding: "10px 12px" }}>
+          <summary style={{ cursor: "pointer", fontSize: 15, fontWeight: 800 }}>Playing time <span style={{ fontSize: 13, color: C.mt, fontWeight: 600 }}>· {full.some((q) => snaps?.[q.id] != null) ? "you've set it" : "set by your staff"}</span></summary>
+          <div style={{ fontSize: 13, color: C.mt, margin: "6px 0 8px", lineHeight: 1.45 }}>How much of the game each one plays. 5% a tap; the others adjust, and a locked player stays put.</div>
+          <PhoneSnaps pos={P} players={full} overrides={snaps || {}} shape={shape} onChange={(next) => setSnaps(next)} laneName={(k) => spotName(P, k)} locks={locks} setLocks={setLocks} onReset={() => resetShares(P)} />
+        </details>}
+        {extras.length > 0 && <details style={{ marginTop: 10, background: "#ffffff08", borderRadius: 12, padding: "10px 12px" }}>
+          <summary style={{ cursor: "pointer", fontSize: 15, fontWeight: 800 }}>From other positions <span style={{ fontSize: 13, color: C.mt, fontWeight: 600 }}>· {extras.length}</span></summary>
+          <div style={{ fontSize: 13, color: C.mt, margin: "6px 0 4px", lineHeight: 1.45 }}>{PARTNER[P] ? "Tackles and guards play either side: starting one here swaps the two." : P === "WR" ? "A tight end can split out wide (he leaves the tight end list until you bring him back)." : CROSS[P] ? "Moving a player here changes his position (the number is his rating here). Moving him back restores it." : ""}</div>
+          {extras.map(({ p: q, at, move, wide, back }) => {
+            const act = wide ? ["Split out", () => splitOut(n, q), spotOvr(q, "WR", Math.min(n - 1, 2))] : back ? ["Back to TE", () => backToTE(0, q), q.ovr] : move ? ["Move here", () => moveIn(P, n, q), previewPos ? previewPos(q, P) : q.ovr] : ["Start here", () => switchSide(P, q), shown(q, at)];
+            return <div key={`${at}${q.id}`} style={{ display: "flex", alignItems: "center", gap: 10, minHeight: 54, borderTop: `1px solid ${C.bd}` }}>
+              <Face s={q.face} sz={26} />
+              <span style={{ flex: 1, minWidth: 0 }}><span style={{ display: "block", fontSize: 15, fontWeight: 800, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{q.name}</span><span style={{ fontSize: 12, color: C.mt }}>{at}{back ? " (playing WR)" : ""} · {q.ovr} now</span></span>
+              <b style={{ fontSize: 18, color: oC(act[2]) }}>{act[2]}</b>
+              <Btn onClick={act[1]} bg={move ? "#7c3aed" : wide || back ? "#0e7490" : C.bl} style={{ fontSize: 13, padding: "8px 10px", minWidth: 92 }}>{act[0]}</Btn>
+            </div>;
+          })}
+        </details>}
+        {sel && <div style={{ position: "sticky", bottom: 0, marginTop: 10, display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", borderRadius: 14, background: "#1f2937", border: "1px solid #facc1566", boxShadow: "0 -6px 20px #0008" }}>
+          <span style={{ flex: 1, fontSize: 14, lineHeight: 1.35 }}><b style={{ color: "#facc15" }}>{lastName(sel.name)}</b> picked. Tap who he swaps with.</span>
+          <button type="button" onClick={() => setSwapSel(null)} style={{ minHeight: 40, padding: "0 14px", borderRadius: 10, border: 0, background: "#ffffff14", color: "#e2e8f0", fontSize: 14, fontWeight: 800, cursor: "pointer" }}>Cancel</button>
+        </div>}
+      </div>
+    );
+  })() : null;
   return (
     <div>
       {MOBILE && <div style={{ display: "flex", gap: 8, alignItems: "flex-start" }}>
@@ -348,7 +421,7 @@ export default function DepthChart({ roster, depthOrder, setDepthOrder, setSel, 
               const full = order(pos), p = isSpec(pos) ? specOn(pos) : MOBILE ? full[idx] : full.filter((q) => !q.injured)[idx];
               const at = MOBILE || !p || isSpec(pos) ? idx : Math.max(0, full.indexOf(p));
               const sh = !MOBILE && p && !single(pos) && pos !== "FB" ? shares(pos)[p.id] ?? 0 : null;
-              return <Spot key={`${pos}${idx}`} yr={yr} p={p} pos={pos} idx={idx} x={x} y={y} share={sh} on={pick && pick[0] === pos && pick[1] === at} onClick={() => setPick(pos === "FB" ? ["RB", Math.max(1, order0("RB").indexOf(order("FB")[0]))] : [pos, at])} />;
+              return <Spot key={`${pos}${idx}`} yr={yr} p={p} pos={pos} idx={idx} x={x} y={y} share={sh} on={pick && pick[0] === pos && pick[1] === at} onClick={() => { setSwapSel(MOBILE && p && !isSpec(pos) && pos !== "FB" ? p.id : null); setPick(pos === "FB" ? ["RB", Math.max(1, order0("RB").indexOf(order("FB")[0]))] : [pos, at]); }} />;
             })}
           </Field>; })()}
           {!MOBILE && (() => { const outs = roster.filter((p) => p.injured && sidePositions.includes(p.pos)); return <div style={{ display: "flex", gap: 16, fontSize: 12, color: C.mt, marginTop: 8, flexWrap: "wrap" }}><span>{side === "defense" ? "The SAM plays in base, the nickel back (NB) in nickel and dime. " : side === "specialists" ? "Each comes on in his situation for the starter who fits it worse. " : ""}The ring is his share of the snaps. Click a player to change who plays.</span>{outs.length > 0 && <span style={{ marginLeft: "auto", color: "#f87171", fontWeight: 800 }}>Out: {outs.map((p) => `${lastName(p.name)} (${p.pos})`).join(" · ")}</span>}</div>; })()}
@@ -359,12 +432,12 @@ export default function DepthChart({ roster, depthOrder, setDepthOrder, setSel, 
             <>
               <div style={{ fontSize: 16, fontWeight: 800, marginBottom: 6 }}>Who plays</div>
               {/* (a phone: what the numbers mean, once, in plain words) */}
-              {MOBILE && <div style={{ fontSize: 13, color: "#94a3b8", lineHeight: 1.45, margin: "-2px 0 6px" }}>The big number is his rating (out of 99); the % is how much of the game he plays. Tap a spot to change who starts.</div>}
+              {MOBILE && <div style={{ fontSize: 13, color: "#94a3b8", lineHeight: 1.45, margin: "-2px 0 6px" }}>The big number is his rating (out of 99); the % is how much of the game he plays. Tap a position, or a player on the field, to change who starts.</div>}
               {sidePositions.map((pos) => {
                 const o = order(pos), sh = single(pos) ? {} : shares(pos), n = STARTERS[pos] || 1;
                 const rot = o.filter((p, i) => i >= n && (sh[p.id] || 0) > 0);
                 return (
-                  <button key={pos} onClick={() => setPick([pos, 0])} style={{ display: "flex", width: "100%", textAlign: "left", alignItems: MOBILE ? "center" : "flex-start", gap: 8, padding: MOBILE ? "10px 4px" : "8px 4px", minHeight: MOBILE ? 48 : undefined, background: "transparent", border: 0, borderBottom: "1px solid #ffffff0f", color: C.tx, cursor: "pointer" }}>
+                  <button key={pos} onClick={() => { setSwapSel(null); setPick([pos, 0]); }} style={{ display: "flex", width: "100%", textAlign: "left", alignItems: MOBILE ? "center" : "flex-start", gap: 8, padding: MOBILE ? "10px 4px" : "8px 4px", minHeight: MOBILE ? 48 : undefined, background: "transparent", border: 0, borderBottom: "1px solid #ffffff0f", color: C.tx, cursor: "pointer" }}>
                     <span style={{ minWidth: 30, fontSize: MOBILE ? 12 : 11, fontWeight: 900, color: inkOn(colorOf(pos)), background: colorOf(pos), borderRadius: 4, textAlign: "center", padding: "1px 4px" }}>{SPEC_TAG[pos] || pos}</span>
                     <span style={{ flex: 1, minWidth: 0, fontSize: MOBILE ? 14 : 13, lineHeight: 1.45 }}>
                       {(isSpec(pos) ? [specOn(pos)].filter(Boolean) : o.slice(0, n)).map((p, i) => <span key={p.id} style={{ display: "inline-block", marginRight: 8, color: p.injured ? C.rd : "#e2e8f0", fontWeight: 700 }}>{(ROLE_SLOTS[pos] || pos === "DL") && <span style={{ fontSize: 10, color: "#94a3b8", fontWeight: 800, marginRight: 3 }}>{spotName(pos, i)}</span>}{lastName(p.name)}<NameTags p={p} yr={yr} gap={4} /> <span style={{ color: oC(spotOvr(p, pos, i)) }}>{spotOvr(p, pos, i)}</span>{!single(pos) && <span style={{ color: C.mt, fontWeight: 600 }}> {sh[p.id] ?? 0}%</span>}</span>)}
@@ -381,7 +454,7 @@ export default function DepthChart({ roster, depthOrder, setDepthOrder, setSel, 
         {gamePlan && !MOBILE && gamePlan}
         </div>
       </div>
-      {MOBILE && pick && <Sheet onClose={() => setPick(null)}>{pickView}<div style={{ height: 8 }} /></Sheet>}
+      {MOBILE && pick && (phoneView ? <Sheet title={POS_TITLE[pick[0]] || pick[0]} onClose={() => { setPick(null); setSwapSel(null); }}>{phoneView}</Sheet> : <Sheet onClose={() => setPick(null)}>{pickView}<div style={{ height: 8 }} /></Sheet>)}
       {MOBILE && opts && (
         <Sheet title="Depth chart options" onClose={() => setOpts(false)}>
           <Row first label="Auto-fill by overall" onClick={() => { onAutoFill(); setOpts(false); }} />

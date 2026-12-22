@@ -100,6 +100,9 @@ async function newFranchise(page, phone) {
     const spot = page.locator(`button[title^="${title}"]`);
     if (!(await spot.count())) { fail(`phone: no ${title} spot on the ${side} field`); continue; }
     await spot.first().click(); await page.waitForTimeout(800);
+    // (the phone sheet folds playing time away under the depth list: open it)
+    const pt = page.locator('[role=dialog] summary', { hasText: "Playing time" });
+    if (await pt.count()) { await pt.first().click(); await page.waitForTimeout(400); }
     const r0 = await rows();
     if (!r0.rows.length) { fail(`phone ${title}: the snap rows didn't show`); continue; }
     let presses = 0, bad = false;

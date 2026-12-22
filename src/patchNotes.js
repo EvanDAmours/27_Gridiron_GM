@@ -3030,4 +3030,10 @@ export const PATCH_NOTES = [
     "Short bullets no longer get knocked down at the line all the time. The ball leaves the quarterback's hand above the linemen, so only now and then does one bat it down, and tall ones do it more often.",
     "Deep bullets are far less wild. A 40-yard bullet now strays a little more than a 40-yard lob, instead of spraying across half the field."
   ] },
+  { v: "7.43", date: "2026-12-22", title: "An easier depth chart on the phone", notes: [
+    "Phone depth chart: tap a position (or a player on the field) and you get one simple list: the starters, each at his spot, then the backups in the order they come in, then anyone injured.",
+    "To change it, tap a player, then tap the one he should swap with. That works for a starter and a backup, two backups, or two starters. Tapping a player on the field picks him for you.",
+    "Best lineup (by rating) sets that position from your best players, each at the spot he fits. If it's already set that way, it says so.",
+    "Playing time and players from other positions (a corner moving to safety, a tight end splitting out wide, a tackle switching sides) now sit in their own folded sections below the list, out of the way until you want them."
+  ] },
 ];
