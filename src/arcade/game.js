@@ -24,7 +24,7 @@ import { FX } from "./fx.js";
 import * as K from "./ratings.js";
 import { rollWeather, WX, wxOf } from "../weather.js";
 import { teamKey } from "../teamUniforms.js";
-import { makeCamera, drawRetro, drawLowerThird, drawHud, drawDownBox, drawBanner, drawPlayCards, drawChip, drawTags, chipSize, drawSwitch, drawHint, drawWeather, drawWxChip, drawBoxScore, pixWidth, drawMenu, drawReplayTag, drawCeremony, drawSbCard, perfStats, drawPause, preload, pixText, KIND_COLOR, uiPx } from "./retro.js";
+import { makeCamera, drawRetro, drawLowerThird, drawNotice, NOTICE_LEN, drawHud, drawDownBox, drawBanner, drawPlayCards, drawChip, drawTags, chipSize, drawSwitch, drawHint, drawWeather, drawWxChip, drawBoxScore, pixWidth, drawMenu, drawReplayTag, drawCeremony, drawSbCard, perfStats, drawPause, preload, pixText, KIND_COLOR, uiPx } from "./retro.js";
 
 const PULL = 3.2, SQUASH_ = 0.42; // (the field's depth on screen, as retro.js draws it) // touch: the throw goes this many times the pull-back, the other way, on the screen
 const spotOf = (yard) => (yard === 50 ? "MIDFIELD" : yard < 50 ? `OWN ${yard}` : `OPP ${100 - yard}`);
@@ -733,6 +733,15 @@ export class ArcadeGame {
     for (const k of this.tipsNow) this.tips[k] = (this.tips[k] || 0) + 1;
     this.tipsNow.clear(); try { localStorage.setItem("arcade_tips", JSON.stringify(this.tips)); } catch { /* ignore */ }
   }
+  // a word from the franchise during the game (a milestone reached, a record broken): it waits its turn and
+  // shows as a small retro card under the score strip. "MILESTONE: ..." and "RECORD! ..." get their kind
+  // as the card's title.
+  notice(text) {
+    const s = String(text || "").trim(); if (!s) return;
+    const m = s.match(/^(MILESTONE|RECORD)\s*[:!]\s*(.*)$/i);
+    (this.notices ||= []).push({ title: m ? m[1].toUpperCase() : null, text: (m ? m[2] : s).replace(/!+$/, "").toUpperCase(), color: m && /^RECORD/i.test(m[1]) ? "#ff8a7a" : "#ffd166", at: null });
+    if (this.notices.length > 4) this.notices.splice(0, this.notices.length - 4);
+  }
   // the camera the scoreboard and buttons are drawn with: the safe box inside a field that runs under the notch
   hudCam(cam) {
     if (!cam.bleedL && !cam.bleedR) return cam;
@@ -878,6 +887,16 @@ export class ArcadeGame {
     else if ((m === "result" || m === "final") && this.banner) { const b = stageOf(this.banner); drawBanner(ctx, cam, b.title, b.text, b.sub, teams.user.clr, { age: (performance.now() - b.at) / 1000, accent: b.accent || "#ffd166", hint: b.hint || (this.live && (this.live.watch || this.auto) ? "" : this.mobile ? "TAP TO CONTINUE" : "CLICK OR SPACE TO CONTINUE") }); }
     // the pause button, and the menu
     if (!this.paused && (!this.live || this.live.solo)) this.chips.pause = drawChip(ctx, cam, cam.W - px * 2, Math.round(px * 20.5), this.mobile ? "II" : "II  ESC", { align: "right", big: this.mobile });
+    // a milestone or a record, under the score strip (one at a time, each for a few seconds)
+    if (this.notices?.length && m !== "ceremony") {
+      const n = this.notices[0], now = performance.now(); if (n.at == null) n.at = now;
+      const age = (now - n.at) / 1000; if (age >= NOTICE_LEN) this.notices.shift();
+      else { // (under the score strip, and under any chips hung from it: never over a button)
+        let top = this.topChipsY(); const px = uiPx(cam);
+        for (const o of Object.values(this.chips)) if (o && typeof o.y === "number" && o.h && o.y < cam.H * 0.3 && o !== this.chips.menuHit) top = Math.max(top, o.y + o.h + px * 2);
+        drawNotice(ctx, cam, n, top, age);
+      }
+    }
     if (this.paused && (!this.live || this.live.solo)) this.buttons = drawPause(ctx, cam, [["resume", "RESUME"], ["mute", isMuted() ? "SOUND: OFF" : "SOUND: ON"], ...(this.locked ? [] : [["wx", `WEATHER: ${wxName(this.wxPick)}`]]), ["def", `DEFENSE: ${DEF_NAME[this.defCall]}`],  ["playd", this.playD ? "PLAY D: ON" : "PLAY D: OFF (COMPUTER)"], ["diff", `DIFFICULTY: ${DIFF_NAME[this.diff]}`], ["dir", this.mirror ? "DRIVE: RIGHT TO LEFT" : "DRIVE: LEFT TO RIGHT"], ...(this.fsState && this.fsState !== "ios" ? [["fs", this.fsState === "on" ? "EXIT FULL SCREEN" : "FULL SCREEN"]] : []), ...(this.franchise || this.live?.solo ? [["sim", "SIM TO THE END"]] : []), ...(this.franchise ? [] : [["quit", "QUIT GAME"]])], { mobile: this.mobile });
   }
   // a row of buttons from the right edge leftward; on a screen too narrow for them all, the rest go in a

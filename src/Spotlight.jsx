@@ -48,9 +48,9 @@ export default function Spotlight({ p, team, num, kicker, title, children, bg, s
     return () => { [b.style.overflow, h.style.overflow, b.style.overscrollBehavior] = was; };
   }, []);
   const clr = gold ? "#a16207" : team?.clr || "#1e3a8a";
-  // phones: he fills the screen down to about where the words begin (they sit just above the
-  // button), never wider than the screen
-  const artH = MOBILE ? Math.round(Math.max(vh * 0.42, Math.min(vh * 0.6, vh - 330, (vw - 12) / 0.75))) : Math.min(Math.round(vh * 0.92), 900);
+  // phones: he takes the top of the screen, a bit under half of it, and the words get the rest down to
+  // the button (room for all of them without scrolling); never wider than the screen
+  const artH = MOBILE ? Math.round(Math.max(vh * 0.34, Math.min(vh * 0.47, vh - 440, (vw - 40) / 0.75))) : Math.min(Math.round(vh * 0.92), 900);
   const who = num != null ? { ...p, num } : p;
   const buttons = <SpotButtons gold={gold} cta={cta} onNext={onNext} more={more} />;
   const fallback = (
@@ -86,9 +86,9 @@ export default function Spotlight({ p, team, num, kicker, title, children, bg, s
       <div onClick={(e) => e.stopPropagation()} style={{ position: "absolute", cursor: "default", ...(MOBILE ? { left: 0, right: 0, top: artH - 10, bottom: "calc(84px + env(safe-area-inset-bottom))", padding: "0 18px 16px", display: "flex", flexDirection: "column", overflowY: "auto", overscrollBehavior: "contain", touchAction: "pan-y", WebkitOverflowScrolling: "touch", maskImage: "linear-gradient(transparent, #000 14px, #000 calc(100% - 18px), transparent)", WebkitMaskImage: "linear-gradient(transparent, #000 14px, #000 calc(100% - 18px), transparent)" } : { left: "6%", top: 0, bottom: 0, width: "40%", display: "flex", flexDirection: "column", justifyContent: "center" }) }}>
         {/* phones: the words settle at the bottom, just above the button (they scroll if long) */}
         <div style={{ animation: "spIn .6s .25s ease-out both", ...(MOBILE ? { marginTop: "auto" } : {}) }}>
-          {kicker && <div style={{ fontSize: MOBILE ? 12 : 15, fontWeight: 900, letterSpacing: MOBILE ? 2.5 : 4, color: "#fcd34d", textTransform: "uppercase" }}>{kicker}</div>}
-          <div style={{ fontFamily: BLOCK, fontWeight: 700, fontSize: MOBILE ? Math.min(54, vh * 0.065) : Math.min(108, vh * 0.12), lineHeight: 0.98, letterSpacing: 0.5, marginTop: MOBILE ? 4 : 8, textTransform: "uppercase", whiteSpace: "pre-line", textShadow: "0 4px 24px #0008" }}>{title}</div>
-          <div style={{ marginTop: MOBILE ? 8 : 14, fontSize: MOBILE ? 15 : 20, lineHeight: 1.45, color: "#e2e8f0" }}>{children}</div>
+          {kicker && <div style={{ fontSize: MOBILE ? 11 : 15, fontWeight: 900, letterSpacing: MOBILE ? 2 : 4, color: "#fcd34d", textTransform: "uppercase" }}>{kicker}</div>}
+          <div style={{ fontFamily: BLOCK, fontWeight: 700, fontSize: MOBILE ? Math.min(40, vh * 0.048) : Math.min(108, vh * 0.12), lineHeight: 0.98, letterSpacing: 0.5, marginTop: MOBILE ? 4 : 8, textTransform: "uppercase", whiteSpace: "pre-line", textShadow: "0 4px 24px #0008" }}>{title}</div>
+          <div style={{ marginTop: MOBILE ? 6 : 14, fontSize: MOBILE ? 14 : 20, lineHeight: 1.4, color: "#e2e8f0" }}>{children}</div>
         </div>
         {!MOBILE && <div style={{ flex: "0 0 auto" }} />}
         {!MOBILE && buttons}

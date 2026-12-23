@@ -3070,4 +3070,11 @@ export const PATCH_NOTES = [
     "In Cover 1, the free safety takes the receiver going deep down the middle first and leaves the sideline routes to the corners.",
     "Four Verts still beats a blitz or a defense loaded up to stop the run, but against zone coverage you now have to find the open man and put the ball in the right spot.",
   ] },
+  { v: "7.50", date: "2026-12-22", title: "A retro menu and retro milestone banners", notes: [
+    "The MENU in an arcade game now matches the rest of the arcade: pixel lettering on dark square tiles, with a coloured bar under each one.",
+    "Milestones and records reached during an arcade game, like a quarterback passing 3,000 yards for the season, now drop in as a small pixel card under the scoreboard instead of the app's regular pop-up. Each shows for a few seconds and never covers a button.",
+    "Holiday games at a stadium with a drone flyover now name the day on the flyover's banner (THANKSGIVING DAY - LIVE FROM ...). The holiday title card no longer flashes on screen for a moment after the flyover ends.",
+    "The one-line tagline under the holiday title card is gone from every holiday game.",
+    "The post-game cards on a phone (holiday finals, records, awards, signings) are smaller, so everything fits above the Continue button, including who won the game's award.",
+  ] },
 ];

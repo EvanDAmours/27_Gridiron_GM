@@ -146,7 +146,6 @@ export function HolidayIntro({ holiday, home, away, wx, onDone }) {
           </div>
           {club(home, 1)}
         </div>
-        <div style={{ fontSize: MOBILE ? 14 : 17, color: "#e2e8f0cc", maxWidth: 520, lineHeight: 1.5, marginTop: MOBILE ? 6 : 10, animation: `atIn .7s ${late + 1}s ease-out both` }}>{h.line}</div>
       </div>
       <div style={{ position: "absolute", left: 0, right: 0, bottom: "calc(22px + env(safe-area-inset-bottom))", fontSize: 12, fontWeight: 700, letterSpacing: 2, color: "#ffffff66", textTransform: "uppercase", animation: `atIn .6s ${late + 1.4}s ease-out both` }}>Tap for kickoff</div>
     </div>
@@ -167,16 +166,16 @@ export function HolidayResult({ m, onClose }) {
   return (
     <Spotlight p={pp} team={m.team} kicker={`${h.name} · Final`} title={(m.won ? WIN : LOSS)[m.holiday]} bg={`${m.us}-${m.them}`} confetti={m.won ? [h.c1, h.c2, "#fff", "#fde68a"] : null} onNext={onClose} label={`${h.name} final`}
       art={pp ? null : hero} backdrop={<><style>{CSS}</style><Sky wx={m.wx} holiday={m.holiday} contained density={0.6} z={0} /></>}>
-      <div style={{ display: "flex", alignItems: "center", gap: MOBILE ? 12 : 16, margin: "4px 0 10px" }}>
-        <TeamLogo t={m.team} sz={MOBILE ? 40 : 54} glow />
-        <span style={{ fontFamily: BLOCK, fontSize: MOBILE ? 38 : 56, fontWeight: 600, fontVariantNumeric: "tabular-nums", lineHeight: 1 }}>{m.us}<span style={{ color: "#ffffff55", margin: "0 8px" }}>–</span>{m.them}</span>
-        <TeamLogo t={m.opp} sz={MOBILE ? 34 : 46} />
+      <div style={{ display: "flex", alignItems: "center", gap: MOBILE ? 10 : 16, margin: MOBILE ? "2px 0 6px" : "4px 0 10px" }}>
+        <TeamLogo t={m.team} sz={MOBILE ? 30 : 54} glow />
+        <span style={{ fontFamily: BLOCK, fontSize: MOBILE ? 28 : 56, fontWeight: 600, fontVariantNumeric: "tabular-nums", lineHeight: 1 }}>{m.us}<span style={{ color: "#ffffff55", margin: "0 8px" }}>–</span>{m.them}</span>
+        <TeamLogo t={m.opp} sz={MOBILE ? 26 : 46} />
       </div>
       <div>{m.won ? "Beat" : "Lost to"} the {m.opp?.city} {m.opp?.name} {m.home ? "at home" : "on the road"}.</div>
-      {m.pog && <div style={{ marginTop: MOBILE ? 12 : 18, paddingTop: MOBILE ? 10 : 14, borderTop: `1px solid ${h.c1}55`, maxWidth: 460 }}>
+      {m.pog && <div style={{ marginTop: MOBILE ? 10 : 18, paddingTop: MOBILE ? 8 : 14, borderTop: `1px solid ${h.c1}55`, maxWidth: 460 }}>
         <div style={{ fontSize: MOBILE ? 11 : 12, fontWeight: 800, letterSpacing: 3, color: h.c1, textTransform: "uppercase" }}>{AWARD[m.holiday] || "Player of the game"}</div>
-        <div style={{ fontFamily: BLOCK, fontSize: MOBILE ? 24 : 32, fontWeight: 600, textTransform: "uppercase", letterSpacing: 0.5, marginTop: 2 }}>{m.pog.name}</div>
-        <div style={{ fontSize: MOBILE ? 14 : 16, color: "#cbd5e1" }}>{m.pog.line}</div>
+        <div style={{ fontFamily: BLOCK, fontSize: MOBILE ? 20 : 32, fontWeight: 600, textTransform: "uppercase", letterSpacing: 0.5, marginTop: 2 }}>{m.pog.name}</div>
+        <div style={{ fontSize: MOBILE ? 13 : 16, color: "#cbd5e1" }}>{m.pog.line}</div>
       </div>}
     </Spotlight>
   );

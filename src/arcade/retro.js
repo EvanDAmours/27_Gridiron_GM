@@ -1286,6 +1286,24 @@ export function drawBanner(ctx, cam, title, text, sub, color, { age = 1, accent 
   ctx.restore();
   if (hint && age > 0.6) { ctx.globalAlpha = 0.5 + 0.3 * Math.sin(age * 5); pixText(ctx, hint, W / 2, y + h + px2 * 2, px2, "#fff", "center"); ctx.globalAlpha = 1; }
 }
+// A word from the franchise during the game (a milestone, a record): a small card that drops in under the
+// score strip, its kind in gold over a line or two of what happened, in a pixel frame; it lifts away
+// after a few seconds. Kept up where the stands are, clear of the play.
+export const NOTICE_LEN = 4.2;
+export function drawNotice(ctx, cam, n, top, age) {
+  const { W } = cam, u = uiPx(cam), px = u, room = Math.min(W - u * 6, Math.max(u * 150, W * 0.6)), chars = Math.max(14, Math.floor((room - u * 10) / (6 * px)));
+  const lines = wrap(n.text, chars), title = n.title || null; // (all of it: never cut off)
+  const h = u * 4 + (title ? px * 7 + u * 2 : 0) + lines.length * px * 9 - u * 2 + u * 3, w = Math.round(Math.max(title ? pixWidth(title, px) : 0, ...lines.map((l) => pixWidth(l, px))) + u * 10), x = Math.round(W / 2 - w / 2);
+  const inK = 1 - Math.pow(1 - Math.min(1, age / 0.25), 3), out = Math.max(0, (age - (NOTICE_LEN - 0.35)) / 0.35), y = Math.round(top - (1 - inK) * (h + top) - out * (h + top));
+  ctx.save(); ctx.globalAlpha = Math.min(1, age / 0.12) * (1 - out * 0.6);
+  ctx.fillStyle = "#000c"; ctx.fillRect(x + u, y + u, w, h); // (a hard drop shadow, one pixel down and right)
+  ctx.fillStyle = "#06080e"; ctx.fillRect(x, y, w, h);
+  const c = n.color || "#ffd166"; ctx.fillStyle = c; ctx.fillRect(x, y, w, u); ctx.fillRect(x, y + h - u, w, u); ctx.fillRect(x, y, u, h); ctx.fillRect(x + w - u, y, u, h);
+  let ty = y + u * 3;
+  if (title) { pixShadow(ctx, title, W / 2, ty, px, c, "center"); ty += px * 7 + u * 2; }
+  lines.forEach((l, i) => pixText(ctx, l, W / 2, ty + i * px * 9, px, "#fff", "center"));
+  ctx.restore();
+}
 const wrap = (text, n) => { const out = []; let line = ""; for (const w of String(text).split(" ")) { if ((line + " " + w).trim().length > n) { out.push(line.trim()); line = w; } else line += " " + w; } if (line.trim()) out.push(line.trim()); return out; };
 
 // ---- the play call ----
