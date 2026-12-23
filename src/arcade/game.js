@@ -14,7 +14,7 @@
 import { TEAMS, newGame, franchiseGame, lineups, runPlay, simOpponentDrive, situation, snapshot, restore, patWaiting, bookPat, flipSides } from "./bridge.js";
 import { autoState, autoStep, autoCall } from "./autopilot.js";
 import { backForSnap, defStyle, callTimeout } from "../playsim.js";
-import { setupPlay, snap, tick, throwTo, juke, dive, qbDown, lunge, scramble, canScramble, hotRoute, flipPlay, ROUTE_LABEL, applyScheme, DEF_SCHEMES, SCHEME_KEYS, windNow, conceptChoices, playName, CONCEPTS, PLAY_NAMES, PASS_KINDS, passPlan, routeAhead, BULLET_RANGE, ELIGIBLE } from "./play.js";
+import { setupPlay, snap, tick, throwTo, juke, dive, qbDown, lunge, scramble, canScramble, flipPlay, applyScheme, DEF_SCHEMES, SCHEME_KEYS, windNow, conceptChoices, playName, CONCEPTS, PLAY_NAMES, PASS_KINDS, passPlan, routeAhead, BULLET_RANGE, ELIGIBLE } from "./play.js";
 import { setupKick, setupKickoff, kickFlick, tickKick, kickPlan, POSTS_X, kickMeter, kickAuto, meterZones, outOfRange } from "./kick.js";
 import { sbName, sbNumber } from "../data/superbowls.js";
 const sbTitle = () => { const d = new Date(), season = d.getMonth() < 2 ? d.getFullYear() - 1 : d.getFullYear(); return sbName(sbNumber(season)); };
@@ -776,7 +776,8 @@ export class ArcadeGame {
       if (n > 0 && !this.two && (running || (m === "play" && P && !P.kind && P.phase !== "presnap" && P.phase !== "done" && lateHalf))) {
         const px3 = uiPx(cam), label = running ? `TIMEOUT (${n})` : this.toQueued ? "TIMEOUT CALLED" : `TIMEOUT AT WHISTLE (${n})`, short = running ? `TO (${n})` : this.toQueued ? "TO CALLED" : `TIMEOUT (${n})`;
         // in the score strip's other gap (between your score and the clock) when it fits, off the field; else under the strip
-        const lg = hudOut?.bar ? [hudOut.l + px3 * 2, hudOut.c0 - px3 * 2] : null, fit = (t) => pixWidth(t, px3) + px3 * 6;
+        // (a phone: always under it, like MENU: iOS takes a tap along the very top edge to bring its toolbar back)
+        const lg = hudOut?.bar && !this.mobile ? [hudOut.l + px3 * 2, hudOut.c0 - px3 * 2] : null, fit = (t) => pixWidth(t, px3) + px3 * 6;
         const lab = lg && lg[1] - lg[0] >= fit(label) ? label : lg && lg[1] - lg[0] >= fit(short) ? short : null;
         if (lab) {
           const w = fit(lab), x = Math.round(lg[0]), y = hudOut.top, h = hudOut.h;
@@ -785,7 +786,8 @@ export class ArcadeGame {
           this.chips.toLive = { x, y, w, h, now: running };
         } else {
           const y = (this.chips.menu ? this.chips.menu.y + this.chips.menu.h : hudOut?.bar || px3 * 2) + px3 * 2;
-          this.chips.toLive = { ...drawChip(ctx, cam, cam.W - px3 * 3, y, label, { align: "right", big: this.mobile, color: "#ffd166", active: !running && !!this.toQueued }), now: running };
+          const c = drawChip(ctx, cam, cam.W - px3 * 3, y, label, { align: "right", big: this.mobile, color: "#ffd166", active: !running && !!this.toQueued });
+          this.chips.toLive = { ...c, now: running, hit: this.mobile ? { x: c.x - px3 * 4, y: c.y - px3, w: c.w + px3 * 6, h: c.h + px3 * 5 } : null }; // (a thumb's worth of target around it)
         }
       } } // (a live game: the app's scoreboard, and the stadium's at the 50; in full screen, this strip) // (a live game: the app's scoreboard, and the stadium's at the 50)
     if (this.g && m !== "final") drawWxChip(ctx, cam, this.g.wxE, windNow(this.g));
@@ -820,13 +822,13 @@ export class ArcadeGame {
         const compact = big && cam.W > cam.H, kh = compact ? Math.max(40, Math.round(chipSize(cam, "", true).h * 0.84)) : ch;
         this.chips.kinds = drawSwitch(ctx, cam, px * 3, overHint - px * 4 - kh - (roomy || P.phase !== "presnap" ? 0 : ch + px * 3), items, this.passKind, { big, compact });
       }
-      // before the snap: flip the play (and, on a pass, tap a receiver for a hot route)
+      // before the snap: flip the play
       // nobody open: the quarterback can tuck it and run (once he's set, a beat after the snap)
       // (a phone: on the left, over the pass types, where the left thumb is; the right one is over the field aiming)
       if (!this.auto && canScramble(P)) { const ch = this.mobile ? Math.max(px * 19, 48) : px * 11, kt = this.mobile ? Math.min(...Object.values(this.chips.kinds || {}).map((b) => b.y), overHint - px * 4) : null;
         this.chips.scramble = this.mobile ? drawChip(ctx, cam, px * 3, kt - px * 3 - chipSize(cam, "SCRAMBLE", true).h, "SCRAMBLE", { big: true, color: "#ffd166" }) : drawChip(ctx, cam, cam.W - px * 3, overHint - px * 4 - ch, "SCRAMBLE (X)", { align: "right", color: "#ffd166" }); }
       if (P.phase === "presnap" && !this.two) { const ch = this.mobile ? Math.max(px * 19, 48) : px * 11; this.chips.flip = drawChip(ctx, cam, cam.W - px * 3, overHint - px * 4 - ch, this.mobile ? "FLIP" : "FLIP (R)", { align: "right", big: this.mobile, color: P.flipped ? "#ffd166" : "#fff", active: !!P.flipped }); }
-      const hint = P.phase === "presnap" ? (!this.tip(isPass ? "snapP" : "snap") ? null : isPass ? (this.mobile ? "TAP A RECEIVER: HOT ROUTE - TAP THE FIELD TO SNAP" : "CLICK A RECEIVER: HOT ROUTE - SPACE TO SNAP") : this.mobile ? "TOUCH THE FIELD TO SNAP" : "CLICK OR SPACE TO SNAP")
+      const hint = P.phase === "presnap" ? (!this.tip(isPass ? "snapP" : "snap") ? null : this.mobile ? "TOUCH THE FIELD TO SNAP" : "CLICK OR SPACE TO SNAP")
         : throwing ? (!this.tip("throw") ? null : this.mobile ? "TAP A RECEIVER - OR DRAG TO AIM" : "AIM - CLICK TO THROW - Q SWITCHES BULLET/LOB")
         : P.phase === "carry" && P.scrambled && P.ball.holder === "QB" && this.tip("scrambleRun") ? (this.mobile ? "DRAG TO RUN - TAP: SLIDE OR DIVE" : "STEER WITH MOUSE OR W/S - E: SLIDE OR DIVE")
         : P.phase === "carry" && P.ents[P.ball.holder]?.side === "off" && !(P.scrambled && P.ball.holder === "QB") && this.tip("juke") ? (this.mobile ? "DRAG TO RUN - TAP: JUKE - 2ND FINGER: DIVE" : "STEER WITH MOUSE OR W/S - SPACE JUKES - E DIVES") : null;
@@ -937,8 +939,9 @@ export class ArcadeGame {
   tapUI(p) {
     if (this.paused) { const b = this.buttons.find((b) => inside(p, b)); if (b) this.pauseAction(b.key); return true; }
     if (inside(p, this.chips.pause)) { this.paused = true; return true; }
-    if (this.chips.toLive && inside(p, this.chips.toLive) && this.chips.toLive.now) { this.timeout(); return true; } // (the clock running down after the play: stopped where it is)
-    if (this.chips.toLive && inside(p, this.chips.toLive)) { this.toQueued = !this.toQueued; sfx.select?.(); if (this.toQueued) this.fx.float("TIMEOUT AT THE WHISTLE", this.cam.W / 2, this.cam.H * 0.3, "#ffd166", 1); return true; }
+    const onTo = this.chips.toLive && (inside(p, this.chips.toLive) || (this.chips.toLive.hit && inside(p, this.chips.toLive.hit)));
+    if (onTo && this.chips.toLive.now) { this.timeout(); return true; } // (the clock running down after the play: stopped where it is)
+    if (onTo) { this.toQueued = !this.toQueued; sfx.select?.(); if (this.toQueued) this.fx.float("TIMEOUT AT THE WHISTLE", this.cam.W / 2, this.cam.H * 0.3, "#ffd166", 1); return true; }
     if (this.chips.menu && (inside(p, this.chips.menu) || (this.mobile && this.chips.menuHit && inside(p, this.chips.menuHit)))) { const c = this.chips.menu; this.onMenu?.({ x: c.x, y: c.y, w: c.w, h: c.h }); return true; }
     for (const [k, b] of Object.entries(this.chips.kinds || {})) if (inside(p, b)) { this.setKind(k); return true; }
     if (inside(p, this.chips.scramble) && canScramble(this.S)) { if (scramble(this.S)) sfx.select?.(); const t = this.touch; if (t) { t.px = t.cx ?? t.px; t.py = t.cy ?? t.py; t.moved = 0; t.at = performance.now(); t.snapped = true; } return true; } // (a thumb already down, aiming: it's the stick now)
@@ -985,7 +988,6 @@ export class ArcadeGame {
     if (this.auto?.userD && !P.kind) { try { this.cv.setPointerCapture?.(e.pointerId); } catch { /* gone */ } return this.defDown(P, e, p); } // (their snap: you play a defender)
     if (this.auto || this.autoKick) return; // (the computer's snap, or yours on autopilot: a tap never throws or kicks for it)
     try { this.cv.setPointerCapture?.(e.pointerId); } catch { /* a pointer the browser no longer tracks */ }
-    if (!P.kind && P.phase === "presnap" && this.hotTap(P, p)) return; // (a tap on a receiver: his hot route, not the snap)
     if (this.input === "mouse") return this.mouseDown(P, e, p);
     // touch: one finger plays; a second finger only taps buttons
     if (this.touch && this.touch.id !== e.pointerId) { if (!P.kind && P.phase === "carry" && P.ents[P.ball.holder]?.side === "off") qbDown(P); return; } // (a second finger as you run: dive for it; a quarterback on the run: slide or dive)
@@ -1056,14 +1058,6 @@ export class ArcadeGame {
     const cam = this.cam, reach = Math.max(30, Math.min(cam.W, cam.H) * 0.075); let best = null, bd = reach;
     for (const k of keys || Object.keys(P.ents)) { const e = P.ents[k]; if (!e || e.side !== side) continue; const [sx, sy] = cam.toScreen(e.x, e.y); const d = Math.hypot(sx - p.px, sy - cam.s * 1.2 - p.py); if (d < bd) { bd = d; best = k; } } // (measured to his body, a little above his feet, where a finger lands on him)
     return best;
-  }
-  // before your snap: a tap on a receiver changes his route (a pass play)
-  hotTap(P, p) {
-    if (!P.call?.startsWith("pass") || this.two) return false;
-    const k = this.manAt(P, p, "off", ELIGIBLE); if (!k) return false;
-    const r = hotRoute(P, k); if (!r) return false;
-    P.flash = (P.flash || []).filter((f) => f.key !== k); P.flash.push({ key: k, text: ROUTE_LABEL[r] || r.toUpperCase(), until: 0.5 }); sfx.select?.();
-    return true;
   }
   // their snap, your defense: a tap (click) on one of your men makes him yours; with the play on, a drag
   // steers him (held mouse button: he runs at the pointer) and a quick tap dives (Space on a keyboard)

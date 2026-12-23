@@ -1159,24 +1159,22 @@ function aimLabel(ctx, cam, x, y, text, col, above = 0) {
   pixText(ctx, text, lx + w / 2, ly + px, px, col, "center");
 }
 // The aim: the ball's real path. Its shadow runs straight along the ground (that's where it goes), the dots above
-// it are how high it flies (solid for the part his accuracy can promise, faint past it), with a ball at the top of
-// the flight over its shadow. It comes down in an oval stretched along the throw (a miss is mostly long or short,
-// nine in ten inside it), coloured by what's waiting there: OPEN, TIGHT, COVERED or NOBODY THERE.
+// it are how high it flies (solid for the part his accuracy can promise, faint past it). It comes down in an oval
+// stretched along the throw (a miss is mostly long or short, nine in ten inside it), coloured by what's waiting
+// there: green open, gold tight, red covered, grey nobody.
 function drawAim(ctx, cam, S, kind) {
   const { s } = cam, qb = S.ents.QB, plan = passPlan(S, S.aim, kind), sp = throwSpread(S, plan), R = aimRead(S, plan), px = uiPx(cam), col = KIND_COLOR[plan.kind];
   const [qx, qy] = cam.toScreen(qb.x, qb.y), [ax, ay] = cam.toScreen(plan.land.x, plan.land.y), sq = cam.sq ?? SQUASH, hand = PH(cam) * s * 0.62, peak = plan.arc * s * 1.1, n = 22;
   for (let i = 1; i < n; i++) { const u = i / n, gx = qx + (ax - qx) * u, gy = qy + (ay - qy) * u; ctx.fillStyle = "rgba(0,0,0,.6)"; ctx.beginPath(); ctx.ellipse(gx, gy, px * 1.8, px * 1.8 * sq, 0, 0, Math.PI * 2); ctx.fill(); }
   for (let i = 1; i < n; i++) { const u = i / n, gx = qx + (ax - qx) * u, gy = qy + (ay - qy) * u - hand * (1 - u) - peak * 4 * u * (1 - u), sure = u <= sp.sure + 1e-6, d = Math.max(3, Math.round(px * 1.4)); ctx.globalAlpha = 1; ctx.fillStyle = "rgba(0,0,0,.5)"; pxDot(ctx, gx + 1, gy + 1, d); ctx.fillStyle = col; ctx.globalAlpha = sure ? 1 : 0.6; pxDot(ctx, gx, gy, d); }
   ctx.globalAlpha = 1;
-  { const u = 0.5, gx = qx + (ax - qx) * u, gy = qy + (ay - qy) * u, hy = gy - hand * 0.5 - peak; if (gy - hy > px * 4) { ctx.fillStyle = "rgba(255,255,255,.35)"; for (let y = hy + px * 2; y < gy - px; y += px * 2) ctx.fillRect(Math.round(gx - px / 4), Math.round(y), Math.max(1, Math.round(px / 2)), px); }
-    ctx.fillStyle = "rgba(0,0,0,.6)"; ctx.beginPath(); ctx.ellipse(gx + 1, hy + 1, px * 2.6, px * 1.6, -0.3, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = "#8a4b22"; ctx.beginPath(); ctx.ellipse(gx, hy, px * 2.6, px * 1.6, -0.3, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = "#fff"; ctx.fillRect(Math.round(gx - px), Math.round(hy - px * 0.3), Math.round(px * 2), Math.max(1, Math.round(px * 0.6))); }
   const r = s * Math.max(0.8, sp.r90), vc = R.vcol;
   ctx.save(); ctx.translate(ax, ay); ctx.scale(1, sq); ctx.rotate(Math.atan2((ay - qy) / sq, ax - qx));
   ctx.fillStyle = vc; ctx.globalAlpha = 0.22; ctx.beginPath(); ctx.ellipse(0, 0, r * 1.35, r * 0.75, 0, 0, Math.PI * 2); ctx.fill();
   ctx.globalAlpha = 0.9; ctx.strokeStyle = vc; ctx.lineWidth = Math.max(2, px); ctx.stroke(); ctx.restore(); ctx.globalAlpha = 1;
   ctx.fillStyle = vc; pxDot(ctx, ax, ay, px * 1.5);
-  // (one he can't reach: TOO FAR)
-  aimLabel(ctx, cam, ax, ay, plan.short ? "TOO FAR" : `${plan.kind.toUpperCase()} - ${R.verdict}`, plan.short ? "#ff8a7a" : vc, r * 1.35 * sq);
+  // (no words on it, save for a throw he can't reach: TOO FAR)
+  if (plan.short) aimLabel(ctx, cam, ax, ay, "TOO FAR", "#ff8a7a", r * 1.35 * sq);
 }
 
 // ---- the scoreboard ----

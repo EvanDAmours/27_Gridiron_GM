@@ -199,21 +199,7 @@ function layRoute(e, name) {
   e.path = pts; e.stop = !!Rt.stop; e.delay = Rt.delay || 0; e.more = Rt.more || 0; e.flatten = !!Rt.flat;
 }
 
-// ---------- at the line: hot routes and flipping the play ----------
-// A hot route: tap a receiver before the snap and his route changes to the next one on his list
-// (a pass play only). The back's and the tight end's lists end with staying in to block.
-export const HOT = {
-  X: ["go", "slant", "out", "curl", "dig", "post", "comeback"], Z: ["go", "slant", "out", "curl", "dig", "post", "comeback"],
-  SLOT: ["seam", "slant", "out", "drag", "corner", "curl", "whip"], TE: ["seam", "stick", "flat", "drag", "corner", "check"], RB: ["check", "flat", "swing", "angle", "wheel"],
-};
-export const ROUTE_LABEL = { go: "GO", slant: "SLANT", out: "OUT", curl: "CURL", dig: "DIG", post: "POST", comeback: "COMEBACK", seam: "SEAM", drag: "DRAG", corner: "CORNER", whip: "WHIP", stick: "STICK", flat: "FLAT", check: "BLOCK", swing: "SWING", angle: "ANGLE", wheel: "WHEEL", hitch: "HITCH", spot: "SPOT", qin: "IN", arrow: "ARROW", fade: "FADE", xing: "CROSS", deepout: "DEEP OUT", sluggo: "SLUGGO", outup: "OUT-UP", bench: "BENCH" };
-export function hotRoute(S, key) {
-  if (S.phase !== "presnap" || !S.call?.startsWith("pass") || !HOT[key]) return null;
-  const e = S.ents[key]; if (!e) return null;
-  const list = HOT[key], cur = S.routes?.[key], next = list[(list.indexOf(cur) + 1) % list.length];
-  S.routes = { ...S.routes, [key]: next }; layRoute(e, next); S.hot = { ...S.hot, [key]: next };
-  return next;
-}
+// ---------- at the line: flipping the play ----------
 // Flip the play: the formation and every route the other way round (and a run to the other side). The
 // defense lines up to the new strength, though now and then the safety walked down into the box
 // doesn't rotate over with it.

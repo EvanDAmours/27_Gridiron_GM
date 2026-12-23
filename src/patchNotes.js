@@ -3036,4 +3036,11 @@ export const PATCH_NOTES = [
     "Best lineup (by rating) sets that position from your best players, each at the spot he fits. If it's already set that way, it says so.",
     "Playing time and players from other positions (a corner moving to safety, a tight end splitting out wide, a tackle switching sides) now sit in their own folded sections below the list, out of the way until you want them."
   ] },
+  { v: "7.44", date: "2026-12-22", title: "A cleaner aim, no hot routes, a timeout you can tap", notes: [
+    "The aim no longer shows words like OPEN or NOBODY THERE. The shadow and the landing oval are all that's left, and the oval's colour still tells you what's waiting: green open, gold tight, red covered, grey nobody there.",
+    "The football no longer sits at the top of the arc. The arc is just a plain line of dots now.",
+    "TOO FAR still shows when a throw is out of your quarterback's range.",
+    "Hot routes are gone. Tapping a receiver before the snap no longer changes his route: every receiver runs the route the play calls for. They made scoring far too easy.",
+    "On a phone, the TIMEOUT button that shows up during a play late in a half (and while the clock runs down after one) now sits just under the score bar, below MENU, with a bigger tap area. It used to sit along the very top edge, where the phone could swallow the tap, the same problem MENU had."
+  ] },
 ];
