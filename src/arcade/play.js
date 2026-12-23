@@ -26,18 +26,23 @@ export const CAL = { spread: 1, lobTouch: 0.85, lbMan: 1.5, rush: 1.1, lag: 0.8,
 // chance to break or juke a tackle, x). Shown as EASY / MEDIUM / HARD: on HARD the coverage sits on your
 // receivers, the rush comes quicker, the long ball into coverage rarely comes down and yards after contact are hard.
 export const DIFF = {
-  rookie: { lag: 1.35, open: 0.5, rush: 0.5, catch: 0.1, miss: 0.1, tackle: 0.25, lunge: 0.08, deep: -0.15, yac: 1.12 },
+  // (read: how long their defenders take to read a throw on your snaps, 1 = as built; lower is quicker)
+  rookie: { lag: 1.35, open: 0.5, rush: 0.5, catch: 0.1, miss: 0.1, tackle: 0.25, lunge: 0.08, deep: -0.15, yac: 1.12, read: 1.2 },
   // (MEDIUM on your snaps: a touch looser than the as-built coverage, a covered star wins a few more; on theirs it stays as built: PRO0)
-  pro: { lag: 1.22, open: 0.35, rush: 0, catch: 0.05, miss: 0, tackle: 0, lunge: 0, deep: 0, yac: 1 },
-  allpro: { lag: 0.62, open: -0.55, rush: -0.15, catch: -0.1, miss: -0.07, tackle: -0.12, lunge: -0.06, deep: 0.22, yac: 0.7 },
+  pro: { lag: 1.22, open: 0.35, rush: 0, catch: 0.05, miss: 0, tackle: 0, lunge: 0, deep: 0, yac: 1, read: 1 },
+  // (ALL-PRO on your snaps: tighter coverage, a quicker rush, defenders who read the throw sooner, more contested
+  // catches and fewer broken tackles: a perfect read to the open man went from 84 to 80 in 100 caught, 10.1 to 8.8
+  // yards a throw. cpu: what their snaps use (dLvCpu), kept as it was, so their offense against you is unchanged)
+  allpro: { lag: 0.5, open: -0.75, rush: -0.3, catch: -0.13, miss: -0.07, tackle: -0.12, lunge: -0.06, deep: 0.28, yac: 0.6, read: 0.6,
+    cpu: { lag: 0.62, open: -0.55, rush: -0.15, catch: -0.1, miss: -0.07, tackle: -0.12, lunge: -0.06, deep: 0.22, yac: 0.7 } },
 };
 // (yards after contact: on your snaps the difficulty's own number; on theirs it works the other way round, so
 // on EASY their runners go down easier and on HARD they're harder to bring down)
-const dYac = (S) => (S.userOff ? dLv(S).yac : S.userOff === false ? (dLv(S).yac >= 1 ? 2 - dLv(S).yac : 1 + (1 - dLv(S).yac) * 0.5) : 1), dDeep = (S) => (S.userOff ? dLv(S).deep : 0);
+const dYac = (S) => (S.userOff ? dLv(S).yac : S.userOff === false ? (dLvCpu(S).yac >= 1 ? 2 - dLvCpu(S).yac : 1 + (1 - dLvCpu(S).yac) * 0.5) : 1), dDeep = (S) => (S.userOff ? dLv(S).deep : 0);
 // (on your snaps the coverage and line levers work for you; on theirs they flip round: a ROOKIE's computer
 // teammates cover tighter and rush faster, an ALL-PRO's give their quarterback more time and room)
 const dLv = (S) => DIFF[S.dlv] || DIFF.pro;
-const PRO0 = { lag: 1, open: 0, rush: 0, catch: 0, miss: 0, tackle: 0, lunge: 0, deep: 0, yac: 1 }, dLvCpu = (S) => (DIFF[S.dlv] && S.dlv !== "pro" ? DIFF[S.dlv] : PRO0);
+const PRO0 = { lag: 1, open: 0, rush: 0, catch: 0, miss: 0, tackle: 0, lunge: 0, deep: 0, yac: 1 }, dLvCpu = (S) => (DIFF[S.dlv] && S.dlv !== "pro" ? DIFF[S.dlv].cpu || DIFF[S.dlv] : PRO0);
 // (on their snaps HARD loosens your defense at under a third of what it does for their coverage on yours: a full
 // turn of it had the computer completing four in five and scoring 30 a game)
 const dW = (S) => (S.dlv === "allpro" ? 0.3 : 1);
@@ -653,9 +658,11 @@ export function tick(S, dt) {
       // a cover man stays in his coverage (same lag, same trail) until the ball is nearly down,
       // then lunges for it; anyone else close enough breaks on the spot once he's seen it
       const tgt = f.target && ents[f.target];
+      // (rd: how quickly the computer's defenders read a throw on your snaps: the difficulty's read; quicker on ALL-PRO)
+      const rd = S.userOff ? dLv(S).read ?? 1 : 1;
       // a short throw to his man: once he's read it (his ball skills and instincts) he drives on the catch point
-      if (mine && mine === f.target && f.T < 0.95 && S.t - f.t0 > clamp(0.16 - K.edge(K.ballRead(d.p)) * 0.004, 0.04, 0.32)) { const a0 = d.acc; d.acc *= 1.4; steer(d, f.to.x, f.to.y, dt, 1.04, true); d.acc = a0; continue; }
-      if (mine && ents[mine] && left > clamp(0.3 + K.edge(K.ballRead(d.p)) * 0.006 + (f.bullet ? 0 : 0.35), 0.12, 0.85)) { // (a lob he can read and play sooner) // a sharp reader breaks on it sooner
+      if (mine && mine === f.target && f.T < 0.95 && S.t - f.t0 > clamp(0.16 - K.edge(K.ballRead(d.p)) * 0.004, 0.04, 0.32) * rd) { const a0 = d.acc; d.acc *= 1.4; steer(d, f.to.x, f.to.y, dt, 1.04, true); d.acc = a0; continue; }
+      if (mine && ents[mine] && left > clamp(0.3 + K.edge(K.ballRead(d.p)) * 0.006 + (f.bullet ? 0 : 0.35), 0.12, 0.85) / rd) { // (a lob he can read and play sooner) // a sharp reader breaks on it sooner
         const r = ents[mine], cov = K.coverMan(d.p), lag = (0.36 + Math.max(0, 90 - cov) * 0.012) * CAL.lag, kk = Math.min(1, dt / lag);
         d.rv ||= { vx: 0, vy: 0 }; d.rv.vx += (r.vx - d.rv.vx) * kk; d.rv.vy += (r.vy - d.rv.vy) * kk;
         // (a loose grip on him now: if he slows for the ball, his man is carried past him)
@@ -663,8 +670,8 @@ export function tick(S, dt) {
       }
       // an underneath zone man is facing the quarterback: a quick throw into his area (a slant into the hook
       // and curl defenders), he sees it out of the hand and drives on it
-      if (S.zone?.[k] && !S.zone[k].deep && f.T < 1.15 && near < 7.5 && S.t - f.t0 > clamp(0.2 - K.edge(K.ballRead(d.p)) * 0.004, 0.06, 0.35)) { const a0 = d.acc; d.acc *= 1.35; steer(d, f.to.x, f.to.y, dt, 1.03, true); d.acc = a0; continue; }
-      if (S.t - f.t0 < clamp(0.6 - K.edge(K.ballRead(d.p)) * 0.01, 0.2, 0.85) * (S.zone?.[k] ? 0.6 : 1)) { if (S.zone?.[k]) zoneDrop(S, d, S.zone[k], dt); else brake(d, dt); continue; } // seeing it (his play recognition / instincts; a zone man keeps working his area while he does)
+      if (S.zone?.[k] && !S.zone[k].deep && f.T < 1.15 / rd && near < 7.5 / rd && S.t - f.t0 > clamp(0.2 - K.edge(K.ballRead(d.p)) * 0.004, 0.06, 0.35) * rd) { const a0 = d.acc; d.acc *= 1.35; steer(d, f.to.x, f.to.y, dt, 1.03, true); d.acc = a0; continue; }
+      if (S.t - f.t0 < clamp(0.6 - K.edge(K.ballRead(d.p)) * 0.01, 0.2, 0.85) * (S.zone?.[k] ? 0.6 : 1) * rd) { if (S.zone?.[k]) zoneDrop(S, d, S.zone[k], dt); else brake(d, dt); continue; } // seeing it (his play recognition / instincts; a zone man keeps working his area while he does)
       if (left <= 0.3 || near < left * d.top * 0.9 + 1.0) steer(d, f.to.x, f.to.y, dt, 1);
       else if (tgt) steer(d, tgt.x + tgt.vx * 0.25, tgt.y + tgt.vy * 0.25, dt, 0.9);
       else brake(d, dt);

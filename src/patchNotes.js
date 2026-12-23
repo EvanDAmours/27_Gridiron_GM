@@ -3057,4 +3057,9 @@ export const PATCH_NOTES = [
     "The result card that pops up after a game is smaller when your phone is sideways. It sits on the right, clear of the game and the Play button.",
     "The game recap and box score, and other pop-ups, are a centred card when your phone is sideways, clear of the camera notch and the rounded corners."
   ] },
+  { v: "7.48", date: "2026-12-22", title: "Hard is harder", notes: [
+    "Hard is tougher when you have the ball. Defenders read your throw and break on it sooner, coverage sticks tighter, the pass rush gets home a beat quicker, contested catches are harder to win, and your ball carriers break fewer tackles.",
+    "Even a perfect read to the most open receiver now comes down about 80 times in 100 on Hard, for under 9 yards a throw.",
+    "The computer's offense on Hard is unchanged, and Easy and Medium are unchanged."
+  ] },
 ];
