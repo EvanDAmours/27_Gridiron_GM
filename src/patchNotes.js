@@ -3095,4 +3095,11 @@ export const PATCH_NOTES = [
     "The top bar before the snap now shows one high or two high next to the number of men in the box.",
     "On Medium and Hard the defense sometimes disguises its look and rotates at the snap: two high spinning to one deep, or a linebacker who walks up and then drops back out. Nothing on screen tells you; you have to read it.",
   ] },
+  { v: "7.53", date: "2026-12-22", title: "A ball in the window gets caught", notes: [
+    "Where you put the ball now matters. Throw it away from the defender, with your receiver's body between them, and the defender rarely gets a hand on it.",
+    "A well-placed ball with the defender a step or two away is now caught more than 9 times in 10. Before, as many as 1 in 4 were broken up.",
+    "Long throws are still hard to complete into tight coverage, but no longer against a defender a couple of steps off the catch.",
+    "The result card is honest about the throw. ON THE MONEY now means you hit the window. A ball thrown where the defender is as close to it as your receiver says INTO THE DEFENDER, and those still get broken up a lot.",
+    "Deep shots into two-high or three-deep coverage stay as tough as they were. The computer's passing is unchanged.",
+  ] },
 ];

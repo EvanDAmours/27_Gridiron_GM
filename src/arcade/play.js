@@ -1198,7 +1198,7 @@ function arrive(S) {
     const r = resolvePlay(S.g, S.call, { types: ["inc"], force: true }, { target: S.pick?.target, open: false, defBy: null, drop: false });
     S.ev = r.ev; S.pick.oob = true; S.callout = { text: "OUT OF BOUNDS", key: tgt?.key }; endAt(S, r.ev, "fall", 0.8); S.log.push("out of bounds"); return;
   }
-  S.pick = { ...S.pick, err: +dR.toFixed(1), def: +dD.toFixed(1), defKey: d?.key, defCover: d && tgt ? S.cover[f.target] === d.key : null };
+  S.pick = { ...S.pick, err: +dR.toFixed(1), def: +dD.toFixed(1), tight: !!(d && tgt && dD < dR + 0.6), defKey: d?.key, defCover: d && tgt ? S.cover[f.target] === d.key : null };
   // a defender chasing from behind (short of the catch along the throw, with the ball going over
   // his head to the man in front of him) can't play it unless he's right on him
   const ux = ball.x - f.from.x, uy = ball.y - f.from.y, un = hyp(ux, uy) || 1;
@@ -1221,7 +1221,15 @@ function arrive(S) {
     const first = tgt && d && dR < dD - 0.4 ? (deepLob ? 0.05 : 0.12) : 0; // he got to it first
     const duel = catchDuel(tgt, d, f, longK); // (every rating that counts in a covered catch: his hands, size, speed against the man on him)
     const size = duel.size;
-    const pCatch = (open ? clamp(0.995 - (85 - hands) * 0.0025, 0.93, 0.997) / CAL.hands /* (an open, on-target ball: a drop is rare, 1 to 7 in 100 by his hands) */ : clamp((deepLob ? 0.44 : 0.7) + first + dOff(S, "catch") + duel.skill + duel.speed + size + (dD - 0.8) * (deepLob ? 0.1 : 0.22) - (dR > 1.2 ? 0.08 : 0), 0.18, 0.9) * (1 - clamp(0.5 + dDeep(S), 0.2, 0.85) * longK)) * clamp(dive, 0, 1);
+    // the window: a ball put on the side away from the man on him, the receiver's body between them, is his to
+    // catch; a defender who has to reach through or around him to get to it rarely does. (A ball on the
+    // receiver with the defender just as close to it is thrown into him, however true the throw.)
+    // (your throws: the computer's passing is tuned as it is, and it doesn't aim for the window)
+    const shield = d && S.userOff ? clamp((dD - dR - 0.35) * 0.3, 0, 0.3) * (dR <= catchR ? 1 : 0.5) : 0;
+    // (the long ball into coverage is a long shot when the coverage is really there: a man on him at the
+    // catch, not one a couple of steps off a ball put in the window; a lob hangs, so a man that far off still has a play on it)
+    const tightK = d && S.userOff ? (f.bullet ? clamp((2.3 - dD) / 1.3, 0, 1) : clamp((3 - dD) / 1.6, 0.35, 1)) : 1;
+    const pCatch = (open ? clamp(0.995 - (85 - hands) * 0.0025, 0.93, 0.997) / CAL.hands /* (an open, on-target ball: a drop is rare, 1 to 7 in 100 by his hands) */ : clamp((deepLob ? 0.44 : 0.7) + first + dOff(S, "catch") + duel.skill + duel.speed + size + (dD - 0.8) * (deepLob ? 0.1 : 0.22) - (dR > 1.2 ? 0.08 : 0) + shield, 0.18, 0.9 + shield * 0.25) * (1 - clamp(0.5 + dDeep(S), 0.2, 0.85) * longK * tightK * (1 - shield * 1.6)) * (1 + (1 / CAL.hands - 1) * (shield / 0.3))) * clamp(dive, 0, 1); // (and the ball in the window isn't a coin flip in traffic: the contested-catch tax comes off it)
     if (rnd(S) < pCatch * CAL.hands * (f.bullet ? 1 - clamp((hyp(f.to.x - f.from.x, f.to.y - f.from.y) - 34) * 0.01, 0, 0.12) : 1) * (1 - 0.035 * (wxField(S.g).rain || 0) - 0.02 * (wxField(S.g).snow || 0))) { // (a wet ball is a slippery one) // (a really long rope, 35 yards and up, is a harder ball to hang on to; a dig or an out to a wide man is not that)
       { const l = Math.min(dR > catchR ? 2.2 : 1.2, dR * 0.65) / Math.max(0.01, dR); tgt.x += (ball.x - tgt.x) * l; tgt.y = clamp(tgt.y + (ball.y - tgt.y) * l, -HALF + 0.3, HALF - 0.3); } // (he reaches for it, or lays out: the ball doesn't jump to him)
       ball.x = tgt.x; ball.y = tgt.y; ball.holder = f.target; tgt.mode = "carry"; S.catchAt = S.t; S.catchX = tgt.x; S.phase = "carry";
