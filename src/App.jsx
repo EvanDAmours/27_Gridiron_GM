@@ -42,7 +42,7 @@ import SchedulePage from "./SchedulePage.jsx";
 import Negotiate from "./Negotiate.jsx";
 import Resign from "./Resign.jsx";
 const TrainingCamp = lazyScreen(() => import("./TrainingCamp.jsx")); // loaded when first opened
-import HomeScreen, { teamRatings } from "./HomeScreen.jsx";
+import HomeScreen, { teamRatings, LAND_L } from "./HomeScreen.jsx";
 import PhoneStandings from "./PhoneStandings.jsx";
 import PhoneContracts from "./PhoneContracts.jsx";
 import PhoneCoaching from "./PhoneCoaching.jsx";
@@ -1837,7 +1837,7 @@ const _def=defaultSaveState();Object.keys(_def).forEach(k=>{if(d[k]===undefined)
         const _div=teams.filter(t=>t.c===ut.c&&t.d===ut.d).sort((a,b)=>(b.w+(b.t||0)/2)/Math.max(1,b.w+b.l+(b.t||0))-(a.w+(a.t||0)/2)/Math.max(1,a.w+a.l+(a.t||0))||b.w-a.w);const _rk=_div.findIndex(t=>t===ut)+1;const _inj=ut.roster.filter(p=>p.injured).length;const _starsOut=ut.roster.filter(p=>p.injured&&p.ovr>=80).length;const _cs=capSpace(ut);const _exp=ut.roster.filter(p=>p.contract===1).length;const _op=ownerPatience??100;
         
         return<>{/* phones: Home has its own one-line record and to-do list instead */}{/* desktop game weeks open on the broadcast promo (DeskHome), so the strip steps aside */}
-      <HomeScreen devStrip={<DevStrip yr={yr} sp={sp} planYr={devPlanYr} focusNames={(ut?.roster||[]).filter(p=>[devFocus?.off,devFocus?.def].some(x=>x!=null&&String(x)===String(p.id))).map(p=>p.name)} onOpen={()=>setTab("growth")}/>} rest={canRest({sp,clinched,yr,sched,ui})?{on:restYr===yr,toggle:()=>setRestYr(v=>v===yr?null:yr)}:null} fa={fa} capRoom={capSpace(ut)} onFa={pos=>{setFaStart(pos);setTab("freeagency");}} rivalId={rivalry?.teamId} h2h={h2h} side={<div data-tour="devfocus"><DevFocusCard roster={ut.roster} focus={devFocus} setFocus={setDevFocus} setSel={setSel}/></div>} onStory={st=>st.retire?setRetireShow(true):setIncStory(st.inc)} mobile={MOBILE} teams={teams} ui={ui} depthOrder={depthOrder} playingTime={playingTime} sched={sched} wk={wk} sp={sp} yr={yr} pb={pb} byeMap={byeMap} news={news} stories={sp==='regular'||sp==='playoffs'?stories:[...(sp==='preseason'?[]:(stories||[]).filter(s=>s.retire&&s.id===`ret-${yr}`)),...(offSnap&&offSnap.yr===(sp==='preseason'?yr-1:yr)?offseasonStories({snap:offSnap,teams,fa,ui,phase:sp}):[])]} messages={inboxItems.length} menu={menu} primary={primary} devFocus={devFocus} onNav={t=>t==="inbox"?setInboxOpen(true):setTab(t)} planCard={planCardEl}/></>;})()}
+      <HomeScreen land={MOBILE&&phoneLand} devStrip={<DevStrip yr={yr} sp={sp} planYr={devPlanYr} focusNames={(ut?.roster||[]).filter(p=>[devFocus?.off,devFocus?.def].some(x=>x!=null&&String(x)===String(p.id))).map(p=>p.name)} onOpen={()=>setTab("growth")}/>} rest={canRest({sp,clinched,yr,sched,ui})?{on:restYr===yr,toggle:()=>setRestYr(v=>v===yr?null:yr)}:null} fa={fa} capRoom={capSpace(ut)} onFa={pos=>{setFaStart(pos);setTab("freeagency");}} rivalId={rivalry?.teamId} h2h={h2h} side={<div data-tour="devfocus"><DevFocusCard roster={ut.roster} focus={devFocus} setFocus={setDevFocus} setSel={setSel}/></div>} onStory={st=>st.retire?setRetireShow(true):setIncStory(st.inc)} mobile={MOBILE} teams={teams} ui={ui} depthOrder={depthOrder} playingTime={playingTime} sched={sched} wk={wk} sp={sp} yr={yr} pb={pb} byeMap={byeMap} news={news} stories={sp==='regular'||sp==='playoffs'?stories:[...(sp==='preseason'?[]:(stories||[]).filter(s=>s.retire&&s.id===`ret-${yr}`)),...(offSnap&&offSnap.yr===(sp==='preseason'?yr-1:yr)?offseasonStories({snap:offSnap,teams,fa,ui,phase:sp}):[])]} messages={inboxItems.length} menu={menu} primary={primary} devFocus={devFocus} onNav={t=>t==="inbox"?setInboxOpen(true):setTab(t)} planCard={planCardEl}/></>;})()}
     </div>}
 
     {/* ROSTER */}
@@ -2474,8 +2474,8 @@ const _def=defaultSaveState();Object.keys(_def).forEach(k=>{if(d[k]===undefined)
       else if(sp==="resign")A.push({label:"Finish Re-signing →",onClick:askAdvance,bg:C.gd,c:"#000",small:true});
       else if(sp==="freeagency")A.push({label:"Finish Free Agency →",onClick:askAdvance,bg:C.gd,c:"#000",small:true});
       else if(sp==="draft"){if(draftActive){if(curPick&&curPick.owner!==ui&&draftPicks.slice(draftIdx).some(pk=>pk.owner===ui))A.push({label:"Sim to my pick",onClick:()=>simEntireDraft(true)});const _left=draftPicks.slice(draftIdx).some(pk=>pk.owner===ui),_pz={label:draftPaused?"Resume draft":"Pause draft",onClick:()=>setDraftPaused(p=>!p),bg:draftPaused?C.gn:"#f97316"};if(_left)A.push(_pz,{label:"Sim the whole draft",onClick:()=>simEntireDraft(),bg:"#6366f1"});else A.push({label:"Finish the draft",onClick:()=>simEntireDraft()},_pz);A.push({label:`Speed: ${draftSpeed}`,onClick:()=>setDraftSpeed(s=>{const n=DRAFT_SPEEDS[(DRAFT_SPEEDS.indexOf(s)+1)%DRAFT_SPEEDS.length];try{localStorage.setItem("gm_draft_speed",n);}catch{}return n;}),bg:C.bd});}else if(draftPicks.length>0&&draftIdx>=draftPicks.length)A.push({label:"→ Next Season",onClick:newSeason});}
-      return<MobileActionBar actions={A}/>;})()}
+      return<MobileActionBar actions={A} land={phoneLand} col={phoneLand&&tab==="dashboard"?LAND_L:null}/>;})()}
     {MOBILE&&<TapTips/>}
-    {MOBILE&&!arcLand&&!liveLand&&!(tab==="livesim"&&liveSim&&!liveDone)&&<MobileNav tab={tab} sp={sp} rosterView={rosterView} moreOpen={moreOpen} onMore={()=>setMoreOpen(o=>!o)} go={(t,sub)=>{setMoreOpen(false);setRosterTeam(null);setRosterView(sub||"players");setTab(t);}}/>}
+    {MOBILE&&!arcLand&&!liveLand&&!(tab==="livesim"&&liveSim&&!liveDone)&&<MobileNav land={phoneLand} tab={tab} sp={sp} rosterView={rosterView} moreOpen={moreOpen} onMore={()=>setMoreOpen(o=>!o)} go={(t,sub)=>{setMoreOpen(false);setRosterTeam(null);setRosterView(sub||"players");setTab(t);}}/>}
   </div>);
 }

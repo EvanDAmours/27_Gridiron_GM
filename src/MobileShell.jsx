@@ -13,7 +13,9 @@ const PHASE_ITEM = {
   draft: { icon: "target", label: "Draft", tab: "draft" },
 };
 
-export function MobileNav({ tab, sp, rosterView, go, onMore, moreOpen }) {
+// land: a phone held sideways gets one slim row (each icon beside its label), so the screen keeps its height
+export const NAV_H = 58, NAV_H_LAND = 42;
+export function MobileNav({ tab, sp, rosterView, go, onMore, moreOpen, land = false }) {
   const ph = PHASE_ITEM[sp] || PHASE_ITEM.regular;
   const items = [
     { icon: "home", label: "Home", tab: "dashboard" },
@@ -22,14 +24,15 @@ export function MobileNav({ tab, sp, rosterView, go, onMore, moreOpen }) {
     ph,
   ];
   return (
-    <nav aria-label="Main" data-tour="nav" className="keep-dark" style={{ position: "fixed", left: 0, right: 0, bottom: 0, zIndex: 400, display: "flex", background: "#0b1220e6", borderTop: "1px solid #ffffff12", paddingBottom: "env(safe-area-inset-bottom)", backdropFilter: "blur(8px)" }}>
+    <nav aria-label="Main" data-tour="nav" className="keep-dark" style={{ position: "fixed", left: 0, right: 0, bottom: 0, zIndex: 400, display: "flex", background: "#0b1220e6", borderTop: "1px solid #ffffff12", paddingBottom: "env(safe-area-inset-bottom)", paddingLeft: land ? "env(safe-area-inset-left)" : 0, paddingRight: land ? "env(safe-area-inset-right)" : 0, backdropFilter: "blur(8px)" }}>
       {[...items, { icon: "more", label: "More", more: true }].map((it) => {
         // Roster and Camp share a screen: Camp is lit only on its own view.
         const on = it.more ? moreOpen : !moreOpen && (it.tab === "depth" ? tab === "depth" || (tab === "roster" && rosterView !== "camp") : tab === it.tab && (it.tab !== "roster" || (it.sub === "camp") === (rosterView === "camp")));
         return (
-          <button key={it.label} onClick={() => (it.more ? onMore() : go(it.tab, it.sub))} aria-current={on ? "page" : undefined} style={{ flex: 1, minWidth: 0, background: "transparent", border: 0, padding: "8px 2px 7px", color: on ? "#fff" : "#94a3b8", cursor: "pointer", display: "flex", flexDirection: "column", alignItems: "center", gap: 2 }}>
+          <button key={it.label} onClick={() => (it.more ? onMore() : go(it.tab, it.sub))} aria-current={on ? "page" : undefined} style={land ? { flex: 1, minWidth: 0, height: NAV_H_LAND, background: "transparent", border: 0, padding: "0 2px", color: on ? "#fff" : "#94a3b8", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" } : { flex: 1, minWidth: 0, background: "transparent", border: 0, padding: "8px 2px 7px", color: on ? "#fff" : "#94a3b8", cursor: "pointer", display: "flex", flexDirection: "column", alignItems: "center", gap: 2 }}>
+            {land ? <span style={{ display: "inline-flex", alignItems: "center", gap: 7, height: 32, padding: "0 12px", borderRadius: 16, background: on ? "#ffffff1a" : "transparent", maxWidth: "100%" }}><Icon k={it.icon} size={19} w={on ? 2.3 : 1.9} /><span style={{ fontSize: 13, fontWeight: on ? 800 : 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{it.label}</span></span> : <>
             <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 52, height: 30, borderRadius: 15, background: on ? "#ffffff1a" : "transparent", transition: "background .2s" }}><Icon k={it.icon} size={22} w={on ? 2.3 : 1.9} /></span>
-            <span style={{ fontSize: 12, fontWeight: on ? 800 : 600, letterSpacing: 0.1, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: "100%" }}>{it.label}</span>
+            <span style={{ fontSize: 12, fontWeight: on ? 800 : 600, letterSpacing: 0.1, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: "100%" }}>{it.label}</span></>}
           </button>
         );
       })}
@@ -79,18 +82,22 @@ export function MoreSheet({ tabs, labels, tab, go, onClose, actions }) {
 // An action with `confirm` (Sim All, Sim to Deadline: a big jump you can't undo) asks for a second tap.
 // "▶" draws as a colour emoji on iPhones; the phone bar says Play in words
 const plain = (s) => (typeof s === "string" ? s.replace(/^▶\uFE0E?\s*/, "") : s);
-export function MobileActionBar({ actions }) {
+// land: the slim sideways tab bar under it; col: Home held sideways, where it sits under the game in the left column
+export function MobileActionBar({ actions, land = false, col = null }) {
   const [open, setOpen] = React.useState(false);
   const [armed, setArmed] = React.useState(null);
   React.useEffect(() => { if (!open) setArmed(null); }, [open]);
   if (!actions?.length) return null;
   const [main, ...rest] = actions;
-  const bar = { position: "fixed", left: 0, right: 0, bottom: "calc(58px + env(safe-area-inset-bottom))", zIndex: 395, padding: "8px 10px 12px", background: "linear-gradient(180deg, #0b122000, #0b1220f2 35%)", display: "flex", gap: 8 };
+  const navH = land ? NAV_H_LAND : NAV_H;
+  const bar = col
+    ? { position: "fixed", left: "env(safe-area-inset-left)", width: col, bottom: `calc(${navH}px + env(safe-area-inset-bottom))`, zIndex: 395, padding: "6px 8px 8px", display: "flex", gap: 8, boxSizing: "border-box" }
+    : { position: "fixed", left: land ? "env(safe-area-inset-left)" : 0, right: land ? "env(safe-area-inset-right)" : 0, bottom: `calc(${navH}px + env(safe-area-inset-bottom))`, zIndex: 395, padding: land ? "6px 10px 8px" : "8px 10px 12px", background: "linear-gradient(180deg, #0b122000, #0b1220f2 35%)", display: "flex", gap: 8 };
   return (
     <>
       {open && rest.length > 0 && (
         <div onClick={() => setOpen(false)} style={{ position: "fixed", inset: 0, zIndex: 396, background: "#0007" }}>
-          <div onClick={(e) => e.stopPropagation()} style={{ position: "absolute", left: 10, right: 10, bottom: "calc(124px + env(safe-area-inset-bottom))", background: "#0d1424", border: "1px solid #ffffff14", borderRadius: 18, padding: "4px 14px", boxShadow: "0 -10px 40px #000a" }}>
+          <div onClick={(e) => e.stopPropagation()} style={{ position: "absolute", left: col ? "calc(env(safe-area-inset-left) + 8px)" : 10, right: col ? undefined : 10, width: col ? `calc(${col} - 16px)` : undefined, bottom: `calc(${navH + (land ? 56 : 66)}px + env(safe-area-inset-bottom))`, maxHeight: land ? "calc(100vh - 120px)" : undefined, overflowY: land ? "auto" : undefined, background: "#0d1424", border: "1px solid #ffffff14", borderRadius: 18, padding: "4px 14px", boxShadow: "0 -10px 40px #000a" }}>
             {rest.map((a, i) => { const arm = armed === a.label; return (
               <button key={a.label} onClick={() => { if (a.confirm && !arm) { setArmed(a.label); return; } setOpen(false); a.onClick(); }} style={{ display: "flex", alignItems: "center", width: "100%", minHeight: 56, border: 0, borderTop: i ? "1px solid #ffffff10" : 0, background: "transparent", color: arm ? "#fde68a" : "#fff", fontSize: 17, fontWeight: 800, cursor: "pointer", textAlign: "left", padding: 0 }}>
                 <span style={{ flex: 1 }}>{arm ? a.confirm : plain(a.label)}</span><span style={{ fontSize: 20, color: arm ? "#fde68a" : "#94a3b8" }}>{arm ? "✓" : "›"}</span>

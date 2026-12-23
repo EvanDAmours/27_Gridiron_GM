@@ -3047,4 +3047,9 @@ export const PATCH_NOTES = [
     "On a phone, the TIMEOUT button that shows up late in a half is now a small button the size of MENU, right beside it over the stands. It no longer covers the field.",
     "With the phone held sideways, the extra tap area around TIMEOUT now lines up with the button. Before, it sat off to one side, so taps near the button could miss."
   ] },
+  { v: "7.46", date: "2026-12-22", title: "Home on a phone held sideways", notes: [
+    "Turn your phone sideways and Home splits into two columns. This week's game (both clubs, kickoff, the line and the ratings) stays put on the left with the Play button right under it. Your to-dos, shortcuts and the top story scroll on the right.",
+    "The tab bar along the bottom is one slim row when the phone is sideways, with each icon beside its name, so every screen gets more room.",
+    "Holding the phone upright works the same as before."
+  ] },
 ];

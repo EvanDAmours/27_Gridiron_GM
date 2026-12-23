@@ -78,10 +78,12 @@ const Icon = ({ k, c }) => (
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICON[k]} /></svg>
   </span>
 );
+// a phone held sideways: the left column's width (the action bar under the game matches it)
+export const LAND_L = "calc((100vw - env(safe-area-inset-left) - env(safe-area-inset-right)) * 0.46)";
 const clamp = (n) => ({ display: "-webkit-box", WebkitLineClamp: n, WebkitBoxOrient: "vertical", overflow: "hidden" });
 const eyebrow = { fontSize: 12, fontWeight: 900, letterSpacing: 1.6, textTransform: "uppercase", color: "#ffffffb3" };
 
-function PhoneHome({ me, rme, teams, ui, sp, yr, wk, pb, game, away, home, ra, rh, forecast, menu, side, planCard, rest, stories, news, onStory, onNav, fa, capRoom, onFa, sched, rivalId, devFocus }) {
+function PhoneHome({ land, me, rme, teams, ui, sp, yr, wk, pb, game, away, home, ra, rh, forecast, menu, side, planCard, rest, stories, news, onStory, onNav, fa, capRoom, onFa, sched, rivalId, devFocus }) {
   const [sheet, setSheet] = useState(null);
   const [panel, setPanel] = useState("stories");
   const close = () => setSheet(null);
@@ -117,10 +119,10 @@ function PhoneHome({ me, rme, teams, ui, sp, yr, wk, pb, game, away, home, ra, r
   const prevG = me.gradeLog?.[yr - 1] || null;
   const Team = ({ t, r }) => (
     <div style={{ minWidth: 0, textAlign: "center" }}>
-      <div style={{ display: "inline-flex" }}><TeamLogo t={t} sz={84} glow /></div>
-      <div style={{ fontSize: (t.name || "").length > 9 ? 16 : (t.name || "").length > 8 ? 18 : 20, fontWeight: 900, marginTop: 6, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{t.name}</div>{/* (a long nickname, Commanders or Buccaneers, in a smaller size: the whole name, never cut off) */}
+      <div style={{ display: "inline-flex" }}><TeamLogo t={t} sz={land ? 52 : 84} glow /></div>
+      <div style={{ fontSize: (t.name || "").length > 9 ? 16 : (t.name || "").length > 8 || land ? 17 : 20, fontWeight: 900, marginTop: land ? 3 : 6, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{t.name}</div>{/* (a long nickname, Commanders or Buccaneers, in a smaller size: the whole name, never cut off) */}
       <div style={{ fontSize: 14, color: "#ffffffb3" }}>{rec(t)}</div>
-      <Grades r={r} prev={t === me ? prevG : null} size={15} stack />
+      <Grades r={r} prev={t === me ? prevG : null} size={land ? 14 : 15} stack />
     </div>
   );
   const todos = menu.slice(0, 3);
@@ -137,46 +139,52 @@ function PhoneHome({ me, rme, teams, ui, sp, yr, wk, pb, game, away, home, ra, r
   const tap = (k) => (k === "hurt" ? news2("injuries") : k === "table" ? onNav("standings") : setSheet(k));
   const lead = stories[0], leadT = lead && teams[lead.team];
   const leadText = lead ? lead.head : news[0]?.text;
-  const sec = { padding: "0 16px", marginTop: 26 };
+  const sec = { padding: land ? "0 10px" : "0 16px", marginTop: land ? 18 : 26 };
   const h2 = { fontSize: 20, fontWeight: 900 };
   const link = { background: "transparent", border: 0, color: "#7dd3fc", fontSize: 14, fontWeight: 700, cursor: "pointer", padding: "12px 0 12px 18px", marginTop: -12, marginBottom: -12 };
   const heroBg = game
     ? `linear-gradient(180deg, transparent 45%, ${C.bg} 100%), linear-gradient(100deg, ${away.clr}d9 0%, ${away.clr}33 46%, ${home.clr}33 54%, ${home.clr}d9 100%)`
     : `linear-gradient(180deg, transparent 40%, ${C.bg} 100%), radial-gradient(120% 90% at 50% 0%, ${me.clr}cc, ${me.clr}22 70%)`;
 
+  // A phone held sideways: two columns. The game (and the week's button, which the action bar pins under it)
+  // stays put on the left; the to-dos, shortcuts and top story scroll on the right.
+  const L = (a, b) => (land ? b : a);
   return (
-    <div className="keep-dark" style={{ margin: "-6px -8px calc(-150px - env(safe-area-inset-bottom))", paddingBottom: "calc(170px + env(safe-area-inset-bottom))", background: C.bg, color: "#fff", minHeight: "calc(var(--vh, 100vh) - 60px)" }}>
+    <div className="keep-dark" style={{ margin: "-6px -8px calc(-150px - env(safe-area-inset-bottom))", paddingBottom: land ? "calc(84px + env(safe-area-inset-bottom))" : "calc(170px + env(safe-area-inset-bottom))", background: C.bg, color: "#fff", minHeight: "calc(var(--vh, 100vh) - 60px)", ...(land ? { display: "grid", gridTemplateColumns: `${LAND_L} 1fr`, alignItems: "start", columnGap: 4 } : {}) }}>
       {/* hero */}
+      <div data-land-hero={land || undefined} style={land ? { position: "sticky", top: "calc(57px + env(safe-area-inset-top))", paddingBottom: 66 } : undefined}>
       {game ? (
-        <div style={{ background: heroBg, padding: "22px 14px 20px", textAlign: "center" }}>
+        <div style={{ background: heroBg, padding: L("22px 14px 20px", "12px 8px 10px"), textAlign: "center", borderRadius: L(0, "0 0 18px 18px") }}>
           <div style={{ ...eyebrow, display: "flex", justifyContent: "center", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
             {hero.tags.join("  ·  ")}
           </div>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr auto 1fr", alignItems: "center", gap: 6, marginTop: 18 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr auto 1fr", alignItems: "center", gap: 6, marginTop: L(18, 8) }}>
             <Team t={away} r={ra} />
             <div style={{ padding: "0 4px", minWidth: 92 }}>
               <div style={{ fontSize: 14, fontWeight: 800, color: "#ffffffb3" }}>{hero.day || "Kickoff"}</div>
-              <div style={{ fontSize: 28, fontWeight: 900, lineHeight: 1.1, whiteSpace: "nowrap" }}>{hero.time}</div>
+              <div style={{ fontSize: L(28, 24), fontWeight: 900, lineHeight: 1.1, whiteSpace: "nowrap" }}>{hero.time}</div>
               {hero.line && <div style={{ display: "inline-block", fontSize: 12, fontWeight: 800, color: "#fff", background: "#00000055", borderRadius: 999, padding: "3px 9px", marginTop: 8, whiteSpace: "nowrap" }}>{hero.line}</div>}
             </div>
             <Team t={home} r={rh} />
           </div>
           {/* the day it's played on and the weather it's played in, big enough to plan around */}
-          {(HOLIDAYS[game.holiday] || (forecast && forecast.kind !== "clear")) && <div style={{ display: "flex", justifyContent: "center", gap: 8, flexWrap: "wrap", marginTop: 16 }}>
+          {(HOLIDAYS[game.holiday] || (forecast && forecast.kind !== "clear")) && <div style={{ display: "flex", justifyContent: "center", gap: 8, flexWrap: "wrap", marginTop: L(16, 8) }}>
             {HOLIDAYS[game.holiday] && (() => { const h = HOLIDAYS[game.holiday]; return <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 14, fontWeight: 900, color: "#fff", background: `linear-gradient(90deg, ${h.c2}, ${h.c1})`, borderRadius: 999, padding: "6px 14px" }}>{h.name}</span>; })()}
             {forecast && forecast.kind !== "clear" && <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 14, fontWeight: 800, color: "#fff", background: "#00000059", borderRadius: 999, padding: "6px 14px" }}>{forecast.label}</span>}
           </div>}
-          {forecast?.note && <div style={{ fontSize: 14, color: "#ffffffb3", marginTop: 8 }}>{forecast.note.replace(/^./, (x) => x.toUpperCase())}</div>}
+          {forecast?.note && !land && <div style={{ fontSize: 14, color: "#ffffffb3", marginTop: 8 }}>{forecast.note.replace(/^./, (x) => x.toUpperCase())}</div>}
         </div>
       ) : (
-        <div style={{ background: heroBg, padding: "30px 16px 22px", textAlign: "center" }}>
-          <div style={{ display: "inline-flex" }}><TeamLogo t={me} sz={96} glow /></div>
+        <div style={{ background: heroBg, padding: L("30px 16px 22px", "14px 10px 12px"), textAlign: "center", borderRadius: L(0, "0 0 18px 18px") }}>
+          <div style={{ display: "inline-flex" }}><TeamLogo t={me} sz={L(96, 60)} glow /></div>
           <div style={{ ...eyebrow, marginTop: 14 }}>{sp === "regular" ? `${yr} · Week ${wk + 1}` : `${yr} · ${playoff ? "Playoffs" : "Offseason"}`}</div>
           <div style={{ fontSize: 28, fontWeight: 900, textTransform: "uppercase", lineHeight: 1.05, marginTop: 4 }}>{sp === "regular" ? "Bye week" : playoff ? "Season over" : PHASE[sp]?.replace("Offseason: ", "") || "Season complete"}</div>
           <div style={{ fontSize: 14, color: "#ffffffb3", marginTop: 6 }}>{nextGame ? `Next: Week ${nextGame.wk} ${nextGame.h === ui ? "vs" : "at"} ${teams[nextGame.h === ui ? nextGame.a : nextGame.h].name}` : `${me.city} ${me.name} · ${rec(me)}`}</div>
           <Grades r={rme} prev={prevG} />
         </div>
       )}
+      </div>
+      <div style={land ? { minWidth: 0, paddingTop: 4 } : { display: "contents" }}>
 
       {rest && (
         <div style={{ ...sec, marginTop: 18 }}>
@@ -192,18 +200,18 @@ function PhoneHome({ me, rme, teams, ui, sp, yr, wk, pb, game, away, home, ra, r
 
       {/* to-dos: swipe through */}
       {todos.length > 0 && (
-        <div style={{ marginTop: 26 }}>
-          <div style={{ display: "flex", alignItems: "baseline", padding: "0 16px", marginBottom: 10 }}>
+        <div style={{ marginTop: L(26, 8) }}>
+          <div style={{ display: "flex", alignItems: "baseline", padding: L("0 16px", "0 10px"), marginBottom: 10 }}>
             <span style={h2}>{game && sp !== "playoffs" ? "Before kickoff" : "This week"}</span>
             {menu.length > 3 && <button onClick={() => setSheet("todo")} style={{ ...link, marginLeft: "auto" }}>See all {menu.length}</button>}
           </div>
-          <div className="pill-row" style={{ display: "flex", gap: 10, overflowX: "auto", scrollSnapType: "x mandatory", scrollPaddingLeft: 16, padding: "0 16px 4px", WebkitOverflowScrolling: "touch" }}>
+          <div className="pill-row" style={land ? { display: "flex", flexDirection: "column", gap: 8, padding: "0 10px" } : { display: "flex", gap: 10, overflowX: "auto", scrollSnapType: "x mandatory", scrollPaddingLeft: 16, padding: "0 16px 4px", WebkitOverflowScrolling: "touch" }}>
             {todos.map((m, i) => {
               const [c, word] = i === 0 ? ["#fff", "This week"] : TONE[m.tone] || TONE.info;
               return (
-                <button key={m.label} onClick={m.onClick} style={{ flex: `0 0 ${todos.length === 1 ? "100%" : "78%"}`, minWidth: 0, scrollSnapAlign: "start", minHeight: 118, display: "flex", flexDirection: "column", textAlign: "left", whiteSpace: "normal", borderRadius: 18, border: 0, padding: 16, color: "#fff", cursor: "pointer", background: i === 0 ? `linear-gradient(140deg, ${me.clr}, ${me.clr}55)` : "#ffffff0f" }}>
+                <button key={m.label} onClick={m.onClick} style={{ flex: land ? "0 0 auto" : `0 0 ${todos.length === 1 ? "100%" : "78%"}`, minWidth: 0, scrollSnapAlign: "start", minHeight: L(118, 0), display: "flex", flexDirection: "column", textAlign: "left", whiteSpace: "normal", borderRadius: 18, border: 0, padding: 16, color: "#fff", cursor: "pointer", background: i === 0 ? `linear-gradient(140deg, ${me.clr}, ${me.clr}55)` : "#ffffff0f" }}>
                   <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, fontWeight: 900, letterSpacing: 1.2, textTransform: "uppercase", color: i === 0 ? "#ffffffcc" : c }}>{i > 0 && <span style={{ width: 8, height: 8, borderRadius: 4, background: c }} />}{word}</span>
-                  <span style={{ fontSize: 20, fontWeight: 800, lineHeight: 1.25, marginTop: 8, ...clamp(2) }}>{plain(m.label)}</span>
+                  <span style={{ fontSize: L(20, 17), fontWeight: 800, lineHeight: 1.25, marginTop: L(8, 4), ...clamp(2) }}>{plain(m.label)}</span>
                   {m.sub && <span style={{ fontSize: 14, color: "#ffffffb3", marginTop: 4, lineHeight: 1.35, ...clamp(2) }}>{m.sub}</span>}
                 </button>
               );
@@ -245,6 +253,7 @@ function PhoneHome({ me, rme, teams, ui, sp, yr, wk, pb, game, away, home, ra, r
         </div>
       )}
 
+      </div>
       {sheet === "todo" && (
         <Sheet title="This week" onClose={close}>
           {menu.map((m, i) => {
@@ -401,7 +410,7 @@ function RosterChecklist({ me, sp, fa, capRoom, onFa, mobile }) {
   );
 }
 
-export default function HomeScreen({ rest = null, fa = [], capRoom = 0, onFa, mobile, teams, ui, depthOrder, playingTime, sched, wk, sp, yr, pb, byeMap, news, stories = [], messages, menu, primary, onNav, side, planCard, onStory, rivalId, h2h, devFocus, devStrip }) {
+export default function HomeScreen({ rest = null, fa = [], capRoom = 0, onFa, mobile, teams, ui, depthOrder, playingTime, sched, wk, sp, yr, pb, byeMap, news, stories = [], messages, menu, primary, onNav, side, planCard, onStory, rivalId, h2h, devFocus, devStrip, land = false }) {
   const me = teams[ui];
   const [panel, setPanel] = useState("stories");
   const nextWk = sp === "preseason" ? 1 : wk + 1;
@@ -433,7 +442,7 @@ export default function HomeScreen({ rest = null, fa = [], capRoom = 0, onFa, mo
     const note = w.snow === 2 || w.rain === 2 ? "expect a ground game and a loose ball" : w.snow || w.rain ? "a slick ball: more runs, fewer completions" : k === "wind" ? "tough day to throw deep or kick long" : w.cold ? "a hard, cold ball: tougher to throw, hold and kick" : null;
     return { kind, icon: w.icon, label: w.label, note };
   })();
-  if (mobile) return <PhoneHome {...{ me, rme, teams, ui, sp, yr, wk, pb, game, away, home, ra, rh, forecast, menu, side, planCard, rest, stories, news, onStory, onNav, fa, capRoom, onFa, sched, rivalId, devFocus }} />;
+  if (mobile) return <PhoneHome {...{ land, me, rme, teams, ui, sp, yr, wk, pb, game, away, home, ra, rh, forecast, menu, side, planCard, rest, stories, news, onStory, onNav, fa, capRoom, onFa, sched, rivalId, devFocus }} />;
   // desktop game weeks: the broadcast Home (DeskHome); no game this week gets DeskHome's phase hero
   if (game && away && home) {
     const playoff = sp === "playoffs", neutral = !!game.neutral || (playoff && pb?.rd === 4);
