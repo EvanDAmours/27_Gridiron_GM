@@ -3077,4 +3077,14 @@ export const PATCH_NOTES = [
     "The one-line tagline under the holiday title card is gone from every holiday game.",
     "The post-game cards on a phone (holiday finals, records, awards, signings) are smaller, so everything fits above the Continue button, including who won the game's award.",
   ] },
+  { v: "7.51", date: "2026-12-22", title: "Outside runs that work", notes: [
+    "Tosses and outside zone runs no longer get stuffed for a yard or a loss when you follow the play. They are now blocked the way real teams block them.",
+    "The tight end blocks the defender who sets the edge, instead of an inside linebacker.",
+    "The center and play-side guard double-team the defensive tackle, then the guard climbs to the middle linebacker, taking an angle to where he is going.",
+    "The play-side receiver cracks back on a safety or nickel back who comes down to the edge. With nobody there, he takes the corner.",
+    "On your outside runs, the tight end's and receivers' blocks hold until the back gets there.",
+    "Your back gets width first on a toss or outside zone, running flat along the line until he is outside the tight end, then turns up the field. The toss now aims just outside the tight end.",
+    "Linebackers flow along the line over the top of the blocks instead of cutting straight through it into the backfield, and wade through the bodies at the line. Safeties read run or pass before coming downhill.",
+    "Inside runs are unchanged.",
+  ] },
 ];

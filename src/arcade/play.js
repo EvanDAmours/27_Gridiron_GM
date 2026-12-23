@@ -125,7 +125,7 @@ export const CONCEPTS = {
   counter: { cat: "run_inside", name: "COUNTER", run: { lane: 5.5, hand: 0.95, box: 0.25, pull: true, vs: { blitz: 0.3 } } },
   draw: { cat: "run_inside", name: "DRAW", run: { lane: 2.5, hand: 1.2, box: 0.3, base: 0.5, vs: { blitz: 0.7, cover: 0.45, box: -0.4 } } },
   stretch: { cat: "run_outside", name: "OUTSIDE ZONE", run: { lane: 13, hand: 0.65, box: 0.1, vs: { box: 0.5, cover: -0.15 } } },
-  toss: { cat: "run_outside", name: "TOSS", run: { lane: 17, hand: 0.4, box: 0.05, base: 0.3, vs: { box: 1.0, blitz: 0.2, cover: -0.25 } } },
+  toss: { cat: "run_outside", name: "TOSS", run: { lane: 12, hand: 0.4, box: 0.05, base: 0.3, vs: { box: 1.0, blitz: 0.2, cover: -0.25 } } },
 };
 export const RUN_PLAYS = Object.keys(CONCEPTS).filter((k) => CONCEPTS[k].run);
 // a few concepts from each family, picked fresh for the play card screen
@@ -302,6 +302,11 @@ export function snap(S) {
   S.phase = "live"; S.t = 0;
   const isPass = call.startsWith("pass");
   for (const r of ELIGIBLE) { const e = ents[r]; if (!e) continue; e.mode = isPass ? "route" : r === "RB" ? "back" : "block"; }
+  // who blocks which lineman: the man over him, except on an outside run, where the center takes over the
+  // play-side tackle (a combo, the way zone teams run it) and frees the play-side guard to climb to the
+  // linebacker: he starts a step nearer him and is already moving his way
+  const outside = !isPass && (CONCEPTS[S.concept]?.run?.lane ?? 0) > 10, ps = S.runSide || 1;
+  S.olVs = outside ? { ...OL_VS, [ps > 0 ? "DL2" : "DL1"]: "C" } : OL_VS;
   if (isPass) for (const r of ["X", "Z", "SLOT", "TE"]) {
     const e = ents[r], c = ents[S.cover[r]]; if (!e) continue;
     // a corner up on him jams him at the line: his release against the corner's press costs (or saves) a beat
@@ -315,7 +320,7 @@ export function snap(S) {
   if (S.dcall == null) S.dcall = u < st.blitz ? "blitz" : u < st.blitz + st.box ? "box" : u < st.blitz + st.box + st.cover ? "cover" : "base";
   S.drive = {}; S.flash = [];
   for (const k of ["DL0", "DL1", "DL2", "DL3"]) {
-    const d = ents[k], o = ents[OL_VS[k]]; if (!d) continue;
+    const d = ents[k], o = ents[S.olVs[k]]; if (!d) continue;
     if (isPass) {
       // his best move against the part of the lineman's game that answers it: a swim against his hands,
       // a spin against his feet, a bull rush against his anchor
@@ -369,6 +374,22 @@ export function snap(S) {
       for (const k of ["DL0", "DL1", "DL2", "DL3"]) { if (S.shed[k] != null) S.shed[k] = clamp(S.shed[k] + adj, 0.4, 5.5); if (S.drive[k] != null) S.drive[k] = clamp(S.drive[k] + adj * 0.6, -2.5, 2.6); }
       S.runAdj = adj;
       // a power or counter: the backside guard pulls across and leads through the hole on the linebacker
+      // an outside run (a stretch, a toss): the play is won or lost at the edge. The tight end reaches the man
+      // who sets it (the outermost man in the box on that side) and the center climbs to the linebacker inside
+      // him, instead of the inside run's blocks that leave the edge man free to make the play in the backfield
+      if (R.lane > 10) {
+        const front = ["LB0", "LB1", "S1", "CB2"].map((q) => ents[q]).filter((q) => q && q.x - S.los < 7.5 && q.mode !== "blitz" && Math.abs(q.y) < 14);
+        const edge = front.filter((q) => q.y * side > 2).sort((a, b) => b.y * side - a.y * side)[0];
+        const inside = ["LB0", "LB1"].map((q) => ents[q]).filter((q) => q && q !== edge).sort((a, b) => Math.abs(a.y - side * 3) - Math.abs(b.y - side * 3))[0];
+        if (edge && ents.TE) ents.TE.assign = edge.key;
+        if (ents.C) ents.C.assign = null; // (he has the tackle: see olVs)
+        const pg = side > 0 ? ents.RG : ents.LG; if (pg && inside) pg.assign = inside.key;
+        // the play-side receiver cracks back on the force (a safety or nickel down around the tight end, between
+        // him and the receiver), the man who'd otherwise turn the run in; with nobody there he takes the corner
+        const wr = side > 0 ? ents.Z : ents.X;
+        if (wr) { const force = ["S1", "S0", "CB2", "LB0", "LB1"].map((q) => ents[q]).filter((q) => q && q !== edge && q !== inside && q.x - S.los < 8 && q.y * side > Math.abs(ents.TE?.y ?? 9) - 3 && q.y * side < Math.abs(wr.y) - 1).sort((a, b) => a.x - b.x)[0];
+          wr.assign = force ? force.key : null; }
+      }
       if (R.pull) { const g_ = side > 0 ? ents.LG : ents.RG, lb = side > 0 ? (ents.LB0 ? "LB0" : "LB1") : (ents.LB1 ? "LB1" : "LB0"); if (g_) { g_.assign = lb; g_.pull = true; } }
     }
   }
@@ -551,7 +572,9 @@ const nearestDef = (S, x, y, skip = null) => { let best = null, bd = 99; for (co
 // defender's shedding, then gets off and can't be caught by the same man again for a moment.
 function block(S, b, d) {
   const bl = K.runBlock(b.p), sh = K.runStop(d.p);
-  d.heldUntil = S.t + clamp(0.9 + (bl - sh) * 0.05 + rnd(S) * 0.6, 0.25, 2.8); d.heldBy = b.key; d.freeOf = { key: b.key, until: d.heldUntil + 1.0 };
+  // (an outside run takes about twice as long to get to the edge as an inside one takes to hit the line: the blocks
+  // out on the perimeter, the tight end's and the receivers', are sustained until the back's gone by)
+  d.heldUntil = S.t + clamp(0.9 + (S.olVs !== OL_VS && S.olVs && S.userOff && !LINE.includes(b.key) ? 0.6 : 0) + (bl - sh) * 0.05 + rnd(S) * 0.6, 0.25, 3.4); d.heldBy = b.key; d.freeOf = { key: b.key, until: d.heldUntil + 1.0 };
   b.blocking = d.key;
 }
 const canBlock = (S, b, d) => d.side === "def" && d.down <= 0 && d.mode !== "rush" && !(d.heldUntil > S.t) && !(d.freeOf && d.freeOf.key === b.key && d.freeOf.until > S.t);
@@ -605,7 +628,7 @@ export function tick(S, dt) {
   // blockers: the line keeps its pocket on a pass; on a run it drives, then climbs to the next man
   for (const k of LINE) {
     const o = ents[k]; if (!o || o.mode !== "block") continue;
-    const mine = ["DL0", "DL1", "DL2", "DL3"].find((d) => OL_VS[d] === k), dl = mine && ents[mine];
+    const mine = ["DL0", "DL1", "DL2", "DL3"].find((d) => (S.olVs || OL_VS)[d] === k), dl = mine && ents[mine];
     if (isPass) {
       // the center slides to the blitzer: his pass block against the linebacker's rush decides how long he holds him
       // (only when the protection slid his way: half the time he's turned the other way and the blitzer is the back's, or nobody's)
@@ -635,8 +658,9 @@ export function tick(S, dt) {
   // quite the same spot twice (so a sack isn't always the same loss)
   if (qb.mode === "dropback") { S.dropD ??= (S.call === "pass_quick" ? 4.8 : 6.6) + rnd(S) * 1.8; if (steer(qb, S.los - S.dropD, 0, dt, 0.85) < 0.3) qb.mode = "set"; }
   else if (qb.mode === "set" || qb.mode === "watch") brake(qb, dt);
-  else if (qb.mode === "handoff") { brake(qb, dt); const rb = ents.RB; if (rb.mode === "back" && (hyp(rb.x - qb.x, rb.y - qb.y) < 2.0 || S.t >= 0.65)) handoff(S); } // (an early, clean exchange: the ball is the back's before he hits the line)
-  if (ents.RB.mode === "back") steer(ents.RB, S.los + 1, S.lane * 0.6, dt, 0.95);
+  else if (qb.mode === "handoff") { brake(qb, dt); const rb = ents.RB; if (rb.mode === "back" && (hyp(rb.x - qb.x, rb.y - qb.y) < 2.0 || S.t >= Math.min(0.65, S.handoffAt ?? 0.65))) handoff(S); } // (a toss is pitched to him early, out in space) // (an early, clean exchange: the ball is the back's before he hits the line)
+  // (an outside run: he gets width first, flat along the line, not downhill)
+  if (ents.RB.mode === "back") { if (Math.abs(S.lane) > 10) steer(ents.RB, S.los - 3.5, S.lane * 0.8, dt, 1); else steer(ents.RB, S.los + 1, S.lane * 0.6, dt, 0.95); }
   if (ents.RB.mode === "protect") {
     const rb = ents.RB, bl = ents[S.pickup];
     if (bl && bl.mode === "blitz" && !(bl.heldUntil > S.t) && !bl.pickedUp) {
@@ -648,7 +672,7 @@ export function tick(S, dt) {
   // the rush: engaged with his man until he sheds him, then after the ball
   for (const k of ["DL0", "DL1", "DL2", "DL3"]) {
     const d = ents[k]; if (!d || d.down > 0 || d === carrier || d.heldUntil > S.t || S.wrap?.d === d) continue; // (the man wrapped up on the runner moves with him: wrapTick)
-    const o = ents[OL_VS[k]];
+    const o = ents[(S.olVs || OL_VS)[k]];
     if (d.mode === "rush" && !o) d.mode = "free"; // (nobody across from him: he's through)
     if (d.mode === "rush") {
       if (S.t < S.shed[k]) steer(d, o.x + (isPass ? 1.0 : 1.1), o.y + (d.y > o.y ? 0.5 : -0.5), dt, 0.8);
@@ -705,7 +729,20 @@ export function tick(S, dt) {
       // (a quarterback on the run is the one ball carrier a defense isn't built to chase: the men who were
       // in coverage come up at him and take too flat an angle, a poor pursuer more so, for the first moments)
       const lead = carrier.key === "QB" && S.t - S.scrambleAt < 1.6 ? clamp(0.6 + K.edge(K.pursuit(d.p)) * 0.012, 0.4, 1) : 1;
-      steer(d, ...xy(intercept(d, carrier, lead)), dt, clamp(1 + K.edge(K.pursuit(d.p)) * 0.002, 0.95, 1.04)); continue;
+      let [tx, ty] = xy(intercept(d, carrier, lead)), pace = clamp(1 + K.edge(K.pursuit(d.p)) * 0.002, 0.95, 1.04);
+      // (the secondary on a run: a safety or a corner reads it first, run or pass, before he comes up; until then he
+      // keeps his drop. A quick reader sees it sooner. The man the defense walked down into the box is already up.)
+      const wide = !isPass && S.olVs && S.olVs !== OL_VS; // (an outside run)
+      if (wide && carrier.key === "RB" && (k.startsWith("S") || k.startsWith("CB")) && d.mode !== "box" && S.t < (S.handoffAt ?? 0.6) + clamp(0.55 - K.edge(K.ballRead(d.p)) * 0.006, 0.3, 0.8) && d.x - S.los > 7) { brake(d, dt); continue; }
+      if (wide && carrier.key === "RB" && S.catchAt == null) {
+        // a run to the outside: the men off the ball scrape along the line, over the top of the blocks (inside-out,
+        // so he can't cut back), and meet him where he turns up the field: they don't knife through a line of
+        // blockers into the backfield
+        if (carrier.x < S.los && !k.startsWith("DL") && d.mode !== "blitz") { tx = Math.max(tx, S.los + 0.7); pace *= 1; } // (shuffling, square to the line, until he's committed up the field)
+        // the wash at the line: a man going through the bodies there (a blocker locked on someone) wades through it
+        if (Math.abs(d.x - S.los) < 2.2 && LINE.some((q) => { const o = ents[q]; return o && o !== d && hyp(o.x - d.x, o.y - d.y) < 1.3; })) pace *= 0.55;
+      }
+      steer(d, tx, ty, dt, pace); continue;
     }
     if (!isPass) { // the run: linebackers read it, then fill; the secondary comes late
       const read = k.startsWith("LB") ? 0.7 : k.startsWith("S") ? 1.0 : 1.4;
@@ -803,7 +840,11 @@ export function tick(S, dt) {
     { const a0 = carrier.acc; carrier.acc *= cutting ? 3 : 1.35; // (the man with the ball cuts sharper than anyone chasing him)
       // (S.cDir: the thumbstick, which way he goes and how hard; let go and he holds the line he's on)
       const u = !cutting && S.cDir, roll = !u && S.scrambled && carrier.key === "QB" && carrier.x < S.los - 0.5 && Math.abs(wantY - carrier.y) > 2.5; // (a quarterback out of the pocket: across first, then up)
-      const tx = u ? carrier.x + u.x * 8 : carrier.x + (roll ? 1.6 : 8), ty = u ? carrier.y + u.y * 8 : wantY + lean;
+      // (an outside run left to the play: he presses the edge flat, behind the line, until he's outside the tight
+      // end's block, then turns up the field)
+      const sg_ = Math.sign(S.lane || 1), edgeY = Math.abs(ents.TE?.y ?? 9) + 1.2;
+      const press = !isPass && S.catchAt == null && carrier.key === "RB" && S.steer == null && Math.abs(S.lane ?? 0) > 10 && carrier.x < S.los + 0.5 && carrier.y * sg_ < edgeY;
+      const tx = u ? carrier.x + u.x * 8 : carrier.x + (roll ? 1.6 : press ? 2.2 : 8), ty = u ? carrier.y + u.y * 8 : wantY + lean;
       steer(carrier, tx, clamp(ty, -HALF - 1.5, HALF + 1.5), dt, 0.94 * fresh * stagger * burst * (u ? 0.82 + 0.18 * (u.k ?? 1) : 1)); carrier.acc = a0; } // (steer him over the sideline and he goes out: the clock stops) // (a man with the ball tucked is a step slower than running free)
     if (carrier.x >= 100) { score(S); return true; }
     if (Math.abs(carrier.y) >= HALF) { outOfBounds(S); return true; }
@@ -859,7 +900,9 @@ const xy = (p) => [p.x, p.y];
 function cutOff(S, d) {
   const c = (S.ball.holder && S.ents[S.ball.holder]) || S.ents.RB || S.ents.QB;
   const dx = c.x - d.x, dy = c.y - d.y, n = hyp(dx, dy) || 1;
-  return [d.x + (dx / n) * 1.2 + d.vx * 0.15, d.y + (dy / n) * 1.2 + d.vy * 0.15];
+  // (on an outside run the men he's after are flowing sideways: he takes an angle to where the man is going)
+  const lead = S.olVs && S.olVs !== OL_VS ? 0.45 : 0.15;
+  return [d.x + (dx / n) * 1.2 + d.vx * lead, d.y + (dy / n) * 1.2 + d.vy * lead];
 }
 // a blocker with nobody to block looks for the nearest free defender ahead of him and ties him up
 function seekBlock(S, b, dt, range) {
@@ -869,7 +912,7 @@ function seekBlock(S, b, dt, range) {
   b.blocking = null;
   const a = b.assign && S.ents[b.assign];
   if (a && canBlock(S, b, a) && a.down <= 0) { const ad = hyp(a.x - b.x, a.y - b.y); const c = (S.ball.holder && S.ents[S.ball.holder]) || S.ents.RB, between = c && hyp(c.x - b.x, c.y - b.y) < hyp(c.x - a.x, c.y - a.y);
-    if (ad < 2.2 || (ad < 3.2 && between && S.t > 0.5)) { block(S, b, a); b.assign = null; } else { const [px, py] = cutOff(S, a); steer(b, px, py, dt, 1); } return; }
+    if (ad < 2.2 || (ad < (S.olVs && S.olVs !== OL_VS ? 3.6 : 3.2) && between && S.t > 0.5)) { block(S, b, a); b.assign = null; } else { const [px, py] = cutOff(S, a); steer(b, px, py, dt, 1); } return; }
   let best = null, bd = range;
   for (const d of Object.values(ents)) { if (!canBlock(S, b, d) || d.x < b.x - 1.5) continue; const dd = hyp(d.x - b.x, d.y - b.y); if (dd < bd) { bd = dd; best = d; } }
   if (!best) { brake(b, dt); return; }
@@ -1340,7 +1383,7 @@ export function lunge(S) {
   d.lungeAt = S.t;
   const held = d.heldUntil > S.t, rushing = d.mode === "rush" && (S.shed?.[d.key] ?? 0) > S.t;
   if (held || rushing) {
-    const b = held ? S.ents[d.heldBy] : S.ents[OL_VS[d.key]];
+    const b = held ? S.ents[d.heldBy] : S.ents[(S.olVs || OL_VS)[d.key]];
     const mine = rushing && S.call.startsWith("pass") ? K.passRush(d.p) : K.skill(d.p, [["shedBlock", 0.6], ["runStop", 0.4], ["passRush", 0.3], ["str", 0.3]], 0.25);
     const theirs = b ? (rushing && S.call.startsWith("pass") ? K.passBlock(b.p) : K.runBlock(b.p)) : 50;
     const won = rnd(S) < clamp(0.42 + (mine - theirs) * 0.012, 0.15, 0.8);
