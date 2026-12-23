@@ -716,7 +716,7 @@ export class ArcadeGame {
     // the scoreboard, buttons and words: inside the safe box (a phone on its side: clear of the notch)
     const hc = this.hudCam(cam), L = cam.bleedL || 0; ctx.save(); ctx.translate(L, 0); this.cam = hc;
     try { this.drawLayer(ctx, hc, { m, P, st, teams, full, fr, cer }); } finally { this.cam = cam; ctx.restore(); }
-    if (L) { const seen = new Set(); for (const o of [...(this.buttons || []), ...Object.values(this.chips), ...Object.values(this.chips.kinds || {})]) if (o && typeof o.x === "number" && !seen.has(o)) { seen.add(o); o.x += L; } }
+    if (L) { const seen = new Set(); for (const o of [...(this.buttons || []), ...Object.values(this.chips), ...Object.values(this.chips.kinds || {})]) if (o && typeof o.x === "number" && !seen.has(o)) { seen.add(o); o.x += L; if (o.hit && typeof o.hit.x === "number") o.hit.x += L; } } // (and a button's wider tap area with it)
     if (this.fade > 0) { ctx.globalAlpha = this.fade; ctx.fillStyle = "#0b0e14"; ctx.fillRect(0, 0, cam.W, cam.H); ctx.globalAlpha = 1; }
   }
   // The how-to lines under the play: each shows on your first few snaps that need it, then goes (kept on
@@ -784,6 +784,12 @@ export class ArcadeGame {
           ctx.fillStyle = this.toQueued ? "rgba(90,70,10,.95)" : "rgba(8,10,16,.82)"; ctx.fillRect(x, y, w, h); ctx.fillStyle = "#ffd166"; ctx.fillRect(x, y + h - px3, w, px3);
           pixText(ctx, lab, x + w / 2, Math.round(y + (h - px3 * 7) / 2), px3, this.toQueued ? "#ffd166" : "#fff", "center");
           this.chips.toLive = { x, y, w, h, now: running };
+        } else if (this.mobile && this.chips.menu) {
+          // (a phone: a small button the size of MENU, beside it over the stands, off the field)
+          const mc = this.chips.menu, lab2 = this.toQueued && !running ? "TO CALLED" : `TIMEOUT ${n}`, w = pixWidth(lab2, px3) + px3 * 6, h = mc.h, y = mc.y, x = Math.round(mc.x - w - px3 * 3);
+          ctx.fillStyle = this.toQueued && !running ? "rgba(90,70,10,.95)" : "rgba(8,10,16,.82)"; ctx.fillRect(x, y, w, h); ctx.fillStyle = "#ffd166"; ctx.fillRect(x, y + h - px3, w, px3);
+          pixText(ctx, lab2, x + w / 2, Math.round(y + (h - px3 * 7) / 2), px3, "#ffd166", "center");
+          this.chips.toLive = { x, y, w, h, now: running, hit: { x: x - px3 * 3, y: y - px3 * 2, w: w + px3 * 4 - px3 * 2, h: h + px3 * 8 } }; // (a thumb's worth of target around it, clear of MENU's)
         } else {
           const y = (this.chips.menu ? this.chips.menu.y + this.chips.menu.h : hudOut?.bar || px3 * 2) + px3 * 2;
           const c = drawChip(ctx, cam, cam.W - px3 * 3, y, label, { align: "right", big: this.mobile, color: "#ffd166", active: !running && !!this.toQueued });

@@ -3043,4 +3043,8 @@ export const PATCH_NOTES = [
     "Hot routes are gone. Tapping a receiver before the snap no longer changes his route: every receiver runs the route the play calls for. They made scoring far too easy.",
     "On a phone, the TIMEOUT button that shows up during a play late in a half (and while the clock runs down after one) now sits just under the score bar, below MENU, with a bigger tap area. It used to sit along the very top edge, where the phone could swallow the tap, the same problem MENU had."
   ] },
+  { v: "7.45", date: "2026-12-22", title: "A small timeout button", notes: [
+    "On a phone, the TIMEOUT button that shows up late in a half is now a small button the size of MENU, right beside it over the stands. It no longer covers the field.",
+    "With the phone held sideways, the extra tap area around TIMEOUT now lines up with the button. Before, it sat off to one side, so taps near the button could miss."
+  ] },
 ];
