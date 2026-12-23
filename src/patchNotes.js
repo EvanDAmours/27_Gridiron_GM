@@ -3052,4 +3052,9 @@ export const PATCH_NOTES = [
     "The tab bar along the bottom is one slim row when the phone is sideways, with each icon beside its name, so every screen gets more room.",
     "Holding the phone upright works the same as before."
   ] },
+  { v: "7.47", date: "2026-12-22", title: "Room for your thumb", notes: [
+    "On a phone, when you have the ball, the camera now sits about 8 yards further downfield. Your quarterback and the line of scrimmage come in from the edge of the screen, so the thumb you aim with no longer covers them or the short throws.",
+    "The result card that pops up after a game is smaller when your phone is sideways. It sits on the right, clear of the game and the Play button.",
+    "The game recap and box score, and other pop-ups, are a centred card when your phone is sideways, clear of the camera notch and the rounded corners."
+  ] },
 ];

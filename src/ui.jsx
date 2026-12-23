@@ -7,8 +7,10 @@ export { Face } from "./Face.jsx";
 // The one close button every popup uses: round, top-right, same size everywhere. The popup's box
 // needs position: relative.
 // Phones: popups slide up from the bottom as a sheet (drag the grip down to close).
-export const sheetWrap=(m)=>m?{alignItems:"flex-end",justifyContent:"stretch",padding:0}:{};
-export const sheetBox=(m)=>m?{width:"100%",maxWidth:"none",borderRadius:"18px 18px 0 0",maxHeight:"92vh",paddingBottom:"calc(16px + env(safe-area-inset-bottom))",animation:"sheetUp .22s ease-out",borderBottom:0}:{};
+// (a phone held sideways: the sheet is a centred card no wider than a page, clear of the notch and the rounded corners)
+const sideways=()=>typeof window!=="undefined"&&window.innerWidth>window.innerHeight;
+export const sheetWrap=(m)=>m?{alignItems:"flex-end",justifyContent:sideways()?"center":"stretch",padding:0}:{};
+export const sheetBox=(m)=>m?{width:sideways()?"min(720px, calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 24px))":"100%",maxWidth:"none",borderRadius:"18px 18px 0 0",maxHeight:sideways()?"94vh":"92vh",paddingBottom:"calc(16px + env(safe-area-inset-bottom))",animation:"sheetUp .22s ease-out",borderBottom:0}:{};
 export function SheetGrip({onClose}){const st=React.useRef(null);return<div onTouchStart={e=>{st.current=e.touches[0].clientY;}} onTouchEnd={e=>{const y=e.changedTouches[0].clientY;if(st.current!=null&&y-st.current>70)onClose();st.current=null;}} style={{display:"flex",justifyContent:"center",padding:"2px 0 10px",margin:"-6px 0 0",touchAction:"none"}} aria-hidden="true"><span style={{width:44,height:5,borderRadius:3,background:"#ffffff40"}}/></div>;}
 export const CloseX=({onClick,label="Close",style:st})=><button onClick={onClick} aria-label={label} title={label} style={{position:"absolute",top:10,right:10,zIndex:5,width:36,height:36,borderRadius:18,background:"#000a",color:"#fff",border:"1px solid #ffffff33",fontSize:18,lineHeight:1,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",...(st||{})}}>✕</button>;
 // The type and spacing scale every screen draws from. Sizes: T.xs 12 (captions, tags), T.sm 14

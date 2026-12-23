@@ -48,7 +48,9 @@ const KICK_CYCLE = 1.1; // seconds for the kick meter to fill (then it falls bac
 const inside = (p, b) => b && p.px >= b.x && p.px <= b.x + b.w && p.py >= b.y && p.py <= b.y + b.h;
 
 // where the camera sits while the quarterback has the ball: the line of scrimmage 25% in from the left
-const holdX = (cam, P) => (P.los ?? P.ball.x) + Math.max(cam.lead, 0.17 * cam.W / cam.s);
+// (a phone, your snap: the line sits 8 yards further in from the edge, clear of the thumb that aims)
+const THUMB_ROOM = 8;
+const holdX = (cam, P, phone = false) => (P.los ?? P.ball.x) + Math.max(cam.lead, 0.17 * cam.W / cam.s) - (phone && P.userOff && !P.kind ? THUMB_ROOM : 0);
 export class ArcadeGame {
   // A franchise game (Play in Arcade): game is the prebuilt engine game (your club as "h"), teams
   // the two clubs (user, opp, and userAway when you're the visitors); locked keeps its weather and
@@ -431,7 +433,7 @@ export class ArcadeGame {
     const P = c === "xp" ? setupKick(g, lineups(g), "fg", { pat: true }) : c === "punt" || c === "fg" ? setupKick(g, lineups(g), c) : setupPlay(g, lineups(g, { rb: this.snapRB }), c);
     P.dlv = this.live?.watch ? null : this.diff; P.userOff = !this.live?.watch; // (the difficulty: yours on your snaps; liveNext marks theirs)
     P.view = this.teams; // (the field keeps this play's way round, uniforms and sidelines, until the next snap: the tackle hands the game back the real way round, and the picture mustn't flip with it)
-    this.S = P; this.cam.camX = P.kind ? P.ball.x + this.cam.lead : holdX(this.cam, P); this.mode = "play"; this.kick = null; this.refresh();
+    this.S = P; this.cam.camX = P.kind ? P.ball.x + this.cam.lead : holdX(this.cam, P, this.mobile); this.mode = "play"; this.kick = null; this.refresh();
     this.meter = P.kind ? { t: 0, stop: null } : null; this.autoKick = null; // (your kick: the meter starts sweeping)
     sfx.select?.();
   }
@@ -546,13 +548,13 @@ export class ArcadeGame {
       // until the ball leaves the quarterback's hands the camera holds still, with the line of
       // scrimmage a quarter of the way in, so the routes stay on screen as they develop; after
       // that it leads the runner, and with a throw in the air it frames the ball and its spot
-      const qbHas = !P.kind && !over && (P.ball.holder === "QB" || Math.max(P.ball.x + cam.lead, 0) < holdX(cam, P)); // (a back behind the line too)
+      const qbHas = !P.kind && !over && (P.ball.holder === "QB" || Math.max(P.ball.x + cam.lead, 0) < holdX(cam, P, this.mobile)); // (a back behind the line too)
       // (before a field goal: the kicker and the posts both in the picture, if they fit)
       const kickView = P.kind === "ko" && P.ball.flight && P.t < P.ball.flight.t0 ? P.ball.x + (cam.W * 0.2) / cam.s : P.kind === "fg" && P.phase === "presnap" ? Math.min(P.ball.x - 4 + (cam.W * 0.42) / cam.s, Math.max(P.ball.x + cam.lead, POSTS_X + 5 - (cam.W * 0.58) / cam.s)) : null;
       // a punt or kickoff return: once he has it, the camera runs with the returner, looking ahead the way
       // HE's going (back up the field), all the way to the tackle (the kick's flight is over by then)
       const ret = (P.kind === "punt" || P.kind === "ko") && P.ball.holder === "S0";
-      const want = kickView ?? (ret ? P.ball.x - (P.arrived != null ? 0 : (cam.W * 0.16) / cam.s) : f ? (P.ball.x + f.to.x) / 2 + 2 : qbHas ? holdX(cam, P) : P.ball.x + (over ? 0 : cam.lead));
+      const want = kickView ?? (ret ? P.ball.x - (P.arrived != null ? 0 : (cam.W * 0.16) / cam.s) : f ? (P.ball.x + f.to.x) / 2 + 2 : qbHas ? holdX(cam, P, this.mobile) : P.ball.x + (over ? 0 : cam.lead));
       // (your defense: the picture keeps the man you're playing in it, along with the ball)
       let want_ = want; { const u = this.auto?.userD && !P.kind && P.userDef && P.ents[P.userDef]; if (u) { const lo = u.x - (cam.W * 0.58) / cam.s + 4, hi = u.x + (cam.W * 0.42) / cam.s - 4; if (lo < hi) want_ = Math.max(lo, Math.min(hi, want)); } }
       cam.camX += (want_ - cam.camX) * Math.min(1, dt * (ret ? 6 : f ? 3.5 : 5));

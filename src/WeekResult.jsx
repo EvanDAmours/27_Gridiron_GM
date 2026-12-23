@@ -61,6 +61,7 @@ export default function WeekResult(props) {
   const [hover, setHover] = useState(false);
   const [kept, setKept] = useState(false);
   const startY = useRef(null); // phones: swipe the card down to dismiss it
+  const land = MOBILE && typeof window !== "undefined" && window.innerWidth > window.innerHeight; // (held sideways: a card on the right, off the game and its button)
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
   // one timer, not a re-render every tick (that made the card stutter): it pauses while you hover,
@@ -78,7 +79,7 @@ export default function WeekResult(props) {
     <div onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)} onClickCapture={() => setKept(true)}
       onTouchStart={MOBILE ? (e) => { startY.current = e.touches[0].clientY; } : undefined}
       onTouchEnd={MOBILE ? (e) => { if (startY.current != null && e.changedTouches[0].clientY - startY.current > 60) onClose(); startY.current = null; } : undefined}
-      style={MOBILE ? { position: "fixed", left: 10, right: 10, bottom: "calc(126px + env(safe-area-inset-bottom))", zIndex: 392, animation: "sheetUp .25s ease-out", boxShadow: "0 -10px 36px #000c", borderRadius: 18 } : { position: "fixed", bottom: 16, right: 16, width: "min(400px, calc(100% - 32px))", maxHeight: "50vh", overflowY: "auto", zIndex: 380, animation: "sheetUp .25s ease-out", boxShadow: "0 14px 44px #000d", borderRadius: 18 }}>
+      style={MOBILE && land ? { position: "fixed", right: "calc(10px + env(safe-area-inset-right))", width: "min(400px, calc((100vw - env(safe-area-inset-left) - env(safe-area-inset-right)) * 0.54 - 18px))", bottom: "calc(50px + env(safe-area-inset-bottom))", zIndex: 392, animation: "sheetUp .25s ease-out", boxShadow: "0 -10px 36px #000c", borderRadius: 18 } : MOBILE ? { position: "fixed", left: 10, right: 10, bottom: "calc(126px + env(safe-area-inset-bottom))", zIndex: 392, animation: "sheetUp .25s ease-out", boxShadow: "0 -10px 36px #000c", borderRadius: 18 } : { position: "fixed", bottom: 16, right: 16, width: "min(400px, calc(100% - 32px))", maxHeight: "50vh", overflowY: "auto", zIndex: 380, animation: "sheetUp .25s ease-out", boxShadow: "0 14px 44px #000d", borderRadius: 18 }}>
       <style>{"@keyframes wrBar{from{width:100%}to{width:0%}}"}</style>
       <Card {...props} />
       {!kept && <div style={{ position: "absolute", left: MOBILE ? 18 : 12, right: MOBILE ? 18 : 12, bottom: 1, height: 3, borderRadius: 2, background: "#ffffff14", overflow: "hidden", pointerEvents: "none" }}>
