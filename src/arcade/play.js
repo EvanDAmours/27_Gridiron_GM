@@ -276,9 +276,10 @@ export function applyScheme(S, scheme) {
   if (sc.zone) {
     // zone: nobody has a man; everyone in the scheme drops to an area
     S.zone = { ...sc.zone };
-    // a pair of mirrored underneath zones goes to the men already on those sides (not across the formation:
-    // a linebacker lined up right takes the right hook)
-    for (const [a_, b_] of [["LB0", "LB1"], ["CB2", "S1"]]) { const za = S.zone[a_], zb = S.zone[b_], ea = ents[a_], eb = ents[b_]; if (za && zb && !za.deep && !zb.deep && ea && eb && (za.y * sg - zb.y * sg) * (ea.y - eb.y) < 0) { S.zone[a_] = zb; S.zone[b_] = za; } }
+    // a pair of mirrored zones goes to the men already on those sides (not across the formation: a linebacker
+    // lined up right takes the right hook, the corner lined up on the right the deep right third; the corners
+    // line up over whichever receivers they were matched with, so the left one can be either)
+    for (const [a_, b_] of [["LB0", "LB1"], ["CB2", "S1"], ["CB0", "CB1"], ["S0", "S1"]]) { const za = S.zone[a_], zb = S.zone[b_], ea = ents[a_], eb = ents[b_]; if (za && zb && !!za.deep === !!zb.deep && Math.abs(za.y + zb.y) < 0.5 && ea && eb && (za.y * sg - zb.y * sg) * (ea.y - eb.y) < 0) { S.zone[a_] = zb; S.zone[b_] = za; } }
     for (const r of Object.keys(S.cover)) if (S.zone[S.cover[r]]) delete S.cover[r];
     if (scheme === "cover2") { for (const k of ["CB0", "CB1"]) { const e = ents[k]; if (e) e.x = los + 2.2; } at("S0", los + 14, -11); at("S1", los + 14, 11); } // (the corners up, rolled to the flats; two deep)
     if (scheme === "cover3") { for (const k of ["CB0", "CB1"]) { const e = ents[k]; if (e) e.x = los + 9; } at("S0", los + 14, 0); at("S1", los + 6, 9); } // (the corners off, bailing to the deep thirds; the strong safety down)
@@ -411,10 +412,19 @@ function zoneDrop(S, d, z, dt) {
   const recv = ELIGIBLE.map((r) => ents[r]).filter((e) => e && e.mode !== "block" && e.mode !== "protect" && e.mode !== "back" && !(e.delay && S.t < e.delay));
   if (z.deep) {
     // over the top of the deepest man in his area; with nobody deep he comes down on what's in front of him
-    let deep = null; for (const e of recv) if (Math.abs(e.y - zy) < z.w && e.x > S.los + 3 && (!deep || e.x > deep.x)) deep = e; // (his third, his half: the man in it, not one in the next)
+    // (his third, his half: the man in it, not one in the next; the middle man's area takes in both seams, a step
+    // either side of it, since nobody else is deep there)
+    const area = z.w + (Math.abs(zy) < 4 ? 4.5 : 0);
+    let deep = null; for (const e of recv) if (Math.abs(e.y - zy) < area && e.x > S.los + 3 && (!deep || e.x > deep.x)) deep = e;
+    // two going deep in his area (both seams in the middle; the outside man and the seam in a half): he stays deeper
+    // than both and splits them, reading the quarterback, so he can get to either throw (the ball in the air sends him to it)
+    const twins = recv.filter((e) => Math.abs(e.y - zy) < area && e.x > S.los + 5 && e.vx > 1.5);
+    if (twins.length >= 2) { const sr2 = safetyRange(d.p), dx2 = Math.max(...twins.map((e) => e.x + Math.max(0, e.vx) * 0.45)), my = twins.reduce((a, e) => a + e.y, 0) / twins.length; steer(d, Math.min(106, Math.max(zx, dx2 + 2 + sr2.cushion * 0.7)), my, dt, Math.min(1.02, sr2.pace + 0.06)); return; }
     // a man past the underneath zones in his area: he's his, played over the top (man coverage, from depth)
     if (deep && deep.x > S.los + 9 && Math.abs(deep.x - d.x) < 9) { const cov = K.coverMan(d.p), q = clamp(0.96 + (cov - 78) * 0.003, 0.88, 1.02); if (d.rvFor !== deep.key) { d.rv = { vx: d.vx, vy: d.vy }; d.rvFor = deep.key; } const k_ = Math.min(1, dt / (0.4 + Math.max(0, 90 - cov) * 0.01)); d.rv.vx += (deep.vx - d.rv.vx) * k_; d.rv.vy += (deep.vy - d.rv.vy) * k_; mirror(d, deep, deep.x + 3.2 + clamp(cov - 70, 0, 25) * 0.03 + Math.max(0, deep.vx) * 0.18, deep.y + (deep.y > zy ? -0.4 : 0.4), dt, q, 1.1, d.rv); return; } // (with a cushion: on top of him, not level)
-    const sr = safetyRange(d.p), floor = deep ? Math.max(S.los + 8, Math.min(zx, deep.x + 3.5)) : zx;
+    // (a man still running up the field keeps him at his depth or deeper: nobody gets behind a deep defender; he
+    // only comes down once the route has broken off in front of him)
+    const sr = safetyRange(d.p), floor = deep ? (deep.vx > 1.5 ? Math.max(zx, deep.x + Math.max(0, deep.vx) * 0.4 + 2 + sr.cushion * 0.5) : Math.max(S.los + 8, Math.min(zx, deep.x + 3.5))) : zx;
     const tx = Math.min(106, Math.max(floor, deep ? deep.x + 1.2 + sr.cushion * 0.6 + Math.max(0, deep.vx) * sr.anticip * 0.3 : zx)), ty = deep ? zy + clamp(deep.y - zy, -z.w, z.w) * 0.8 : zy;
     steer(d, tx, ty, dt, Math.min(1, sr.pace + 0.03)); return;
   }
@@ -424,7 +434,17 @@ function zoneDrop(S, d, z, dt) {
   if (S.t < 0.1 + clamp((80 - zs) * 0.008, 0, 0.3)) { steer(d, zx, zy, dt, 0.9); return; } // (his drop, while he reads it)
   let m = d.zm && ents[d.zm];
   const sink = z.d <= 6 ? 7.5 : 5; // (a curl/flat man sinks under the out and the corner; a hook man hands off sooner)
-  if (m && (Math.abs(m.y - zy) > z.w + 2.5 || m.x - zx > sink || m.mode === "block")) m = d.zm = null; // (a crosser who's left his area is the next man's) // (he's run out of the area, or up the field into a deep zone: hand him off)
+  // the seam carry: an inside man running straight up the field (the slot or tight end on a seam) isn't handed off
+  // at the sticks: the man on him walls him and carries him up the field, so the deep men aren't left with two in
+  // their area (cover 3: the hook and curl men carry the seams to the free safety's depth; cover 2: the middle
+  // linebacker runs with a seam all the way down the middle, between the safeties, the Tampa 2 way)
+  const seam = (e) => e.vx > 2.5 && Math.abs(e.vy) < 2.4 && Math.abs(e.y) < 14 && e.x - S.los > 3;
+  const carry = S.scheme === "cover2" && Math.abs(zy) < 7 ? 26 : z.d <= 6 ? 10 : 12;
+  // (a cover 2 corner with nobody in his flat sinks under the outside man going deep (a cloud corner's re-route and
+  // carry), so the safety over the top can stay between him and the seam)
+  const cloud = (e) => S.scheme === "cover2" && z.d <= 4 && e.vx > 2.5 && Math.abs(e.y - zy) < z.w + 2 && !recv.some((o) => o !== e && Math.abs(o.y - zy) < z.w + 3 && o.x - S.los < 7 && o.vx < 2.5);
+  const lets = (e) => (seam(e) ? carry : cloud(e) ? 12 : sink);
+  if (m && (Math.abs(m.y - zy) > z.w + 2.5 + (seam(m) ? 2 : 0) || m.x - zx > lets(m) || m.mode === "block")) m = d.zm = null; // (a crosser who's left his area is the next man's) // (he's run out of the area, or up the field into a deep zone: hand him off)
   // the man to take: the most urgent one in his area (the shorter threat first: a man in the flat before one going
   // deep), checked all the time; he switches only to a clearly more urgent man
   // (a curl/flat man plays inside-out: a man breaking inside, away from his sideline, is the hook man's; he widens to the flat)
@@ -432,7 +452,7 @@ function zoneDrop(S, d, z, dt) {
   // to the hook man; with nobody there he walls the slant off, carrying it inside)
   { const flatZone = z.d <= 6, out = Math.sign(zy) || 1, inFlat = (o) => Math.abs(o.y - zy) < z.w && o.x - S.los < 6 && o.vy * out > -1;
     const score = (e) => Math.abs(e.y - zy) + Math.max(0, e.x - zx) * 1.2 + Math.max(0, zx - e.x) * 0.4 + (flatZone && e.vy * out < -1.5 && recv.some((o) => o !== e && inFlat(o)) ? 6 : 0);
-    let best = null, bs = 1e9; for (const e of recv) { const dy = Math.abs(e.y - zy), dx = e.x - zx; if (dy > reach || dx > sink || dx < -8) continue; if (Object.values(ents).some((o) => o !== d && o.zm === e.key)) continue; const sc = score(e); if (sc < bs) { bs = sc; best = e; } }
+    let best = null, bs = 1e9; for (const e of recv) { const dy = Math.abs(e.y - zy), dx = e.x - zx; if (dy > reach || dx > lets(e) || dx < -8) continue; if (Object.values(ents).some((o) => o !== d && o.zm === e.key)) continue; const sc = score(e); if (sc < bs) { bs = sc; best = e; } }
     if (best && (!m || score(best) < score(m) - 5)) m = best; d.zm = m?.key || null; }
   // a hook man (not the curl/flat man) with a man breaking inside toward him, short: he gets into the throwing lane
   // between the quarterback and where the receiver's going (robbing the slant), the sooner the better he reads it
@@ -703,7 +723,9 @@ export function tick(S, dt) {
     } else if (k === "S0") {
       // the single-high free safety: deeper than the deepest route, but he stays in the middle of
       // the field so he can get to either sideline once the ball's in the air
-      let deep = null; for (const r of ELIGIBLE) { const e = ents[r]; if (e && e.mode !== "block" && e.mode !== "back" && e.x > S.los + 4 && (!deep || e.x > deep.x)) deep = e; }
+      // (the middle of the field is his: an inside man going deep (a seam) comes first; the outside go routes are the
+      // corners', with the sideline to help them)
+      let deep = null; for (const r of ELIGIBLE) { const e = ents[r]; if (e && e.mode !== "block" && e.mode !== "back" && e.x > S.los + 4 && (!deep || e.x + (Math.abs(e.y) < 12 ? 3 : 0) > deep.x + (Math.abs(deep.y) < 12 ? 3 : 0))) deep = e; }
       const sr = safetyRange(d.p), dx = deep ? Math.max(deep.x + 3.5 + sr.cushion + Math.max(0, deep.vx) * (sr.anticip + 0.2), S.los + 13) : S.los + 14, dy = deep ? clamp(deep.y * (0.3 + sr.read * 0.4), -12, 12) : 0; // (a sharp one leans toward the deep threat's side sooner)
       steer(d, Math.min(106, dx), dy, dt, sr.pace);
     } else if (k === "S1" && S.dcall === "cover") { // two deep: he takes his half

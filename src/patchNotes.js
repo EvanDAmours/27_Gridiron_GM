@@ -3062,4 +3062,12 @@ export const PATCH_NOTES = [
     "Even a perfect read to the most open receiver now comes down about 80 times in 100 on Hard, for under 9 yards a throw.",
     "The computer's offense on Hard is unchanged, and Easy and Medium are unchanged."
   ] },
+  { v: "7.49", date: "2026-12-22", title: "Deep coverage that plays like real football", notes: [
+    "Fixed a bug in arcade games where both outside corners in Cover 3 and Cover 2 ran to the middle of the field after the snap. They were crossing over to the zone on the far side. They now cover the deep third or the flat on the side they line up on, so go routes down the sideline are no longer left wide open. This also fixes your own Cover 3 and Cover 2 when you call them on defense.",
+    "Linebackers and nickel backs now carry a slot receiver or tight end running a seam up the field instead of letting him go at the first-down marker. In Cover 2, the middle linebacker runs with a seam down the middle of the field, between the two safeties.",
+    "A deep safety with two receivers running deep in his area now stays deeper than both and splits them, so he can get to either throw. Nobody gets behind a deep defender while the receiver is still running.",
+    "In Cover 2, a corner with nobody in his flat drops with the outside receiver going deep, so the safety over the top can help on the seam.",
+    "In Cover 1, the free safety takes the receiver going deep down the middle first and leaves the sideline routes to the corners.",
+    "Four Verts still beats a blitz or a defense loaded up to stop the run, but against zone coverage you now have to find the open man and put the ball in the right spot.",
+  ] },
 ];
