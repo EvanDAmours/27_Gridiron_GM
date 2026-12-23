@@ -164,7 +164,7 @@ export const PLAY_NAMES = { pass_quick: "Quick", pass_medium: "Medium", pass_dee
 const mk = (key, p, side, x, y) => ({ key, p, side, x, y, vx: 0, vy: 0, face: side === "off" ? 1 : -1, top: topSpeed(p), acc: accelOf(p), mode: "idle", path: null, down: 0 });
 
 // ---------- setting up ----------
-export function setupPlay(g, L, call) {
+export function setupPlay(g, L, call, opts = {}) {
   const concept = CONCEPTS[call] ? call : null; if (concept) call = CONCEPTS[concept].cat; // a named concept plays as its family
   const los = g.yard, ents = {};
   for (const [k, [dx, dy]] of Object.entries(OFF_SPOTS)) { const p = L.off[k]; if (p) ents[k] = mk(k, p, "off", los + dx, dy); }
@@ -192,7 +192,7 @@ export function setupPlay(g, L, call) {
     aim: null, steer: null, slideTo: null, text: "", ev: null, result: null, pick: null, shed: {}, pressureAt: 0, thrownAt: 0, endAt: 0, lane: 0, handoffAt: 0, tackler: null, broke: 0, log: [],
   };
   S.base0 = Object.fromEntries(Object.entries(ents).filter(([, e]) => e.side === "def").map(([k, e]) => [k, [e.x, e.y]])); S.cover0 = { ...cover };
-  presnapLook(S);
+  presnapLook(S, opts.scheme);
   return S;
 }
 
@@ -244,6 +244,11 @@ export function pickScheme(S) {
     : down === 1 ? { cover3: 30, cover1: 28, runstop: 15, cover2: 14, blitz: 10, man2: 3 }
     : { cover1: 28, cover3: 25, blitz: 18, cover2: 14, runstop: 10, man2: 5 };
   const lean = { blitz: st.blitz / 0.22, allout: (st.blitz / 0.22) * (st.allOut ? 2 : 1), runstop: st.box / 0.2, cover2: st.cover / 0.2, cover3: st.cover / 0.2, man2: st.cover / 0.2 };
+  // (and what this offense has been doing: a team that keeps running sees the box loaded, one that keeps
+  // throwing sees more men back)
+  const T = S.tend, n = (T?.run || 0) + (T?.pass || 0), r = n >= 4 ? T.run / n : 0.45, run = clamp((r - 0.45) * 2.2, -0.6, 0.9);
+  if (n >= 4) lean.runstop = (lean.runstop ?? 1) * (1 + run);
+  if (n >= 4) for (const k of ["cover2", "cover3", "man2"]) lean[k] = (lean[k] ?? 1) * (1 - run * 0.6);
   w = Object.fromEntries(Object.entries(w).map(([k, v]) => [k, v * (lean[k] ?? 1)]));
   let u = rnd(S) * Object.values(w).reduce((a, b) => a + b, 0);
   for (const [k, v] of Object.entries(w)) { u -= v; if (u <= 0) return k; }
@@ -293,11 +298,30 @@ export function applyScheme(S, scheme) {
 // The defense's call shows before the snap: eight in the box (the strong safety walks down), two deep
 // (both safeties back and wide), corners off in a three-deep shell, or linebackers creeping up to blitz.
 // Read it and pick the play that beats it.
-function presnapLook(S) { applyScheme(S, pickScheme(S)); }
+// (the call is made before the offense picks its play, from the down, the distance and what it's seen: the
+// field shows it while the play is being picked, and a quarterback who doesn't like it can audible)
+function presnapLook(S, scheme) { applyScheme(S, DEF_SCHEMES[scheme] ? scheme : pickScheme(S)); }
+// What the quarterback reads from the defense's alignment: the shell (one safety deep or two), whether
+// the corners are pressed or off, who's walked up, and the men in the box
+export const SHELL_LOOK = { cover1: "1-HIGH, PRESS MAN", cover2: "2-HIGH, CORNERS SQUAT", cover3: "1-HIGH, CORNERS OFF", man2: "2-HIGH, PRESS MAN", blitz: "LINEBACKER WALKED UP", allout: "ZERO - BOTH BACKERS UP", runstop: "SAFETY WALKED DOWN" };
+export const lookText = (S) => `THEY SHOW: ${SHELL_LOOK[S.scheme] || "BASE"} - ${S.box ?? boxCount(S)} IN BOX`;
+// A look that isn't what it seems: now and then (more against a tougher defense) the shell rotates at the
+// snap: two high spins to one deep, one high rolls to two, a walked-up linebacker bluffs and drops back out
+const DISGUISE = { cover1: ["cover3", "cover2"], cover3: ["cover1", "cover2"], cover2: ["cover3", "cover1"], man2: ["cover3", "cover1"], blitz: ["cover3", "cover1"], allout: ["cover1"], runstop: ["cover1"] };
+export function disguiseFor(S, scheme, dlv) {
+  const p = dlv === "allpro" ? 0.24 : dlv === "pro" ? 0.13 : 0, opts = DISGUISE[scheme];
+  return opts && rnd(S) < p ? opts[Math.floor(rnd(S) * opts.length)] : null;
+}
+function rotate(S, scheme) {
+  const at = Object.fromEntries(Object.values(S.ents).filter((e) => e.side === "def").map((e) => [e.key, [e.x, e.y]]));
+  const box = S.box; applyScheme(S, scheme); S.box = box;
+  for (const [k, [x, y]] of Object.entries(at)) { S.ents[k].x = x; S.ents[k].y = y; } // (from where they stood: they move to the new call after the snap)
+}
 // men in the box: inside the tight ends and within seven yards of the line
 export const boxCount = (S) => Object.values(S.ents).filter((e) => e.side === "def" && e.x - S.los < 7.5 && Math.abs(e.y) < 9.5).length;
 
 export function snap(S) {
+  if (S.disguise && S.disguise !== S.scheme && !S.kind) { S.shown = S.scheme; rotate(S, S.disguise); }
   const { ents, call } = S;
   S.phase = "live"; S.t = 0;
   const isPass = call.startsWith("pass");

@@ -14,7 +14,7 @@
 import { TEAMS, newGame, franchiseGame, lineups, runPlay, simOpponentDrive, situation, snapshot, restore, patWaiting, bookPat, flipSides } from "./bridge.js";
 import { autoState, autoStep, autoCall } from "./autopilot.js";
 import { backForSnap, defStyle, callTimeout } from "../playsim.js";
-import { setupPlay, snap, tick, throwTo, juke, dive, qbDown, lunge, scramble, canScramble, flipPlay, applyScheme, DEF_SCHEMES, SCHEME_KEYS, windNow, conceptChoices, playName, CONCEPTS, PLAY_NAMES, PASS_KINDS, passPlan, routeAhead, BULLET_RANGE, ELIGIBLE } from "./play.js";
+import { setupPlay, snap, tick, throwTo, juke, dive, qbDown, lunge, scramble, canScramble, flipPlay, applyScheme, pickScheme, disguiseFor, lookText, DEF_SCHEMES, SCHEME_KEYS, windNow, conceptChoices, playName, CONCEPTS, PLAY_NAMES, PASS_KINDS, passPlan, routeAhead, BULLET_RANGE, ELIGIBLE } from "./play.js";
 import { setupKick, setupKickoff, kickFlick, tickKick, kickPlan, POSTS_X, kickMeter, kickAuto, meterZones, outOfRange } from "./kick.js";
 import { sbName, sbNumber } from "../data/superbowls.js";
 const sbTitle = () => { const d = new Date(), season = d.getMonth() < 2 ? d.getFullYear() - 1 : d.getFullYear(); return sbName(sbNumber(season)); };
@@ -418,6 +418,35 @@ export class ArcadeGame {
     out.push(["hurry", this.hurry ? "HURRY-UP: ON" : "HURRY-UP: OFF", this.hurry ? "#ff8a5a" : "#cbd5e1"]);
     return out;
   }
+  // The defense's look while you pick a play: its call for the down (from the down and distance, its own
+  // leanings and what you've been calling), lined up on the field across from your formation
+  lookFor() {
+    const g = this.g; if (!g || g.done) return null;
+    const key = `${g.plays}|${this.two ? 2 : 0}|${g.yard}|${g.down}|${g.toGo}|${this.snapRB?.id ?? ""}`;
+    if (this.look?.key === key && this.look.g === g) return this.look;
+    const keep = this.look?.g === g && this.look?.base === `${g.plays}|${this.two ? 2 : 0}|${g.yard}|${g.down}|${g.toGo}` ? this.look.scheme : null; // (a different back in: the same call)
+    let S = null; try { S = setupPlay(g, lineups(g, { rb: this.snapRB }), "run_inside", { scheme: keep || pickScheme({ g, tend: g.tendU }) }); } catch (e) { console.error(e); return null; }
+    S.view = this.teams; S.userOff = !this.live?.watch;
+    this.look = { g, key, base: key.split("|").slice(0, 5).join("|"), scheme: S.scheme, S, text: lookText(S) };
+    if (this.cam) this.cam.camX = holdX(this.cam, S, this.mobile);
+    return this.look;
+  }
+  // An audible at the line: three other calls (a quick pass, a longer one, a run), against the same look.
+  // It costs one of the half's audibles.
+  openAudible() {
+    const P = this.S; if (!P || P.kind || P.phase !== "presnap" || this.auto || this.two || this.audibles() <= 0) return false;
+    const pick = conceptChoices().filter((k) => k !== P.concept);
+    this.audOpen = pick.length >= 3 ? pick.slice(0, 3) : pick; sfx.select?.(); return true;
+  }
+  audible(k) {
+    const P = this.S; this.audOpen = null; if (!k || !P || P.phase !== "presnap" || !CONCEPTS[k] || this.audibles() <= 0) return;
+    this.aud.left--;
+    const N = setupPlay(this.g, lineups(this.g, { rb: this.snapRB }), k, { scheme: P.scheme });
+    for (const f of ["dlv", "userOff", "view", "disguise"]) N[f] = P[f];
+    if (P.flipped) flipPlay(N);
+    if (this.g.tendU) { const T = this.g.tendU; T[P.call.startsWith("pass") ? "pass" : "run"]--; T[N.call.startsWith("pass") ? "pass" : "run"]++; }
+    this.S = N; sfx.select?.(); this.fx.float(`AUDIBLE: ${playName(k)}`, this.cam.W / 2, this.cam.H * 0.3, "#ffd166", 1);
+  }
   call(c) {
     if (c === "timeout") { this.timeout(); return; }
     if (c === "hurry") { this.hurry = !this.hurry; const g = this.g; if (g) g.hurryUp = this.hurry ? "h" : null; sfx.select?.(); return; }
@@ -430,8 +459,11 @@ export class ArcadeGame {
     if (c === "audible") { if (this.audibles() > 0) { this.aud.left--; this.choices = conceptChoices(); sfx.select?.(); } return; }
     const g = this.g; this.fade = this.live ? 0.22 : 0.5; // (a live game: just a soft cut between snaps)
     if (this.live && !this.auto) g.hurryUp = this.hurry && !this.live.watch ? "h" : null; // (your snap: the hurry-up as you've set it)
-    const P = c === "xp" ? setupKick(g, lineups(g), "fg", { pat: true }) : c === "punt" || c === "fg" ? setupKick(g, lineups(g), c) : setupPlay(g, lineups(g, { rb: this.snapRB }), c);
+    const look = this.mode === "pick" ? this.lookFor() : null; // (the defense already lined up: its call stands, whatever the play)
+    const P = c === "xp" ? setupKick(g, lineups(g), "fg", { pat: true }) : c === "punt" || c === "fg" ? setupKick(g, lineups(g), c) : setupPlay(g, lineups(g, { rb: this.snapRB }), c, { scheme: look?.scheme });
     P.dlv = this.live?.watch ? null : this.diff; P.userOff = !this.live?.watch; // (the difficulty: yours on your snaps; liveNext marks theirs)
+    if (!P.kind && P.userOff) { P.disguise = disguiseFor(P, P.scheme, P.dlv); const T = (g.tendU ||= { run: 0, pass: 0 }); T[P.call.startsWith("pass") ? "pass" : "run"]++; } // (and it keeps book on what you call)
+    this.look = null; this.audOpen = null;
     P.view = this.teams; // (the field keeps this play's way round, uniforms and sidelines, until the next snap: the tackle hands the game back the real way round, and the picture mustn't flip with it)
     this.S = P; this.cam.camX = P.kind ? P.ball.x + this.cam.lead : holdX(this.cam, P, this.mobile); this.mode = "play"; this.kick = null; this.refresh();
     this.meter = P.kind ? { t: 0, stop: null } : null; this.autoKick = null; // (your kick: the meter starts sweeping)
@@ -627,7 +659,7 @@ export class ArcadeGame {
     if (was.play !== P) { this.heard = { ...now, play: P }; return; }
     const at = (e) => cam.toScreen(e.x, e.y);
     const ours = !P.cpuOff; // (your ball: the crowd is with you; theirs: it groans when they hurt you)
-    if (was.phase === "presnap" && now.phase !== "presnap" && !P.kind) { sfx.hut(); sfx.snap(); }
+    if (was.phase === "presnap" && now.phase !== "presnap" && !P.kind) { sfx.hut(); sfx.snap(); this.audOpen = null; } // (a look that rotates at the snap says nothing: reading it is the quarterback's job)
     if (!was.flight && now.flight) { (P.kind ? sfx.kick : sfx.throw)(); this.throwX = P.ball.x; }
     // a hit, as hard as they met: the freeze, the shake, a ring where they collide; a big one gets the crowd
     if (now.imp > was.imp && P.impact) {
@@ -697,13 +729,13 @@ export class ArcadeGame {
     const full = !!(typeof document !== "undefined" && (document.fullscreenElement || document.webkitFullscreenElement)) || !!this.live?.fill || !!this.live?.solo; // (full screen, or a phone's full-screen field: the page's scoreboard is out of sight)
     const rp = m === "replay" ? this.replay : null, fr = rp?.frames[rp.i];
     if (fr) cam.camX = fr.camX;
-    const PP = fr ? { ...fr.top, ents: fr.ents, ball: fr.ball, g: this.g } : P, cer = m === "ceremony" ? this.ceremony : null;
+    const PP = fr ? { ...fr.top, ents: fr.ents, ball: fr.ball, g: this.g } : P || (m === "pick" ? this.lookFor()?.S : null), cer = m === "ceremony" ? this.ceremony : null;
     // the camera pushes in on a ball carrier in the open field and at the goal line (a live game)
     { const c = PP && !PP.kind && PP.ball?.holder && PP.ents?.[PP.ball.holder], open = c && ["carry", "tackle", "fall"].includes(PP.phase) && (PP.ball.x > 88 || !Object.values(PP.ents).some((d) => d.side !== c.side && !d.down && Math.hypot(d.x - c.x, d.y - c.y) < 6));
       const want = this.live && open ? (this.mobile ? 1.07 : 1.14) : this.live && !this.mobile && c && PP.phase === "carry" ? 1.05 : 1; this.push = (this.push ?? 1) + (want - (this.push ?? 1)) * (want > (this.push ?? 1) ? 0.03 : 0.06);
       if (cer) { const k = 1 + 0.22 * Math.min(1, (this.time - cer.t0) / 3), [fx, fy] = cam.toScreen(50, -6); ctx.translate(fx, fy); ctx.scale(k, k); ctx.translate(-fx, -fy); }
       else if (this.push > 1.002 && c) { const [bx, by] = cam.toScreen(c.x, c.y); const fx = Math.max(cam.W * 0.2, Math.min(cam.W * 0.8, bx)), fy = Math.max(cam.H * 0.3, Math.min(cam.H * 0.75, by)); ctx.translate(fx, fy); ctx.scale(this.push, this.push); ctx.translate(-fx, -fy); } }
-    drawRetro(ctx, cam, cer ? null : PP, fr ? rp.teams : cer ? teams : P?.view || teams, this.g, { dpr: cv.width / cam.W, bench: this.benchTeams(), boardTeams: fr ? rp.teams : teams, noBoard: (!this.live || full) && !cer, sb: this.sb, board: fr ? rp.board : this.board, ring: true, time: fr ? fr.time : this.time, hype: this.hype, passKind: this.passKind, wx: this.g?.wxE, night: !!this.live?.night });
+    drawRetro(ctx, cam, cer ? null : PP, fr ? rp.teams : cer ? teams : PP?.view || teams, this.g, { dpr: cv.width / cam.W, bench: this.benchTeams(), boardTeams: fr ? rp.teams : teams, noBoard: (!this.live || full) && !cer, sb: this.sb, board: fr ? rp.board : this.board, ring: true, time: fr ? fr.time : this.time, hype: this.hype, passKind: this.passKind, wx: this.g?.wxE, night: !!this.live?.night });
     if (cer) drawCeremony(ctx, cam, cer.team, cer.away, this.time - cer.t0, { sb: cer.name });
     if (PP && !fr && this.tags?.length) drawTags(ctx, cam, PP, this.tags, performance.now());
     ctx.restore();
@@ -827,10 +859,10 @@ export class ArcadeGame {
     }
     else if (m === "play" && P && !this.auto) {
       const toGo = st.toGo >= 100 - st.yard ? "GOAL" : st.toGo;
-      if (P.phase === "presnap" || !cam.fill) drawDownBox(ctx, cam, P.phase === "presnap" ? `${ordinal(st.down)} & ${toGo} - ${playName(P.concept || P.call)}${P.box != null ? ` - ${P.box} IN THE BOX${P.dcall === "cover" ? ", 2 DEEP" : ""}` : ""}` : `${ordinal(st.down)} & ${toGo}`, P.phase === "presnap" ? "#fff" : "#ffd166", { left: !!this.live && !full });
+      if (P.phase === "presnap" || !cam.fill) drawDownBox(ctx, cam, P.phase === "presnap" ? `${ordinal(st.down)} & ${toGo} - ${playName(P.concept || P.call)}${P.box != null ? ` - ${P.box} IN THE BOX, ${P.scheme === "allout" ? "0" : P.scheme === "cover2" || P.scheme === "man2" ? "2" : "1"} HIGH` : ""}` : `${ordinal(st.down)} & ${toGo}`, P.phase === "presnap" ? "#fff" : "#ffd166", { left: !!this.live && !full });
       const throwing = P.phase === "live" && P.ball.holder === "QB" && P.call?.startsWith("pass"), isPass = P.call.startsWith("pass");
       // the pass type button: always there on a pass play, until the ball is thrown
-      if (isPass && !this.auto && (P.phase === "presnap" || throwing)) { // (not on the computer's snaps)
+      if (isPass && !this.auto && !this.audOpen && (P.phase === "presnap" || throwing)) { // (not on the computer's snaps)
         const big = this.mobile, ch = big ? Math.max(px * 19, 48) : px * 11;
         // BULLET (low and fast) or LOB (high, hanging): your call, from the snap (no pass type picks for you)
         const items = [{ key: "bullet", label: "BULLET", color: KIND_COLOR.bullet }, { key: "lob", label: "LOB", color: KIND_COLOR.lob }];
@@ -844,12 +876,18 @@ export class ArcadeGame {
       // (a phone: on the left, over the pass types, where the left thumb is; the right one is over the field aiming)
       if (!this.auto && canScramble(P)) { const ch = this.mobile ? Math.max(px * 19, 48) : px * 11, kt = this.mobile ? Math.min(...Object.values(this.chips.kinds || {}).map((b) => b.y), overHint - px * 4) : null;
         this.chips.scramble = this.mobile ? drawChip(ctx, cam, px * 3, kt - px * 3 - chipSize(cam, "SCRAMBLE", true).h, "SCRAMBLE", { big: true, color: "#ffd166" }) : drawChip(ctx, cam, cam.W - px * 3, overHint - px * 4 - ch, "SCRAMBLE (X)", { align: "right", color: "#ffd166" }); }
-      if (P.phase === "presnap" && !this.two) { const ch = this.mobile ? Math.max(px * 19, 48) : px * 11; this.chips.flip = drawChip(ctx, cam, cam.W - px * 3, overHint - px * 4 - ch, this.mobile ? "FLIP" : "FLIP (R)", { align: "right", big: this.mobile, color: P.flipped ? "#ffd166" : "#fff", active: !!P.flipped }); }
+      if (P.phase === "presnap" && !this.two && !this.audOpen) { const ch = this.mobile ? Math.max(px * 19, 48) : px * 11; this.chips.flip = drawChip(ctx, cam, cam.W - px * 3, overHint - px * 4 - ch, this.mobile ? "FLIP" : "FLIP (R)", { align: "right", big: this.mobile, color: P.flipped ? "#ffd166" : "#fff", active: !!P.flipped });
+        // the audible at the line: change the play against the look you see (one of the half's audibles)
+        const na = this.auto ? 0 : this.audibles(); if (na > 0) this.chips.audible = drawChip(ctx, cam, cam.W - px * 3, this.chips.flip.y - px * 3 - ch, this.mobile ? `AUDIBLE ${na}` : `AUDIBLE ${na} (A)`, { align: "right", big: this.mobile, color: "#ffd166" }); }
       const hint = P.phase === "presnap" ? (!this.tip(isPass ? "snapP" : "snap") ? null : this.mobile ? "TOUCH THE FIELD TO SNAP" : "CLICK OR SPACE TO SNAP")
         : throwing ? (!this.tip("throw") ? null : this.mobile ? "TAP A RECEIVER - OR DRAG TO AIM" : "AIM - CLICK TO THROW - Q SWITCHES BULLET/LOB")
         : P.phase === "carry" && P.scrambled && P.ball.holder === "QB" && this.tip("scrambleRun") ? (this.mobile ? "DRAG TO RUN - TAP: SLIDE OR DIVE" : "STEER WITH MOUSE OR W/S - E: SLIDE OR DIVE")
         : P.phase === "carry" && P.ents[P.ball.holder]?.side === "off" && !(P.scrambled && P.ball.holder === "QB") && this.tip("juke") ? (this.mobile ? "DRAG TO RUN - TAP: JUKE - 2ND FINGER: DIVE" : "STEER WITH MOUSE OR W/S - SPACE JUKES - E DIVES") : null;
-      if (hint && !this.auto) drawHint(ctx, cam, hint, hintY);
+      if (hint && !this.auto && !this.audOpen) drawHint(ctx, cam, hint, hintY);
+      // the audible's three calls (and the one you had), over the field, the defense still showing above them
+      if (this.audOpen && P.phase === "presnap" && !P.kind) { const items = [...this.audOpen.map((k) => [k, CONCEPTS[k].name, "play"]), ["keep", `KEEP ${playName(P.concept || P.call)}`, "play", P.concept || P.call]];
+        this.audMenu = drawPlayCards(ctx, cam, `AUDIBLE - ${this.mobile ? "PICK A NEW PLAY" : "PICK A NEW PLAY (1-4)"}`, items, teams.user.clr, { keys: !this.mobile, sub: [[((a) => (pixWidth(a, px) <= cam.W - px * 10 ? a : a.replace(/^THEY SHOW: /, "")))(lookText(P)), "#7fe3ff"]] }); }
+      else this.audMenu = null;
     }
     if (m === "pick") {
       // three calls, drawn fresh each down: a quick pass, a longer one, a run (an audible deals three more)
@@ -857,7 +895,7 @@ export class ArcadeGame {
       const aud = this.audibles(), items = [...this.choices.map((k) => [k, CONCEPTS[k].name, "play"]), ...(aud > 0 && !this.two ? [["audible", `AUDIBLE x${aud}`, "audible"]] : [])]; if (st.down === 4) items.push(st.yard >= 58 ? ["fg", `FIELD GOAL ${100 - st.yard + 17}`, "kick"] : ["punt", "PUNT", "kick"]);
       else if (!this.two && st.yard >= 55 && (st.ot || ((st.qtr === 2 || st.qtr === 4) && st.clock <= 120))) items.push(["fg", `FIELD GOAL ${100 - st.yard + 17}`, "kick"]); // (late in a half, or overtime: kick it on any down)
       const hover = this.input === "mouse" && this.mouse ? this.lastButtons?.find((b) => inside(this.mouse, b))?.key : null;
-      this.buttons = drawPlayCards(ctx, cam, this.two ? "TWO-POINT TRY - PICK A PLAY" : `${ordinal(st.down)} & ${st.toGo >= 100 - st.yard ? "GOAL" : st.toGo} - ${spotOf(st.yard)} - PICK A PLAY`, items, teams.user.clr, { keys: !this.mobile, hover, sub: this.snapRB ? `IN THE BACKFIELD: ${String(this.snapRB.name || "").toUpperCase()}  ${this.snapRB.pos || "RB"} ${this.snapRB.ovr ?? ""}` : null });
+      this.buttons = drawPlayCards(ctx, cam, this.two ? "TWO-POINT TRY - PICK A PLAY" : `${ordinal(st.down)} & ${st.toGo >= 100 - st.yard ? "GOAL" : st.toGo} - ${spotOf(st.yard)} - PICK A PLAY`, items, teams.user.clr, { keys: !this.mobile, hover, sub: ((fit) => [this.snapRB ? fit(`IN THE BACKFIELD: ${String(this.snapRB.name || "").toUpperCase()}  ${this.snapRB.pos || "RB"} ${this.snapRB.ovr ?? ""}`, `BACK: ${String(this.snapRB.name || "").toUpperCase()} ${this.snapRB.ovr ?? ""}`) : null, this.lookFor() && !this.live?.watch ? [fit(this.look.text, this.look.text.replace(/^THEY SHOW: /, "")), "#7fe3ff"] : null].filter(Boolean))((a, b) => (pixWidth(a, uiPx(cam)) <= cam.W - uiPx(cam) * 10 ? a : b)) });
       // the clock: timeouts, spike, kneel, hurry-up (over the cards, on the right)
       { const cs = this.clockItems(), b0 = this.buttons[0]; if (cs.length && b0) { const big = this.mobile, ch = big ? Math.max(px * 19, 48) : px * 11, y = Math.round(Math.min(...this.buttons.map((b) => b.y)) - px * 10 - px * 16 - ch - (this.buttons.head || 0));
         const row = this.chipRow(ctx, y, cs.map(([k, label, color]) => [k, label, { color, active: k === "hurry" && this.hurry }]), big);
@@ -972,6 +1010,8 @@ export class ArcadeGame {
     if (this.chips.menu && (inside(p, this.chips.menu) || (this.mobile && this.chips.menuHit && inside(p, this.chips.menuHit)))) { const c = this.chips.menu; this.onMenu?.({ x: c.x, y: c.y, w: c.w, h: c.h }); return true; }
     for (const [k, b] of Object.entries(this.chips.kinds || {})) if (inside(p, b)) { this.setKind(k); return true; }
     if (inside(p, this.chips.scramble) && canScramble(this.S)) { if (scramble(this.S)) sfx.select?.(); const t = this.touch; if (t) { t.px = t.cx ?? t.px; t.py = t.cy ?? t.py; t.moved = 0; t.at = performance.now(); t.snapped = true; } return true; } // (a thumb already down, aiming: it's the stick now)
+    if (this.audOpen && this.mode === "play" && this.S?.phase === "presnap") { const b = (this.audMenu || []).find((b) => inside(p, b)); if (b && b.key !== "keep") this.audible(b.key); else if (b || !this.audMenu) this.audOpen = null; return true; } // (a tap off the cards does nothing: pick one, or keep yours)
+    if (inside(p, this.chips.audible) && this.S?.phase === "presnap") { this.openAudible(); return true; }
     if (inside(p, this.chips.flip) && this.S?.phase === "presnap") { if (flipPlay(this.S)) sfx.select?.(); return true; }
     if (inside(p, this.chips.timeout)) { this.timeout(); return true; }
     if (inside(p, this.chips.simDrive)) { this.simDrive(); return true; }
@@ -1253,6 +1293,8 @@ export class ArcadeGame {
       return;
     }
     if (this.auto || this.autoKick) return; // (not your snap: the keys don't play it)
+    if (this.audOpen && !P.kind && P.phase === "presnap") { const n = +k, b = this.audMenu?.[n - 1]; if (b) { if (b.key === "keep") this.audOpen = null; else this.audible(b.key); } else if (k === "escape" || k === "a") this.audOpen = null; return; }
+    if (k === "a" && !P.kind && P.phase === "presnap") { this.openAudible(); return; }
     if (k === "r" && !P.kind && P.phase === "presnap") { if (flipPlay(P)) sfx.select?.(); return; }
     if (k === "e" && !P.kind && P.phase === "carry") { qbDown(P); return; }
     if (k === "x" && canScramble(P)) { if (scramble(P)) sfx.select?.(); return; }

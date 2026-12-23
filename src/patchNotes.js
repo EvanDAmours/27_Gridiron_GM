@@ -3087,4 +3087,12 @@ export const PATCH_NOTES = [
     "Linebackers flow along the line over the top of the blocks instead of cutting straight through it into the backfield, and wade through the bodies at the line. Safeties read run or pass before coming downhill.",
     "Inside runs are unchanged.",
   ] },
+  { v: "7.52", date: "2026-12-22", title: "Read the defense before you call it", notes: [
+    "The defense now lines up before you pick your play, like it does in the NFL. Both teams show on the field behind the play cards.",
+    "A line above the cards spells out what the defense is showing: one deep safety or two, press or off corners, a linebacker walked up, a safety down in the box, and how many men are in the box.",
+    "The defense chooses its call from the down, the distance and its coach's style. It also keeps track of your play calls: keep running and you'll see more men in the box.",
+    "Audible at the line: after you call a play, tap AUDIBLE (or press A) to swap it for one of three other plays against the same defense, or keep yours. It uses one of your audibles for the half.",
+    "The top bar before the snap now shows one high or two high next to the number of men in the box.",
+    "On Medium and Hard the defense sometimes disguises its look and rotates at the snap: two high spinning to one deep, or a linebacker who walks up and then drops back out. Nothing on screen tells you; you have to read it.",
+  ] },
 ];

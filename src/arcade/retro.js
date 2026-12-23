@@ -1321,7 +1321,8 @@ export function drawPlayCards(ctx, cam, heading, items, color, { keys = false, h
   head.forEach((l, i) => pixShadow(ctx, l, W / 2, top - extra + i * px * 9, px, "#ffd166", "center"));
   // who's on the field for this snap (the back in the backfield), so the call can fit the man
   let subX = 0; // (and that line on two, too wide for the screen)
-  if (sub) { const sl = fitLines(sub, px, W - px * 10) || [sub]; subX = (sl.length - 1) * px * 9; const sw = Math.max(...sl.map((l) => pixWidth(l, px))) + px * 6, sy = top - px * 14 - extra - subX; ctx.fillStyle = "rgba(8,10,16,.9)"; ctx.fillRect(Math.round(W / 2 - sw / 2), sy, Math.round(sw), px * 11 + subX); ctx.fillStyle = color; ctx.fillRect(Math.round(W / 2 - sw / 2), sy, Math.round(sw), Math.max(1, Math.round(px * 0.5))); sl.forEach((l, i) => pixShadow(ctx, l, W / 2, sy + px * 2 + i * px * 9, px, "#fff", "center")); }
+  // (sub: a line, or several, each a string or [text, color])
+  if (sub && !(Array.isArray(sub) && !sub.length)) { const sl = [].concat(sub).flatMap((s) => { const [tx, c] = Array.isArray(s) ? s : [s, "#fff"]; return (fitLines(tx, px, W - px * 10) || [tx]).map((l) => [l, c]); }); subX = (sl.length - 1) * px * 9; const sw = Math.max(...sl.map(([l]) => pixWidth(l, px))) + px * 6, sy = top - px * 14 - extra - subX; ctx.fillStyle = "rgba(8,10,16,.9)"; ctx.fillRect(Math.round(W / 2 - sw / 2), sy, Math.round(sw), px * 11 + subX); ctx.fillStyle = color; ctx.fillRect(Math.round(W / 2 - sw / 2), sy, Math.round(sw), Math.max(1, Math.round(px * 0.5))); sl.forEach(([l, c], i) => pixShadow(ctx, l, W / 2, sy + px * 2 + i * px * 9, px, c, "center")); }
   const boxes = [];
   items.forEach(([key, label, kind, shows], i) => {
     const c = i % cols, r = Math.floor(i / cols), x = Math.round(left + c * (cw + gap)), y = Math.round(top + px * 10 + r * (ch + gap));
