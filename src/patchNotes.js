@@ -3102,4 +3102,8 @@ export const PATCH_NOTES = [
     "The result card is honest about the throw. ON THE MONEY now means you hit the window. A ball thrown where the defender is as close to it as your receiver says INTO THE DEFENDER, and those still get broken up a lot.",
     "Deep shots into two-high or three-deep coverage stay as tough as they were. The computer's passing is unchanged.",
   ] },
+  { v: "7.54", date: "2026-12-22", title: "Eight-minute quarters when you play", notes: [
+    "Franchise games you play yourself, every snap or just the moments, now have 8-minute quarters. Scores come out closer to a real NFL game instead of 40 to 35 shootouts.",
+    "Games you watch and every simulated game in the league keep full 15-minute quarters.",
+  ] },
 ];
