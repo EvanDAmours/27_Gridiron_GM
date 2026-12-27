@@ -1,0 +1,207 @@
+// Career Mode: one player, a whole career. You're drafted somewhere at random, you play only him, and
+// what he does on the field (yards, touchdowns, picks, sacks, tackles) earns XP. XP buys levels and
+// levels make him better. The league around him runs itself: the staff of whatever club he's on make
+// every call. The goal: rings, and a bust in Canton.
+//
+// This file is the career's own book-keeping, kept free of the rest of the app so it can be tested on
+// its own: the positions you can play, the draft that sends you somewhere, XP from a game's stat line,
+// levels, the age curve, a season's summary, milestones and the Hall of Fame case.
+
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+// The positions you can play, and what each is in the league's own terms (an edge rusher is a DL who
+// lines up outside: mpos "EDGE")
+export const CAREER_POS = {
+  QB: { pos: "QB", label: "Quarterback", side: "off" },
+  RB: { pos: "RB", label: "Running Back", side: "off" },
+  WR: { pos: "WR", label: "Wide Receiver", side: "off" },
+  TE: { pos: "TE", label: "Tight End", side: "off" },
+  LB: { pos: "LB", label: "Linebacker", side: "def" },
+  DE: { pos: "DL", mpos: "EDGE", label: "Defensive End", side: "def" },
+};
+export const CAREER_KEYS = Object.keys(CAREER_POS);
+// which career position a league player is (for one already in the book)
+export const careerKey = (p) => (p?.pos === "DL" ? "DE" : CAREER_POS[p?.pos] ? p.pos : null);
+
+// ---------- the draft ----------
+// Where he goes: a round (later rounds more likely: you start near the bottom), a pick in it, and the
+// rating that goes with it. A first-rounder starts around 66, a seventh-rounder around 55.
+export const ROUND_OVR = [0, 66, 64, 62, 60, 58, 57, 55];
+export function draftSpot(rand = Math.random) {
+  const w = [0, 6, 10, 14, 17, 18, 18, 17], tot = w.reduce((a, b) => a + b, 0);
+  let u = rand() * tot, rd = 7;
+  for (let r = 1; r <= 7; r++) { u -= w[r]; if (u <= 0) { rd = r; break; } }
+  const num = 1 + Math.floor(rand() * 32), team = Math.floor(rand() * 32);
+  const ovr = ROUND_OVR[rd] + Math.round((rand() - 0.5) * 3);
+  return { rd, num, overall: (rd - 1) * 32 + num, team, ovr };
+}
+
+// Turn a generated league player into the career player: his name, his spot, a rookie's age and a
+// rating to start from. The league's own yearly development leaves him alone (career: true); he grows
+// through XP instead.
+export function careerize(p, { name, key, ovr, yr, spot, num }) {
+  const cp = CAREER_POS[key] || CAREER_POS.QB;
+  return {
+    ...p, name: name || p.name, pos: cp.pos, ...(cp.mpos ? { mpos: cp.mpos, role: "EDGE" } : {}),
+    age: 21, ovr, trueOvr: ovr, pot: 99, truePot: 99, scoutedOvr: ovr, scoutedPot: 99, scoutLvl: 3,
+    career: true, contract: 4, cy: yr + 4, salary: rookieSalary(spot?.overall ?? 200),
+    draftYr: yr, draftPk: spot?.overall ?? 0, draftRd: spot?.rd ?? 0, pk: spot ? { yr, rd: spot.rd, num: spot.num, overall: spot.overall } : undefined,
+    num: num ?? p.num, injured: false, injWk: 0, holdout: false, want: "ring",
+  };
+}
+// a rookie deal by where he went: about $10M a year at the top of the draft, down to under a million
+export const rookieSalary = (overall) => Math.round(clamp(10.5 - Math.log2(Math.max(1, overall)) * 1.25, 0.8, 10.5) * 100) / 100;
+
+// ---------- XP ----------
+// XP for one game, from his stat line (the league's own keys) and how it went. Every position has its
+// own currency: yards and touchdowns for the skill players, tackles, pressure and takeaways for the
+// defense. Bad plays cost a little. Playing, starting and winning count too, a playoff game half again,
+// and the Super Bowl twice over.
+const RATE = {
+  QB: { passYds: 0.1, passTD: 20, passInt: -10, comp: 0.5, rushYds: 0.15, rushTD: 20, fum: -8, sk: -1 },
+  RB: { rushYds: 0.15, rushTD: 20, rushAtt: 0.3, rec: 3, recYds: 0.15, recTD: 20, fum: -10 },
+  WR: { rec: 4, recYds: 0.2, recTD: 20, rushYds: 0.15, rushTD: 20, fum: -10 },
+  TE: { rec: 5, recYds: 0.2, recTD: 22, fum: -10 },
+  LB: { tkl: 5, ast: 2, tfl: 8, sacks: 20, ints: 25, ff: 15, pd: 6, qbH: 4 },
+  DL: { tkl: 5, ast: 2, tfl: 10, sacks: 25, qbH: 6, ff: 15, pd: 6, ints: 25 },
+};
+export function gameXP(pos, line = {}, { started = false, won = false, playoff = false, superBowl = false, played = true } = {}) {
+  const r = RATE[pos] || {};
+  let xp = 0;
+  for (const [k, v] of Object.entries(r)) xp += (line[k] || 0) * v;
+  xp = Math.max(xp, -15); // (a rough day costs a little, never a season)
+  if (played) xp += 10;
+  if (started) xp += 15;
+  if (won) xp += 15;
+  const mult = superBowl ? 2 : playoff ? 1.5 : 1;
+  return Math.round(Math.max(0, xp * mult));
+}
+// A week of practice: a little XP for everyone, more for a backup grinding for his chance
+export const practiceXP = (starter) => (starter ? 10 : 18);
+// season-end bonuses: honors and titles
+export const BONUS_XP = { mvp: 400, opoy: 250, dpoy: 250, oroy: 150, droy: 150, ap1: 200, ap2: 120, pb: 80, ring: 300, sbmvp: 200 };
+
+// ---------- levels ----------
+// Each level costs more than the last (100 XP for level 2, then 25 more each time) and is worth a point
+// of OVR, up to 99. A starter's strong season is a handful of levels early on and two or three late.
+export const xpToNext = (level) => 100 + 25 * (level - 1);
+export function addXP(c, xp) {
+  let { level = 1, xp: have = 0 } = c;
+  have += xp;
+  let ups = 0;
+  while (have >= xpToNext(level)) { have -= xpToNext(level); level++; ups++; }
+  return { ...c, level, xp: have, total: (c.total || 0) + xp, ups };
+}
+// What a level-up does to his rating: a point a level, never past 99
+export const ovrAfter = (ovr, ups) => clamp(ovr + ups, 30, 99);
+
+// The years: from 30 on the body takes something back every offseason, more each year (XP can still
+// outrun it for a while). Returns the OVR change for the birthday.
+export function agePenalty(age, rand = Math.random) {
+  if (age < 30) return 0;
+  const base = age < 32 ? 1 : age < 34 ? 2 : age < 36 ? 3 : 5;
+  return -(base + (rand() < 0.4 ? 1 : 0));
+}
+// How long the body can go: he's asked about retiring past this, and over the top he has to
+export const careerEnd = (key) => ({ QB: 40, RB: 33, WR: 36, TE: 36, LB: 35, DE: 36 }[key] || 36);
+
+// ---------- seasons ----------
+// A season's line for the career book, from the league's season stats (ss) and the awards
+export function seasonEntry(p, { yr, team, ovr0, level, award = null, playoff = null, ring = false }) {
+  const ss = p.ss || {}, line = {};
+  for (const [k, v] of Object.entries(ss)) if (typeof v === "number" && v) line[k] = v;
+  return { yr, team, ovr0, ovr: p.ovr, level, line, award, playoff, ring };
+}
+// His honors in a season, from the season's awards entry ({ mvp: { pid }, ..., honors: { ap1: [...] } })
+export function honorsFor(pid, aw) {
+  if (!aw) return [];
+  const out = [];
+  for (const k of ["mvp", "opoy", "dpoy", "oroy", "droy", "cpoy", "sbmvp"]) if (aw[k]?.pid === pid) out.push(k);
+  const h = aw.honors;
+  if (h) {
+    if ((h.ap1 || []).some((e) => e.pid === pid)) out.push("ap1");
+    else if ((h.ap2 || []).some((e) => e.pid === pid)) out.push("ap2");
+    if ([...(h.pb?.AFC || []), ...(h.pb?.NFC || [])].some((e) => e.pid === pid)) out.push("pb");
+  }
+  return out;
+}
+export const HONOR_NAME = { mvp: "MVP", opoy: "Offensive Player of the Year", dpoy: "Defensive Player of the Year", oroy: "Offensive Rookie of the Year", droy: "Defensive Rookie of the Year", cpoy: "Comeback Player of the Year", sbmvp: "Super Bowl MVP", ap1: "First-team All-Pro", ap2: "Second-team All-Pro", pb: "Pro Bowl", ring: "Super Bowl champion" };
+
+// Career totals: every season's line added up
+export function careerTotals(seasons = []) {
+  const t = {};
+  for (const s of seasons) for (const [k, v] of Object.entries(s.line || {})) if (k !== "rate") t[k] = (t[k] || 0) + v;
+  return t;
+}
+
+// ---------- the Hall of Fame ----------
+// His case, in points: honors count most (an MVP is worth 30, a ring 12), then career production
+// against what a Hall of Famer at his spot puts up, then longevity. 100 is a lock; 70 gets him on the
+// ballot with a chance.
+const HOF_HONOR = { mvp: 30, opoy: 18, dpoy: 18, sbmvp: 10, ap1: 9, ap2: 5, pb: 3, oroy: 4, droy: 4, cpoy: 3, ring: 12 };
+const HOF_LINE = {
+  QB: [["passYds", 50000], ["passTD", 350]],
+  RB: [["rushYds", 11000], ["rushTD", 90]],
+  WR: [["recYds", 12000], ["recTD", 90]],
+  TE: [["recYds", 8500], ["recTD", 70]],
+  LB: [["tkl", 1300], ["sacks", 40], ["ints", 20]],
+  DL: [["sacks", 120], ["tkl", 600]],
+};
+export function hofScore(c) {
+  const seasons = c.seasons || [], tot = careerTotals(seasons), pos = CAREER_POS[c.key]?.pos || "QB";
+  let honors = 0;
+  for (const s of seasons) for (const h of s.honors || []) honors += HOF_HONOR[h] || 0;
+  for (const s of seasons) if (s.ring) honors += HOF_HONOR.ring;
+  const marks = HOF_LINE[pos] || [];
+  const prod = marks.length ? (marks.reduce((a, [k, v]) => a + Math.min(1.3, (tot[k] || 0) / v), 0) / marks.length) * 45 : 0;
+  const years = Math.min(15, seasons.length) * 1.2;
+  return Math.round(honors + prod + years);
+}
+export const hofVerdict = (score) => (score >= 100 ? "First-ballot Hall of Famer" : score >= 85 ? "Hall of Famer" : score >= 70 ? "On the ballot" : score >= 45 ? "A fine career" : "Still building");
+
+// ---------- milestones ----------
+// The career's milestones, each earned once: { id: yr }. Returns the new ones for this check.
+export const MILESTONES = [
+  { id: "debut", label: "Made his NFL debut", test: (t) => (t.gp || 0) >= 1 },
+  { id: "starter", label: "Named the starter", test: (t, c) => (t.gs || 0) >= 1 || c.starter },
+  { id: "lvl10", label: "Reached level 10", test: (t, c) => c.level >= 10 },
+  { id: "lvl25", label: "Reached level 25", test: (t, c) => c.level >= 25 },
+  { id: "ovr80", label: "Rated 80 or better", test: (t, c, p) => (p?.ovr || 0) >= 80 },
+  { id: "ovr90", label: "Rated 90 or better", test: (t, c, p) => (p?.ovr || 0) >= 90 },
+  { id: "ovr99", label: "Rated 99", test: (t, c, p) => (p?.ovr || 0) >= 99 },
+  { id: "pass10k", label: "10,000 career passing yards", test: (t) => (t.passYds || 0) >= 10000 },
+  { id: "pass40k", label: "40,000 career passing yards", test: (t) => (t.passYds || 0) >= 40000 },
+  { id: "rush5k", label: "5,000 career rushing yards", test: (t) => (t.rushYds || 0) >= 5000 },
+  { id: "rush10k", label: "10,000 career rushing yards", test: (t) => (t.rushYds || 0) >= 10000 },
+  { id: "rec5k", label: "5,000 career receiving yards", test: (t) => (t.recYds || 0) >= 5000 },
+  { id: "rec10k", label: "10,000 career receiving yards", test: (t) => (t.recYds || 0) >= 10000 },
+  { id: "sack50", label: "50 career sacks", test: (t) => (t.sacks || 0) >= 50 },
+  { id: "sack100", label: "100 career sacks", test: (t) => (t.sacks || 0) >= 100 },
+  { id: "tkl500", label: "500 career tackles", test: (t) => (t.tkl || 0) >= 500 },
+  { id: "int10", label: "10 career interceptions", test: (t) => (t.ints || 0) >= 10 },
+  { id: "ring", label: "Won the Super Bowl", test: (t, c) => (c.seasons || []).some((s) => s.ring) },
+  { id: "rings3", label: "Three Super Bowl rings", test: (t, c) => (c.seasons || []).filter((s) => s.ring).length >= 3 },
+  { id: "mvp", label: "Won MVP", test: (t, c) => (c.seasons || []).some((s) => (s.honors || []).includes("mvp")) },
+  { id: "hof", label: "A Hall of Fame career", test: (t, c) => hofScore(c) >= 85 },
+];
+export function newMilestones(c, p, live = {}) {
+  const t = careerTotals([...(c.seasons || []), ...(live && Object.keys(live).length ? [{ line: live }] : [])]), had = c.milestones || {};
+  return MILESTONES.filter((m) => !had[m.id] && m.test(t, c, p)).map((m) => m.id);
+}
+
+// ---------- a new career ----------
+export function newCareer({ name, key, pid, yr, spot }) {
+  return { v: 1, key, pid, name, startYr: yr, draft: spot, level: 1, xp: 0, total: 0, seasons: [], milestones: {}, games: {}, log: [], tradeReq: null, retired: null };
+}
+
+// ---------- the depth chart ----------
+// Where he stands on his club's depth chart at his spot: 1 is the starter. A receiver's top three
+// and a linebacker's top two start; for an edge rusher, the top two at his spot.
+export const STARTERS = { QB: 1, RB: 1, WR: 3, TE: 1, LB: 2, DE: 2 };
+export function depthSpot(roster = [], pid, key) {
+  const cp = CAREER_POS[key]; if (!cp) return null;
+  const same = roster.filter((p) => p.pos === cp.pos && (!cp.mpos || (p.mpos || p.role) === cp.mpos || p.id === pid) && !p.injured);
+  same.sort((a, b) => (b.ovr || 0) - (a.ovr || 0));
+  const i = same.findIndex((p) => p.id === pid);
+  return i < 0 ? null : { rank: i + 1, of: same.length, starter: i + 1 <= (STARTERS[key] || 1), ahead: i > 0 ? same[i - 1] : null, need: (STARTERS[key] || 1) };
+}
