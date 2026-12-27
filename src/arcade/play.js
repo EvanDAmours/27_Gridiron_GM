@@ -1210,7 +1210,7 @@ function arrive(S) {
   { const u = S.userDef && ents[S.userDef]; if (u && u.readJump && u.down <= 0 && hyp(u.x - ball.x, u.y - ball.y) < 3.0) { d = u; dD = Math.min(hyp(u.x - ball.x, u.y - ball.y), 0.9); } } // (Career Mode: you read it and jumped the throw)
   // (a receiver you play: did you tap for it in time?)
   let uGrade = null;
-  if (tgt && S.userRoute === tgt.key) { const W = catchWindow(S, tgt), arr = f.t0 + f.T, tap = S.catchTap; uGrade = tap == null ? "late" : tap < arr - W ? "early" : arr - tap < W * 0.4 ? "perfect" : "good"; S.catchGrade = uGrade; }
+  if (tgt && S.userRoute === tgt.key) { const W = catchWindow(S, tgt), arr = f.t0 + f.T, tap = S.catchTap; uGrade = S.catchBar || (tap == null ? "late" : tap < arr - W ? "early" : arr - tap < W * 0.4 ? "perfect" : "good"); S.catchGrade = uGrade; } // (catchBar: the catch bar's grade, when it was up)
   const catchR = tgt ? 1.9 + (K.hands(tgt.p) - 70) * 0.015 + clamp(((tgt.p?.ht ?? 73) - 73) * 0.04, -0.2, 0.25) : 0, reachR = tgt ? 1.0 + (K.bodyCtrl(tgt.p) - 70) * 0.012 : 0; // a dive reaches further with body control
   ball.flight = null; ball.h = 0;
   if (S.booked) { S.callout = { text: "THROWN AWAY", key: null }; endAt(S, S.ev, "fall", 0.8); S.log.push("thrown away"); return; }

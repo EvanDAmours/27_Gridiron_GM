@@ -27,7 +27,7 @@ import { FX } from "./fx.js";
 import * as K from "./ratings.js";
 import { rollWeather, WX, wxOf } from "../weather.js";
 import { teamKey } from "../teamUniforms.js";
-import { makeCamera, drawRetro, drawLowerThird, drawNotice, NOTICE_LEN, drawHud, drawDownBox, drawBanner, drawPlayCards, drawChip, drawTags, chipSize, drawSwitch, drawHint, drawWeather, drawWxChip, drawBoxScore, pixWidth, drawMenu, drawReplayTag, drawCeremony, drawSbCard, perfStats, drawPause, preload, pixText, KIND_COLOR, uiPx } from "./retro.js";
+import { makeCamera, drawRetro, drawCatchBar, drawLowerThird, drawNotice, NOTICE_LEN, drawHud, drawDownBox, drawBanner, drawPlayCards, drawChip, drawTags, chipSize, drawSwitch, drawHint, drawWeather, drawWxChip, drawBoxScore, pixWidth, drawMenu, drawReplayTag, drawCeremony, drawSbCard, perfStats, drawPause, preload, pixText, KIND_COLOR, uiPx } from "./retro.js";
 
 const PULL = 3.2, SQUASH_ = 0.42; // (the field's depth on screen, as retro.js draws it) // touch: the throw goes this many times the pull-back, the other way, on the screen
 const spotOf = (yard) => (yard === 50 ? "MIDFIELD" : yard < 50 ? `OWN ${yard}` : `OPP ${100 - yard}`);
@@ -480,9 +480,9 @@ export class ArcadeGame {
     try { if (localStorage.getItem(`ggm_career_tut_${key}`)) return; } catch { return; }
     const T = this.input === "touch" || this.mobile, tap = T ? "TAP" : "SPACE", drag = T ? "DRAG" : "ARROWS OR THE MOUSE";
     const L = {
-      WR: [`${drag} TO STEER YOUR ROUTE`, `${T ? "QUICK TAP" : "SPACE"}: CALL FOR THE BALL`, `${tap} AS THE RING CLOSES TO CATCH`, `WITH THE BALL: ${drag} TO RUN, ${tap} TO JUKE`],
-      TE: [`RUNS: ${tap} AS THE GOLD RING CLOSES TO PUNCH`, `PASSES: ${drag} YOUR ROUTE, ${T ? "QUICK TAP" : "SPACE"} TO CALL FOR IT`, `${tap} AS THE RING CLOSES TO CATCH`],
-      RB: [`HANDOFF: ${tap} AS THE GOLD RING CLOSES`, `${drag} TO RUN, ${tap} TO JUKE`, `PASSES: ${tap} AS THE RING CLOSES TO CATCH`],
+      WR: [`${drag} TO STEER YOUR ROUTE`, `${T ? "QUICK TAP" : "SPACE"}: CALL FOR THE BALL`, `${tap} WHEN THE TICKER IS IN THE GREEN TO CATCH`, `WITH THE BALL: ${drag} TO RUN, ${tap} TO JUKE`],
+      TE: [`RUNS: ${tap} AS THE GOLD RING CLOSES TO PUNCH`, `PASSES: ${drag} YOUR ROUTE, ${T ? "QUICK TAP" : "SPACE"} TO CALL FOR IT`, `${tap} WHEN THE TICKER IS IN THE GREEN TO CATCH`],
+      RB: [`HANDOFF: ${tap} AS THE GOLD RING CLOSES`, `${drag} TO RUN, ${tap} TO JUKE`, `PASSES: ${tap} WHEN THE TICKER IS IN THE GREEN TO CATCH`],
       QB: [T ? "TAP A RECEIVER - OR DRAG TO AIM" : "AIM WITH THE MOUSE - CLICK TO THROW", "NOBODY OPEN: SCRAMBLE", `ON THE RUN: ${drag} TO RUN`],
       DE: [`SNAP: ${tap} AS THE GOLD RING CLOSES`, `BLOCKED: ${tap} TO SHED`, `FREE: ${drag} TO CHASE, ${tap} TO TACKLE`],
       LB: [`THROW OR HANDOFF: ${tap} FAST TO READ IT`, `${drag} TO RUN, ${tap} TO TACKLE OR LEAP`],
@@ -534,7 +534,7 @@ export class ArcadeGame {
     this.snapRB = backForSnap(g);
     const c = autoCall(k === "run" ? "run" : "pass");
     this.call(c); if (Math.random() < 0.5) flipPlay(this.S);
-    const P = this.S; P.cpuOff = true; P.careerKey = this.careerKeyOn(P, "off"); P.favor = P.careerKey; P.userRoute = P.careerKey; P.seeRoutes = (P.ents[P.careerKey]?.p?.ovr || 0) >= ROUTE_VET; /* (the rest of the play's routes: a veteran's read of the playbook) */ P.callFor = null; P.catchTap = null; P.catchGrade = null;
+    const P = this.S; P.cpuOff = true; P.careerKey = this.careerKeyOn(P, "off"); P.favor = P.careerKey; P.userRoute = P.careerKey; this.cBar = null; P.seeRoutes = (P.ents[P.careerKey]?.p?.ovr || 0) >= ROUTE_VET; /* (the rest of the play's routes: a veteran's read of the playbook) */ P.callFor = null; P.catchTap = null; P.catchGrade = null;
     this.auto = { call: CONCEPTS[c]?.cat || c, state: { ...autoState(), fav: Math.random() < 0.3 }, snapAt: this.time + 1.8 / this.speed, userD: false, userC: P.careerKey };
     this.staffNote(CONCEPTS[c]?.name || c);
     this.cRing = null; P.cRing = null; P.cPunch = 0; P.catchMul = traitWin(this.career?.key, this.career?.traits, "catch");
@@ -548,10 +548,35 @@ export class ArcadeGame {
     const me = P.ents[this.auto?.userC]; if (!me || P.kind) return false;
     if (what !== "call" && this.ringTap()) return true; // (a timing moment open: the tap is for it)
     const f = P.ball.flight, cam = this.cam;
+    if (what !== "call" && this.cBar && !this.cBar.grade && this.cBar.key === me.key && f === this.cBar.f) { if (this.time >= this.cBar.start) this.cBarTap(P); return true; } // (the catch bar: before the ticker starts a tap does nothing)
     if (what !== "call" && f && !P.ball.holder && f.target === me.key && P.catchTap == null) { if (P.t >= f.t0) { P.catchTap = P.t; sfx.select?.(); } return true; }
     if (what !== "catch" && P.phase === "live" && P.ball.holder === "QB" && P.call?.startsWith("pass") && !P.callFor && !["block", "back"].includes(me.mode)) { P.callFor = { key: me.key, at: P.t }; sfx.select?.(); if (cam) { const [sx, sy] = cam.toScreen(me.x, me.y); this.fx.float("I'M OPEN!", sx, sy - cam.s * 3, "#ffd166", 0.8); } return true; }
     if (what !== "call" && P.phase === "carry" && P.ball.holder === me.key) { juke(P); return true; }
     return false;
+  }
+  // ---- the catch bar (Career Mode, a ball thrown to your man): a ticker slides across a bar once, in real time,
+  // and you tap with it in the green in the middle. The green is wider for a better receiver (sure hands, a sharp
+  // route runner, a higher overall: catchWindow) and narrower with a man right on him. The field slows down for
+  // it, just enough that the sweep is over before the ball gets there, so even a quick slant gives you time to
+  // see it coming; once you've tapped (or the ticker has gone by) the field comes back up to speed. ----
+  cBarNew(P, f, me) {
+    const READY = 0.32, SWEEP = 0.95, rem = Math.max(0.05, f.t0 + f.T - P.t), need = READY + SWEEP + 0.2; // (rem: field seconds till it gets there)
+    const green = clamp(0.1 + P.catchWin * 0.9, 0.16, 0.46);
+    this.cBar = { f, key: me.key, start: this.time + READY, sweep: SWEEP, green, scale: clamp(rem / (PLAY_PACE * need), 0.06, 1), cur: 1, x: 0, grade: null, gone: null };
+  }
+  cBarTap(P) {
+    const b = this.cBar, half = b.green / 2, d = Math.abs(b.x - 0.5);
+    b.grade = d <= half * 0.4 ? "perfect" : d <= half ? "good" : b.x < 0.5 ? "early" : "late";
+    P.catchBar = b.grade; P.catchTap = P.t; sfx.select?.();
+  }
+  cBarStep(P, dt) {
+    const b = this.cBar; if (!b) return;
+    const alive = P && P.ball.flight === b.f;
+    if (!b.grade && alive) { b.x = Math.max(0, Math.min(1, (this.time - b.start) / b.sweep)); if (this.time > b.start + b.sweep) { b.grade = "late"; P.catchBar = "late"; } }
+    if (!alive && b.gone == null) b.gone = this.time;
+    const want = b.grade || !alive ? 1 : b.scale; b.cur += (want - b.cur) * Math.min(1, dt * (want < b.cur ? 14 : 8));
+    if (P) P.cBarView = b.gone != null && this.time - b.gone > 0.5 ? null : { key: b.key, x: b.x, green: b.green, grade: b.grade, ready: this.time < b.start };
+    if (b.gone != null && this.time - b.gone > 0.5) { this.cBar = null; if (P) P.cBarView = null; }
   }
   // the staff's call, shown over the field before the snap
   staffNote(name) { if (!name || !this.cam) return; this.fx.float(`STAFF CALL: ${String(name).toUpperCase()}`, this.cam.W / 2, this.cam.H * 0.18, "#ffd166", 1.15); this.seriesNote(); }
@@ -754,7 +779,7 @@ export class ArcadeGame {
       // the play runs a touch quicker than the clock on the wall (PLAY_PACE): everyone on the field, and the ball,
       // move faster to the eye while the football is the same (who gets where first, and the result, don't
       // change). In small steps, so nothing is stepped over on a slow frame.
-      let going = true; { const pd = live * PLAY_PACE, n = Math.max(1, Math.ceil(pd / (1 / 60) - 0.01)); for (let i = 0; i < n && going; i++) going = P.kind ? tickKick(P, pd / n) : tick(P, pd / n); }
+      this.cBarStep(P, dt); let going = true; { const pd = live * PLAY_PACE * (this.cBar ? this.cBar.cur : 1), n = Math.max(1, Math.ceil(pd / (1 / 60) - 0.01)); for (let i = 0; i < n && going; i++) going = P.kind ? tickKick(P, pd / n) : tick(P, pd / n); }
       this.react(P);
       if (this.live && !P.kind && m === "play") this.recFrame(P);
       // the camera leads the ball a little; with a throw in the air it frames the ball and where it's going
@@ -938,6 +963,7 @@ export class ArcadeGame {
     drawRetro(ctx, cam, cer ? null : PP, fr ? rp.teams : cer ? teams : PP?.view || teams, this.g, { dpr: cv.width / cam.W, bench: this.benchTeams(), boardTeams: fr ? rp.teams : teams, noBoard: (!this.live || full) && !cer, sb: this.sb, board: fr ? rp.board : this.board, ring: true, time: fr ? fr.time : this.time, hype: this.hype, passKind: this.passKind, wx: this.g?.wxE, night: !!this.live?.night });
     if (cer) drawCeremony(ctx, cam, cer.team, cer.away, this.time - cer.t0, { sb: cer.name });
     if (PP && !fr && this.tags?.length) drawTags(ctx, cam, PP, this.tags, performance.now());
+    if (PP && !fr && PP.cBarView) drawCatchBar(ctx, cam, PP, this.input === "touch");
     ctx.restore();
     if (m === "play" && P && P.aim && this.touch?.moved > 12 && P.phase === "live") this.drawSling(ctx, this.touch);
     if (m === "play" && P && this.auto?.userD && this.touch?.def && (P.phase !== "presnap" || this.touch.moved >= 12) && P.userDef) this.drawStick(ctx, this.touch);
@@ -1391,7 +1417,7 @@ export class ArcadeGame {
   careerRoute(P) {
     const me = P.ents[P.userRoute]; this.defControls(P, P.userRoute, true);
     const f = P.ball.flight; P.catchWin = f && f.target === P.userRoute && !P.ball.holder ? catchWindow(P, me) : 0;
-    if (P.catchWin && this.catchHintFor !== f && (this.catchHintN || 0) < 3 && this.cam) { this.catchHintFor = f; this.catchHintN = (this.catchHintN || 0) + 1; this.fx.float(this.input === "touch" ? "TAP WHEN THE RING CLOSES" : "SPACE WHEN THE RING CLOSES", this.cam.W / 2, this.cam.H * 0.27, "#fff", 0.8); }
+    if (P.catchWin && (!this.cBar || this.cBar.f !== f)) this.cBarNew(P, f, me);
     if (P.catchGrade && !P.catchShown && this.cam) { P.catchShown = true; const g_ = { perfect: ["PERFECT TIMING", "#7dff9a"], good: ["GOOD TIMING", "#cfe8ff"], early: ["TOO EARLY", "#ff7a7a"], late: ["TOO LATE", "#ff7a7a"] }[P.catchGrade]; if (g_) this.fx.float(g_[0], this.cam.W / 2, this.cam.H * 0.27, g_[1], 1); this.careerTrust({ perfect: 1, good: 0.5, early: -1.2, late: -1.2 }[P.catchGrade] || 0); }
   }
   // touch: a tap on (or near) a receiver throws to him, led to where he'll be when it gets there; a tap

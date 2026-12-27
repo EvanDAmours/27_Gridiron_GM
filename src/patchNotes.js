@@ -3160,4 +3160,10 @@ export const PATCH_NOTES = [
     "Every drill is newly animated. Your player starts the 40 standing up, lies on a side-on bench for the bench press, crouches and jumps at the vertical, and plants on his cuts at the cones. Quarterbacks throw at a target with their own timing bar; receivers catch with their hands, backs cut and defenders hit. Detailed scouts watch from the sideline.",
     "The other four drills score exactly as before.",
   ] },
+  { v: "8.7", date: "2026-12-27", title: "Career Mode: an easier catch, full-length games, no Moves tab", notes: [
+    "Catching is new. When the ball is thrown to you, a bar appears over your player: red with green in the middle, and a white ticker that slides across it once. Tap while the ticker is in the green to catch it; the bright middle of the green is a perfect catch. The green is wider for a better receiver (good hands, sharp routes, a higher overall) and narrower with a defender right on you.",
+    "The game slows down while the bar is up, just enough that the ticker always finishes before the ball arrives. A quick slant or a bullet no longer gets to you before you can react. Once you tap, or the ticker passes, the game goes back to full speed.",
+    "Career games are played with full 15-minute quarters. You only play your own snaps, and the drives you aren't part of are skipped, so a game still goes quickly. Your stat lines, and everyone else's in the league, now come out at a whole game's worth instead of about half.",
+    "The Moves tab is gone in Career Mode. Trades, free agency and the draft are for running a franchise; as a player, you play.",
+  ] },
 ];

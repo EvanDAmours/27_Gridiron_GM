@@ -1083,7 +1083,7 @@ export function drawRetro(ctx, cam, S, teams, g, opts = {}) {
       const ay = Math.round(sy - PH(cam) * s * 0.95 - s * 0.6), u = Math.max(3, Math.round(s * 0.3)); for (const [c, o] of [["#0b0e14", Math.max(1, Math.round(u / 3))], ["#ffd166", 0]]) { ctx.fillStyle = c; ctx.fillRect(Math.round(sx - u * 2) + o, ay - u + o, u * 4, u); ctx.fillRect(Math.round(sx - u) + o, ay + o, u * 2, u); ctx.fillRect(Math.round(sx - u / 2) + o, ay + u + o, u, u); } } // (a dark shadow under it, so it reads on grass and in the stands)
     // Career Mode, a ball coming to your receiver: a ring closes on him as it comes in; the green band is the
     // catch window (tap with the ring inside it). Once you've tapped, the ring stops where you did: green in time, red not.
-    if (S.userRoute === e.key && S.catchWin && S.ball.flight && S.ball.flight.target === e.key) {
+    if (S.userRoute === e.key && S.catchWin && !S.cBarView && S.ball.flight && S.ball.flight.target === e.key) { // (the old ring: only when the catch bar isn't up)
       const f = S.ball.flight, arr = f.t0 + f.T, [sx, sy] = cam.toScreen(e.x, e.y), sq = cam.sq ?? SQUASH, R0 = s * 1.3, k = s * 9, at = S.catchTap ?? S.t, left = Math.max(0, arr - at), R = R0 + left * k;
       const band = Math.max(2, S.catchWin * k); ctx.strokeStyle = "rgba(90,230,120,0.55)"; ctx.lineWidth = band; ctx.beginPath(); ctx.ellipse(sx, sy, R0 + band / 2, (R0 + band / 2) * sq, 0, 0, Math.PI * 2); ctx.stroke();
       if (R < s * 14) { ctx.strokeStyle = S.catchTap == null ? "#fff" : left <= S.catchWin ? "#7dff9a" : "#ff6b6b"; ctx.lineWidth = Math.max(2, Math.round(s * 0.16)); ctx.beginPath(); ctx.ellipse(sx, sy, R, R * sq, 0, 0, Math.PI * 2); ctx.stroke(); }
@@ -1469,6 +1469,33 @@ function wrapLines(text, px, room) {
   for (const w of String(text).split(" ")) { const next = cur ? `${cur} ${w}` : w; if (pixWidth(next, px) <= room) cur = next; else { if (!cur) return null; out.push(cur); cur = w; if (pixWidth(cur, px) > room) return null; } }
   if (cur) out.push(cur);
   return out;
+}
+// Career Mode's catch bar, over your receiver: a red bar with the green in the middle (wider for a better
+// receiver), the brighter middle of the green for a perfect catch, and the white ticker sliding across
+export function drawCatchBar(ctx, cam, S, touch) {
+  const v = S.cBarView, e = v && S.ents[v.key]; if (!e) return;
+  const px = Math.max(2, Math.round(hudPx(cam) * 0.8)), bw = Math.round(Math.max(150, Math.min(cam.W * 0.46, 280))), bh = px * 4;
+  const [sx, sy] = cam.toScreen(e.x, e.y), x0 = Math.round(Math.max(8, Math.min(cam.W - bw - 8, sx - bw / 2)));
+  // over his head; under his feet when that would run into the scoreboard along the top
+  const hudLow = Math.max(cam.H * 0.2, hudPx(cam) * 26) + px * 11, over = sy - cam.s * 5.2 - bh, under = sy + cam.s * 1.6 + px * 11;
+  const top = Math.round(Math.min(cam.H - bh - px * 4, over >= hudLow ? over : under));
+  const g = v.grade, ok = g === "perfect" || g === "good";
+  ctx.save();
+  ctx.fillStyle = "#07090c"; ctx.fillRect(x0 - px * 2, top - px * 11, bw + px * 4, bh + px * 14);
+  ctx.fillStyle = "#2b313b"; ctx.fillRect(x0 - px * 2, top - px * 11, bw + px * 4, px); ctx.fillRect(x0 - px * 2, top + bh + px * 2, bw + px * 4, px);
+  const label = g ? { perfect: "PERFECT", good: "GOOD", early: "TOO EARLY", late: "TOO LATE" }[g] : v.ready ? "GET READY" : touch ? "TAP IN THE GREEN" : "SPACE IN THE GREEN";
+  pixShadow(ctx, label, x0 + bw / 2, top - px * 9, px, g ? (ok ? "#7dff9a" : "#ff7a7a") : "#ffffff", "center");
+  // the bar: red, the green, and the perfect middle
+  ctx.fillStyle = "#8a2222"; ctx.fillRect(x0, top, bw, bh);
+  ctx.fillStyle = "#5c1414"; for (let i = 0; i < bw; i += px * 3) ctx.fillRect(x0 + i, top + bh - px, px, px);
+  const gw = Math.round(bw * v.green), pw = Math.max(px * 2, Math.round(gw * 0.4));
+  ctx.fillStyle = "#23a043"; ctx.fillRect(x0 + Math.round((bw - gw) / 2), top, gw, bh);
+  ctx.fillStyle = "#7dff9a"; ctx.fillRect(x0 + Math.round((bw - pw) / 2), top, pw, bh);
+  // the ticker: white with a gold edge (green or red once you've tapped)
+  const tx = Math.round(x0 + v.x * bw), tw = Math.max(2, px);
+  ctx.fillStyle = g ? (ok ? "#0f5a22" : "#5c0b0b") : "#ffb300"; ctx.fillRect(tx - tw - 1, top - px * 2 - 1, tw * 2 + 2, bh + px * 4 + 2);
+  ctx.fillStyle = g ? (ok ? "#7dff9a" : "#ff6b6b") : "#ffffff"; ctx.fillRect(tx - tw, top - px * 2, tw * 2, bh + px * 4);
+  ctx.restore();
 }
 export function drawHint(ctx, cam, text, y) {
   let px = Math.max(2, Math.round(hudPx(cam) * 0.9)), lines = fitLines(text, px, cam.W - 12 - px * 6);
