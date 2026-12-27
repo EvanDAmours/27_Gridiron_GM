@@ -3154,4 +3154,10 @@ export const PATCH_NOTES = [
     "The school logos are saved with the game for offline play (about 240 KB in all).",
     "Heisman image: adapted from a photo by Robert J. La Verghetta (Wikimedia Commons, CC BY-SA 3.0).",
   ] },
+  { v: "8.6", date: "2026-12-27", title: "Career Mode: an animated combine and a timed 40", notes: [
+    "The 40-yard dash is a timing game instead of tapping as fast as you can. Tap once to get set, and you start on your own after the countdown. At four checkpoints (Drive, Accelerate, Top Speed, Finish) the race slows down and a marker sweeps a gauge: press once when it crosses the gold. Green is good; red is early or late and costs you time. Each checkpoint takes one press, so mashing doesn't help.",
+    "Your position and build still decide how fast you can go. A standard-build receiver who nails every checkpoint runs about 4.23, all good presses about 4.37, and missing them all about 4.91. Quarterbacks and bigger players are slower.",
+    "Every drill is newly animated. Your player starts the 40 standing up, lies on a side-on bench for the bench press, crouches and jumps at the vertical, and plants on his cuts at the cones. Quarterbacks throw at a target with their own timing bar; receivers catch with their hands, backs cut and defenders hit. Detailed scouts watch from the sideline.",
+    "The other four drills score exactly as before.",
+  ] },
 ];
