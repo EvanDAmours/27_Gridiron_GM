@@ -37,8 +37,8 @@ const flyFor = (ls) => !!ls && hasFlyover(TEAMS[ls.h]?.ab) && !ls.neutral && !ls
 const EasyShell = lazyScreen(() => import("./EasyShell.jsx")); // Easy Mode: loaded when first turned on
 const EasyLive = lazyScreen(() => import("./EasyShell.jsx").then((m) => ({ default: m.EasyLive }))); // Easy Mode's live game
 const CareerCreate = lazyScreen(() => import("./CareerCreate.jsx")); // Career Mode: name, position, draft day
-/* Career Mode is still being built: hidden unless the page is opened with ?career (or in development) */
-const CAREER_ON = import.meta.env.DEV || (import.meta.env.BASE_URL || "").includes("/preview/") || (typeof location !== "undefined" && /[?&]career\b/.test(location.search)); // (a branch preview shows it on the title screen; the live site only with ?career)
+/* Career Mode: on the title screen for everyone (a beta: players tell us what breaks) */
+const CAREER_ON = true;
 const PlayoffPaper = lazyScreen(() => import("./PlayoffPaper.jsx")); // loaded when first opened
 const ScoutCheckpoint = lazyScreen(() => import("./ScoutCheckpoint.jsx")); // loaded when first opened
 const RetirementClass = lazyScreen(() => import("./RetirementClass.jsx")); // loaded when first opened
@@ -1620,7 +1620,7 @@ const _def=defaultSaveState();Object.keys(_def).forEach(k=>{if(d[k]===undefined)
 {(()=>{try{const s=loadJSON('gm_autosave');if(!s?.teams)return null;const t=s.teams[s.ui];return<Btn onClick={()=>applyAutoSave(s)} bg={C.gn} c="#fff" style={{padding:"13px 20px",fontSize:16,marginTop:14,borderRadius:14,display:"block",width:"100%",maxWidth:280,margin:"14px auto 0"}}>CONTINUE<span style={{display:"block",fontSize:12.5,fontWeight:700,opacity:.85,marginTop:2}}>{t?.city} {t?.name} · {s.yr} · {t?.w||0}-{t?.l||0}</span></Btn>;}catch{return null;}})()}
 {Array.from({length:SLOT_COUNT},(_,i)=>readSlotMeta(i)).some(Boolean)&&<div style={{maxWidth:420,margin:"12px auto 0",textAlign:"left"}}><SaveSlots onLoad={loadSavSlot} title="Saved games"/></div>}
 <Btn onClick={()=>setPhase("teamSelect")} bg={loadJSON('gm_autosave')?.teams?"#ffffff14":C.gn} c="#fff" style={{padding:"13px 0",fontSize:16,marginTop:10,borderRadius:14,display:"block",width:"100%",maxWidth:280,margin:"10px auto 0"}}>NEW GAME</Btn>
-{CAREER_ON&&<Btn onClick={()=>setPhase("careerCreate")} bg="#ffffff14" c="#fff" style={{padding:"13px 0",fontSize:16,marginTop:10,borderRadius:14,display:"block",width:"100%",maxWidth:280,margin:"10px auto 0"}}>CAREER MODE<span style={{display:"block",fontSize:12.5,fontWeight:700,opacity:.85,marginTop:2}}>One player, one career</span></Btn>}
+{CAREER_ON&&<Btn onClick={()=>setPhase("careerCreate")} bg="#ffffff14" c="#fff" style={{padding:"13px 0",fontSize:16,marginTop:10,borderRadius:14,display:"block",width:"100%",maxWidth:280,margin:"10px auto 0"}}>CAREER MODE<span style={{display:"block",fontSize:12.5,fontWeight:700,opacity:.85,marginTop:2}}>One player, one career · beta</span></Btn>}
 <Btn onClick={()=>{location.href=`${import.meta.env.BASE_URL}arcade.html`;}} bg="#ffffff14" c="#fff" style={{padding:"13px 0",fontSize:16,marginTop:10,borderRadius:14,display:"block",width:"100%",maxWidth:280,margin:"10px auto 0"}}>ARCADE<span style={{display:"block",fontSize:12.5,fontWeight:700,opacity:.85,marginTop:2}}>Take the field · beta</span></Btn>
 <label style={{cursor:"pointer",display:"block",maxWidth:280,margin:"10px auto 0"}}><span style={{display:"block",background:"transparent",color:"#cbd5e1",border:0,padding:"10px 0",borderRadius:14,fontWeight:700,fontSize:15,cursor:"pointer"}}>Import a save file</span><input type="file" style={{display:"none"}} onChange={loadGame}/></label>
 <div style={{marginTop:22,display:"flex",alignItems:"center",justifyContent:"center",gap:8,flexWrap:MOBILE?"wrap":"nowrap",marginLeft:MOBILE?0:-90,marginRight:MOBILE?0:-90}}>

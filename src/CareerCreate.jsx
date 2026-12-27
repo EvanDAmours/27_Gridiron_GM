@@ -6,6 +6,7 @@ import { MOBILE } from "./mobile.js";
 import { CAREER_POS, CAREER_KEYS } from "./career.js";
 import { STARTER, appearanceFrom, legacyLook, teamColors, TO_OLD_BUILD } from "./careerAppearance.js";
 import PlayerSprite from "./PlayerSprite.jsx";
+import PixelLogo from "./PixelLogo.jsx";
 import CareerDesigner from "./CareerDesigner.jsx";
 import { lineFromDrills, classAvg, prospectGrade, startOvr, gradeLabel, projection, draftFromGrade } from "./careerCombine.js";
 import { pixText, pixWidth } from "./arcade/pixfont.js";
@@ -16,7 +17,6 @@ const SERIF = 'Georgia, "Times New Roman", serif';
 const BLUE = "#1d4ed8", DEEP = "#0b2a8f", INK = "#151515";
 const H = { fontFamily: SANS, fontWeight: 800, color: "#fff", textShadow: "2px 2px 0 #0a1f6b" };
 const GOLD = { fontFamily: SANS, fontWeight: 800, color: "#ffb300", textShadow: "2px 2px 0 #3a2200" };
-const BASE = import.meta.env?.BASE_URL ?? "/";
 const ORD = ["", "first", "second", "third", "fourth", "fifth", "sixth", "seventh"];
 const nth = (n) => `${n}${["th", "st", "nd", "rd"][(n % 100 > 10 && n % 100 < 14) ? 0 : n % 10 < 4 ? n % 10 : 0] || "th"}`;
 
@@ -96,7 +96,7 @@ export default function CareerCreate({ TEAMS, onStart, onBack }) {
         <div style={{ ...H, fontSize: narrow ? 16 : 18, marginBottom: 18 }}>{spot.undrafted ? "UNDRAFTED FREE AGENT" : `ROUND ${spot.rd} - PICK ${spot.overall}`}</div>
         <div style={panel}>
           <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "center", gap: narrow ? 14 : 24 }}>
-            <img src={`${BASE}logos/${team.ab}.png`} alt={team.name} width={narrow ? 84 : 110} height={narrow ? 84 : 110} style={{ objectFit: "contain", imageRendering: "pixelated", marginBottom: 10 }} />
+            <PixelLogo ab={team.ab} size={narrow ? 84 : 110} style={{ marginBottom: 10 }} />
             <PlayerSprite app={look} colors={teamColors(team)} height={narrow ? 192 : 256} alt={`${name} in ${team.name} colours`} />
           </div>
           <div style={{ fontFamily: SERIF, fontSize: narrow ? 17 : 20, lineHeight: 1.5, color: "#1d1d1d", marginTop: 10 }}>

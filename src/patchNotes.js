@@ -3111,4 +3111,12 @@ export const PATCH_NOTES = [
     "The football is the same: speeds, routes, coverage and results all keep their balance. It just looks and feels quicker.",
     "The game clock is unchanged.",
   ] },
+  { v: "8.0", date: "2026-12-27", title: "Career Mode (beta)", notes: [
+    "New on the title screen: Career Mode. Instead of running a whole club, you are one player, from the combine to the Hall of Fame.",
+    "Create your player: name, number, position (QB, RB, WR, TE, LB or DE), build, face, hair, gear and jewellery, with a live preview.",
+    "Run the NFL Combine yourself: the forty, the bench, the vertical, the three-cone and a drill for your position. How you do decides your starting rating and where you go in the draft.",
+    "On game day you only play your own snaps on the arcade field. Start as a backup, earn your coach's trust, and win the starting job.",
+    "Level up, spend upgrade points and pick traits. Sign contracts, ask for a trade (if you have the leverage), keep an eye on trade rumors in the news, and retire when you're ready.",
+    "This is a beta. If something breaks or feels off, let us know.",
+  ] },
 ];
