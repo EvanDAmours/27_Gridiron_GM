@@ -19,7 +19,7 @@ import { awardRaces } from "./awards.js";
 import { weekRecap } from "./weekRecap.js";
 import { OFF_PLANS, DEF_PLANS } from "./gamePlan.js";
 import { perSeason, OFFENSE as DEV_OFF, DEFENSE as DEV_DEF } from "./development.js";
-import { appearanceFrom, kitColors, spriteURL } from "./careerAppearance.js";
+import { appearanceFrom, kitColors, spriteURL, teamColors } from "./careerAppearance.js";
 import { CAREER_POS, xpToNext, careerRole, trustOf, hofScore, hofVerdict, careerTotals, HONOR_NAME, TRAITS, traitSlots, nextTraitLevel, skillCost, POINTS_PER_LEVEL, pointsOf } from "./career.js";
 
 const BASE = import.meta.env?.BASE_URL ?? "/";
@@ -187,11 +187,12 @@ function PixelSB({ yr, scale = 3.5 }) {
 const rec = (t) => `${t.w || 0}-${t.l || 0}${t.t ? `-${t.t}` : ""}`;
 const pct = (t) => ((t.w || 0) + (t.t || 0) * 0.5) / Math.max(1, (t.w || 0) + (t.l || 0) + (t.t || 0));
 
-export default function EasyShell({ teams, TEAMS, ui, yr, wk, sp, sched, pb, log, msg, step, busy, onFull, onSave, phaseLabel, depthOrder, ezPicks = {}, setEzPicks, awards, onResign, draft, onPick, trades, champs = [], seasonHistory = [], fa = [], faOpen = false, onSignFA, faMarket = null, onOffer = null, shop = null, canExt = null, extRoomFor = null, onExtend = null, devFocus = null, onDevFocus, powerRankings = [], ownerGoal = null, plan = null, career = null, onCareerUp = null }) {
+export default function EasyShell({ teams, TEAMS, ui, yr, wk, sp, sched, pb, log, msg, step, busy, onFull, onSave, phaseLabel, depthOrder, ezPicks = {}, setEzPicks, awards, onResign, draft, onPick, trades, champs = [], seasonHistory = [], fa = [], faOpen = false, onSignFA, faMarket = null, onOffer = null, shop = null, canExt = null, extRoomFor = null, onExtend = null, devFocus = null, onDevFocus, powerRankings = [], ownerGoal = null, plan = null, career = null, onCareerUp = null, careerBiz = null, onCareerBiz = null, onNewCareer = null }) {
   const [view, setView] = useState("home");
   const [sub, setSub] = useState(() => ({ team: "roster", stats: "pass", lineup: "offense", draft: "All", league: "leaders", lead: "pass", scope: "league", conf: teams[ui]?.c || "AFC", moves: sp === "draft" ? "draft" : sp === "freeagency" ? "fa" : "trade", fa: "All", scoreWk: null, board: "All" }));
   const [card, setCard] = useState(null);       // the player card open: { id, ti, p }
   const [upOpen, setUpOpen] = useState(false);  // Career Mode: the upgrades panel open
+  const [retireAsk, setRetireAsk] = useState(false); // Career Mode: "are you sure?" before he retires
   const [slot, setSlot] = useState(null);       // the lineup spot being chosen
   const [devPick, setDevPick] = useState(null); // the development focus side being chosen
   const [walked, setWalked] = useState(() => new Set());
@@ -400,6 +401,79 @@ export default function EasyShell({ teams, TEAMS, ui, yr, wk, sp, sched, pb, log
       </div>
     );
   };
+  const stat = (v, l) => <div key={l} style={{ textAlign: "center", minWidth: 0 }}><div style={{ ...NUM, fontSize: narrow ? 18 : 20 }}>{(v || 0).toLocaleString()}</div><div style={{ ...PH, fontSize: 11, color: "#666", whiteSpace: "nowrap" }}>{l}</div></div>;
+  // the business side: his deal (offers when it's up), a trade request, retirement
+  const business = () => {
+    const B = careerBiz; if (!B || !onCareerBiz) return null;
+    const head = (s, c = "#555") => <div style={{ ...PH, fontSize: 12, color: c, textTransform: "uppercase", letterSpacing: 0.5 }}>{s}</div>;
+    const ROLE = { starter: "Starter", rotation: "Rotation", backup: "Backup" };
+    const club = (ti, right, sub) => (
+      <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "7px 8px", background: "#fff", boxShadow: "inset 0 0 0 2px #e8e3c8", marginTop: 6 }}>
+        <Logo ab={TEAMS[ti].ab} size={30} />
+        <div style={{ flex: 1, minWidth: 0 }}><div style={{ ...PH, fontSize: 14, fontWeight: 700 }}>{TEAMS[ti].city} {TEAMS[ti].name}</div><div style={{ ...SERIF, fontSize: 13, color: "#444" }}>{sub}</div></div>
+        {right}
+      </div>);
+    const offers = career.offers?.yr === yr ? career.offers.list : null, suitors = career.suitors?.yr === yr ? career.suitors.list : null;
+    return (
+      <div style={{ marginTop: 10, padding: "8px 10px", background: "#fffdf2", boxShadow: B.dealDue || B.mustRetire ? "inset 0 0 0 3px #b45309" : "inset 0 0 0 2px #d6cc9c" }}>
+        {!B.dealDue && <div style={{ ...SERIF, fontSize: 14 }}>Contract: <b>signed through {B.through}</b>, ${B.salary}M a year</div>}
+        {B.dealDue && <>
+          {head("Your contract is up", "#b45309")}
+          {!offers ? <div style={{ marginTop: 6 }}><Btn onClick={() => onCareerBiz({ kind: "offers" })}>Hear the offers</Btn></div>
+            : offers.map((o, i) => club(o.ti, <Btn kind={o.own ? "gold" : "blue"} onClick={() => onCareerBiz({ kind: "sign", i })}>{o.own ? "Re-sign" : "Sign"}</Btn>, `${o.yrs} yr${o.yrs > 1 ? "s" : ""}, $${o.sal}M a year. ${ROLE[o.role]}${o.role !== "starter" && o.ahead ? ` behind ${o.ahead}` : ""}.`))}
+          {offers && !offers.some((o) => o.own) && <div style={{ ...SERIF, fontSize: 13, color: "#b91c1c", marginTop: 4 }}>Your club didn't make an offer: the staff lost faith.</div>}
+        </>}
+        {suitors && <>
+          <div style={{ marginTop: 8 }}>{head("Clubs that would trade for you", "#1d4ed8")}</div>
+          {suitors.map((s, i) => club(s.ti, <Btn kind="blue" onClick={() => onCareerBiz({ kind: "go", i })}>Go</Btn>, `${ROLE[s.role]}${s.role !== "starter" && s.ahead ? ` behind ${s.ahead}` : ""}.${s.back ? ` ${s.back.name} (${s.back.ovr}) comes back.` : ""}`))}
+          <div style={{ marginTop: 6 }}><Btn kind="dark" onClick={() => onCareerBiz({ kind: "stay" })}>Stay put</Btn></div>
+        </>}
+        {!suitors && B.canTrade && <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginTop: 8 }}><Btn kind="dark" onClick={() => onCareerBiz({ kind: "trade" })}>Request a trade</Btn><span style={{ ...SERIF, fontSize: 13, color: "#666" }}>Once a season; asking out costs a little trust.</span></div>}
+        {B.mustRetire && <div style={{ marginTop: 8 }}>{head("Time to hang them up", "#b45309")}<div style={{ ...SERIF, fontSize: 14, margin: "4px 0 6px" }}>At {B.age}, his body has made the call.</div><Btn onClick={() => onCareerBiz({ kind: "retire" })}>Retire</Btn></div>}
+        {!B.mustRetire && B.canRetire && !B.dealDue && (retireAsk
+          ? <div style={{ marginTop: 8 }}><div style={{ ...SERIF, fontSize: 14, marginBottom: 6 }}>Retire now? His career ends and the Hall of Fame votes on it.</div><div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><Btn onClick={() => { setRetireAsk(false); onCareerBiz({ kind: "retire" }); }}>Yes, retire</Btn><Btn kind="dark" onClick={() => setRetireAsk(false)}>Keep playing</Btn></div></div>
+          : <div style={{ marginTop: 8 }}><Btn kind="dark" onClick={() => setRetireAsk(true)}>Retire</Btn></div>)}
+      </div>
+    );
+  };
+  // his career's over: the induction (or the farewell), the full-body sprite in his last club's colours
+  const hallOfFame = () => {
+    const R = career.retired, T0 = TEAMS.find((x) => x.ab === R.team) || T, pos = CAREER_POS[career.key]?.pos || career.key;
+    const tot = careerTotals(career.seasons), cols = CAREER_LINE[pos] || [], seasons = career.seasons || [];
+    const url = spriteURL(appearanceFrom(career.look, { name: career.name, number: R.num ?? 0, position: career.key }), teamColors(T0), "full", 1);
+    const honors = {}; for (const s of seasons) for (const h of s.honors || []) honors[h] = (honors[h] || 0) + 1;
+    const rings = seasons.filter((s) => s.ring).length, owned = (TRAITS[career.key] || []).filter((x) => (career.traits || []).includes(x.id));
+    const tdS = { padding: "4px 6px", borderBottom: "1px solid #e8e3c8", ...NUM, fontSize: 14, textAlign: "right" };
+    return (
+      <div style={{ background: R.hof ? "linear-gradient(#fff8dc, #f5e6b0)" : "#fffdf2", boxShadow: `inset 0 0 0 4px ${R.hof ? "#d4a017" : "#d6cc9c"}`, padding: narrow ? 14 : 22 }}>
+        <div style={{ textAlign: "center" }}>
+          <div style={{ ...PH, fontSize: narrow ? 13 : 15, letterSpacing: 2, color: R.hof ? "#8a5a00" : "#555" }}>{R.hof ? `PRO FOOTBALL HALL OF FAME · CLASS OF ${R.yr + 5}` : "CAREER COMPLETE"}</div>
+          <div style={{ ...CLUB, fontSize: narrow ? 28 : 36, marginTop: 6 }}>{career.name}</div>
+          <div style={{ ...SERIF, fontSize: 16, color: "#444" }}>{CAREER_POS[career.key]?.label || career.key} · {career.startYr === R.yr ? R.yr : `${career.startYr} to ${R.yr}`} · {seasons.length} season{seasons.length === 1 ? "" : "s"}</div>
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: narrow ? "1fr" : "auto 1fr", gap: narrow ? 10 : 24, alignItems: "center", marginTop: 12 }}>
+          <div style={{ display: "flex", justifyContent: "center" }}>{url && <img src={url} alt={career.name} width={narrow ? 128 : 160} height={narrow ? 256 : 320} style={{ imageRendering: "pixelated" }} />}</div>
+          <div>
+            <div style={{ ...PH, fontSize: 20, fontWeight: 700, color: R.hof ? "#8a5a00" : "#1d4ed8" }}>{R.verdict}</div>
+            <div style={{ ...SERIF, fontSize: 14, color: "#555" }}>Hall of Fame case: {R.score} (85 gets in)</div>
+            <div style={{ display: "grid", gridTemplateColumns: `repeat(${cols.length + 1}, minmax(0,1fr))`, gap: 6, marginTop: 10 }}>{stat(seasons.reduce((a, s) => a + (s.line?.gp || 0), 0), "Games")}{cols.map(([k, l]) => stat(tot[k], l))}</div>
+            <div style={{ ...SERIF, fontSize: 15, marginTop: 10, lineHeight: 1.5 }}>
+              {rings > 0 && <div><b>{rings}x Super Bowl champion</b></div>}
+              {Object.entries(honors).map(([h, n]) => <div key={h}>{n > 1 ? `${n}x ` : ""}{HONOR_NAME[h] || h}</div>)}
+              <div>Level {career.level}, peak OVR {Math.max(R.ovr || 0, ...seasons.map((s) => s.ovr || 0))}</div>
+              {owned.length > 0 && <div>Traits: {owned.map((x) => x.name).join(", ")}</div>}
+            </div>
+          </div>
+        </div>
+        {seasons.length > 0 && <div style={{ overflowX: "auto", marginTop: 14 }}><table style={{ borderCollapse: "collapse", width: "100%", minWidth: 300 }}>
+          <thead><tr>{["Year", "Club", "OVR", ...cols.map((c) => c[1])].map((h, i) => <th key={h + i} style={{ ...PH, fontSize: 12, color: "#555", textAlign: i < 2 ? "left" : "right", padding: "4px 6px", borderBottom: "2px solid #d6cc9c" }}>{h}</th>)}</tr></thead>
+          <tbody>{seasons.map((s) => <tr key={s.yr}><td style={{ ...tdS, textAlign: "left" }}>{s.yr}{s.ring ? " (SB)" : ""}</td><td style={{ ...tdS, textAlign: "left" }}>{TEAMS[s.ti]?.ab || ""}</td><td style={tdS}>{s.ovr}</td>{cols.map(([k]) => <td key={k} style={tdS}>{(s.line?.[k] || 0).toLocaleString()}</td>)}</tr>)}</tbody>
+        </table></div>}
+        {(career.log || []).length > 0 && <div style={{ ...SERIF, fontSize: 13, color: "#555", marginTop: 10 }}>{career.log.map((x, i) => <div key={i}>{x.yr}: {x.text}</div>)}</div>}
+        {onNewCareer && <div style={{ textAlign: "center", marginTop: 16 }}><Btn big onClick={onNewCareer}>Start a new career</Btn><div style={{ ...SERIF, fontSize: 13, color: "#666", marginTop: 6 }}>This career stays in the league's history.</div></div>}
+      </div>
+    );
+  };
   const careerCard = () => {
     if (!career) return null;
     const me = roster.find((p) => p.id === career.pid) || (ut?.ir || []).find((p) => p.id === career.pid) || (ut?.ps || []).find((p) => p.id === career.pid);
@@ -407,7 +481,6 @@ export default function EasyShell({ teams, TEAMS, ui, yr, wk, sp, sched, pb, log
     const cp = CAREER_POS[career.key], need = xpToNext(career.level), pctXP = Math.min(100, Math.round((career.xp / need) * 100));
     const trust = trustOf(career), dep = careerRole(roster, me.id, career.key, {}, trust), cols = CAREER_LINE[me.pos] || [];
     const tot = careerTotals(career.seasons), hof = hofScore(career), yrN = (career.seasons || []).length + 1;
-    const stat = (v, l) => <div key={l} style={{ textAlign: "center", minWidth: 0 }}><div style={{ ...NUM, fontSize: narrow ? 18 : 20 }}>{(v || 0).toLocaleString()}</div><div style={{ ...PH, fontSize: 11, color: "#666", whiteSpace: "nowrap" }}>{l}</div></div>;
     const lastSeason = (career.seasons || []).slice(-1)[0];
     return (
       <div style={{ marginBottom: 16, padding: narrow ? "10px 10px 12px" : "12px 14px 14px", background: "#fffbe6", boxShadow: "inset 0 0 0 3px #f2d16b" }}>
@@ -424,6 +497,7 @@ export default function EasyShell({ teams, TEAMS, ui, yr, wk, sp, sched, pb, log
           <div style={{ display: "flex", justifyContent: "space-between", ...PH, fontSize: 12, color: "#555" }}><span>XP to level {career.level + 1}</span><span style={NUM}>{career.xp} / {need}</span></div>
           <div role="progressbar" aria-valuemin={0} aria-valuemax={need} aria-valuenow={career.xp} style={{ height: 12, background: "#e8e3c8", marginTop: 3, boxShadow: "inset 0 0 0 2px #d6cc9c" }}><div style={{ width: `${pctXP}%`, height: "100%", background: "#22a447" }} /></div>
         </div>
+        {!dep && (me.suspended || me.injured || me.holdout) && <div style={{ ...SERIF, fontSize: 15, marginTop: 10, color: "#b91c1c" }}><b>{me.suspended ? "Suspended" : me.injured ? "Injured" : "Holding out"}</b>{me.suspended && me.suspWksLeft ? `: ${me.suspWksLeft} more week${me.suspWksLeft === 1 ? "" : "s"}.` : "."} He's off the depth chart until he's back.</div>}
         {dep && <div style={{ ...SERIF, fontSize: 15, marginTop: 10 }}>{dep.role === "starter" ? <><b>Starter</b>: every snap.{dep.rank > 1 ? ` (#${dep.rank} at ${career.key})` : ""}</> : dep.role === "rotation" ? <><b>Rotation</b>: in for about half the series. </> : <><b>Backup</b>: {career.key === "QB" ? "you play when a game's decided. " : "in for a series here and there. "}</>}{dep.role !== "starter" && dep.ahead ? `${dep.ahead.name} (${dep.ahead.ovr}) is ahead of you.` : ""}</div>}
         <div style={{ marginTop: 8 }}>
           <div style={{ display: "flex", justifyContent: "space-between", ...PH, fontSize: 12, color: "#555" }}><span>Coach trust</span><span style={NUM}>{Math.round(trust)} / 100{career.trustLast ? <span style={{ color: career.trustLast > 0 ? "#15803d" : "#b91c1c" }}>{` (${career.trustLast > 0 ? "+" : ""}${Math.round(career.trustLast)} last game)`}</span> : null}</span></div>
@@ -431,6 +505,7 @@ export default function EasyShell({ teams, TEAMS, ui, yr, wk, sp, sched, pb, log
           <div style={{ ...SERIF, fontSize: 13, color: "#666", marginTop: 3 }}>{dep?.role === "starter" ? "Keep producing to keep the job." : "Make plays when you're in: trust moves you up the depth chart."}</div>
         </div>
         {upgrades(me)}
+        {business()}
         <div style={{ ...PH, fontSize: 12, color: "#555", textTransform: "uppercase", letterSpacing: 0.5, margin: "10px 0 4px" }}>This season</div>
         <div style={{ display: "grid", gridTemplateColumns: `repeat(${cols.length + 1}, minmax(0,1fr))`, gap: 6 }}>{stat(me.ss?.gp, "Games")}{cols.map(([k, l]) => stat(me.ss?.[k], l))}</div>
         {(career.seasons || []).length > 0 && <>
@@ -446,6 +521,7 @@ export default function EasyShell({ teams, TEAMS, ui, yr, wk, sp, sched, pb, log
       </div>);
   };
   const home = () => {
+    if (career?.retired) return hallOfFame();
     const opp = next ? TEAMS[next.h === ui ? next.a : next.h] : null, oppT = next ? teams[next.h === ui ? next.a : next.h] : null;
     const offseason = sp === "resign" || sp === "draft";
     return (
@@ -484,10 +560,10 @@ export default function EasyShell({ teams, TEAMS, ui, yr, wk, sp, sched, pb, log
           })()}
           {narrow && <div style={{ marginTop: 16 }}>{recapCard()}</div>}
           {plan && planCard()}
-          {trades && tradePanel()}
-          {sp === "resign" && resignPanel()}
-          {sp === "freeagency" && faPanel()}
-          {sp === "draft" && draftPanel()}
+          {!career && trades && tradePanel()}
+          {!career && sp === "resign" && resignPanel()}
+          {!career && sp === "freeagency" && faPanel()}
+          {!career && sp === "draft" && draftPanel()}
           {!narrow && !offseason && <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 22, marginTop: 20 }}>
             <div><div style={{ marginBottom: 4, fontSize: 16 }}><Mark>{ut.c} {ut.d}</Mark></div>{divRows(ut.c, ut.d)}</div>
             <div><div style={{ marginBottom: 4, fontSize: 16 }}><Mark>Best players</Mark></div>

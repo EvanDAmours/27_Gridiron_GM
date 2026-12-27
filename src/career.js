@@ -273,20 +273,25 @@ export function careerDepth(roster = [], pid, key, depthOrder = {}, { trust = 50
 const NUM_KEYS = (o) => Object.keys(o || {}).filter((k) => typeof o[k] === "number" && k !== "rate" && k !== "snp");
 const diff = (a = {}, b = {}) => { const o = {}; for (const k of NUM_KEYS(a)) { const v = a[k] - (b[k] || 0); if (v) o[k] = v; } return o; };
 const copy = (a = {}) => { const o = {}; for (const k of NUM_KEYS(a)) o[k] = a[k]; return o; };
+// the season in progress (his snapshot) into the book, with its honours and their bonus XP: when the
+// year turns, or when he retires in the off-season
+export function closeSeason(c, awards = []) {
+  let next = c, closed = null;
+  const s = c?.snap; if (!s) return { career: c, closed };
+  const aw = awards.find((a) => a.yr === s.yr), honors = honorsFor(c.pid, aw), ring = aw?.champ != null && aw.champ === s.ti;
+  if (s.ss?.gp || s.pss?.gp) {
+    closed = { yr: s.yr, ti: s.ti, ovr: s.ovr, level: c.level, line: s.ss || {}, po: s.pss || {}, honors, ring };
+    const bonus = honors.reduce((a, h) => a + (BONUS_XP[h] || 0), 0) + (ring ? BONUS_XP.ring : 0);
+    next = { ...next, seasons: [...(next.seasons || []), closed] };
+    if (bonus) { const r = addXP(next, bonus); next = { ...r, ups: undefined }; closed.bonus = bonus; closed.ups = r.ups; }
+  }
+  return { career: { ...next, snap: null }, closed };
+}
 export function careerTick(c, p, team, ti, yr, { awards = [] } = {}) {
   if (!c || !p || !team) return null;
-  let next = c, closed = null;
   // a new year: the last season goes into the book
-  if (c.snap && c.snap.yr < yr) {
-    const s = c.snap, aw = awards.find((a) => a.yr === s.yr), honors = honorsFor(c.pid, aw), ring = aw?.champ != null && aw.champ === s.ti;
-    if (s.ss?.gp || s.pss?.gp) {
-      closed = { yr: s.yr, ti: s.ti, ovr: s.ovr, level: c.level, line: s.ss || {}, po: s.pss || {}, honors, ring };
-      const bonus = honors.reduce((a, h) => a + (BONUS_XP[h] || 0), 0) + (ring ? BONUS_XP.ring : 0);
-      next = { ...next, seasons: [...(next.seasons || []), closed] };
-      if (bonus) { const r = addXP(next, bonus); next = { ...r, ups: undefined }; closed.bonus = bonus; closed.ups = r.ups; }
-    }
-    next = { ...next, snap: null };
-  }
+  let next = c, closed = null;
+  if (c.snap && c.snap.yr < yr) ({ career: next, closed } = closeSeason(c, awards));
   const snap = next.snap && next.snap.yr === yr ? next.snap : { yr, ti, ss: {}, pss: {}, tg: 0, w: 0 };
   const tg = (team.w || 0) + (team.l || 0) + (team.t || 0);
   const dr = diff(p.ss, snap.ss), dp = diff(p.pss, snap.pss), dt = Math.max(0, tg - snap.tg), dw = Math.max(0, (team.w || 0) - snap.w);
@@ -334,3 +339,44 @@ export function pickTrait(c, p, id) {
 }
 // the timing window a trait widens (1: none)
 export const traitWin = (key, traits = [], kind) => (TRAITS[key] || []).reduce((m, t) => (traits.includes(t.id) && t.win?.[kind] ? m * t.win[kind] : m), 1);
+
+// ---------- the business side: contracts, trade requests, retirement ----------
+// What a player at his rating is paid ($M a year): the minimum for a fringe man, up to the top of his
+// position's market at 99.
+const TOP_PAY = { QB: 55, RB: 14, WR: 32, TE: 17, LB: 20, DE: 30 };
+export const marketPay = (key, ovr) => Math.round(clamp(0.8 + Math.pow(clamp((ovr - 60) / 39, 0, 1), 2.2) * (TOP_PAY[key] || 18), 0.8, 60) * 100) / 100;
+const yearsFor = (age) => (age >= 33 ? 1 : age >= 30 ? 3 : 4);
+// a club's projected role for him (he walks in with new-club trust; a club signs him for when he's back
+// from an injury or a suspension)
+export const NEW_CLUB_TRUST = 45;
+function roleAt(team, me, key) { const r = careerRole([...(team.roster || []).filter((p) => p.id !== me.id), { ...me, injured: false, suspended: false, holdout: false }], me.id, key, {}, NEW_CLUB_TRUST); return r ? { role: r.role, ahead: r.ahead?.name || null } : { role: "backup", ahead: null }; }
+function otherClubs(teams, myTi, n, rand) { const ids = teams.map((_, i) => i).filter((i) => i !== myTi); for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; } return ids.slice(0, n); }
+// His deal is up: his club's offer (more years and money the more they trust him; none if they've lost
+// faith) and three others, each with the role he'd walk into.
+export function contractOffers(c, me, teams, myTi, rand = Math.random) {
+  if (!c || !me || !teams?.[myTi]) return [];
+  const base = marketPay(c.key, me.ovr), maxY = yearsFor(me.age || 25), trust = trustOf(c), out = [];
+  if (trust >= 25) out.push({ ti: myTi, own: true, yrs: Math.max(1, Math.min(maxY, trust >= 65 ? maxY : trust >= 45 ? 2 : 1)), sal: Math.round(Math.max(0.8, base * (0.85 + trust / 400)) * 100) / 100, ...roleAt(teams[myTi], me, c.key) });
+  for (const ti of otherClubs(teams, myTi, 3, rand)) out.push({ ti, own: false, yrs: 1 + Math.floor(rand() * maxY), sal: Math.round(Math.max(0.8, base * (0.9 + rand() * 0.3)) * 100) / 100, ...roleAt(teams[ti], me, c.key) });
+  return out;
+}
+// He asks out: three clubs that would trade for him, each sending back the man at his position nearest
+// his rating, and the role he'd have there.
+export function tradeSuitors(c, me, teams, myTi, rand = Math.random) {
+  if (!c || !me) return [];
+  const pos = me.pos;
+  return otherClubs(teams, myTi, 3, rand).map((ti) => {
+    const back = (teams[ti].roster || []).filter((p) => p.pos === pos && !p.career).sort((a, b) => Math.abs(a.ovr - me.ovr) - Math.abs(b.ovr - me.ovr))[0] || null;
+    return { ti, back: back ? { id: back.id, name: back.name, ovr: back.ovr } : null, ...roleAt(teams[ti], me, c.key) };
+  });
+}
+// a trade request: once a season, and not on deadline day or in the playoffs
+export const canRequestTrade = (c, yr, sp, wk, deadlineWk) => !!c && !c.retired && c.tradeYr !== yr && ((sp === "regular" && wk < deadlineWk) || ["combine", "freeagency", "draft", "preseason"].includes(sp));
+// he can call it a career in any off-season after his first year; past his position's usual end the
+// body makes the call for him (forced)
+export const canRetire = (c, sp) => !!c && !c.retired && ["combine", "resign", "freeagency", "draft", "preseason"].includes(sp) && ((c.seasons || []).length > 0 || !!c.snap?.ss?.gp);
+export const mustRetire = (c, age) => !!c && age >= careerEnd(c.key) + 2;
+export function retireCareer(c, me, yr, teamAb, awards = []) {
+  const { career: closed } = closeSeason(c, awards), score = hofScore(closed);
+  return { ...closed, retired: { yr, age: me?.age ?? null, team: teamAb, ovr: me?.ovr ?? null, num: me?.num ?? null, score, verdict: score >= 45 ? hofVerdict(score) : "Made it to the league", hof: score >= 85 } };
+}

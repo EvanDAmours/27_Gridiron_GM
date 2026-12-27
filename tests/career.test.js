@@ -133,3 +133,22 @@ test("skill points buy position skills (dearer at the top), traits unlock every 
   assert.equal(traitSlots(t.career), 0); assert.equal(pickTrait(t.career, p, "routes"), null, "one trait a slot");
   assert.equal(traitWin("WR", ["hands"], "catch"), 1.25); assert.equal(traitWin("WR", [], "catch"), 1); assert.equal(traitWin("DE", ["getoff"], "getoff"), 1.3);
 });
+
+test("the business side: offers when his deal is up, trade suitors, retirement into the book", async () => {
+  const { contractOffers, tradeSuitors, canRequestTrade, canRetire, mustRetire, retireCareer, marketPay, NEW_CLUB_TRUST } = await import("../src/career.js");
+  const mk = (id, ovr, extra = {}) => ({ id, name: `P${id}`, pos: "WR", ovr, age: 25, ...extra });
+  const teams = [{ roster: [mk("a", 90), mk("b", 85), mk("c", 80), mk("me", 70)] }, { roster: [mk("d", 90), mk("e", 60)] }, { roster: [mk("f", 75)] }, { roster: [] }];
+  const c = { key: "WR", pid: "me", trust: 50, seasons: [] }, me = teams[0].roster[3], R = seeded(3);
+  const o = contractOffers(c, me, teams, 0, R);
+  assert.equal(o.length, 4); assert.ok(o[0].own && o[0].ti === 0); assert.equal(o[0].role, "backup"); assert.equal(o[0].ahead, "Pc");
+  assert.ok(o.slice(1).every((x) => x.ti !== 0 && x.yrs >= 1 && x.sal >= 0.8));
+  assert.equal(o.find((x) => x.ti === 3)?.role ?? "starter", "starter", "an empty room starts him");
+  assert.equal(contractOffers({ ...c, trust: 10 }, me, teams, 0, R)[0].own, false, "no offer from a club that's lost faith");
+  assert.ok(marketPay("QB", 95) > marketPay("WR", 95) && marketPay("WR", 95) > marketPay("WR", 70));
+  const s = tradeSuitors(c, me, teams, 0, R); assert.equal(s.length, 3); const sd = s.find((x) => x.ti === 1); if (sd) assert.equal(sd.back.id, "e", "the man nearest his rating comes back");
+  assert.ok(canRequestTrade(c, 2026, "regular", 3, 8)); assert.ok(!canRequestTrade(c, 2026, "regular", 9, 8)); assert.ok(!canRequestTrade({ ...c, tradeYr: 2026 }, 2026, "preseason", 0, 8)); assert.ok(!canRequestTrade(c, 2026, "playoffs", 0, 8));
+  assert.ok(!canRetire(c, "combine"), "not before a season"); const vet = { ...c, seasons: [{ yr: 2026, line: { gp: 17, recYds: 900 } }] };
+  assert.ok(canRetire(vet, "combine")); assert.ok(!canRetire(vet, "regular")); assert.ok(mustRetire(vet, 38)); assert.ok(!mustRetire(vet, 33));
+  const done = retireCareer({ ...vet, snap: { yr: 2027, ti: 0, ss: { gp: 16, recYds: 1000 }, pss: {} } }, me, 2027, "GB", []);
+  assert.equal(done.seasons.length, 2, "the last season goes into the book"); assert.equal(done.retired.team, "GB"); assert.ok(done.retired.verdict); assert.equal(NEW_CLUB_TRUST, 45);
+});

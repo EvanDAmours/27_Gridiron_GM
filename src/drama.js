@@ -170,7 +170,7 @@ export function offFieldWeek({ teams, sched, wk, ui, yr, rand = Math.random }) {
   for (const p of serveSuspensions(teams, played, ui)) log.push(`${p.name} has served his suspension and is back.`);
   // Off the field: serious trouble, a league suspension (generated players only; see above).
   if (rand() < 0.3) {
-    const pool = teams.flatMap((t, ti) => (t.roster || []).filter((p) => isFictional(p) && !p.suspended && p.ovr >= 62).map((p) => ({ p, t, ti })));
+    const pool = teams.flatMap((t, ti) => (t.roster || []).filter((p) => isFictional(p) && !p.career && !p.suspended && p.ovr >= 62).map((p) => ({ p, t, ti })));
     const c = pool[Math.floor(rand() * pool.length)];
     if (c) {
       const ev = pickIncident(rand);
