@@ -623,6 +623,12 @@ export function tick(S, dt) {
   // receivers run their routes, then keep going; a settled man waits for the ball
   for (const r of ELIGIBLE) {
     const e = ents[r]; if (!e || e.down > 0) continue;
+    // Career Mode: the receiver you play runs where you steer him (let go and he keeps on that line)
+    if (r === S.userRoute && ball.holder !== r && !over && ["route", "stride", "settle", "user"].includes(e.mode)) {
+      if (S.t < (e.delay || 0)) { brake(e, dt); continue; }
+      if (S.uIn) { if (e.mode !== "user") { e.mode = "user"; e.path = []; } steer(e, S.uIn.x, S.uIn.y, dt, clamp(S.uIn.k ?? 1, 0.3, 1)); continue; }
+      if (e.mode === "user") { const sp = hyp(e.vx, e.vy); if (sp > 1) steer(e, Math.min(107, e.x + (e.vx / sp) * 6), clamp(e.y + (e.vy / sp) * 6, -HALF + 1.5, HALF - 1.5), dt, 1); else brake(e, dt); continue; }
+    }
     if (e.mode === "route") {
       if (S.t < e.delay) { brake(e, dt); continue; }
       if (e.path.length) {
@@ -1184,12 +1190,26 @@ export function catchDuel(tgt, d, f, longK = 0) {
   const speed = clamp((K.deepSpeed(tgt.p) - (K.deepSpeed(d.p) * 0.6 + K.recovery(d.p) * 0.4)) * 0.01, -0.12, 0.12) * (0.3 + 0.7 * longK);
   return { skill, size, speed };
 }
+// Career Mode, a receiver you play: how long before the ball gets to him (field seconds) a tap catches
+// it. Sure hands, a sharp route runner and a better player get a wider window; a man on him at the catch
+// narrows it (a contested ball wants a well-timed tap), less for one who wins in traffic.
+export function catchWindow(S, tgt) {
+  if (!tgt) return 0.15;
+  const r = K.hands(tgt.p) * 0.45 + K.routeSkill(tgt.p) * 0.3 + (tgt.p?.ovr ?? 70) * 0.25;
+  let w = clamp(0.22 + (r - 70) * 0.007, 0.12, 0.4);
+  const at = S.ball.flight ? S.ball.flight.to : tgt, [, dD] = nearestDef(S, at.x, at.y);
+  if (dD < 2.4) w *= clamp(0.5 + dD * 0.2 + (K.contested(tgt.p) - 70) * 0.006, 0.5, 0.95);
+  return w;
+}
 function arrive(S) {
   const { ents, ball } = S, f = ball.flight, tgt = f.target ? ents[f.target] : null;
   const dR = tgt ? hyp(tgt.x - ball.x, tgt.y - ball.y) : 99;
   let [d, dD] = nearestDef(S, ball.x, ball.y);
   // your man leapt for it just as it got there: he's in on it
   { const u = S.userDef && ents[S.userDef]; if (u && u.lungeAt != null && S.t - u.lungeAt < 0.6 && u.down <= 0 && hyp(u.x - ball.x, u.y - ball.y) < 2.3) { d = u; dD = Math.min(hyp(u.x - ball.x, u.y - ball.y), 1.0); } }
+  // (a receiver you play: did you tap for it in time?)
+  let uGrade = null;
+  if (tgt && S.userRoute === tgt.key) { const W = catchWindow(S, tgt), arr = f.t0 + f.T, tap = S.catchTap; uGrade = tap == null ? "late" : tap < arr - W ? "early" : arr - tap < W * 0.4 ? "perfect" : "good"; S.catchGrade = uGrade; }
   const catchR = tgt ? 1.9 + (K.hands(tgt.p) - 70) * 0.015 + clamp(((tgt.p?.ht ?? 73) - 73) * 0.04, -0.2, 0.25) : 0, reachR = tgt ? 1.0 + (K.bodyCtrl(tgt.p) - 70) * 0.012 : 0; // a dive reaches further with body control
   ball.flight = null; ball.h = 0;
   if (S.booked) { S.callout = { text: "THROWN AWAY", key: null }; endAt(S, S.ev, "fall", 0.8); S.log.push("thrown away"); return; }
@@ -1230,7 +1250,9 @@ function arrive(S) {
     // catch, not one a couple of steps off a ball put in the window; a lob hangs, so a man that far off still has a play on it)
     const tightK = d && S.userOff ? (f.bullet ? clamp((2.3 - dD) / 1.3, 0, 1) : clamp((3 - dD) / 1.6, 0.35, 1)) : 1;
     const pCatch = (open ? clamp(0.995 - (85 - hands) * 0.0025, 0.93, 0.997) / CAL.hands /* (an open, on-target ball: a drop is rare, 1 to 7 in 100 by his hands) */ : clamp((deepLob ? 0.44 : 0.7) + first + dOff(S, "catch") + duel.skill + duel.speed + size + (dD - 0.8) * (deepLob ? 0.1 : 0.22) - (dR > 1.2 ? 0.08 : 0) + shield, 0.18, 0.9 + shield * 0.25) * (1 - clamp(0.5 + dDeep(S), 0.2, 0.85) * longK * tightK * (1 - shield * 1.6)) * (1 + (1 / CAL.hands - 1) * (shield / 0.3))) * clamp(dive, 0, 1); // (and the ball in the window isn't a coin flip in traffic: the contested-catch tax comes off it)
-    if (rnd(S) < pCatch * CAL.hands * (f.bullet ? 1 - clamp((hyp(f.to.x - f.from.x, f.to.y - f.from.y) - 34) * 0.01, 0, 0.12) : 1) * (1 - 0.035 * (wxField(S.g).rain || 0) - 0.02 * (wxField(S.g).snow || 0))) { // (a wet ball is a slippery one) // (a really long rope, 35 yards and up, is a harder ball to hang on to; a dig or an out to a wide man is not that)
+    // (yours: timed right, an open ball is yours and a covered one far more likely; mistimed, it's off your hands)
+    const pcU = !uGrade ? 0 : uGrade === "perfect" || uGrade === "good" ? (open ? 0.999 : clamp(pCatch + (uGrade === "perfect" ? 0.3 : 0.18), 0.3, 0.95)) : open ? 0.3 : pCatch * 0.3;
+    if (rnd(S) < (uGrade ? pcU : pCatch * CAL.hands) * (f.bullet ? 1 - clamp((hyp(f.to.x - f.from.x, f.to.y - f.from.y) - 34) * 0.01, 0, 0.12) : 1) * (1 - 0.035 * (wxField(S.g).rain || 0) - 0.02 * (wxField(S.g).snow || 0))) { // (a wet ball is a slippery one) // (a really long rope, 35 yards and up, is a harder ball to hang on to; a dig or an out to a wide man is not that)
       { const l = Math.min(dR > catchR ? 2.2 : 1.2, dR * 0.65) / Math.max(0.01, dR); tgt.x += (ball.x - tgt.x) * l; tgt.y = clamp(tgt.y + (ball.y - tgt.y) * l, -HALF + 0.3, HALF - 0.3); } // (he reaches for it, or lays out: the ball doesn't jump to him)
       ball.x = tgt.x; ball.y = tgt.y; ball.holder = f.target; tgt.mode = "carry"; S.catchAt = S.t; S.catchX = tgt.x; S.phase = "carry";
       if (d && dD < 2.5) { d.down = Math.max(d.down, clamp(0.4 - (dD < 0.8 ? 0.2 : 0) - K.edge(K.tackling(d.p)) * 0.005, 0.15, 0.6)); d.vx *= 0.3; d.vy *= 0.3; } // he played the ball, not the man

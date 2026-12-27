@@ -31,6 +31,8 @@ export function autoStep(S, call, state, R = Math.random) {
     }
     if (state.forced && S.t > 1.4 && !state.greedy) { const r = READS[0], e = S.ents[r]; if (e && e.mode !== "block" && e.mode !== "back" && separation(S, r) > 0.6) { best = r; bs = 9; } }
     if (state.greedy) { const deepest = ELIGIBLE.filter((r) => S.ents[r]?.mode === "route" || S.ents[r]?.mode === "stride").sort((a, b) => S.ents[b].x - S.ents[a].x)[0]; if (deepest) { best = deepest; bs = separation(S, best); } }
+    // Career Mode: you called for it (a tap): it comes to you once he's set, covered or not (your call, your risk)
+    if (S.callFor && S.t >= S.callFor.at + 0.25 && S.t > 0.8) { const e = S.ents[S.callFor.key]; if (e && e.mode !== "block" && e.mode !== "back" && e.down <= 0) { best = S.callFor.key; bs = 9; } }
     // about to be hit: a rusher a step or two away (a poised quarterback feels it and gets it out)
     let rd = 99; for (const d of Object.values(S.ents)) if (d.side === "def" && d.down <= 0 && (d.mode === "free" || d.mode === "blitz" || d.penetrating)) rd = Math.min(rd, Math.hypot(d.x - S.ents.QB.x, d.y - S.ents.QB.y));
     // he has to feel it first: a rusher close for a beat (shorter for a poised one) before he reacts

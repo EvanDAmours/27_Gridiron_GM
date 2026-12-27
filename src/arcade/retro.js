@@ -1073,6 +1073,13 @@ export function drawRetro(ctx, cam, S, teams, g, opts = {}) {
     if ((S.userDef === e.key || (S.careerKey && S.careerKey === e.key)) && S.phase !== "done") { const [sx, sy] = cam.toScreen(e.x, e.y), lw = Math.max(2, Math.round(s * 0.14)); ctx.strokeStyle = "#ffd166"; ctx.lineWidth = lw; ctx.beginPath(); ctx.ellipse(sx, sy, s * 1.25, s * 1.25 * (cam.sq ?? SQUASH), 0, 0, Math.PI * 2); ctx.stroke(); // the man you're playing on defense: a gold ring, and a marker over his head
       // (the marker never smaller than a fingertip's worth on a phone: in a pile of eleven he has to be easy to find)
       const ay = Math.round(sy - PH(cam) * s * 0.95 - s * 0.6), u = Math.max(3, Math.round(s * 0.3)); for (const [c, o] of [["#0b0e14", Math.max(1, Math.round(u / 3))], ["#ffd166", 0]]) { ctx.fillStyle = c; ctx.fillRect(Math.round(sx - u * 2) + o, ay - u + o, u * 4, u); ctx.fillRect(Math.round(sx - u) + o, ay + o, u * 2, u); ctx.fillRect(Math.round(sx - u / 2) + o, ay + u + o, u, u); } } // (a dark shadow under it, so it reads on grass and in the stands)
+    // Career Mode, a ball coming to your receiver: a ring closes on him as it comes in; the green band is the
+    // catch window (tap with the ring inside it). Once you've tapped, the ring stops where you did: green in time, red not.
+    if (S.userRoute === e.key && S.catchWin && S.ball.flight && S.ball.flight.target === e.key) {
+      const f = S.ball.flight, arr = f.t0 + f.T, [sx, sy] = cam.toScreen(e.x, e.y), sq = cam.sq ?? SQUASH, R0 = s * 1.3, k = s * 9, at = S.catchTap ?? S.t, left = Math.max(0, arr - at), R = R0 + left * k;
+      const band = Math.max(2, S.catchWin * k); ctx.strokeStyle = "rgba(90,230,120,0.55)"; ctx.lineWidth = band; ctx.beginPath(); ctx.ellipse(sx, sy, R0 + band / 2, (R0 + band / 2) * sq, 0, 0, Math.PI * 2); ctx.stroke();
+      if (R < s * 14) { ctx.strokeStyle = S.catchTap == null ? "#fff" : left <= S.catchWin ? "#7dff9a" : "#ff6b6b"; ctx.lineWidth = Math.max(2, Math.round(s * 0.16)); ctx.beginPath(); ctx.ellipse(sx, sy, R, R * sq, 0, 0, Math.PI * 2); ctx.stroke(); }
+    }
     if (opts.ring && S.ball.holder === e.key && S.phase !== "presnap") { const [sx, sy] = cam.toScreen(e.x, e.y); ctx.strokeStyle = "#fff"; ctx.lineWidth = Math.max(1, s * 0.08); ctx.beginPath(); ctx.ellipse(sx, sy, s * 1.1, s * 1.1 * (cam.sq ?? SQUASH), 0, 0, Math.PI * 2); ctx.stroke(); }
   }
   if (!refDrawn) sceneSprite(ctx, cam, null, false, ref.pose, ref.x, ref.y, ref.face, 0.95);
