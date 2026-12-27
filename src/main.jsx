@@ -32,7 +32,7 @@ class ErrorBoundary extends React.Component{
           <pre style={{fontSize:11,textAlign:"left",background:"#0b1220",border:"1px solid #1e293b",borderRadius:8,padding:10,whiteSpace:"pre-wrap",wordBreak:"break-word",color:"#fca5a5",maxHeight:150,overflow:"auto"}}>{details}</pre>
           <div style={{display:"flex",gap:8,justifyContent:"center",flexWrap:"wrap",marginTop:12}}>
             <button onClick={()=>window.location.reload()} style={{...btn,background:"#22c55e",color:"#fff"}}>Reload game</button>
-            {backup&&<button onClick={()=>{if(!window.confirm(`Go back to your backup from ${backup}? Progress since then is lost.`))return;try{localStorage.setItem("gm_autosave",localStorage.getItem("gm_backup"));}catch{}window.location.reload();}} style={{...btn,background:"#1e3a5f",color:"#7dd3fc"}}>Restore backup</button>}
+            {backup&&<button onClick={()=>{if(!window.confirm(`Go back to your backup from ${backup}? Progress since then is lost.`))return;try{localStorage.setItem(localStorage.getItem("gm_backup_key")||"gm_autosave",localStorage.getItem("gm_backup"));}catch{}window.location.reload();}} style={{...btn,background:"#1e3a5f",color:"#7dd3fc"}}>Restore backup</button>}
             <button onClick={()=>navigator.clipboard?.writeText(details)} style={{...btn,background:"#1e293b",color:"#e2e8f0"}}>Copy details</button>
           </div>
         </div>

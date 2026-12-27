@@ -3176,4 +3176,11 @@ export const PATCH_NOTES = [
     "The catch bar's green zone is now the same size for every receiver, all career long. What changes is the ticker's speed: a raw rookie's flies across the bar in under half a second, and it slows to a much more manageable pace as your overall and hands improve. A late-round pick has to earn his catches now.",
     "The moment the ticker starts moving varies a little from throw to throw, so you have to watch it rather than count it.",
   ] },
+  { v: "9.0", date: "2026-12-27", title: "Career saves, a Main menu button, and the live game on a phone held sideways", notes: [
+    "Your career player is saved on their own. Career Mode and a franchise each keep a separate autosave, so playing one never writes over the other. The title screen now shows CONTINUE CAREER with your player's name, position, club and season, and a career saved before this update is moved over automatically.",
+    "Easy Mode and Career Mode have a Main menu button next to Save. It saves first, then takes you to the title screen, where Continue picks up right where you were. Starting a new career asks before it replaces the one you have.",
+    "Turn your phone sideways during a game and the field fills the screen on its own; there's no button to find. The game's controls (watch or play, pause, speed, sim, box score, finish, back to home) are in the MENU at the top of the field. Turn the phone upright again and the full page comes back.",
+    "In full screen the scoreboard stays clear of the Dynamic Island, the notch and the rounded corners, so the team names and scores at either end are no longer cut off. The grass still runs to the edges.",
+    "Upright full screen moves Exit full screen into the MENU along with the other controls, so nothing covers the sideline feed. The box score has a Close button that stays at the top while you scroll.",
+  ] },
 ];

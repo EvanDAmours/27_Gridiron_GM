@@ -185,7 +185,7 @@ function PixelSB({ yr, scale = 3.5 }) {
 const rec = (t) => `${t.w || 0}-${t.l || 0}${t.t ? `-${t.t}` : ""}`;
 const pct = (t) => ((t.w || 0) + (t.t || 0) * 0.5) / Math.max(1, (t.w || 0) + (t.l || 0) + (t.t || 0));
 
-export default function EasyShell({ teams, TEAMS, ui, yr, wk, sp, sched, pb, log, msg, step, busy, onFull, onSave, phaseLabel, depthOrder, ezPicks = {}, setEzPicks, awards, onResign, draft, onPick, trades, champs = [], seasonHistory = [], fa = [], faOpen = false, onSignFA, faMarket = null, onOffer = null, shop = null, canExt = null, extRoomFor = null, onExtend = null, devFocus = null, onDevFocus, powerRankings = [], ownerGoal = null, plan = null, career = null, onCareerUp = null, careerBiz = null, onCareerBiz = null, onNewCareer = null }) {
+export default function EasyShell({ teams, TEAMS, ui, yr, wk, sp, sched, pb, log, msg, step, busy, onFull, onSave, onMenu, phaseLabel, depthOrder, ezPicks = {}, setEzPicks, awards, onResign, draft, onPick, trades, champs = [], seasonHistory = [], fa = [], faOpen = false, onSignFA, faMarket = null, onOffer = null, shop = null, canExt = null, extRoomFor = null, onExtend = null, devFocus = null, onDevFocus, powerRankings = [], ownerGoal = null, plan = null, career = null, onCareerUp = null, careerBiz = null, onCareerBiz = null, onNewCareer = null }) {
   const [view, setView] = useState("home");
   const [sub, setSub] = useState(() => ({ team: "roster", stats: "pass", lineup: "offense", draft: "All", league: "leaders", lead: "pass", scope: "league", conf: teams[ui]?.c || "AFC", moves: sp === "draft" ? "draft" : sp === "freeagency" ? "fa" : "trade", fa: "All", scoreWk: null, board: "All" }));
   const [card, setCard] = useState(null);       // the player card open: { id, ti, p }
@@ -1324,9 +1324,10 @@ export default function EasyShell({ teams, TEAMS, ui, yr, wk, sp, sched, pb, log
               {l}{dot && <span style={{ width: 9, height: 9, background: "#ffb300", boxShadow: "0 0 0 2px #111", marginLeft: "auto" }} />}
             </button>); })}
         </nav>
-        <div style={{ display: "flex", gap: 5, paddingTop: 8, paddingRight: 6, paddingBottom: 4 }}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 5, paddingTop: 8, paddingRight: 6, paddingBottom: 4 }}>
           <Btn kind="dark" onClick={onSave} style={{ flex: 1, padding: "7px 4px", fontSize: 13 }}>Save</Btn>
-          {!career && <Btn kind="dark" onClick={onFull} style={{ flex: 1, padding: "7px 4px", fontSize: 13 }}>Full</Btn>}
+          {onMenu && <Btn kind="dark" onClick={onMenu} style={{ flex: 1, padding: "7px 4px", fontSize: 13 }}>Menu</Btn>}
+          {!career && <Btn kind="dark" onClick={onFull} style={{ flex: "1 0 100%", padding: "6px 4px", fontSize: 12 }}>Full mode</Btn>}
         </div>
       </aside>
       <main style={{ position: "relative", zIndex: 3, flex: 1, minWidth: 0, minHeight: 0, overflowY: "auto", background: "#fbfbf8", border: "3px solid #111", boxShadow: "5px 5px 0 #0a1f6b, inset 0 0 40px #0000000d", padding: "10px 12px 12px" }}>
@@ -1358,7 +1359,8 @@ export default function EasyShell({ teams, TEAMS, ui, yr, wk, sp, sched, pb, log
       </div>
       <footer style={{ position: "relative", zIndex: 3, display: "flex", justifyContent: "center", gap: 10, padding: narrow ? "12px 8px calc(env(safe-area-inset-bottom) + 10px)" : "12px 10px 12px", flexWrap: "wrap" }}>
         <Btn kind="dark" onClick={onSave}>Save</Btn>
-        {!career && <Btn kind="dark" onClick={onFull}>Switch to full mode</Btn>}
+        {onMenu && <Btn kind="dark" onClick={onMenu}>Main menu</Btn>}
+        {!career && <Btn kind="dark" onClick={onFull}>{narrow ? "Full mode" : "Switch to full mode"}</Btn>}
       </footer>
       {overlays}
     </div>
@@ -1385,6 +1387,11 @@ export function EasyLive({ TEAMS, ui, live, log, field, paused, onPause, speed, 
     } catch { /* no full screen here: the box covers the screen anyway */ }
   };
   useEffect(() => { if (live.done && full) goFull(false); }, [live.done]); // eslint-disable-line react-hooks/exhaustive-deps
+  // a phone held sideways: the field takes the whole screen on its own (no button to find), and the game's
+  // controls move into the MENU in its score strip. Upright again, the page comes back.
+  const landNow = () => MOBILE && typeof window !== "undefined" && window.innerWidth > window.innerHeight && window.innerHeight < 560;
+  const [land, setLand] = useState(landNow);
+  useEffect(() => { const f = () => setLand(landNow()); window.addEventListener("resize", f); window.addEventListener("orientationchange", f); return () => { window.removeEventListener("resize", f); window.removeEventListener("orientationchange", f); }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const k = () => { if (!document.fullscreenElement) setFull(false); }; document.addEventListener("fullscreenchange", k); return () => document.removeEventListener("fullscreenchange", k); }, []);
   const H2 = { h: TEAMS[live.h], a: TEAMS[live.a] };
   const off = H2[live.poss], def = H2[live.poss === "h" ? "a" : "h"];
@@ -1399,11 +1406,23 @@ export function EasyLive({ TEAMS, ui, live, log, field, paused, onPause, speed, 
   const list = tab === "plays" ? plays.slice(0, 60) : scoring;
   const B = (label, on, k = "dark", st) => <Btn kind={k} onClick={on} style={{ fontSize: narrow ? 14 : 15, padding: narrow ? "9px 10px" : "10px 14px", ...st }}>{label}</Btn>;
   const speeds = ["Slow", "Normal", "Fast"];
+  const fs = full || (land && !!field && !live.done), menuCtl = fs; // (full screen either way: the controls are in the MENU)
+  const controls = menuCtl ? [
+    ...[["watch", "Watch"], ["snaps", "Play your snaps"], ...(career ? [] : [["moments", "Play the moments"]])].filter(([k]) => k !== callMode).map(([k, l]) => ({ k: `mode-${k}`, label: l, onClick: () => onCallMode?.(k) })),
+    { k: "pause", label: paused ? "Resume" : "Pause", onClick: onPause },
+    { k: "speed", label: `Speed: ${speed}`, keep: true, onClick: () => onSpeed(speeds[(speeds.indexOf(speed) + 1) % speeds.length] || "Normal") },
+    ...(live.q < 4 && onSimQuarter ? [{ k: "simq", label: `Sim to end of Q${live.q}`, onClick: onSimQuarter }] : []),
+    ...(box ? [{ k: "box", label: "Box score", onClick: () => setBoxOpen(true) }] : []),
+    { k: "finish", label: "Finish game", onClick: onFinish },
+    { k: "home", label: "Back to home", onClick: onBack },
+    ...(full && !land ? [{ k: "exit", label: "Exit full screen", tone: "arm", onClick: () => goFull(false) }] : []),
+  ] : null;
+  const fieldEl = field && menuCtl && React.isValidElement(field) ? React.cloneElement(field, { full: true, controls }) : field;
   return (
     <div className="ez" style={{ position: "fixed", inset: 0, overflow: narrow ? "auto" : "hidden", display: "flex", flexDirection: "column", background: `linear-gradient(180deg, #2457e6, ${BLUE} 40%, #1a44c4)` }}>
       <style>{FONTS}</style>
       <div aria-hidden style={{ position: "fixed", inset: 0, pointerEvents: "none", background: "repeating-linear-gradient(0deg, #0000 0 2px, #00000010 2px 3px)", zIndex: 4 }} />
-      <div style={{ position: "relative", zIndex: 3, width: "100%", maxWidth: 1360, margin: "0 auto", padding: narrow ? "calc(env(safe-area-inset-top) + 8px) 8px 8px" : "12px 22px", display: "flex", flexDirection: "column", gap: narrow ? 8 : 12, flex: 1, minHeight: 0 }}>
+      <div style={{ position: "relative", zIndex: 3, width: "100%", maxWidth: 1360, margin: "0 auto", padding: narrow ? "calc(env(safe-area-inset-top) + 8px) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left))" : "12px 22px", display: "flex", flexDirection: "column", gap: narrow ? 8 : 12, flex: 1, minHeight: 0 }}>
         {/* the score bug */}
         <div style={{ background: BLUE, padding: 4, boxShadow: "4px 4px 0 #0a1f6b", border: "3px solid #111" }}>
           <div style={{ display: "flex", gap: 4, height: narrow ? 52 : 70 }}>
@@ -1426,9 +1445,12 @@ export function EasyLive({ TEAMS, ui, live, log, field, paused, onPause, speed, 
                   {["h", "a"].map((sd, k) => <React.Fragment key={sd}>{k === 1 && <span style={{ fontFamily: SANS, fontWeight: 800, fontSize: narrow ? 20 : 28, color: "#888" }}>-</span>}<div style={{ display: "flex", flexDirection: k ? "row-reverse" : "row", alignItems: "center", gap: narrow ? 10 : 18 }}><PixelLogo ab={H2[sd]?.ab} size={narrow ? 56 : 96} style={{ filter: "drop-shadow(3px 3px 0 #0002)" }} /><span style={{ fontFamily: SANS, fontWeight: 800, fontSize: narrow ? 40 : 64, color: INK, fontVariantNumeric: "tabular-nums" }}>{sd === "h" ? live.hs : live.as}</span></div></React.Fragment>)}
                 </div>
                 <div style={{ marginTop: 14, fontFamily: 'Georgia, serif', fontSize: narrow ? 17 : 20 }}><span style={{ background: tie ? "#e8ecf5" : won ? "#fff23a" : "#ffd6d6", fontWeight: 700, padding: "2px 8px" }}>{tie ? "A tie." : won ? `The ${TEAMS[ui]?.name} win!` : `The ${TEAMS[ui]?.name} lose.`}</span></div></>}
-              </div>); })() : <div style={full ? { position: "fixed", inset: 0, zIndex: 20, background: "#0b0e14", lineHeight: 0, padding: "env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)" } : { border: "3px solid #111", boxShadow: "6px 6px 0 #0a1f6b", background: "#0b0e14", lineHeight: 0, ...(narrow ? { aspectRatio: "16 / 10", position: "relative" } : {}) }}>{field}
-                {full && <button className="ez-btn" onClick={() => goFull(false)} aria-label="Exit full screen" style={{ position: "fixed", zIndex: 21, left: "calc(env(safe-area-inset-left) + 6px)", top: "calc(env(safe-area-inset-top) + 36px)", fontFamily: SANS, fontWeight: 800, fontSize: 12, lineHeight: 1, padding: "7px 9px", border: "2px solid #111", background: "#ffffffd9", color: INK }}>EXIT FULL SCREEN</button>} {/* (top left, across from the game's MENU: clear of the field and the sideline feed) */}
-                {full && <><style>{"@media (orientation: landscape) { .ez-turn { display: none !important } }"}</style><div className="ez-turn" style={{ position: "fixed", zIndex: 21, left: 0, right: 0, top: "calc(env(safe-area-inset-top) + 18%)", textAlign: "center", pointerEvents: "none" }}><span style={{ fontFamily: SANS, fontWeight: 800, fontSize: 13, lineHeight: 1.2, padding: "6px 10px", background: "#ffb300", color: INK, border: "2px solid #111" }}>Turn your phone sideways for a bigger field</span></div></>}
+              </div>); })() : <div style={fs ? { position: "fixed", inset: 0, zIndex: 20, background: "#0b0e14", lineHeight: 0 } : { border: "3px solid #111", boxShadow: "6px 6px 0 #0a1f6b", background: "#0b0e14", lineHeight: 0, ...(narrow ? { aspectRatio: "16 / 10", position: "relative" } : {}) }}>
+                {/* full screen: the field's box is the safe area (clear of the Dynamic Island, the notch and the rounded
+                    corners); the game runs its grass out under them on its own and keeps its scoreboard inside */}
+                {fs ? <div style={{ position: "absolute", top: "env(safe-area-inset-top)", right: "env(safe-area-inset-right)", bottom: "env(safe-area-inset-bottom)", left: "env(safe-area-inset-left)" }}>{fieldEl}</div> : fieldEl}
+                {/* (exit full screen: in the MENU, with the game's other controls) */}
+                {full && !land && <><style>{"@media (orientation: landscape) { .ez-turn { display: none !important } }"}</style><style>{"@keyframes ezTurnFade { 0%, 80% { opacity: 1 } 100% { opacity: 0; visibility: hidden } }"}</style><div className="ez-turn" style={{ position: "fixed", zIndex: 21, left: 0, right: 0, top: "calc(env(safe-area-inset-top) + 18%)", textAlign: "center", pointerEvents: "none", animation: "ezTurnFade 3.5s forwards" }}><span style={{ fontFamily: SANS, fontWeight: 800, fontSize: 13, lineHeight: 1.2, padding: "6px 10px", background: "#ffb300", color: INK, border: "2px solid #111" }}>Turn your phone sideways for a bigger field</span></div></>}
               </div>}
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
               {live.done ? <Btn big onClick={onDone} style={{ flex: narrow ? "1 1 100%" : "0 0 auto" }}>▶ Continue</Btn> : <>
@@ -1459,8 +1481,10 @@ export function EasyLive({ TEAMS, ui, live, log, field, paused, onPause, speed, 
           </div>
         </div>
       </div>
-      {boxOpen && box && <div onClick={() => setBoxOpen(false)} style={{ position: "fixed", inset: 0, zIndex: 10, background: "#0a1f6bb3", display: "flex", alignItems: "center", justifyContent: "center", padding: 12 }}>
-        <div onClick={(e) => e.stopPropagation()} style={{ width: "min(980px, 100%)", maxHeight: "100%", overflowY: "auto", background: "#fbfbf8", border: "4px solid #111", boxShadow: "8px 8px 0 #0a1f6b", padding: narrow ? 12 : 20 }}>
+      {boxOpen && box && <div onClick={() => setBoxOpen(false)} style={{ position: "fixed", inset: 0, zIndex: 30, background: "#0a1f6bb3", display: "flex", alignItems: "center", justifyContent: "center", padding: "calc(env(safe-area-inset-top) + 12px) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left))" }}>
+        <div onClick={(e) => e.stopPropagation()} style={{ position: "relative", width: "min(980px, 100%)", maxHeight: "100%", overflowY: "auto", background: "#fbfbf8", border: "4px solid #111", boxShadow: "8px 8px 0 #0a1f6b", padding: narrow ? 12 : 20 }}>
+          {/* (a close button that stays put at the top while the box scrolls) */}
+          <div style={{ position: "sticky", top: 0, height: 0, zIndex: 2, display: "flex", justifyContent: "flex-end" }}><button className="ez-btn" onClick={() => setBoxOpen(false)} aria-label="Close the box score" style={{ fontFamily: SANS, fontWeight: 800, fontSize: 12, padding: "0 10px", border: "2px solid #111", background: "#ffb300", color: INK, height: 34, minHeight: 34, marginTop: narrow ? -6 : -12, lineHeight: "30px" }}>CLOSE</button></div>
           <EasyBox home={H2.h} away={H2.a} hs={live.hs} as={live.as} boxH={box.h} boxA={box.a} scoring={[...scoring].reverse()} />
           <div style={{ marginTop: 14, textAlign: "right" }}><Btn kind="blue" onClick={() => setBoxOpen(false)}>Close</Btn></div>
         </div>

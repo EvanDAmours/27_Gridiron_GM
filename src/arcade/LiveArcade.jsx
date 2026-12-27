@@ -82,11 +82,11 @@ export default function LiveArcade({ g, userSide, watch, moments = false, onCloc
           your defense's call, sim the rest of the game out (a second tap to be sure), full screen */}
       {menu && !ceremony && (() => {
         const cv = ref.current, ox = cv?.offsetLeft || 0, oy = cv?.offsetTop || 0, close = () => setMenu(null);
-        const many = !!controls?.length;
+        const many = !!controls?.length && (cv?.clientWidth || 0) >= 560; // (two columns of tiles where there's room; a narrow field: one)
         return (<>
           <div onPointerDown={close} style={{ position: "absolute", inset: 0, zIndex: 3 }} />
           <div role="menu" style={{ position: "absolute", zIndex: 4, top: oy + menu.y + menu.h + 4, right: Math.max(4, (cv?.parentElement?.clientWidth || cv?.clientWidth || 0) - (ox + menu.x + menu.w)), minWidth: 200, ...(many ? { display: "grid", gridTemplateColumns: "repeat(2, max-content)" } : { display: "flex", flexDirection: "column" }), maxWidth: "calc(100% - 8px)", maxHeight: `calc(100% - ${oy + menu.y + menu.h + 10}px)`, overflowY: "auto", boxSizing: "border-box", gap: 4, padding: 4, borderRadius: 0, background: "#06080e", boxShadow: "0 0 0 2px #2c3744, 4px 4px 0 2px #000c" }}>
-            {many && controls.map((c) => <MenuTile key={c.k} center label={c.label} tone={c.tone} onClick={() => { c.onClick(); if (!c.keep) close(); }} />)}
+            {controls?.length > 0 && controls.map((c) => <MenuTile key={c.k} center={many} label={c.label} tone={c.tone} onClick={() => { c.onClick(); if (!c.keep) close(); }} />)}
             <MenuTile label={`Defense: ${DEF_NAME[defCall] || "BALANCED"}`} title="Your defense: balanced, blitz heavy, coverage or stop the run" onClick={() => { const c = game.current?.cycleDef(); if (c) setDefCall(c); }} />
             <MenuTile label={`Difficulty: ${{ rookie: "Easy", pro: "Medium", allpro: "Hard" }[diff] || "Medium"}`} title="Easy: looser coverage and more time. Hard: tight coverage, a quick rush, and the long ball into coverage rarely comes down. From the next snap." onClick={() => { const d = game.current?.cycleDiff?.(); if (d) setDiff(d); }} />
             {/* the crowd and the sounds of the game (a phone has no M key) */}
