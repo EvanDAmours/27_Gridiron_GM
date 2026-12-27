@@ -197,6 +197,11 @@ export default function EasyShell({ teams, TEAMS, ui, yr, wk, sp, sched, pb, log
   const [gameBox, setGameBox] = useState(null); // a played game's box score, opened from its row
   const ut = teams[ui], T = TEAMS[ui];
   const narrow = MOBILE;
+  // a phone on its side: the screen is short and wide, so the club, the tabs and Save go in a rail down the left
+  // and the page gets the whole height (portrait and the desktop keep their own layouts)
+  const landNow = () => MOBILE && typeof window !== "undefined" && window.innerWidth > window.innerHeight && window.innerHeight < 560;
+  const [land, setLand] = useState(landNow);
+  useEffect(() => { const f = () => setLand(landNow()); window.addEventListener("resize", f); window.addEventListener("orientationchange", f); return () => { window.removeEventListener("resize", f); window.removeEventListener("orientationchange", f); }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const games = (sched || []).filter((g) => g.played && (g.h === ui || g.a === ui)).sort((a, b) => (+b.wk || 0) - (+a.wk || 0));
   const next = sp === "regular" ? (sched || []).find((g) => g.wk === wk + 1 && !g.played && (g.h === ui || g.a === ui)) : null;
   const res = (g) => { const home = g.h === ui, us = home ? g.hs : g.as, them = home ? g.as : g.hs; return { opp: home ? g.a : g.h, home, us, them, win: us > them, tie: us === them }; };
@@ -460,20 +465,20 @@ export default function EasyShell({ teams, TEAMS, ui, yr, wk, sp, sched, pb, log
     const heis = career.college?.heisman || 0; if (heis) won.heisman = heis;
     const caseList = [...((career.college && (career.college.div === "FBS" || heis)) ? [["heisman", heismanArt, "Heisman Trophy"]] : []), ...CASE[["LB", "DE"].includes(career.key) ? "def" : "off"]];
     const chips = [["ap1", "ALL-PRO"], ["ap2", "2ND-TEAM ALL-PRO"], ["pb", "PRO BOWL"], ["cpoy", "COMEBACK PLAYER"]].filter(([k]) => won[k]);
-    const sw = narrow ? 84 : 172;
+    const sw = narrow ? (land ? 66 : 84) : 172;
     const head = (s) => <div style={{ ...PH, fontSize: 12, color: "#555", textTransform: "uppercase", letterSpacing: 0.5, margin: "0 0 4px" }}>{s}</div>;
     const tdS = { padding: narrow ? "3px 4px" : "4px 6px", borderBottom: "1px solid #e8e3c8", ...NUM, fontSize: narrow ? 13 : 14, textAlign: "right", whiteSpace: "nowrap" };
     const rows = [...seasons.map((s) => ({ yr: s.yr, ab: TEAMS[s.ti]?.ab || (typeof s.team === "string" ? s.team : TEAMS[s.team]?.ab) || "", ovr: s.ovr, line: s.line || {}, ring: s.ring })), ...(now ? [{ yr, ab: T.ab, ovr: me.ovr, line: now, cur: true }] : [])];
     const shown = rows.slice(-(narrow ? 6 : 5)); // (the latest seasons; the career row below adds them all up)
     return (
-      <div style={{ display: "grid", gridTemplateColumns: narrow ? "1fr" : `${sw + 40}px minmax(0,1fr)`, gap: narrow ? 12 : 22 }}>
+      <div style={{ display: "grid", gridTemplateColumns: land ? "262px minmax(0,1fr)" : narrow ? "1fr" : `${sw + 40}px minmax(0,1fr)`, gap: land ? 12 : narrow ? 12 : 22 }}>
         {/* the player, head to toe, on his club's colours */}
-        <div style={{ display: "flex", flexDirection: narrow ? "row" : "column", alignItems: "center", gap: narrow ? 12 : 8 }}>
+        <div style={{ display: "flex", flexDirection: narrow ? "row" : "column", alignItems: land ? "flex-start" : "center", gap: land ? 10 : narrow ? 12 : 8 }}>
           <div style={{ background: `linear-gradient(180deg, ${T0.clr || "#1d4ed8"} 0 78%, #3f7f2f 78%)`, boxShadow: "inset 0 0 0 3px #111, 4px 4px 0 #0a1f6b", padding: narrow ? "8px 10px 6px" : "12px 18px 8px", lineHeight: 0, flexShrink: 0 }}>
             {url ? <img src={url} alt={career.name} width={sw} height={sw * 2} style={{ imageRendering: "pixelated", display: "block" }} /> : <div style={{ width: sw, height: sw * 2 }} />}
           </div>
           <div style={{ textAlign: narrow ? "left" : "center", minWidth: 0 }}>
-            <div style={{ ...CLUB, fontSize: narrow ? 20 : 22, color: INK, lineHeight: 1.1 }}>{career.name}</div>
+            <div style={{ ...CLUB, fontSize: land ? 17 : narrow ? 20 : 22, color: INK, lineHeight: 1.1 }}>{career.name}</div>
             <div style={{ ...SERIF, fontSize: 14, color: "#555", marginTop: 2 }}>{cp?.label || career.key}{me?.num != null ? ` · #${me.num}` : ""}</div>
             <div style={{ ...SERIF, fontSize: 14, color: "#555" }}>{R0 ? `Retired ${R0.yr}` : `${T0.city} ${T0.name}`}</div>
             {me && <div style={{ ...SERIF, fontSize: 14, color: "#555" }}>Age {me.age}{me.ht_ ? ` · ${typeof me.ht_ === "number" ? `${Math.floor(me.ht_ / 12)}'${me.ht_ % 12}"` : me.ht_}` : ""}{me.wt ? ` · ${me.wt} lb` : ""}</div>}
@@ -616,7 +621,7 @@ export default function EasyShell({ teams, TEAMS, ui, yr, wk, sp, sched, pb, log
     const me = roster.find((p) => p.id === career.pid) || (ut?.ir || []).find((p) => p.id === career.pid) || (ut?.ps || []).find((p) => p.id === career.pid);
     const opp = next ? TEAMS[next.h === ui ? next.a : next.h] : null, oppT = next ? teams[next.h === ui ? next.a : next.h] : null;
     return (
-      <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)", gap: 28, alignItems: "start" }}>
+      <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)", gap: land ? 14 : 28, alignItems: "start" }}>
         <div>
           {careerCard({ side: false })}
           <div style={{ marginTop: 14, marginBottom: 4, fontSize: 16 }}><Mark>Recent games</Mark></div>
@@ -643,11 +648,11 @@ export default function EasyShell({ teams, TEAMS, ui, yr, wk, sp, sched, pb, log
   };
   const home = () => {
     if (career?.retired) return hallOfFame();
-    if (career && !narrow) return careerHome();
+    if (career && (!narrow || land)) return careerHome();
     const opp = next ? TEAMS[next.h === ui ? next.a : next.h] : null, oppT = next ? teams[next.h === ui ? next.a : next.h] : null;
     const offseason = sp === "resign" || sp === "draft";
     return (
-      <div style={{ display: "grid", gridTemplateColumns: narrow ? "minmax(0,1fr)" : offseason ? "minmax(0,1.7fr) minmax(0,1fr)" : "minmax(0,1.1fr) minmax(0,1fr)", gap: narrow ? 18 : 32, alignItems: "start" }}>
+      <div style={{ display: "grid", gridTemplateColumns: narrow && !land ? "minmax(0,1fr)" : offseason ? "minmax(0,1.7fr) minmax(0,1fr)" : "minmax(0,1.1fr) minmax(0,1fr)", gap: land ? 16 : narrow ? 18 : 32, alignItems: "start" }}>
         <div>
           {careerCard()}
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
@@ -1289,6 +1294,47 @@ export default function EasyShell({ teams, TEAMS, ui, yr, wk, sp, sched, pb, log
   </>);
 
   const views = { home, career: careerTab, team: teamView, schedule: () => schedule(), league: leagueView, playoffs: playoffsTab, moves: movesView };
+  const page = (views[career && view === "moves" ? "home" : view] || views.home)();
+  const tabClick = (k) => { setView(k); setCard(null); if (k === "moves") setS("moves", sp === "draft" ? "draft" : sp === "freeagency" ? "fa" : sub.moves); };
+  const overlays = <>
+    {card && cardView()}
+    {gameBox && <div onClick={() => setGameBox(null)} style={{ position: "absolute", inset: 0, zIndex: 10, background: "#0a1f6bb3", display: "flex", alignItems: "center", justifyContent: "center", padding: 12 }}>
+      <div onClick={(e) => e.stopPropagation()} style={{ width: "min(980px, 100%)", maxHeight: "100%", overflowY: "auto", background: "#fbfbf8", border: "4px solid #111", boxShadow: "8px 8px 0 #0a1f6b", padding: narrow ? 12 : 20 }}>
+        <EasyBox home={TEAMS[gameBox.h]} away={TEAMS[gameBox.a]} hs={gameBox.hs} as={gameBox.as} boxH={gameBox.boxH} boxA={gameBox.boxA} title={`Week ${gameBox.wk} box score`} />
+        <div style={{ marginTop: 14, textAlign: "right" }}><Btn kind="blue" onClick={() => setGameBox(null)}>Close</Btn></div>
+      </div>
+    </div>}
+  </>;
+  // ---- a phone on its side: the rail on the left (club, tabs, Save), the page filling the rest ----
+  if (land) return (
+    <div className="ez" style={{ position: "fixed", inset: 0, overflow: "hidden", display: "flex", gap: 0, padding: "max(6px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left))", background: `linear-gradient(180deg, #2457e6, ${BLUE} 40%, #1a44c4)` }}>
+      <style>{FONTS}</style>
+      <div aria-hidden style={{ position: "absolute", inset: 0, pointerEvents: "none", background: "repeating-linear-gradient(0deg, #0000 0 2px, #00000010 2px 3px)", zIndex: 4 }} />
+      <aside style={{ position: "relative", zIndex: 3, width: 138, flex: "none", display: "flex", flexDirection: "column", minHeight: 0 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 7, padding: "2px 4px 8px 0" }}>
+          <PixelLogo ab={T.ab} size={30} style={{ filter: "drop-shadow(1px 0 0 #fff) drop-shadow(-1px 0 0 #fff) drop-shadow(0 1px 0 #fff) drop-shadow(0 -1px 0 #fff) drop-shadow(2px 2px 0 #0a1f6b)" }} />
+          <div style={{ minWidth: 0 }}>
+            <div style={{ ...GOLD, fontSize: 14, lineHeight: 1.05, textShadow: "0 2px 0 #0a1f6b" }}>{T.name}</div>
+            <div style={{ ...H, fontSize: 11, fontWeight: 600, marginTop: 2 }}>{yr}{career ? "" : " · Easy"}</div>
+          </div>
+        </div>
+        <nav style={{ display: "flex", flexDirection: "column", gap: 3, flex: 1, minHeight: 0 }}>
+          {tabs.map(([k, l]) => { const on = view === k, dot = k === "moves" && (sp === "freeagency" || myCall || (shop?.cur?.list?.length > 0)); return (
+            <button key={k} onClick={() => tabClick(k)} aria-current={on ? "page" : undefined} style={{ flex: "1 1 0", maxHeight: 44, minHeight: 28, display: "flex", alignItems: "center", gap: 6, cursor: "pointer", fontFamily: SANS, fontWeight: 800, fontSize: 14, color: INK, textAlign: "left", padding: "0 10px", marginRight: on ? -3 : 3, border: "3px solid #111", borderRight: on ? "none" : "3px solid #111", background: on ? "#fbfbf8" : "linear-gradient(180deg, #8fb4e8, #5d87c9)", boxShadow: on ? "none" : "inset 0 2px 0 #ffffff55", position: "relative", zIndex: on ? 2 : 1 }}>
+              {l}{dot && <span style={{ width: 9, height: 9, background: "#ffb300", boxShadow: "0 0 0 2px #111", marginLeft: "auto" }} />}
+            </button>); })}
+        </nav>
+        <div style={{ display: "flex", gap: 5, paddingTop: 8, paddingRight: 6, paddingBottom: 4 }}>
+          <Btn kind="dark" onClick={onSave} style={{ flex: 1, padding: "7px 4px", fontSize: 13 }}>Save</Btn>
+          {!career && <Btn kind="dark" onClick={onFull} style={{ flex: 1, padding: "7px 4px", fontSize: 13 }}>Full</Btn>}
+        </div>
+      </aside>
+      <main style={{ position: "relative", zIndex: 3, flex: 1, minWidth: 0, minHeight: 0, overflowY: "auto", background: "#fbfbf8", border: "3px solid #111", boxShadow: "5px 5px 0 #0a1f6b, inset 0 0 40px #0000000d", padding: "10px 12px 12px" }}>
+        {page}
+      </main>
+      {overlays}
+    </div>
+  );
   return (
     <div className="ez" style={{ position: "fixed", inset: 0, overflow: "hidden", display: "flex", flexDirection: "column", background: `linear-gradient(180deg, #2457e6, ${BLUE} 40%, #1a44c4)` }}>
       <style>{FONTS}</style>
@@ -1307,20 +1353,14 @@ export default function EasyShell({ teams, TEAMS, ui, yr, wk, sp, sched, pb, log
           {tabs.map(([k, l], i) => { const on = view === k, dot = k === "moves" && (sp === "freeagency" || myCall || (shop?.cur?.list?.length > 0)); return <button key={k} onClick={() => { setView(k); setCard(null); if (k === "moves") setS("moves", sp === "draft" ? "draft" : sp === "freeagency" ? "fa" : sub.moves); }} aria-current={on ? "page" : undefined} style={{ flex: narrow ? "1 1 auto" : "0 0 auto", minWidth: 0, whiteSpace: "nowrap", cursor: "pointer", fontFamily: SANS, fontWeight: 800, fontSize: narrow ? (tabs.length > 6 ? 11.5 : 13) : (tabs.length > 6 ? 17 : 18), color: INK, padding: narrow ? (tabs.length > 6 ? "9px 2px 7px" : "9px 3px 7px") : (tabs.length > 6 ? "10px 18px 8px" : "10px 22px 8px"), background: on ? "#fbfbf8" : "linear-gradient(180deg,#6fa0cf,#4a7fb0)", border: "3px solid #111", borderBottom: on ? "3px solid #fbfbf8" : "3px solid #111", marginLeft: i ? -3 : 0, marginBottom: -3, position: "relative", zIndex: on ? 2 : 1, boxShadow: on ? "none" : "inset 0 2px 0 #ffffff55, inset 0 -3px 0 #0000002a" }}>{l}{dot && <span aria-label="needs you" style={{ display: "inline-block", width: 9, height: 9, background: "#ffb300", boxShadow: "0 0 0 2px #111", marginLeft: 6, verticalAlign: "middle" }} />}</button>; })}
         </nav>
         <main style={{ flex: 1, minHeight: 0, overflowY: "auto", background: "#fbfbf8", border: "3px solid #111", boxShadow: "6px 6px 0 #0a1f6b, inset 0 0 40px #0000000d", padding: narrow ? "14px 12px 16px" : "20px 28px 20px" }}>
-          {(views[career && view === "moves" ? "home" : view] || views.home)()}
+          {page}
         </main>
       </div>
       <footer style={{ position: "relative", zIndex: 3, display: "flex", justifyContent: "center", gap: 10, padding: narrow ? "12px 8px calc(env(safe-area-inset-bottom) + 10px)" : "12px 10px 12px", flexWrap: "wrap" }}>
         <Btn kind="dark" onClick={onSave}>Save</Btn>
         {!career && <Btn kind="dark" onClick={onFull}>Switch to full mode</Btn>}
       </footer>
-      {card && cardView()}
-      {gameBox && <div onClick={() => setGameBox(null)} style={{ position: "absolute", inset: 0, zIndex: 10, background: "#0a1f6bb3", display: "flex", alignItems: "center", justifyContent: "center", padding: 12 }}>
-        <div onClick={(e) => e.stopPropagation()} style={{ width: "min(980px, 100%)", maxHeight: "100%", overflowY: "auto", background: "#fbfbf8", border: "4px solid #111", boxShadow: "8px 8px 0 #0a1f6b", padding: narrow ? 12 : 20 }}>
-          <EasyBox home={TEAMS[gameBox.h]} away={TEAMS[gameBox.a]} hs={gameBox.hs} as={gameBox.as} boxH={gameBox.boxH} boxA={gameBox.boxA} title={`Week ${gameBox.wk} box score`} />
-          <div style={{ marginTop: 14, textAlign: "right" }}><Btn kind="blue" onClick={() => setGameBox(null)}>Close</Btn></div>
-        </div>
-      </div>}
+      {overlays}
     </div>
   );
 }

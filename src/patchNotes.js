@@ -3166,4 +3166,9 @@ export const PATCH_NOTES = [
     "Career games are played with full 15-minute quarters. You only play your own snaps, and the drives you aren't part of are skipped, so a game still goes quickly. Your stat lines, and everyone else's in the league, now come out at a whole game's worth instead of about half.",
     "The Moves tab is gone in Career Mode. Trades, free agency and the draft are for running a franchise; as a player, you play.",
   ] },
+  { v: "8.8", date: "2026-12-27", title: "Easy Mode and Career Mode on a phone held sideways", notes: [
+    "Turn your phone sideways in Easy Mode or Career Mode and the screen is laid out for it. Your club, the tabs and Save now sit in a narrow rail down the left, and the page fills the rest of the screen from top to bottom, instead of a thin strip between a big title and the Save button.",
+    "Home splits into two columns when sideways: your player card or your next game on the left, the step buttons, recent games and news on the right. The Career tab puts your player beside his trophy case and stats.",
+    "The rail keeps clear of the notch on either side. Upright on a phone, and on a computer, nothing changes.",
+  ] },
 ];
