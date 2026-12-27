@@ -55,7 +55,7 @@ export default function CareerCreate({ TEAMS, onStart, onBack }) {
   const buttons = (...b) => <div style={{ display: "flex", justifyContent: "center", gap: 12, marginTop: 22, flexWrap: "wrap" }}>{b}</div>;
 
   // ---- step 3: the combine ----
-  if (step === "combine") return <React.Suspense fallback={<div style={{ minHeight: "100vh", background: BLUE }} />}><CareerCombine pos={pos} build={TO_OLD_BUILD[look.build]} look={legacyLook(look)} name={name} onDone={(r) => { setDrills(r); setStep("results"); }} /></React.Suspense>;
+  if (step === "combine") return <React.Suspense fallback={<div style={{ minHeight: "100vh", background: BLUE }} />}><CareerCombine pos={pos} build={TO_OLD_BUILD[look.build]} app={look} name={name} onDone={(r) => { setDrills(r); setStep("results"); }} /></React.Suspense>;
 
   // ---- step 4: the scouts' verdict ----
   if (step === "results" && combine) {

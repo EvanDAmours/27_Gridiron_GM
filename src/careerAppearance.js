@@ -4,8 +4,8 @@
 //
 // Older records still load: a V3 or V4 creator config, or its exported wrapper ({ schemaVersion, player }),
 // goes through the renderer's own normalize; a look from the first Career Mode designer ({ skin: 0-5, hair:
-// "fade", ... }) is translated. The combine drills keep their own small animated sprites (careerLook.js),
-// fed from the same design by legacyLook.
+// "fade", ... }) is translated. The combine draws this same full body, moved in pieces (CareerCombine.jsx);
+// legacyLook still turns it into the old small sprites careerLook.js draws.
 import R from "./playerSpriteRenderer.js";
 import { uniformFor } from "./teamUniforms.js";
 

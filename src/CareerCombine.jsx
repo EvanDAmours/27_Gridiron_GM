@@ -1,31 +1,55 @@
-// Career Mode: the NFL Combine, five drills as quick mini-games, your designed player doing the work in
-// 8-bit. The forty (tap fast), the bench (tap in the zone), the vertical (hold, let go at the top), the
+// Career Mode: the NFL Combine, five drills as quick mini-games, the player you designed doing the work. The forty (tap fast), the bench (tap in the zone), the vertical (hold, let go at the top), the
 // three-cone (react to the arrow) and your position's drill (timing). What you do becomes his combine
 // line (careerCombine.js), and the line grades him for the draft.
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { MOBILE as MOBILE_BUILD } from "./mobile.js";
 // a phone, whichever build it's on (an iPhone on the regular site isn't the mobile build)
 const MOBILE = MOBILE_BUILD || (typeof window !== "undefined" && window.innerWidth < 760);
-import { bodyGrid, paintGrid } from "./careerLook.js";
+import { PlayerSpriteRenderer as R, appearanceFrom } from "./careerAppearance.js";
 import { fortyFor, benchSpec, vertFor, coneFor, POS_DRILL } from "./careerCombine.js";
 import { pixText } from "./arcade/pixfont.js";
 
 const SANS = '"Segoe UI", "Open Sans", system-ui, sans-serif';
 const SERIF = 'Georgia, "Times New Roman", serif';
 const W = 320, H = 168;
-const KIT = { clr: "#8b93a1", ac: "#ffffff", pants: "#4b5262" }; // the combine's grey compression kit
+const PS = 3; // the screen is drawn at three device pixels per logical one, so the player you designed shows pixel for pixel
+const KIT = { jerseyHex: "#8b93a1", numberHex: "#ffffff", stripeHex: "#ffffff", pantsHex: "#4b5262" }; // the combine's grey kit, his number on it
+
+// ---- your player, as the creator draws him (the full 128 x 256 body), in combine grey. One picture, moved in
+// pieces: below the hips (y 160, under his hands) each leg is its own slice, so a stride lifts one knee
+// (that leg drawn shorter, the foot off the grass), a crouch sinks the body onto bent legs, and in the air
+// both legs tuck. He's drawn in the box the old 48 x 88 sprite took: centred on it, feet on its bottom ----
+const HIP = 160, LEG = 256 - HIP;
+function useMe(app) { return useMemo(() => { if (typeof document === "undefined" || !app) return null; try { return R.createCanvas({ ...appearanceFrom(app), ...KIT }); } catch { return null; } }, [app]); }
+function drawMe(c, img, x, y, pose = "stand", ph = 0) {
+  if (!img) return;
+  const left = Math.round((x + 24) * PS) - 64, ground = Math.round((y + 88) * PS), top = ground - 256;
+  c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.imageSmoothingEnabled = false;
+  let drop = 0, bob = 0, liftL = 0, liftR = 0;
+  if (pose === "crouch") drop = 18;
+  else if (pose === "air") { liftL = liftR = 14; }
+  else if (pose === "run") { const s = Math.sin(ph * Math.PI * 2); liftL = Math.round(Math.max(0, s) * 24); liftR = Math.round(Math.max(0, -s) * 24); bob = Math.round(Math.abs(s) * 5); }
+  if (pose === "stand") c.drawImage(img, left, top);
+  else {
+    const hip = top + HIP + drop - bob, feet = ground;
+    for (const [sx, lift] of [[0, liftL], [64, liftR]]) { const h = Math.max(40, feet - hip - lift); c.drawImage(img, sx, HIP, 64, LEG, left + sx, hip, 64, h); }
+    c.drawImage(img, 0, 0, 128, HIP + 2, left, top + drop - bob, 128, HIP + 2); // (two rows over the cut: no seam at the hips)
+    if (pose === "run" && (liftL > 18 || liftR > 18)) { c.fillStyle = "rgba(233,243,233,.55)"; c.fillRect(left - 6, ground - 6, 6, 3); c.fillRect(left - 14, ground - 3, 4, 3); } // (a puff of turf behind him)
+  }
+  c.restore();
+}
 
 // a canvas that redraws every frame: draw(ctx, dt, t) returns nothing; the loop stops on unmount
 function useLoop(ref, draw) {
   const fn = useRef(draw); fn.current = draw;
   useEffect(() => {
     let raf = 0, last = performance.now(), t = 0;
-    const tick = (now) => { const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt; const c = ref.current?.getContext("2d"); if (c) { c.imageSmoothingEnabled = false; fn.current(c, dt, t); } raf = requestAnimationFrame(tick); };
+    const tick = (now) => { const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt; const c = ref.current?.getContext("2d"); if (c) { c.setTransform(PS, 0, 0, PS, 0, 0); c.imageSmoothingEnabled = false; fn.current(c, dt, t); } raf = requestAnimationFrame(tick); };
     raf = requestAnimationFrame(tick); return () => cancelAnimationFrame(raf);
   }, [ref]);
 }
 const Screen = React.forwardRef(function Screen(_, ref) {
-  return <canvas ref={ref} width={W} height={H} style={{ width: "100%", maxWidth: 640, aspectRatio: `${W} / ${H}`, imageRendering: "pixelated", display: "block", margin: "0 auto", boxShadow: "0 0 0 4px #0b2a8f, 6px 6px 0 4px #0a1f6b", background: "#0b1d63" }} />;
+  return <canvas ref={ref} width={W * PS} height={H * PS} style={{ width: "100%", maxWidth: 640, aspectRatio: `${W} / ${H}`, imageRendering: "pixelated", display: "block", margin: "0 auto", boxShadow: "0 0 0 4px #0b2a8f, 6px 6px 0 4px #0a1f6b", background: "#0b1d63" }} />;
 });
 // the big button under the screen: pointer (with hold) and the space bar
 function Pad({ label, onPress, onRelease, disabled, color = "#ffb300" }) {
@@ -47,10 +71,9 @@ function field(c, { lines = true } = {}) {
 const label = (c, t, x, y, px = 2, col = "#fff", al = "left") => { pixText(c, t, x + px, y + px, px, "#0a1f6b", al); pixText(c, t, x, y, px, col, al); };
 
 // ---- 1: the forty ----
-function Forty({ pos, build, look, onResult }) {
+function Forty({ pos, build, me, onResult }) {
   const ref = useRef(null), s = useRef({ phase: "ready", taps: [], yd: 0, v: 0, t: 0, goAt: 0, res: null, step: 0 });
   const [phase, setPhase] = useState("ready");
-  const fr = useRef(null); if (!fr.current) fr.current = { stand: bodyGrid(look, KIT, "crouch"), run1: bodyGrid(look, KIT, "run1"), run2: bodyGrid(look, KIT, "run2"), done: bodyGrid(look, KIT, "stand") };
   const start = () => { const S = s.current; S.phase = "set"; S.goAt = performance.now() + 900 + Math.random() * 900; setPhase("set"); };
   const tap = () => { const S = s.current; if (S.phase === "ready") return start(); if (S.phase === "run") S.taps.push(performance.now()); };
   useLoop(ref, (c, dt) => {
@@ -65,8 +88,8 @@ function Forty({ pos, build, look, onResult }) {
     }
     field(c);
     for (let i = 0; i <= 8; i++) label(c, String(i * 5), 21 + i * 35, 150, 1, "#e9f3e9", "center");
-    const x = 20 + S.yd * 7 - 24, g = S.phase === "done" ? fr.current.done : S.phase === "run" ? (Math.floor(S.step * 1.6) % 2 ? fr.current.run1 : fr.current.run2) : fr.current.stand;
-    paintGrid(c, g, Math.round(x), 60, 2);
+    const x = 20 + S.yd * 7 - 24;
+    drawMe(c, me, x, 60, S.phase === "done" ? "stand" : S.phase === "run" ? "run" : "crouch", S.step * 0.8);
     label(c, S.phase === "run" || S.phase === "done" ? (S.res ?? S.t).toFixed(2) : "0.00", W - 8, 8, 3, "#ffb300", "right");
     if (S.phase === "set") label(c, now > S.goAt - 450 ? "SET" : "READY", W / 2, 24, 3, "#fff", "center");
     if (S.phase === "run" && S.t < 0.6) label(c, "GO!", W / 2, 24, 4, "#5ee07a", "center");
@@ -75,10 +98,9 @@ function Forty({ pos, build, look, onResult }) {
 }
 
 // ---- 2: the bench ----
-function Bench({ pos, build, look, onResult }) {
+function Bench({ pos, build, me, onResult }) {
   const ref = useRef(null), spec = benchSpec(pos, build), s = useRef({ cur: 0, dir: 1, reps: 0, miss: 0, lift: 0, flash: null, done: false, started: false });
   const [done, setDone] = useState(false);
-  const body = useRef(null); if (!body.current) body.current = bodyGrid(look, KIT, "stand");
   const zone = () => spec.w0 * Math.max(0.16, 1 - s.current.reps * spec.shrink);
   const tap = () => { const S = s.current; if (S.done) return; if (!S.started) { S.started = true; return; } const ok = Math.abs(S.cur - 0.5) <= zone() / 2; if (ok) { S.reps++; S.lift = 1; S.flash = { t: 0.4, ok: true }; } else { S.miss++; S.flash = { t: 0.5, ok: false }; } if (S.miss >= 2 || S.reps >= 50) { S.done = true; setDone(true); onResult(S.reps); } };
   useLoop(ref, (c, dt) => {
@@ -88,7 +110,7 @@ function Bench({ pos, build, look, onResult }) {
     field(c, { lines: false });
     // the bench and the bar
     c.fillStyle = "#5a3a22"; c.fillRect(100, 128, 120, 10); c.fillStyle = "#333"; c.fillRect(108, 138, 6, 20); c.fillRect(206, 138, 6, 20);
-    paintGrid(c, body.current, 136, 66, 2);
+    drawMe(c, me, 136, 66);
     const by = 96 - Math.round(S.lift * 14);
     c.fillStyle = "#cfd6e0"; c.fillRect(70, by, 180, 4); c.fillStyle = "#1c1c1c"; for (const x of [62, 70, 242, 250]) c.fillRect(x, by - 12, 8, 28);
     // the meter
@@ -105,10 +127,9 @@ function Bench({ pos, build, look, onResult }) {
 }
 
 // ---- 3: the vertical ----
-function Vertical({ pos, build, look, onResult }) {
+function Vertical({ pos, build, me, onResult }) {
   const ref = useRef(null), s = useRef({ hold: false, ht: 0, m: 0, jump: null, tries: [], done: false });
   const [st, setSt] = useState({ tries: 0, done: false });
-  const fr = useRef(null); if (!fr.current) fr.current = { stand: bodyGrid(look, KIT, "stand"), crouch: bodyGrid(look, KIT, "crouch"), air: bodyGrid(look, KIT, "air") };
   const press = () => { const S = s.current; if (S.done || S.jump) return; S.hold = true; S.ht = 0; };
   const release = () => { const S = s.current; if (!S.hold || S.done) return; S.hold = false; const p = S.m, v = vertFor(pos, build, p); S.jump = { t: 0, v, p }; };
   useLoop(ref, (c, dt) => {
@@ -122,8 +143,7 @@ function Vertical({ pos, build, look, onResult }) {
     const px = 196, top = 22, bot = 84, reach = S.jump ? Math.min(S.jump.v, (lift / 1.6)) : 0;
     c.fillStyle = "#9aa3b2"; c.fillRect(px, top - 4, 3, 160 - top);
     for (let i = 0; i <= 24; i++) { const y = bot - i * 2.6, hit = S.tries.some((v) => v >= 22 + i) || (S.jump && reach >= 22 + i); c.fillStyle = i % 4 === 0 ? "#ffd166" : "#e74c3c"; c.fillRect(hit ? px + 4 : px - 18, Math.round(y), 18, 1); }
-    const g = S.jump ? (lift > 0 ? fr.current.air : fr.current.stand) : S.hold ? fr.current.crouch : fr.current.stand;
-    paintGrid(c, g, 150, 64 - Math.round(lift), 2);
+    drawMe(c, me, 150, 64 - Math.round(lift), S.jump ? (lift > 0 ? "air" : "stand") : S.hold ? "crouch" : "stand");
     // the power meter
     c.fillStyle = "#0b1d63"; c.fillRect(20, 30, 16, 104); c.fillStyle = "#c0392b"; c.fillRect(22, 32, 12, 100);
     c.fillStyle = "#2ecc71"; c.fillRect(22, 32, 12, 14); c.fillStyle = "#ffb300"; c.fillRect(22, 132 - Math.round(S.m * 100), 12, Math.round(S.m * 100));
@@ -136,10 +156,9 @@ function Vertical({ pos, build, look, onResult }) {
 
 // ---- 4: the three-cone: react to the arrow ----
 const ARROWS = ["left", "up", "right", "down"];
-function Cone({ pos, build, look, onResult }) {
+function Cone({ pos, build, me, onResult }) {
   const ref = useRef(null), N = 6, s = useRef({ i: 0, show: null, at: performance.now() + 1200, times: [], msg: null, done: false, runner: { x: 160, y: 112, tx: 160, ty: 112 } });
   const [done, setDone] = useState(false);
-  const body = useRef(null); if (!body.current) body.current = bodyGrid(look, KIT, "run1");
   const hit = (d) => { const S = s.current, now = performance.now(); if (S.done) return;
     if (!S.show) { if (!S.early || now - S.early > 400) { S.pen = (S.pen || 0) + 120; S.early = now; } S.msg = { t: 0.6, txt: "TOO SOON", ok: false }; return; } // (jumping the arrow costs time; it doesn't hold the drill up)
     const ms = now - S.shownAt + (S.pen || 0), ok = d === S.show; S.pen = 0; S.times.push(ok ? ms : 900); S.msg = { t: 0.6, txt: ok ? `${Math.round(ms)} MS` : "WRONG WAY", ok };
@@ -153,7 +172,8 @@ function Cone({ pos, build, look, onResult }) {
     const R = S.runner; R.x += (R.tx - R.x) * Math.min(1, dt * 8); R.y += (R.ty - R.y) * Math.min(1, dt * 8);
     field(c, { lines: false });
     for (const [x, y] of [[90, 140], [230, 140], [160, 96]]) { c.fillStyle = "#ff7a1a"; c.fillRect(x - 4, y - 8, 8, 8); c.fillRect(x - 6, y, 12, 2); }
-    paintGrid(c, body.current, Math.round(R.x - 24), Math.round(R.y - 70), 2);
+    const moving = Math.hypot(R.tx - R.x, R.ty - R.y) > 1.5; R.ph = (R.ph || 0) + (moving ? dt * 3.2 : 0);
+    drawMe(c, me, R.x - 24, R.y - 70, moving ? "run" : "stand", R.ph);
     if (S.show) { c.fillStyle = "#ffb300"; const cx = 160, cy = 34, d = S.show; c.beginPath();
       const pts = { left: [[cx - 22, cy], [cx + 2, cy - 18], [cx + 2, cy + 18]], right: [[cx + 22, cy], [cx - 2, cy - 18], [cx - 2, cy + 18]], up: [[cx, cy - 22], [cx - 18, cy + 2], [cx + 18, cy + 2]], down: [[cx, cy + 22], [cx - 18, cy - 2], [cx + 18, cy - 2]] }[d];
       c.moveTo(...pts[0]); c.lineTo(...pts[1]); c.lineTo(...pts[2]); c.closePath(); c.fill(); }
@@ -165,10 +185,9 @@ function Cone({ pos, build, look, onResult }) {
 }
 
 // ---- 5: the position drill: timing ----
-function Skill({ pos, look, onResult }) {
+function Skill({ pos, me, onResult }) {
   const ref = useRef(null), N = 6, s = useRef({ i: 0, x: W + 10, v: 120, score: 0, res: [], msg: null, wait: 0.8, done: false });
   const [done, setDone] = useState(false);
-  const body = useRef(null); if (!body.current) body.current = bodyGrid(look, KIT, "stand");
   const TX = 92, qb = pos === "QB";
   const finish = (pts, txt) => { const S = s.current; S.res.push(pts); S.score += pts; S.msg = { t: 0.7, txt, ok: pts > 0 }; S.i++; S.x = W + 10; S.v = 120 + S.i * 22; S.wait = 0.6 + Math.random() * 0.6; if (S.i >= N) { S.done = true; setDone(true); onResult(S.score / N); } };
   const tap = () => { const S = s.current; if (S.done || S.wait > 0) return; const d = Math.abs(S.x - TX); if (d <= 4) finish(1, "PERFECT"); else if (d <= 11) finish(0.65, "GOOD"); else if (d <= 20) finish(0.3, "LATE"); else finish(0, qb ? "MISSED" : "DROPPED"); };
@@ -177,7 +196,7 @@ function Skill({ pos, look, onResult }) {
     if (!S.done) { if (S.wait > 0) S.wait -= dt; else { S.x -= S.v * dt; if (S.x < TX - 26) finish(0, qb ? "MISSED" : "DROPPED"); } }
     if (S.msg) S.msg.t -= dt;
     field(c, { lines: false });
-    paintGrid(c, body.current, 30, 62, 2);
+    drawMe(c, me, 30, 62);
     // the line to hit
     c.fillStyle = "#ffd166"; for (let y = 66; y < 160; y += 6) c.fillRect(TX - 1, y, 2, 3);
     if (!S.done && S.wait <= 0) {
@@ -201,7 +220,8 @@ export const DRILLS = [
   { key: "skill", name: "POSITION DRILL", how: "", C: Skill, fmt: (v) => `${Math.round(v * 100)} / 100` },
 ];
 
-export default function CareerCombine({ pos, build, look, name, onDone }) {
+export default function CareerCombine({ pos, build, app, name, onDone }) {
+  const me = useMe(app);
   const [i, setI] = useState(-1), [res, setRes] = useState({}), [got, setGot] = useState(null);
   const d = DRILLS[i], drill = POS_DRILL[pos] || POS_DRILL.WR;
   const page = { minHeight: "var(--vh, 100vh)", background: "#1d4ed8", fontFamily: SANS, padding: MOBILE ? "calc(16px + env(safe-area-inset-top)) 14px 28px" : "32px 24px" };
@@ -223,7 +243,7 @@ export default function CareerCombine({ pos, build, look, name, onDone }) {
       <div style={{ ...sub, margin: "0 auto 2px", fontSize: 13, opacity: 0.85 }}>DRILL {i + 1} OF {DRILLS.length}</div>
       <div style={H2}>{i === 4 ? drill.name : d.name}</div>
       <div style={sub}>{i === 4 ? drill.how : d.how}</div>
-      <d.C key={i} pos={pos} build={build} look={look} onResult={setGot} />
+      <d.C key={i} pos={pos} build={build} me={me} onResult={setGot} />
       {got != null && <div style={{ textAlign: "center", marginTop: 16 }}>
         <div style={{ fontFamily: SANS, fontWeight: 900, fontSize: MOBILE ? 26 : 30, color: "#fff", textShadow: "2px 2px 0 #0a1f6b" }}>{d.fmt(got)}</div>
         {big(i + 1 >= DRILLS.length ? "See your results" : "Next drill", next)}
