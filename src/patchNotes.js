@@ -3139,4 +3139,9 @@ export const PATCH_NOTES = [
     "The crowd follows the arcade's Sound on/off switch. Its sound files are small (about 1 MB in all) and are saved for offline play like the rest of the game.",
     "Career Mode: as a receiver, tight end or running back, your own route is drawn before the snap as a thin white line, so you know when to call for the ball. Teammates' routes stay hidden until your overall reaches 80, when you know the playbook like a veteran.",
   ] },
+  { v: "8.4", date: "2026-12-27", title: "Career Mode: the Career tab", notes: [
+    "Career Mode has a Career tab. Your player stands head to toe in your club's colours, with his position, number, age, size, overall, level and where he was drafted.",
+    "His trophy case holds the six trophies he can win at his position, drawn as 8-bit pixel art from the game's trophy room: MVP, Offensive or Defensive Player of the Year, Offensive or Defensive Rookie of the Year, Super Bowl MVP, the Lombardi Trophy, and the Hall of Fame gold jacket. Each one lights up the first time he wins it and counts every win after that. All-Pro, Pro Bowl and Comeback Player of the Year selections show as badges.",
+    "Below that are his stats this season, his career totals, and a year-by-year table with this season's numbers so far. It all fits on one screen, on a phone or a computer.",
+  ] },
 ];
