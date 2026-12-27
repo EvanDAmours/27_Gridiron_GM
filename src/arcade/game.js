@@ -63,6 +63,10 @@ export class ArcadeGame {
     // live: the franchise's live game shown on this field (App.jsx): { g, userSide, watch, teams: { h, a },
     // onEvent(ev, offSide) } -- the engine game itself, the real way round between snaps
     this.live = live; this.speed = 1;
+    // Career Mode (live.career = { key, pid }): you are one player. A quarterback calls and plays his snaps; anyone
+    // else gets the staff's call and plays only himself (the ball in his hands on offense, his man on defense).
+    // The snaps he isn't on the field for are simmed.
+    this.career = live?.career ? { ...live.career, side: ["LB", "DE"].includes(live.career.key) ? "def" : "off" } : null;
     this.franchise = game; this.locked = locked || !!game || !!live; this.onPlay = onPlay; this.onFinish = onFinish; this.onSimRest = onSimRest;
     this.userTi = userTi; this.oppTi = oppTi; this.teams = teams || { user: TEAMS[userTi], opp: TEAMS[oppTi] };
     this.fx = new FX(); this.time = 0; this.hype = 0; this.fade = 1;
@@ -75,7 +79,7 @@ export class ArcadeGame {
     // difficulty: ROOKIE / PRO / ALL-PRO (remembered)
     this.diff = "pro"; try { const d = localStorage.getItem("arcade_diff"); if (DIFF_KEYS.includes(d)) this.diff = d; } catch { /* storage unavailable */ }
     // PLAY D: on, you play a defender on their snaps; off, the computer plays your whole defense (remembered)
-    this.playD = true; try { this.playD = localStorage.getItem("arcade_playd") !== "0"; } catch { /* storage unavailable */ }
+    this.playD = true; try { this.playD = localStorage.getItem("arcade_playd") !== "0"; } catch { /* storage unavailable */ } if (this.career) this.playD = true;
     this.mirror = this.input === "touch"; try { const d = localStorage.getItem("arcade_dir"); if (d === "rtl" || d === "ltr") this.mirror = d === "rtl"; } catch { /* storage unavailable */ }
     this.touch = null; this.mouse = null; this.keys = new Set(); this.buttons = []; this.chips = {}; this.menuFocus = "user"; this.paused = false;
     this.S = null; this.g = null; this.mode = "menu"; this.banner = null; this.feed = { list: [], shown: 0, at: 0 };
@@ -260,6 +264,7 @@ export class ArcadeGame {
     // runs the hurry-up when you've switched it on
     g.userClock = L.watch ? null : L.userSide || "h"; g.hurryUp = this.hurry && !L.watch ? L.userSide || "h" : null;
     if (this.simAfter) { this.simAfter = false; if (this.runOppDrive()) return; } // (SIM DRIVE, asked for during their last play)
+    if (this.career && !L.watch) { g.patDefer = null; g.koDefer = null; if (this.careerSkip()) return; if (g.done) { this.liveNext(); return; } }
     // PLAY THE MOMENTS: the engine sims to the next drive the director gives you, then you play it
     if (L.moments && !L.watch) {
       const m = this.momentNow(g);
@@ -275,13 +280,15 @@ export class ArcadeGame {
     const off = g.poss; this.offReal = off;
     if (off !== "h") this.flip();
     const mine = off === L.userSide && !L.watch;
-    g.patDefer = mine ? { h: true } : null;
-    g.koDefer = L.watch ? null : mine ? { a: true } : { h: true }; // (their kickoff after a score: played on the field, your return)
+    g.patDefer = mine && !this.career ? { h: true } : null;
+    g.koDefer = L.watch || this.career ? null : mine ? { a: true } : { h: true }; // (their kickoff after a score: played on the field, your return)
+    if (mine && this.career && this.career.key !== "QB") { this.careerOffSnap(); return; } // (your club's ball, and you're not the quarterback: the staff call it)
     if (mine) { this.S = null; this.mode = "pick"; this.snapRB = backForSnap(g); this.fade = Math.max(this.fade, 0.6); this.refresh(); return; }
     // the computer's snap: the engine's coach makes the call (run or pass, or a kick, a kneel, a spike)
     const snap = snapshot(g), ev = runPlay(g);
     const k = ev?.k, scrim = ev && !ev.kneel && !ev.spike && ev.type !== "penalty" && ["run", "pass", "inc", "int", "sack"].includes(k);
     // a punt or a field goal: played out on the field (the engine kicks it again from the same spot)
+    if (ev && !ev.kneel && !ev.spike && ["punt", "fg", "fg_miss"].includes(ev.type) && this.career) { const o = this.offReal; this.unflip(); this.emit(ev, o); this.showEngine(ev); return; } // (career: kicks as the engine had them)
     if (ev && !ev.kneel && !ev.spike && ["punt", "fg", "fg_miss"].includes(ev.type)) { restore(g, snap); this.call(ev.type === "punt" ? "punt" : "fg"); this.S.cpu = true; if (ev.type === "punt" && off !== L.userSide && !L.watch) this.S.userRet = true; /* (their punt, your return: field it or fair catch) */ this.meter = null; this.autoKick = { at: this.time + 1.3 / (this.speed || 1) }; return; }
     if (!scrim) { const o = this.offReal; this.unflip(); this.emit(ev, o); this.showEngine(ev); return; } // a kneel, a flag: as the engine called it
     restore(g, snap);
@@ -289,8 +296,10 @@ export class ArcadeGame {
     const c = autoCall(k === "run" ? "run" : "pass");
     this.call(c); if (Math.random() < 0.5) flipPlay(this.S); // (their strength, either side)
     const P = this.S, userD = !L.watch; P.cpuOff = true; P.userOff = userD ? false : null; // (their routes aren't drawn for you; their snap: the difficulty works on your defense)
-    if (userD) P.userDef = !this.playD || this.defPick === "none" ? null : [this.defPick, "LB1", "LB0", "S0"].find((k_) => k_ && P.ents[k_]) || null; // the man you play on defense: the one you picked, every snap, until you let him go
+    if (userD) P.userDef = this.career ? this.careerKeyOn(P, "def") : !this.playD || this.defPick === "none" ? null : [this.defPick, "LB1", "LB0", "S0"].find((k_) => k_ && P.ents[k_]) || null; // the man you play on defense: the one you picked, every snap, until you let him go (career: always you)
+    if (this.career) P.careerKey = P.userDef;
     this.auto = { call: CONCEPTS[c]?.cat || c, state: autoState(), snapAt: this.time + (userD ? 2.4 : 1.5) / this.speed, userD };
+    if (userD && this.career) { this.mode = "dpick"; this.callDef(Math.random() < 0.35 ? "auto" : SCHEME_KEYS[Math.floor(Math.random() * SCHEME_KEYS.length)]); this.staffNote(this.lastDef === "auto" ? "COACH'S CHOICE" : DEF_SCHEMES[this.lastDef]?.name); return; } // (career: the coordinator calls it)
     if (userD && this.playD) { this.mode = "dpick"; this.auto.snapAt = Infinity; } // (your call first: the defense's play cards)
   }
   // ---- play the moments ----
@@ -380,6 +389,40 @@ export class ArcadeGame {
     this.feed = { list: shown, shown: 0, at: performance.now(), team: L.teams[me === "h" ? "a" : "h"] };
     this.mode = "opp"; this.refresh(); return true;
   }
+  // ---- Career Mode ----
+  // the field key of the career player on this snap (on the side asked), or null if he isn't out there
+  careerKeyOn(P, side) { const pid = this.career?.pid; if (pid == null) return null; return Object.keys(P.ents).find((k) => P.ents[k]?.side === side && String(P.ents[k].p?.id) === String(pid)) || null; }
+  // the engine plays every snap he's not part of (the other unit's drives, the kicks, the tries) until the
+  // side he plays is on the field; shown as a drive feed, like SIM DRIVE. True if anything was simmed.
+  careerSkip() {
+    const g = this.g, L = this.live; if (!g || !L || g.done) return false;
+    this.finishRunoff();
+    const me = L.userSide || "h", them = me === "h" ? "a" : "h", want = this.career.side === "off" ? me : them;
+    this.unflip(); this.S = null; this.auto = null; this.autoKick = null; this.meter = null; this.banner = null;
+    const evs = []; let n = 0;
+    while (!g.done && n++ < 150) { if (g.poss === want && !g.koNext && !g.patPending) break; const off = g.poss, ev = runPlay(g); if (!ev) break; evs.push(ev); this.emit(ev, off); }
+    if (!evs.length) return false;
+    const shown = evs.filter((e) => e.text).flatMap((e) => (e.note ? [e, { text: `-- ${e.note} --`, note: true }] : [e]));
+    this.feed = { list: shown, shown: 0, at: performance.now(), team: L.teams[me], title: "ON THE SIDELINE", career: true };
+    this.mode = "opp"; this.refresh(); return true;
+  }
+  // your club's snap with you at running back, receiver or tight end: the engine's coach picks run or pass
+  // (a kick, a kneel or a flag stands as the engine had it), the staff pick the play, the quarterback runs
+  // it, and the ball is yours to carry when it reaches you
+  careerOffSnap() {
+    const g = this.g, snap0 = snapshot(g), ev = runPlay(g), k = ev?.k;
+    const scrim = ev && !ev.kneel && !ev.spike && ev.type !== "penalty" && !["punt", "fg", "fg_miss"].includes(ev.type) && ["run", "pass", "inc", "int", "sack"].includes(k);
+    if (!scrim) { const o = this.offReal; this.unflip(); this.emit(ev, o); this.showEngine(ev); return; }
+    restore(g, snap0);
+    this.snapRB = backForSnap(g);
+    const c = autoCall(k === "run" ? "run" : "pass");
+    this.call(c); if (Math.random() < 0.5) flipPlay(this.S);
+    const P = this.S; P.cpuOff = true; P.careerKey = this.careerKeyOn(P, "off"); P.favor = P.careerKey;
+    this.auto = { call: CONCEPTS[c]?.cat || c, state: { ...autoState(), fav: Math.random() < 0.45 }, snapAt: this.time + 1.8 / this.speed, userD: false, userC: P.careerKey };
+    this.staffNote(CONCEPTS[c]?.name || c);
+  }
+  // the staff's call, shown over the field before the snap
+  staffNote(name) { if (!name || !this.cam) return; this.fx.float(`STAFF CALL: ${String(name).toUpperCase()}`, this.cam.W / 2, this.cam.H * 0.18, "#ffd166", 1.15); }
   // a timeout: yours to call, on offense between plays or on defense before their snap
   // The clock between plays: when a play ends in bounds with the clock running, only the play's own few
   // seconds come off at once; the rest runs off before your eyes (the result, the huddle, the call) until
@@ -571,7 +614,7 @@ export class ArcadeGame {
     const P = this.S, cam = this.cam, m = this.mode;
     if (this.runoff) { if (m === "play" && P && P.phase !== "presnap") this.finishRunoff(); else if (!this.paused) this.stepRunoff(dt); }
     if (P && cam) {
-      if (this.auto && !P.kind) { if (P.phase === "presnap" && this.time >= this.auto.snapAt) snap(P); autoStep(P, this.auto.call, this.auto.state); if (this.auto.userD) this.defControls(P); } else this.controls(P, dt);
+      if (this.auto && !P.kind) { if (P.phase === "presnap" && this.time >= this.auto.snapAt) snap(P); if (this.auto.userC && P.ball.holder === this.auto.userC && P.phase !== "presnap") this.controls(P, dt); /* (career: the ball's yours) */ else autoStep(P, this.auto.call, this.auto.state); if (this.auto.userD) this.defControls(P); } else this.controls(P, dt);
       if (P.kind && this.autoKick && P.phase === "presnap" && this.time >= this.autoKick.at) { this.autoKick = null; try { kickAuto(P); } catch (e) { console.error(e); } }
       // the play runs a touch quicker than the clock on the wall (PLAY_PACE): everyone on the field, and the ball,
       // move faster to the eye while the football is the same (who gets where first, and the result, don't
@@ -1057,6 +1100,12 @@ export class ArcadeGame {
     if (this.tapUI(p)) return;
     const P = this.S; if (this.mode !== "play" || !P) return;
     if (this.auto?.userD && !P.kind) { try { this.cv.setPointerCapture?.(e.pointerId); } catch { /* gone */ } return this.defDown(P, e, p); } // (their snap: you play a defender)
+    if (this.auto?.userC && !P.kind && P.phase !== "presnap") { // (career: your finger is on your man; it steers him once the ball is his)
+      try { this.cv.setPointerCapture?.(e.pointerId); } catch { /* gone */ }
+      if (this.input === "mouse") { if (P.phase === "carry" && P.ball.holder === this.auto.userC) { if (e.button === 2 || e.shiftKey) dive(P); else juke(P); } return; }
+      if (this.touch && this.touch.id !== e.pointerId) return;
+      this.touch = { id: e.pointerId, ...p, moved: 0, at: performance.now() }; if (P.phase === "carry" && P.ball.holder === this.auto.userC) this.grabRunner(P); return;
+    }
     if (this.auto || this.autoKick) return; // (the computer's snap, or yours on autopilot: a tap never throws or kicks for it)
     try { this.cv.setPointerCapture?.(e.pointerId); } catch { /* a pointer the browser no longer tracks */ }
     if (this.input === "mouse") return this.mouseDown(P, e, p);
@@ -1143,6 +1192,7 @@ export class ArcadeGame {
   }
   // PLAY D on or off; at once, on this snap too (off: the computer has him from here)
   togglePlayD() {
+    if (this.career) return this.playD;
     this.playD = !this.playD; try { localStorage.setItem("arcade_playd", this.playD ? "1" : "0"); } catch { /* ignore */ }
     const P = this.S; if (P && this.auto?.userD) { P.userDef = this.playD && this.defPick !== "none" ? [this.defPick, "LB1", "LB0", "S0"].find((k_) => k_ && P.ents[k_]) || null : null; P.uIn = null; }
     this.touch = null; this.mouseHeld = false; sfx.select?.();
@@ -1150,6 +1200,7 @@ export class ArcadeGame {
     return this.playD;
   }
   setDefPick(P, k) {
+    if (this.career) return; // (career: you are who you are)
     this.defPick = k || "none"; P.userDef = k || null; P.uIn = null; try { localStorage.setItem("arcade_defpick", this.defPick); } catch { /* ignore */ } sfx.select?.();
     // (just picked him before their snap: a beat to get your thumb ready before the ball moves)
     if (this.auto && P.phase === "presnap" && Number.isFinite(this.auto.snapAt)) this.auto.snapAt = Math.max(this.auto.snapAt, this.time + 1.2 / (this.speed || 1));

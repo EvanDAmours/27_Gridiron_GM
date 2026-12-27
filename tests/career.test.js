@@ -98,3 +98,16 @@ test("careerDepth: never deeper than first off the bench, a starter once he's be
   const hurt = roster.map((p) => (p.id === "me" ? { ...p, injured: true } : p));
   assert.deepEqual(careerDepth(hurt, "me", "WR", { QB: ["q"] }), { QB: ["q"] });
 });
+
+test("careerDepth start: in a game you play he starts; an edge rusher takes an end's spot, never a tackle's", async () => {
+  const { careerDepth } = await import("../src/career.js");
+  const wr = (id, ovr) => ({ id, pos: "WR", ovr });
+  const roster = [wr("a", 85), wr("b", 80), wr("c", 78), wr("d", 74), wr("me", 66)];
+  assert.equal(careerDepth(roster, "me", "WR", {}, { start: true }).WR.indexOf("me"), 2, "WR3");
+  const dl = (id, ovr, mpos) => ({ id, pos: "DL", ovr, mpos });
+  const line = [dl("le", 80, "EDGE"), dl("dt1", 85, "DT"), dl("dt2", 82, "DT"), dl("re", 76, "EDGE"), dl("b1", 70, "EDGE"), dl("me", 64, "EDGE")];
+  const o = careerDepth(line, "me", "DE", { DL: ["le", "dt1", "dt2", "re", "b1"] }, { start: true }).DL;
+  assert.equal(o.indexOf("me"), 3, "the weaker end's spot"); assert.equal(o[4], "re");
+  const bench = careerDepth(line, "me", "DE", { DL: ["le", "dt1", "dt2", "re", "b1"] }).DL;
+  assert.equal(bench.indexOf("me"), 4, "first behind the four");
+});

@@ -208,19 +208,29 @@ export function depthSpot(roster = [], pid, key) {
   const order = careerDepth(roster, pid, key)[cp.pos] || [], i = order.indexOf(pid);
   if (i < 0) return null;
   const need = DEPTH_STARTERS[cp.pos] || 1, byId = (id) => roster.find((p) => p.id === id);
-  return { rank: i + 1, of: order.length, starter: i < need, ahead: i > 0 ? byId(order[i - 1]) : null, need };
+  return { rank: i + 1, of: order.length, starter: key === "DE" ? i === 0 || i === 3 : i < need, ahead: i > 0 ? byId(order[i - 1]) : null, need };
 }
 
 // The staff give him a look: their order at his spot stands, except that he's never deeper than first
 // off the bench, and he starts once his rating passes a starter's. (A late-rounder buried at WR7 would
 // never see the field to earn the XP that gets him there.) Returns the depth order with his spot set.
-export function careerDepth(roster = [], pid, key, depthOrder = {}) {
+// start: a game you play yourself, where he's in the starting lineup (you're out there to play him). On
+// the line he's an end: the line's order is by spot (end, tackle, tackle, end), so he takes the weaker
+// end's spot when he starts, and waits first in line behind the four when he doesn't. The arcade plays
+// two linebackers (the nickel), so a linebacker who starts is one of the top two there.
+export const PLAY_STARTERS = { QB: 1, RB: 1, WR: 3, TE: 1, LB: 2 };
+export function careerDepth(roster = [], pid, key, depthOrder = {}, { start = false } = {}) {
   const cp = CAREER_POS[key], me = roster.find((p) => p.id === pid);
   if (!cp || !me || me.injured || me.holdout || me.suspended) return depthOrder;
-  const pos = cp.pos, others = depthOrderFor(roster, depthOrder, pos).filter((p) => p.id !== pid);
+  const pos = cp.pos, others = depthOrderFor(roster, depthOrder, pos).filter((p) => p.id !== pid), ids = others.map((p) => p.id);
+  if (key === "DE") {
+    const ends = [0, 3].filter((i) => others[i]), weak = ends.sort((a, b) => (others[a].ovr || 0) - (others[b].ovr || 0))[0];
+    if (weak != null && (start || (me.ovr || 0) > (others[weak].ovr || 0))) { const out = ids[weak]; ids[weak] = pid; ids.splice(4, 0, out); }
+    else ids.splice(Math.min(4, ids.length), 0, pid);
+    return { ...depthOrder, [pos]: ids };
+  }
   const above = others.filter((p) => !p.injured && (p.ovr || 0) > (me.ovr || 0)).length;
-  const at = Math.min(above, DEPTH_STARTERS[pos] || 1);
-  const ids = others.map((p) => p.id);
+  const at = start ? Math.min(above, (PLAY_STARTERS[key] || 1) - 1) : Math.min(above, DEPTH_STARTERS[pos] || 1);
   ids.splice(at, 0, pid);
   return { ...depthOrder, [pos]: ids };
 }

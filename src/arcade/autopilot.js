@@ -15,7 +15,9 @@ export const autoState = (R = Math.random) => ({ thrown: false, patience: 0.8 + 
 export function autoStep(S, call, state, R = Math.random) {
   if (call.startsWith("pass") && S.phase === "live" && S.ball.holder === "QB" && !state.thrown) {
     // a progression: the first read who's open once his route has developed, then the next; late, the check-down
-    const READS = S.concept ? [...CONCEPTS[S.concept].reads, ...ELIGIBLE.filter((r) => !CONCEPTS[S.concept].reads.includes(r))] : READS0[call] || READS0.pass_medium;
+    let READS = S.concept ? [...CONCEPTS[S.concept].reads, ...ELIGIBLE.filter((r) => !CONCEPTS[S.concept].reads.includes(r))] : READS0[call] || READS0.pass_medium;
+    // Career Mode: some snaps he's the first read (the play was drawn up for him)
+    if (S.favor && state.fav && READS.includes(S.favor)) READS = [S.favor, ...READS.filter((r) => r !== S.favor)];
     // a smarter quarterback (reading the defense, decisions) gets through his reads quicker
     const qbp = S.ents.QB?.p, iq = K.qbPoise(qbp), step = Math.max(0.28, 0.45 + (75 - iq) * 0.006);
     let best = null, bs = -1;

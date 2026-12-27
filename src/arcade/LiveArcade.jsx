@@ -26,12 +26,12 @@ function MenuTile({ label, tone, onClick, title, center = false }) {
 // full: the field already fills the screen (a phone held sideways), so no full-screen item in its menu;
 // controls: the live game's own controls (pause, speed, the box score...), in the menu when the app's
 // control panel isn't on the screen. Each is { k, label, onClick, keep (the menu stays open), tone }.
-export default function LiveArcade({ g, userSide, watch, moments = false, onClock = null, speed, paused, teams, onEvent, apiRef, fill = false, aspect = "16 / 9", maxH = null, night = false, ceremony = null, onSim = null, full = false, controls = null }) {
+export default function LiveArcade({ g, userSide, watch, moments = false, onClock = null, speed, paused, teams, onEvent, apiRef, fill = false, aspect = "16 / 9", maxH = null, night = false, ceremony = null, onSim = null, full = false, controls = null, career = null }) {
   const ref = useRef(null), game = useRef(null);
   const cb = useRef(onEvent); cb.current = onEvent;
   const clk = useRef(onClock); clk.current = onClock; // (the clock running between plays, for the app's scoreboard)
   useEffect(() => {
-    const a = new ArcadeGame(ref.current, { skipMenu: true, live: { g, userSide, watch, moments, teams, night, fill, onEvent: (ev, off) => cb.current?.(ev, off), onClock: (c) => clk.current?.(c) } });
+    const a = new ArcadeGame(ref.current, { skipMenu: true, live: { g, userSide, watch, moments, teams, night, fill, career, onEvent: (ev, off) => cb.current?.(ev, off), onClock: (c) => clk.current?.(c) } });
     a.speed = SPEED[speed] || 1; a.paused = !!paused;
     a.onMenu = (rect) => setMenu((m) => (m ? null : rect)); // (the MENU chip in the score strip: open or close)
     game.current = a; if (apiRef) apiRef.current = a;
