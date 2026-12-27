@@ -27,7 +27,7 @@ import { FX } from "./fx.js";
 import * as K from "./ratings.js";
 import { rollWeather, WX, wxOf } from "../weather.js";
 import { teamKey } from "../teamUniforms.js";
-import { makeCamera, drawRetro, drawCatchBar, drawLowerThird, drawNotice, NOTICE_LEN, drawHud, drawDownBox, drawBanner, drawPlayCards, drawChip, drawTags, chipSize, drawSwitch, drawHint, drawWeather, drawWxChip, drawBoxScore, pixWidth, drawMenu, drawReplayTag, drawCeremony, drawSbCard, perfStats, drawPause, preload, pixText, KIND_COLOR, uiPx } from "./retro.js";
+import { makeCamera, drawRetro, drawCatchBar, drawCallCard, drawLowerThird, drawNotice, NOTICE_LEN, drawHud, drawDownBox, drawBanner, drawPlayCards, drawChip, drawTags, chipSize, drawSwitch, drawHint, drawWeather, drawWxChip, drawBoxScore, pixWidth, drawMenu, drawReplayTag, drawCeremony, drawSbCard, perfStats, drawPause, preload, pixText, KIND_COLOR, uiPx } from "./retro.js";
 
 const PULL = 3.2, SQUASH_ = 0.42; // (the field's depth on screen, as retro.js draws it) // touch: the throw goes this many times the pull-back, the other way, on the screen
 const spotOf = (yard) => (yard === 50 ? "MIDFIELD" : yard < 50 ? `OWN ${yard}` : `OPP ${100 - yard}`);
@@ -36,6 +36,7 @@ const ordinal = (n) => ["1ST", "2ND", "3RD", "4TH"][n - 1] || `${n}TH`;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const QMINS = [3, 5, 8, 15];
 export const PLAY_PACE = 1.2; // how much faster than real time a play runs on the field
+const CATCH_GREEN = 0.2; // the catch bar's green, a fifth of the bar, for every receiver at every stage of his career
 // the weather setting: AUTO rolls the home club's own city (a dome stays a dome)
 // the wind for a day like this: a breeze most days, a real wind on a windy one (rough in a storm),
 // none indoors; from any direction (yards a second along and across the field; 1 mph = 0.49 yd/s)
@@ -303,7 +304,7 @@ export class ArcadeGame {
     if (userD) P.userDef = this.career ? this.careerKeyOn(P, "def") : !this.playD || this.defPick === "none" ? null : [this.defPick, "LB1", "LB0", "S0"].find((k_) => k_ && P.ents[k_]) || null; // the man you play on defense: the one you picked, every snap, until you let him go (career: always you)
     if (this.career) P.careerKey = P.userDef;
     this.auto = { call: CONCEPTS[c]?.cat || c, state: autoState(), snapAt: this.time + (userD ? 2.4 : 1.5) / this.speed, userD };
-    if (userD && this.career) { this.mode = "dpick"; this.callDef(Math.random() < 0.35 ? "auto" : SCHEME_KEYS[Math.floor(Math.random() * SCHEME_KEYS.length)]); this.staffNote(this.lastDef === "auto" ? "COACH'S CHOICE" : DEF_SCHEMES[this.lastDef]?.name); this.cRing = null; P.cRing = null; if (this.career.key === "DE" && P.careerKey) { const d = P.ents[P.careerKey]; this.ringNew("getoff", P.careerKey, this.auto.snapAt, clamp(0.12 + (K.getOff(d.p) * 0.5 + K.passRush(d.p) * 0.5 - 70) * 0.005, 0.07, 0.25)); } return; } // (career: the coordinator calls it)
+    if (userD && this.career) { this.mode = "dpick"; this.callDef(Math.random() < 0.35 ? "auto" : SCHEME_KEYS[Math.floor(Math.random() * SCHEME_KEYS.length)]); this.staffNote(this.lastDef === "auto" ? "COACH'S CHOICE" : DEF_SCHEMES[this.lastDef]?.name, "DEFENSE", this.career.key === "DE" ? "BEAT YOUR MAN OFF THE SNAP" : "FIND THE BALL", this.auto?.snapAt); this.cRing = null; P.cRing = null; if (this.career.key === "DE" && P.careerKey) { const d = P.ents[P.careerKey]; this.ringNew("getoff", P.careerKey, this.auto.snapAt, clamp(0.12 + (K.getOff(d.p) * 0.5 + K.passRush(d.p) * 0.5 - 70) * 0.005, 0.07, 0.25)); } return; } // (career: the coordinator calls it)
     if (userD && this.playD) { this.mode = "dpick"; this.auto.snapAt = Infinity; } // (your call first: the defense's play cards)
   }
   // ---- play the moments ----
@@ -536,11 +537,11 @@ export class ArcadeGame {
     this.call(c); if (Math.random() < 0.5) flipPlay(this.S);
     const P = this.S; P.cpuOff = true; P.careerKey = this.careerKeyOn(P, "off"); P.favor = P.careerKey; P.userRoute = P.careerKey; this.cBar = null; P.seeRoutes = (P.ents[P.careerKey]?.p?.ovr || 0) >= ROUTE_VET; /* (the rest of the play's routes: a veteran's read of the playbook) */ P.callFor = null; P.catchTap = null; P.catchGrade = null;
     this.auto = { call: CONCEPTS[c]?.cat || c, state: { ...autoState(), fav: Math.random() < 0.3 }, snapAt: this.time + 1.8 / this.speed, userD: false, userC: P.careerKey };
-    this.staffNote(CONCEPTS[c]?.name || c);
+    { const run = k === "run", key = this.career?.key; this.staffNote(CONCEPTS[c]?.name || c, run ? "RUN" : "PASS", run ? (key === "RB" ? "TAKE THE HANDOFF" : "BLOCK FOR THE RUNNER") : "RUN YOUR ROUTE", this.auto.snapAt); }
     this.cRing = null; P.cRing = null; P.cPunch = 0; P.catchMul = traitWin(this.career?.key, this.career?.traits, "catch");
     { const m = P.ents[P.careerKey]; if (m && P.careerKey !== "RB" && !P.call.startsWith("pass")) this.ringNew("punch", P.careerKey, this.auto.snapAt, clamp(0.13 + (K.skill(m.p, [["runBlock", 0.5], ["passBlock", 0.3], ["blocking", 0.6], ["str", 0.2]]) - 70) * 0.005, 0.08, 0.25)); }
     this.careerHintN = (this.careerHintN || 0) + 1;
-    if (c.startsWith("pass") && this.careerHintN <= 3 && this.cam) this.fx.float(this.input === "touch" ? "DRAG TO RUN YOUR ROUTE - TAP TO CALL FOR IT" : "ARROWS RUN YOUR ROUTE - SPACE CALLS FOR IT", this.cam.W / 2, this.cam.H * 0.27, "#fff", 0.8);
+    if (c.startsWith("pass") && this.careerHintN <= 3 && this.cam) this.fx.float(this.input === "touch" ? "DRAG TO RUN YOUR ROUTE - TAP TO CALL FOR IT" : "ARROWS RUN YOUR ROUTE - SPACE CALLS FOR IT", this.cam.W / 2, this.cam.H * 0.66, "#fff", 0.8);
   }
   // Career Mode, your receiver: a tap calls for the ball (the quarterback comes to you once he can), and a
   // tap as it gets to you catches it (the window: catchWindow). With the ball, a tap jukes.
@@ -555,14 +556,20 @@ export class ArcadeGame {
     return false;
   }
   // ---- the catch bar (Career Mode, a ball thrown to your man): a ticker slides across a bar once, in real time,
-  // and you tap with it in the green in the middle. The green is wider for a better receiver (sure hands, a sharp
-  // route runner, a higher overall: catchWindow) and narrower with a man right on him. The field slows down for
+  // and you tap with it in the green in the middle. The green never changes; the ticker is quicker the rawer the
+  // receiver (see below), so a rookie has to earn his catches. A man right on him still makes the catch itself
+  // harder (play.js arrive). The field slows down for
   // it, just enough that the sweep is over before the ball gets there, so even a quick slant gives you time to
   // see it coming; once you've tapped (or the ticker has gone by) the field comes back up to speed. ----
   cBarNew(P, f, me) {
-    const READY = 0.32, SWEEP = 0.95, rem = Math.max(0.05, f.t0 + f.T - P.t), need = READY + SWEEP + 0.2; // (rem: field seconds till it gets there)
-    const green = clamp(0.1 + P.catchWin * 0.9, 0.16, 0.46);
-    this.cBar = { f, key: me.key, start: this.time + READY, sweep: SWEEP, green, scale: clamp(rem / (PLAY_PACE * need), 0.06, 1), cur: 1, x: 0, grade: null, gone: null };
+    // The green is the same for everyone, all career long: it's the ticker's speed that comes with the player. A
+    // raw rookie's flies across (0.42s, about 0.08s in the green); a star's gives him the better part of a second.
+    // Sure hands and a catch trait slow it a touch more. (READY varies a little, so it can't be timed by count.)
+    const ovr = me.p?.ovr || 60, hands = K.hands(me.p);
+    const lvl = clamp((ovr - 58) / 32, 0, 1) * 0.8 + clamp((hands - 60) / 35, 0, 1) * 0.2;
+    const SWEEP = (0.42 + lvl * 0.56) * clamp(P.catchMul || 1, 1, 1.15), READY = 0.26 + Math.random() * 0.2;
+    const rem = Math.max(0.05, f.t0 + f.T - P.t), need = READY + SWEEP + 0.2; // (rem: field seconds till it gets there)
+    this.cBar = { f, key: me.key, start: this.time + READY, sweep: SWEEP, green: CATCH_GREEN, scale: clamp(rem / (PLAY_PACE * need), 0.06, 1), cur: 1, x: 0, grade: null, gone: null };
   }
   cBarTap(P) {
     const b = this.cBar, half = b.green / 2, d = Math.abs(b.x - 0.5);
@@ -579,7 +586,9 @@ export class ArcadeGame {
     if (b.gone != null && this.time - b.gone > 0.5) { this.cBar = null; if (P) P.cBarView = null; }
   }
   // the staff's call, shown over the field before the snap
-  staffNote(name) { if (!name || !this.cam) return; this.fx.float(`STAFF CALL: ${String(name).toUpperCase()}`, this.cam.W / 2, this.cam.H * 0.18, "#ffd166", 1.15); this.seriesNote(); }
+  // Career Mode, before the snap: the staff's call on a card at the top of the field (RUN or PASS, the play, and
+  // your job on it) that stays up until the ball is snapped
+  staffNote(name, kind, job, until) { if (!name) return; this.callCard = { kind: kind || "CALL", name: String(name).toUpperCase(), job: job || "", until: until || this.time + 1.8 }; this.seriesNote(); }
   seriesNote() { if (this.cNote && this.cam) { this.fx.float(this.cNote, this.cam.W / 2, this.cam.H * 0.1, "#7dff9a", 0.9); this.cNote = null; } }
   // a timeout: yours to call, on offense between plays or on defense before their snap
   // The clock between plays: when a play ends in bounds with the clock running, only the play's own few
@@ -964,6 +973,7 @@ export class ArcadeGame {
     if (cer) drawCeremony(ctx, cam, cer.team, cer.away, this.time - cer.t0, { sb: cer.name });
     if (PP && !fr && this.tags?.length) drawTags(ctx, cam, PP, this.tags, performance.now());
     if (PP && !fr && PP.cBarView) drawCatchBar(ctx, cam, PP, this.input === "touch");
+    if (this.career && this.callCard && !fr && this.time < this.callCard.until + 0.45) drawCallCard(ctx, cam, this.callCard, clamp((this.callCard.until + 0.45 - this.time) / 0.45, 0, 1));
     ctx.restore();
     if (m === "play" && P && P.aim && this.touch?.moved > 12 && P.phase === "live") this.drawSling(ctx, this.touch);
     if (m === "play" && P && this.auto?.userD && this.touch?.def && (P.phase !== "presnap" || this.touch.moved >= 12) && P.userDef) this.drawStick(ctx, this.touch);

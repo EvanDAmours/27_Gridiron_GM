@@ -1497,6 +1497,25 @@ export function drawCatchBar(ctx, cam, S, touch) {
   ctx.fillStyle = g ? (ok ? "#7dff9a" : "#ff6b6b") : "#ffffff"; ctx.fillRect(tx - tw, top - px * 2, tw * 2, bh + px * 4);
   ctx.restore();
 }
+// Career Mode, before the snap: the staff's call. A tag (RUN orange, PASS blue, DEFENSE red), the play's name,
+// and your job on it underneath, in a black box under the scoreboard. a: fades out just after the snap.
+export function drawCallCard(ctx, cam, c, a = 1) {
+  let px = Math.max(2, Math.round(hudPx(cam) * 0.9));
+  const tagC = { RUN: "#ff9f1c", PASS: "#4da3ff", DEFENSE: "#ff5a5a" }[c.kind] || "#ffd166";
+  const fit = () => Math.max(pixWidth(c.kind, px) + px * 4 + pixWidth(c.name, px), pixWidth(c.job, Math.max(1, px - 1))) + px * 8;
+  while (px > 1 && fit() > cam.W - 16) px--;
+  const jp = Math.max(1, px - 1), w = fit(), h = px * (c.job ? 20 : 11), x0 = Math.round(cam.W / 2 - w / 2);
+  const top = Math.round(Math.max(cam.H * 0.2, hudPx(cam) * 26) + px * 2);
+  ctx.save(); ctx.globalAlpha = a;
+  ctx.fillStyle = "#07090c"; ctx.fillRect(x0, top, w, h);
+  ctx.fillStyle = tagC; ctx.fillRect(x0, top, w, px); ctx.fillRect(x0, top + h - px, w, px);
+  const tw = pixWidth(c.kind, px) + px * 2, rowW = tw + px * 2 + pixWidth(c.name, px), rx = Math.round(cam.W / 2 - rowW / 2);
+  ctx.fillStyle = tagC; ctx.fillRect(rx, top + px * 2, tw, px * 8);
+  pixText(ctx, c.kind, rx + px, top + px * 3, px, "#07090c", "left");
+  pixShadow(ctx, c.name, rx + tw + px * 2, top + px * 3, px, "#ffffff", "left");
+  if (c.job) pixText(ctx, c.job, cam.W / 2, top + px * 12, jp, "#ffd166", "center");
+  ctx.restore();
+}
 export function drawHint(ctx, cam, text, y) {
   let px = Math.max(2, Math.round(hudPx(cam) * 0.9)), lines = fitLines(text, px, cam.W - 12 - px * 6);
   // too long for two lines on a narrow screen: three, then a size down (never cut off at the edges)

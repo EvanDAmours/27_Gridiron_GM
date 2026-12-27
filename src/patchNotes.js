@@ -3171,4 +3171,9 @@ export const PATCH_NOTES = [
     "Home splits into two columns when sideways: your player card or your next game on the left, the step buttons, recent games and news on the right. The Career tab puts your player beside his trophy case and stats.",
     "The rail keeps clear of the notch on either side. Upright on a phone, and on a computer, nothing changes.",
   ] },
+  { v: "8.9", date: "2026-12-27", title: "Career Mode: the play call before the snap, and catches you earn", notes: [
+    "Before every snap in a career game, a card under the scoreboard shows the staff's call: RUN in orange or PASS in blue, the play's name, and your job on it (run your route, take the handoff, block for the runner). On defense it shows the coverage call in red and what to do. It stays up until the ball is snapped.",
+    "The catch bar's green zone is now the same size for every receiver, all career long. What changes is the ticker's speed: a raw rookie's flies across the bar in under half a second, and it slows to a much more manageable pace as your overall and hands improve. A late-round pick has to earn his catches now.",
+    "The moment the ticker starts moving varies a little from throw to throw, so you have to watch it rather than count it.",
+  ] },
 ];
