@@ -3,7 +3,9 @@
 // three-cone (react to the arrow) and your position's drill (timing). What you do becomes his combine
 // line (careerCombine.js), and the line grades him for the draft.
 import React, { useEffect, useRef, useState } from "react";
-import { MOBILE } from "./mobile.js";
+import { MOBILE as MOBILE_BUILD } from "./mobile.js";
+// a phone, whichever build it's on (an iPhone on the regular site isn't the mobile build)
+const MOBILE = MOBILE_BUILD || (typeof window !== "undefined" && window.innerWidth < 760);
 import { bodyGrid, paintGrid } from "./careerLook.js";
 import { fortyFor, benchSpec, vertFor, coneFor, POS_DRILL } from "./careerCombine.js";
 import { pixText } from "./arcade/pixfont.js";

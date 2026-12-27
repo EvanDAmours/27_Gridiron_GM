@@ -63,12 +63,51 @@ const CSS = `
 .cc .hair-grid .choice[aria-pressed=true] img{background:#a7c7ed}
 .cc .split{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .cc .note{font-size:12px;color:#555d60;margin-top:7px}
+.cc.compact{display:flex;flex-direction:column;flex:1;min-height:0}
+.cc.compact .strip{display:flex;gap:8px;align-items:stretch;padding:8px;border:3px solid var(--border);background:var(--paper);box-shadow:4px 4px 0 #0f2d85}
+.cc.compact .pbox{background:#0877b4;border:2px solid #182c46;flex:none;display:flex;align-items:flex-end;justify-content:center;overflow:hidden}
+.cc.compact .bbox{background:#123ca7;border:2px solid #122a61;flex:none;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.cc.compact .side{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
+.cc.compact .side .plate-name{font-size:15px}
+.cc.compact .side .plate-sub{font-size:11px;margin:0}
+.cc.compact .side .plate-no{font-size:20px;line-height:1}
+.cc.compact .side .action{padding:7px 4px;font-size:12px;margin-top:auto}
+.cc.compact .side .action+.action{margin-top:0}
+.cc.compact .ctabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:8px 0 0}
+.cc.compact .ctabs button{border:2px solid var(--border);border-radius:0;padding:7px 2px;background:#7eabd2;font-weight:800;color:#182c46;font-size:12px;min-height:34px}
+.cc.compact .ctabs button[aria-current]{background:var(--paper);color:var(--dark);box-shadow:inset 0 -4px #ffbf13}
+.cc.compact .cpane{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;margin-top:6px;padding:6px 8px;border:3px solid var(--border);background:var(--paper);display:flex;flex-direction:column;gap:5px}
+.cc.compact.tiny .crow,.cc.compact.tiny .step,.cc.compact.tiny .posrow .choice{min-height:31px;height:31px}.cc.compact.tiny .cpane{gap:4px}.cc.compact.tiny .ctabs button{min-height:30px;padding:4px 2px}.cc.compact.tiny .input{height:32px;padding:4px 8px}.cc.compact.tiny .fieldlabel{margin:0 0 3px}.cc.compact.tiny .bnote{display:none}
+.cc.compact .crow{display:flex;align-items:center;gap:6px;min-height:36px}
+.cc.compact .crow>.sl{font-size:12px;font-weight:800;color:#3a4250;margin-left:auto}
+.cc.compact .crow>.rl{width:80px;flex:none;font-size:12px;font-weight:900;color:#202529;line-height:1.1}
+.cc.compact .step{flex:1;min-width:0;display:flex;align-items:stretch;height:36px;border:1px solid #acb8c5;background:#e7ebf1}
+.cc.compact .step.col{flex:none}
+.cc.compact .step button{border:0;background:#1d48c8;color:#fff;width:30px;flex:none;font-size:18px;font-weight:900;line-height:1;padding:0;border-radius:0}
+.cc.compact .step .sv{flex:1;min-width:0;border:0;background:transparent;color:#212c3e;font-size:12.5px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:6px;padding:0 4px;white-space:nowrap;overflow:hidden}
+.cc.compact .step.col .sv{width:30px;padding:0}
+.cc.compact .sw{width:20px;height:20px;flex:none;border:2px solid #fff;box-shadow:0 0 0 1px #8b949b}
+.cc.compact .posrow{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
+.cc.compact .posrow .choice{padding:0;min-height:36px;font-size:15px;font-weight:900}
+.cc.compact .bnote{font-size:11.5px;color:#555d60;line-height:1.3}
+.cc.compact .fieldlabel{margin:7px 0 4px}
+.cc.compact .choice{padding:6px 8px;min-height:32px}
+.cc.compact .choice.swatch{width:30px;height:30px;min-height:30px}
+.cc.compact .choice.pos{min-width:0;padding:5px 2px}
+.cc.compact .posgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.cc.compact .hair-grid{grid-template-columns:repeat(5,minmax(0,1fr))}
+.cc.compact .hair-grid .choice{min-height:50px;font-size:9.5px}
+.cc.compact .row3{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 56px;gap:6px}
+.cc.compact .note{margin-top:5px}
 @media(max-width:740px){.cc .workspace{grid-template-columns:1fr;gap:13px}.cc .preview{position:static;display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px}.cc .preview .heading{grid-column:1/-1;margin:0}.cc .playerplate{display:flex;flex-direction:column;align-items:flex-start;margin:0;padding:7px;grid-column:1;grid-row:2}.cc .plate-no{font-size:23px}.cc .field{grid-column:2;grid-row:2;height:265px}.cc .scale-preview{grid-column:1/-1;margin:0}.cc .preview-actions{grid-column:1/-1;margin:0}.cc .tabs button{flex:1;padding:10px 3px;font-size:12px}.cc .pane{padding:13px;min-height:0}.cc .hair-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.cc .split{grid-template-columns:1fr}}
 `;
 
 const TABS = [["player", "Player"], ["appearance", "Appearance"], ["equipment", "Equipment"], ["jewellery", "Jewellery"]];
+// the phone's tabs: the same choices (bar the legacy stud preset: the left and right earrings cover it), one
+// line each, so a tab fits under the preview without scrolling
+const CTABS = [["player", "Player"], ["look", "Look"], ["gear", "Gear"], ["jewellery", "Jewellery"]];
 
-export default function CareerDesigner({ app, setApp, first, setFirst, last, setLast, num, setNum, posKey, setPosKey, wide }) {
+export default function CareerDesigner({ app, setApp, first, setFirst, last, setLast, num, setNum, posKey, setPosKey, wide, compact = false, short = false, footer = null }) {
   const [tab, setTab] = useState("player");
   const a = appearanceFrom(app);
   const set = (k, v) => setApp((x) => appearanceFrom({ ...x, [k]: v }));
@@ -89,6 +128,84 @@ export default function CareerDesigner({ app, setApp, first, setFirst, last, set
   const randomize = () => setApp((x) => { const c = { ...x }; for (const k of RANDOM_KEYS) c[k] = pick(values(k)); return appearanceFrom(c); });
   const reset = () => setApp(() => appearanceFrom({ ...STARTER }));
   const fullH = wide ? 512 : 256;
+  const nameInputs = (
+    <div className="row3">
+      <label><F>First name</F><input className="input" aria-label="First name" placeholder="First" maxLength={14} value={first} onChange={(e) => setFirst(e.target.value.replace(/[^A-Za-z' .-]/g, ""))} /></label>
+      <label><F>Last name</F><input className="input" aria-label="Last name" placeholder="Last" maxLength={16} value={last} onChange={(e) => setLast(e.target.value.replace(/[^A-Za-z' .-]/g, ""))} /></label>
+      <label><F>Number</F><input className="input" aria-label="Jersey number" inputMode="numeric" maxLength={2} value={num} onChange={(e) => setNum(e.target.value.replace(/\D/g, "").slice(0, 2))} style={{ textAlign: "center" }} /></label>
+    </div>);
+  const positions = <div className={compact ? "posgrid" : "group"} role="radiogroup" aria-label="Position">{CAREER_KEYS.map((k) => <button key={k} type="button" role="radio" aria-checked={k === posKey} aria-pressed={k === posKey} className="choice pos" onClick={() => setPosKey(k)}><b>{k}</b><span>{CAREER_POS[k].label}</span></button>)}</div>;
+
+  // ---- the phone's one-line pickers: arrows step through the choices (tapping the choice steps on too); a
+  // colour shows as its swatch ----
+  const opts = (k) => values(k).filter((v) => v !== "legacy");
+  const step = (k, d) => { const vs = opts(k), i = vs.findIndex((v) => String(v) === String(a[k])); set(k, vs[(i + d + vs.length) % vs.length]); };
+  const Step = ({ k, col }) => {
+    const name = label(k, a[k]), sw = PALETTES[k];
+    return (
+      <div className={col ? "step col" : "step"} role="group" aria-label={k}>
+        <button type="button" aria-label={`Previous ${k}`} onClick={() => step(k, -1)}>&lsaquo;</button>
+        <button type="button" className="sv" aria-label={`${k}: ${name}`} title={name} onClick={() => step(k, 1)}>{sw && <span className="sw" style={{ background: sw[a[k]] }} />}{!col && name}</button>
+        <button type="button" aria-label={`Next ${k}`} onClick={() => step(k, 1)}>&rsaquo;</button>
+      </div>);
+  };
+  const Row = ({ l, k, ck }) => <div className="crow"><span className="rl">{l}</span><Step k={k} />{ck && <Step k={ck} col />}</div>;
+
+  // ---- a phone: everything on one screen. The preview strip (the portrait at twice size, where the face,
+  // hair, chains and earrings show, beside the full body) stays put; the tabs sit under it; only the
+  // choices box scrolls, if a tab's choices run past it ----
+  if (compact) {
+    const tiny = short === "tiny", ph = tiny ? 100 : short ? 132 : 176; // (the portrait at about 1x, 1.5x or 2x; the body at the same height)
+    return (
+      <div className={tiny ? "cc compact tiny" : "cc compact"}>
+        <style>{CSS}</style>
+        <div className="strip" aria-label="Player preview">
+          <div className="pbox" style={{ width: ph + 4, height: ph + 4 }}><PlayerSprite app={a} kind="portrait" height={ph} alt={`${a.name}, portrait`} /></div>
+          <div className="bbox" style={{ width: ph / 2 + 8, height: ph + 4 }}><PlayerSprite app={a} height={ph} alt={`${a.name}, full body`} /></div>
+          <div className="side">
+            <div className="plate-name">{a.name}</div>
+            <div className="plate-sub">{pos?.label || posKey} · {label("build", a.build)}</div>
+            <div className="plate-no">#{a.number}</div>
+            <button type="button" className="action" onClick={randomize}>Randomize</button>
+            <button type="button" className="action" onClick={reset}>Reset</button>
+          </div>
+        </div>
+        <nav className="ctabs" aria-label="Customization sections">{CTABS.map(([k, l]) => <button key={k} type="button" aria-current={tab === k ? "page" : undefined} onClick={() => setTab(k)}>{l}</button>)}</nav>
+        <div className="cpane">
+          {tab === "player" && <>
+            {nameInputs}
+            <div className="posrow" role="radiogroup" aria-label="Position">{CAREER_KEYS.map((k) => <button key={k} type="button" role="radio" aria-checked={k === posKey} aria-pressed={k === posKey} className="choice" title={CAREER_POS[k].label} onClick={() => setPosKey(k)}>{k}</button>)}</div>
+            <Row l="Build" k="build" />
+            <div className="bnote">{BUILD_NOTE[a.build]}</div>
+            <div className="crow"><span className="rl">Uniform</span><span className="sl">Jersey</span><Step k="jerseyColor" col /><span className="sl">Pants</span><Step k="pantsColor" col /></div>
+          </>}
+          {tab === "look" && <>
+            <Row l="Complexion" k="skinTone" />
+            <Row l="Face shape" k="faceShape" />
+            <Row l="Hair" k="hairStyle" ck="hairColor" />
+            <Row l="Facial hair" k="facialHair" ck="facialHairColor" />
+          </>}
+          {tab === "gear" && <>
+            <Row l="Headband" k="headband" ck="headbandColor" />
+            <Row l="Wristbands" k="wristbands" ck="wristbandColor" />
+            <Row l="Gloves" k="gloves" />
+            <Row l="Eye black" k="eyeBlack" />
+            <Row l="Grill" k="grill" />
+            <Row l="Grill fit" k="grillCoverage" />
+          </>}
+          {tab === "jewellery" && <>
+            <Row l="First chain" k="necklace" />
+            <Row l="Second chain" k="necklace2" />
+            <Row l="Third chain" k="necklace3" />
+            <Row l="Pendant" k="pendant" />
+            <Row l="Left earring" k="leftEarring" />
+            <Row l="Right earring" k="rightEarring" />
+          </>}
+        </div>
+        {footer}
+      </div>
+    );
+  }
 
   return (
     <div className="cc">
@@ -109,13 +226,9 @@ export default function CareerDesigner({ app, setApp, first, setFirst, last, set
           <div className="panel pane">
             {tab === "player" && <>
               <section className="section"><h2>Player information</h2>
-                <div className="row3">
-                  <label><F>First name</F><input className="input" aria-label="First name" placeholder="First" maxLength={14} value={first} onChange={(e) => setFirst(e.target.value.replace(/[^A-Za-z' .-]/g, ""))} /></label>
-                  <label><F>Last name</F><input className="input" aria-label="Last name" placeholder="Last" maxLength={16} value={last} onChange={(e) => setLast(e.target.value.replace(/[^A-Za-z' .-]/g, ""))} /></label>
-                  <label><F>Number</F><input className="input" aria-label="Jersey number" inputMode="numeric" maxLength={2} value={num} onChange={(e) => setNum(e.target.value.replace(/\D/g, "").slice(0, 2))} style={{ textAlign: "center" }} /></label>
-                </div>
+                {nameInputs}
                 <F>Position</F>
-                <div className="group" role="radiogroup" aria-label="Position">{CAREER_KEYS.map((k) => <button key={k} type="button" role="radio" aria-checked={k === posKey} aria-pressed={k === posKey} className="choice pos" onClick={() => setPosKey(k)}><b>{k}</b><span>{CAREER_POS[k].label}</span></button>)}</div>
+                {positions}
                 <F>Build</F><Group k="build" />
                 <div className="note">{BUILD_NOTE[a.build]}</div>
               </section>
