@@ -470,6 +470,42 @@ export class ArcadeGame {
     if (c.key === "RB" && !P.cHole && P.phase === "carry" && P.ball.holder === me && !P.call.startsWith("pass")) { P.cHole = true; this.ringNew("hole", me, this.time + 0.55, clamp(0.13 + (K.vision(e.p) * 0.5 + K.burst(e.p) * 0.5 - 70) * 0.005, 0.08, 0.26)); }
     if (c.key === "LB" && !P.cRead && P.phase !== "presnap" && (P.ball.flight || (P.ball.holder && P.ball.holder !== "QB" && P.ents[P.ball.holder]?.side === "off"))) { P.cRead = true; this.ringNew("read", me, this.time, clamp(0.32 + (K.skill(e.p, [["ballRead", 0.5], ["pursuit", 0.3], ["zoneCov", 0.2]]) - 70) * 0.008, 0.2, 0.55), "react"); }
   }
+  // Career Mode, his first snap at a position: a how-to-play card (once per position, remembered)
+  tutCheck() {
+    this.tutChecked = true;
+    const key = this.career?.key; if (!key) return;
+    try { if (localStorage.getItem(`ggm_career_tut_${key}`)) return; } catch { return; }
+    const T = this.input === "touch" || this.mobile, tap = T ? "TAP" : "SPACE", drag = T ? "DRAG" : "ARROWS OR THE MOUSE";
+    const L = {
+      WR: [`${drag} TO STEER YOUR ROUTE`, `${T ? "QUICK TAP" : "SPACE"}: CALL FOR THE BALL`, `${tap} AS THE RING CLOSES TO CATCH`, `WITH THE BALL: ${drag} TO RUN, ${tap} TO JUKE`],
+      TE: [`RUNS: ${tap} AS THE GOLD RING CLOSES TO PUNCH`, `PASSES: ${drag} YOUR ROUTE, ${T ? "QUICK TAP" : "SPACE"} TO CALL FOR IT`, `${tap} AS THE RING CLOSES TO CATCH`],
+      RB: [`HANDOFF: ${tap} AS THE GOLD RING CLOSES`, `${drag} TO RUN, ${tap} TO JUKE`, `PASSES: ${tap} AS THE RING CLOSES TO CATCH`],
+      QB: [T ? "TAP A RECEIVER - OR DRAG TO AIM" : "AIM WITH THE MOUSE - CLICK TO THROW", "NOBODY OPEN: SCRAMBLE", `ON THE RUN: ${drag} TO RUN`],
+      DE: [`SNAP: ${tap} AS THE GOLD RING CLOSES`, `BLOCKED: ${tap} TO SHED`, `FREE: ${drag} TO CHASE, ${tap} TO TACKLE`],
+      LB: [`THROW OR HANDOFF: ${tap} FAST TO READ IT`, `${drag} TO RUN, ${tap} TO TACKLE OR LEAP`],
+    }[key];
+    if (!L) return;
+    this.tut = { key, title: `HOW TO PLAY: ${({ WR: "RECEIVER", TE: "TIGHT END", RB: "RUNNING BACK", QB: "QUARTERBACK", DE: "DEFENSIVE END", LB: "LINEBACKER" })[key]}`, lines: [...L, "MAKE PLAYS TO EARN SNAPS"], at: performance.now() };
+  }
+  tutDone() { if (!this.tut || performance.now() - this.tut.at < 500) return; try { localStorage.setItem(`ggm_career_tut_${this.tut.key}`, "1"); } catch { /* private mode */ } this.tut = null; }
+  drawTut(ctx) {
+    const cam = this.cam, { W, H } = cam, tu = this.tut;
+    ctx.fillStyle = "rgba(4,6,10,.9)"; ctx.fillRect(0, 0, W, H);
+    // long lines wrap (never shrink to unreadable across a narrow phone), and the type steps down until
+    // the whole card fits the field's height (a phone held upright has a short field)
+    const lay = (px) => {
+      const n = Math.max(12, Math.floor((W - px * 8) / (6 * px)));
+      const wrap = (s) => { const out = []; let line = ""; for (const w of s.split(" ")) { if ((line + " " + w).trim().length > n && line) { out.push(line.trim()); line = w; } else line += " " + w; } if (line.trim()) out.push(line.trim()); return out; };
+      const tp = pixWidth(tu.title, px + 1) <= W - px * 6 ? px + 1 : px, rows = tu.lines.map((s, i) => wrap(s).map((w) => ({ w, last: i === tu.lines.length - 1 })));
+      const lh = px * 9, gap = px * 3, tot = tp * 12 + rows.reduce((a, r) => a + r.length * lh + gap, 0) + px * 10;
+      return { px, tp, rows, lh, gap, tot };
+    };
+    let L = lay(uiPx(cam)); while (L.px > 1 && L.tot > H - 8) L = lay(L.px - 1);
+    const { px, tp, rows, lh, gap, tot } = L; let y = Math.max(4, (H - tot) / 2);
+    pixText(ctx, tu.title, W / 2, y, tp, "#ffd166", "center"); y += tp * 12;
+    rows.forEach((r) => { r.forEach(({ w, last }) => { pixText(ctx, w, W / 2, y, px, last ? "#7dff9a" : "#fff", "center"); y += lh; }); y += gap; });
+    pixText(ctx, this.input === "touch" || this.mobile ? "TAP TO START" : "SPACE OR CLICK TO START", W / 2, y + px, px, "rgba(255,255,255,.7)", "center");
+  }
   // a play you made that the staff saw: their trust moves (App banks it into the career)
   careerTrust(d) { if (d && this.career) try { this.live?.onCareer?.(d); } catch { /* the app's gone */ } }
   careerSkip() {
@@ -699,6 +735,8 @@ export class ArcadeGame {
     // a phone: the field's box can move without changing size (the app's layout settling after a turn of
     // the phone), and the canvas pinned to the screen has to follow it; a look twice a second
     if (this.mobile && (this.refitT = (this.refitT || 0) + dt) > 0.5) { this.refitT = 0; this.fit(); }
+    if (this.career && !this.tut && !this.tutChecked && this.S?.careerKey && this.S.phase === "presnap") this.tutCheck();
+    if (this.tut) { this.time -= dt; this.fx.step(dt); return; } // (the clock holds while the how-to card is up: the snap and its timing ring wait for it)
     if (this.paused || this.mode === "menu" || this.mode === "loading") { this.fx.step(dt); return; }
     if (this.mode === "replay") { this.fx.step(dt); this.stepReplay(dt); return; }
     if (this.cerNext && this.time >= this.cerAt) this.beginCeremony();
@@ -745,7 +783,7 @@ export class ArcadeGame {
         if (this.live) { const o = this.offReal; this.unflip(); this.emit(ev, o); }
       }
     }
-    if (m === "opp") { const f = this.feed; if (now - f.at > 600 && f.shown < f.list.length) { f.shown++; f.at = now; if (f.list[f.shown - 1]?.td) { sfx.turnover(); this.fx.hit(0.6); } } else if (f.shown >= f.list.length && now - f.at > 1100) this.advance(); }
+    if (m === "opp") { const f = this.feed; if (now - f.at > (f.career ? 380 : 600) && f.shown < f.list.length) { f.shown++; f.at = now; if (f.list[f.shown - 1]?.td) { sfx.turnover(); this.fx.hit(0.6); } } else if (f.shown >= f.list.length && now - f.at > 1100) this.advance(); }
     if ((m === "result") && this.banner && (!this.banner.wait || this.live?.watch || this.simAfter) && now - this.banner.at > (this.banner.stages ? this.banner.stages[0].dur * 1000 + 2600 : /TOUCHDOWN/.test(this.banner.title) ? 3400 : /INTERCEPT|FUMBLE|SACK|FIELD GOAL|NO GOOD|TWO POINTS|SAFETY/.test(this.banner.title || "") ? 2200 / (this.speed || 1) : 1300 / (this.speed || 1))) { if (this.pendingReplay) this.startReplay(); else this.advance(); }
   }
 
@@ -1077,6 +1115,7 @@ export class ArcadeGame {
         drawNotice(ctx, cam, n, top, age);
       }
     }
+    if (this.tut) this.drawTut(ctx);
     if (this.paused && (!this.live || this.live.solo)) this.buttons = drawPause(ctx, cam, [["resume", "RESUME"], ["mute", isMuted() ? "SOUND: OFF" : "SOUND: ON"], ...(this.locked ? [] : [["wx", `WEATHER: ${wxName(this.wxPick)}`]]), ["def", `DEFENSE: ${DEF_NAME[this.defCall]}`],  ["playd", this.playD ? "PLAY D: ON" : "PLAY D: OFF (COMPUTER)"], ["diff", `DIFFICULTY: ${DIFF_NAME[this.diff]}`], ["dir", this.mirror ? "DRIVE: RIGHT TO LEFT" : "DRIVE: LEFT TO RIGHT"], ...(this.fsState && this.fsState !== "ios" ? [["fs", this.fsState === "on" ? "EXIT FULL SCREEN" : "FULL SCREEN"]] : []), ...(this.franchise || this.live?.solo ? [["sim", "SIM TO THE END"]] : []), ...(this.franchise ? [] : [["quit", "QUIT GAME"]])], { mobile: this.mobile });
   }
   // a row of buttons from the right edge leftward; on a screen too narrow for them all, the rest go in a
@@ -1144,6 +1183,7 @@ export class ArcadeGame {
   }
   // a tap or click on a menu, a card, the banner or a button: true when it was used
   tapUI(p) {
+    if (this.tut) { this.tutDone(); return true; }
     if (this.paused) { const b = this.buttons.find((b) => inside(p, b)); if (b) this.pauseAction(b.key); return true; }
     if (inside(p, this.chips.pause)) { this.paused = true; return true; }
     const onTo = this.chips.toLive && (inside(p, this.chips.toLive) || (this.chips.toLive.hit && inside(p, this.chips.toLive.hit)));
@@ -1425,6 +1465,7 @@ export class ArcadeGame {
     if (k === "escape" || k === "p") { if (this.live && !this.live.solo) return; if (this.mode !== "menu") this.paused = !this.paused; return; } // (a live game: the app's own Pause)
     if (k === "m") { toggleMute(); return; }
     if (k === "f") { this.fullscreen(this.fsState !== "on"); return; }
+    if (this.tut) { if (k === "enter" || k === " ") this.tutDone(); return; }
     if (this.paused) { if ((!this.live || this.live.solo) && (k === "enter" || k === " ")) this.paused = false; return; }
     const m = this.mode, P = this.S;
     if (m === "menu") {

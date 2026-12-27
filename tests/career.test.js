@@ -27,9 +27,9 @@ test("XP comes from the stat line, with playing, starting, winning and the playo
 });
 
 test("levels cost more each time, a point of OVR each, never past 99", () => {
-  assert.equal(xpToNext(1), 100); assert.equal(xpToNext(2), 125);
+  assert.equal(xpToNext(1), 100); assert.equal(xpToNext(2), 120); assert.equal(xpToNext(40), 450, "capped");
   const c = addXP({ level: 1, xp: 0 }, 230);
-  assert.equal(c.level, 3); assert.equal(c.xp, 5); assert.equal(c.ups, 2); assert.equal(c.total, 230);
+  assert.equal(c.level, 3); assert.equal(c.xp, 10); assert.equal(c.ups, 2); assert.equal(c.total, 230);
   assert.equal(ovrAfter(98, 3), 99);
 });
 

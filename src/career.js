@@ -87,9 +87,11 @@ export const practiceXP = (starter) => (starter ? 10 : 18);
 export const BONUS_XP = { mvp: 400, opoy: 250, dpoy: 250, oroy: 150, droy: 150, ap1: 200, ap2: 120, pb: 80, ring: 300, sbmvp: 200 };
 
 // ---------- levels ----------
-// Each level costs more than the last (100 XP for level 2, then 25 more each time) and is worth a point
-// of OVR, up to 99. A starter's strong season is a handful of levels early on and two or three late.
-export const xpToNext = (level) => 100 + 25 * (level - 1);
+// Each level costs more than the last (100 XP for level 2, then 20 more each time, topping out at 450)
+// and is worth a point of OVR, up to 99. A solid starter (about 1,400 XP a season) gains seven or eight
+// levels as a rookie and three or four a year once they cost the most: a 60 out of the draft is in the
+// high 80s by his sixth or seventh season, if he plays like a starter.
+export const xpToNext = (level) => Math.min(450, 100 + 20 * (level - 1));
 export function addXP(c, xp) {
   let { level = 1, xp: have = 0 } = c;
   have += xp;
