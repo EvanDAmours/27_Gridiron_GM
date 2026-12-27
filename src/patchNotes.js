@@ -3119,4 +3119,9 @@ export const PATCH_NOTES = [
     "Level up, spend upgrade points and pick traits. Sign contracts, ask for a trade (if you have the leverage), keep an eye on trade rumors in the news, and retire when you're ready.",
     "This is a beta. If something breaks or feels off, let us know.",
   ] },
+  { v: "8.1", date: "2026-12-27", title: "Career Mode: a real draft day", notes: [
+    "Draft day is a reveal now: three stock-exchange tickers run one after another and stop on your round, your pick, and the club that takes you. Tap to skip.",
+    "Your draft stock reads the combine like real scouts do. Each drill is measured against real NFL Combine numbers at your position, and weighted by what matters there: the forty for receivers and backs, much less for quarterbacks.",
+    "A slow forty at a speed position is a red flag now. A five-second receiver goes in the seventh round or not at all, however good his hands are.",
+  ] },
 ];

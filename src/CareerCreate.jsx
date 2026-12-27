@@ -1,7 +1,7 @@
 // Career Mode, from nothing to a roster spot: design your player (name, position, look, build, number),
 // run the NFL Combine (CareerCombine.jsx), read the scouts' verdict, then draft day: the pick that decides
 // where your career begins. Drawn in Easy Mode's look (royal blue, chunky pixel lettering, gold numbers).
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { MOBILE } from "./mobile.js";
 import { CAREER_POS, CAREER_KEYS } from "./career.js";
 import { STARTER, appearanceFrom, legacyLook, teamColors, TO_OLD_BUILD } from "./careerAppearance.js";
@@ -25,6 +25,44 @@ function Pix({ text, px = 3, color = "#fff", shadow = "#0a1f6b" }) {
   React.useEffect(() => { const c = ref.current; if (!c) return; const x = c.getContext("2d"); x.clearRect(0, 0, w, h); if (shadow) pixText(x, text, px, px, px, shadow); pixText(x, text, 0, 0, px, color); }, [text, px, color, shadow, w, h]);
   return <canvas ref={ref} width={w} height={h} aria-label={text} role="img" style={{ display: "block", imageRendering: "pixelated", maxWidth: "100%" }} />;
 }
+// ---- draft day's reveal: a stock-exchange ticker. A black LED strip runs its items right to left, fast, then
+// slows and stops with the one that's his under the gold marker, lit; it stays there. ----
+const TICK_MS = 3200;
+function Ticker({ label, items, target, go, fast, onStop, itemW, render, narrow }) {
+  const wrap = useRef(null), strip = useRef(null), [stopped, setStopped] = useState(false), done = useRef(false);
+  const N = items.length, cycles = Math.max(3, Math.ceil(1600 / (N * itemW)) + 2), at = (cycles - 2) * N + target; // (his item, a cycle from the end)
+  const all = Array.from({ length: cycles * N }, (_, i) => items[i % N]);
+  useEffect(() => {
+    if (!go || done.current) return;
+    const cw = wrap.current?.clientWidth || 320, end = at * itemW + itemW / 2 - cw / 2, t0 = performance.now(), T = fast ? 0 : TICK_MS;
+    let raf = 0;
+    const step = (now) => {
+      const k = T ? Math.min(1, (now - t0) / T) : 1, e = 1 - Math.pow(1 - k, 3); // (quick, then easing to a stop)
+      if (strip.current) strip.current.style.transform = `translateX(${-Math.round(end * e)}px)`;
+      if (k < 1) raf = requestAnimationFrame(step); else { done.current = true; setStopped(true); onStop?.(); }
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [go, fast]); // eslint-disable-line react-hooks/exhaustive-deps
+  const h = narrow ? 54 : 62;
+  return (
+    <div style={{ marginBottom: narrow ? 12 : 16, opacity: go || stopped ? 1 : 0.35, transition: "opacity .2s" }}>
+      <div style={{ display: "flex", justifyContent: "flex-start", marginBottom: 6 }}><Pix text={label} px={2} color="#fff" shadow="#0a1f6b" /></div>
+      <div ref={wrap} style={{ position: "relative", height: h, overflow: "hidden", background: "#07090c", backgroundImage: "radial-gradient(#1b2330 1px, transparent 1.4px)", backgroundSize: "4px 4px", boxShadow: "0 0 0 3px #2b313b, 0 0 0 6px #0b2a8f, 5px 5px 0 6px #0a1f6b" }}>
+        <div ref={strip} style={{ display: "flex", height: "100%", willChange: "transform" }}>
+          {all.map((it, i) => {
+            const lit = stopped && i === at;
+            return <div key={i} style={{ width: itemW, flex: "none", display: "flex", alignItems: "center", justifyContent: "center", gap: 6, position: "relative", background: lit ? "#3a2a00" : "transparent", boxShadow: lit ? "inset 0 0 0 3px #ffb300" : "inset -1px 0 0 #161b24", animation: lit ? "ggmTickLit .5s steps(2) 3" : undefined }}>{render(it, lit)}</div>;
+          })}
+        </div>
+        {/* the gold marker, top and bottom, over the middle */}
+        <div style={{ position: "absolute", left: "50%", top: 0, marginLeft: -7, width: 0, height: 0, borderLeft: "7px solid transparent", borderRight: "7px solid transparent", borderTop: "8px solid #ffb300" }} />
+        <div style={{ position: "absolute", left: "50%", bottom: 0, marginLeft: -7, width: 0, height: 0, borderLeft: "7px solid transparent", borderRight: "7px solid transparent", borderBottom: "8px solid #ffb300" }} />
+      </div>
+    </div>);
+}
+const TICK_CSS = "@keyframes ggmTickLit { 0% { filter: brightness(1.6) } 100% { filter: brightness(1) } } @keyframes ggmCardIn { from { opacity: 0 } to { opacity: 1 } }";
+
 const Btn = ({ children, onClick, disabled, kind = "gold", style }) => (
   <button className="ez-btn" onClick={onClick} disabled={disabled} style={{ fontFamily: SANS, fontWeight: 800, fontSize: 18, padding: "14px 26px", border: 0, cursor: disabled ? "default" : "pointer", opacity: disabled ? 0.55 : 1,
     background: kind === "gold" ? "#ffb300" : kind === "dark" ? "#0b1d63" : "#fff", color: kind === "gold" ? "#1a1000" : kind === "dark" ? "#fff" : DEEP, boxShadow: kind === "gold" ? "0 4px 0 #8a5a00" : kind === "dark" ? "0 4px 0 #050d33" : "0 4px 0 #9fb2e8", ...style }}>{children}</button>);
@@ -43,6 +81,7 @@ export default function CareerCreate({ TEAMS, onStart, onBack }) {
   const [first, setFirst] = useState(""), [last, setLast] = useState(""), [key, setKey] = useState("QB");
   const [app, setApp] = useState(() => appearanceFrom({ ...STARTER })), [num, setNum] = useState("12");
   const [drills, setDrills] = useState(null), [spot, setSpot] = useState(null);
+  const [tick, setTick] = useState(0), [skip, setSkip] = useState(false); // (draft day: which ticker is running; 3 when all have stopped)
   const name = `${first.trim()} ${last.trim()}`.trim(), pos = CAREER_POS[key].pos, jersey = Math.max(0, Math.min(99, parseInt(num, 10) || 0));
   const ok = first.trim().length >= 1 && last.trim().length >= 2 && num !== "";
   // (the design, with who he is: the name, number and position drawn on him)
@@ -83,24 +122,31 @@ export default function CareerCreate({ TEAMS, onStart, onBack }) {
             <div style={{ fontFamily: SERIF, fontSize: 15, color: "#444", marginTop: 2 }}>{projection(grade)}</div>
           </div>
         </div>
-        {buttons(<Btn key="d" onClick={() => { setSpot(draftFromGrade(grade)); setStep("draft"); }}>Go to the draft</Btn>)}
+        {buttons(<Btn key="d" onClick={() => { setSpot(draftFromGrade(grade)); setTick(0); setSkip(false); setStep("draft"); }}>Go to the draft</Btn>)}
       </div></div>);
   }
 
-  // ---- step 5: draft day ----
+  // ---- step 5: draft day: the round, then the pick, then the club, each on a ticker; then the card ----
   if (step === "draft" && spot) {
-    const team = TEAMS[spot.team];
+    const team = TEAMS[spot.team], next = (k) => () => setTimeout(() => setTick((x) => Math.max(x, k)), skip ? 0 : 450);
+    const ROUNDS = ["1", "2", "3", "4", "5", "6", "7", "UDFA"], PICKS = Array.from({ length: 32 }, (_, i) => String(i + 1));
+    const digits = (s, lit) => <Pix text={s} px={narrow ? 3 : 4} color={lit ? "#ffd75e" : "#ffb300"} shadow={lit ? "#5a3a00" : "#3a2200"} />;
+    const shown = tick >= 3;
     return (
-      <div className="ez" style={page}><div style={{ width: "100%", maxWidth: 620, textAlign: "center" }}>
-        <div style={{ display: "flex", justifyContent: "center", marginBottom: 10 }}><Pix text="DRAFT DAY" px={narrow ? 4 : 5} color="#ffb300" shadow="#3a2200" /></div>
-        <div style={{ ...H, fontSize: narrow ? 16 : 18, marginBottom: 18 }}>{spot.undrafted ? "UNDRAFTED FREE AGENT" : `ROUND ${spot.rd} - PICK ${spot.overall}`}</div>
-        <div style={panel}>
+      <div className="ez" style={page} onClick={() => { if (!shown) setSkip(true); }}><style>{TICK_CSS}</style><div style={{ width: "100%", maxWidth: 620, textAlign: "center" }}>
+        <div style={{ display: "flex", justifyContent: "center", marginBottom: narrow ? 12 : 16 }}><Pix text="DRAFT DAY" px={narrow ? 4 : 5} color="#ffb300" shadow="#3a2200" /></div>
+        <Ticker label="ROUND" items={ROUNDS} target={spot.undrafted ? 7 : spot.rd - 1} go={tick >= 0} fast={skip} onStop={next(spot.undrafted ? 2 : 1)} itemW={spot.undrafted ? 84 : 64} narrow={narrow} render={(s, lit) => digits(s, lit)} />
+        {!spot.undrafted && <Ticker label="PICK" items={PICKS} target={spot.num - 1} go={tick >= 1} fast={skip} onStop={next(2)} itemW={narrow ? 58 : 66} narrow={narrow} render={(s, lit) => digits(s, lit)} />}
+        <Ticker label={spot.undrafted ? "SIGNED BY" : "TEAM"} items={TEAMS.map((x) => x.ab)} target={spot.team} go={tick >= 2} fast={skip} onStop={next(3)} itemW={narrow ? 96 : 110} narrow={narrow}
+          render={(ab, lit) => <><PixelLogo ab={ab} size={narrow ? 34 : 40} style={{ filter: "none" }} /><Pix text={ab} px={2} color={lit ? "#ffd75e" : "#ffb300"} shadow="#3a2200" /></>} />
+        {!shown && <div style={{ fontFamily: SERIF, fontSize: 14, color: "#c9d6ff", marginTop: 4 }}>Tap to skip</div>}
+        {shown && <div style={{ ...panel, marginTop: 6, animation: "ggmCardIn .3s ease-out" }}>
           <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "center", gap: narrow ? 14 : 24 }}>
             <PixelLogo ab={team.ab} size={narrow ? 84 : 110} style={{ marginBottom: 10 }} />
             <PlayerSprite app={look} colors={teamColors(team)} height={narrow ? 192 : 256} alt={`${name} in ${team.name} colours`} />
           </div>
           <div style={{ fontFamily: SERIF, fontSize: narrow ? 17 : 20, lineHeight: 1.5, color: "#1d1d1d", marginTop: 10 }}>
-            {spot.undrafted ? <>Seven rounds and nobody called your name. Then the phone rings: the <b>{team.city} {team.name}</b> sign</> : <>With the {nth(spot.num)} pick in the {ORD[spot.rd]} round, the <b>{team.city} {team.name}</b> select</>}
+            {spot.undrafted ? <>Seven rounds and nobody called your name. Then the phone rings: the <b>{team.city} {team.name}</b> sign</> : <>With the {nth(spot.num)} pick in the {ORD[spot.rd]} round ({nth(spot.overall)} overall), the <b>{team.city} {team.name}</b> select</>}
           </div>
           <div style={{ fontWeight: 900, fontSize: narrow ? 27 : 33, color: INK, margin: "6px 0 2px" }}>{name}</div>
           <div style={{ fontWeight: 700, fontSize: 16, color: "#555" }}>{CAREER_POS[key].label} · #{jersey}</div>
@@ -111,8 +157,8 @@ export default function CareerCreate({ TEAMS, onStart, onBack }) {
           <div style={{ fontFamily: SERIF, fontSize: 15, color: "#444", marginTop: 10, lineHeight: 1.45 }}>
             {spot.undrafted ? "Nobody's handing you anything. Make the roster, then make plays." : spot.rd <= 2 ? "A high pick: they'll expect you to play early." : spot.rd <= 4 ? "A mid-round pick with a chance to earn snaps." : "A late-round flyer. Earn it."} Make plays to earn XP, level up, and win the job.
           </div>
-        </div>
-        {buttons(<Btn key="s" onClick={() => onStart({ name, key, spot, look, num: jersey, combine, ovr, grade })}>Start my career</Btn>)}
+        </div>}
+        {shown && buttons(<Btn key="s" onClick={() => onStart({ name, key, spot, look, num: jersey, combine, ovr, grade })}>Start my career</Btn>)}
       </div></div>);
   }
 
