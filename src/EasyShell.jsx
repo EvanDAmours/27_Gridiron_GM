@@ -3,7 +3,7 @@
 // press CONTINUE. Drawn like a 16-bit sports broadcast: royal blue, chunky pixel lettering, gold
 // numbers, pixelated club logos, green and red arrows for wins and losses.
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { logoUrl } from "./ui.jsx";
+import { logoUrl, PA_LABELS } from "./ui.jsx";
 import { MOBILE } from "./mobile.js";
 import { headshotUrl } from "./headshots.js";
 import { portraitSrc } from "./portraits.js";
@@ -20,7 +20,7 @@ import { weekRecap } from "./weekRecap.js";
 import { OFF_PLANS, DEF_PLANS } from "./gamePlan.js";
 import { perSeason, OFFENSE as DEV_OFF, DEFENSE as DEV_DEF } from "./development.js";
 import { appearanceFrom, kitColors, spriteURL } from "./careerAppearance.js";
-import { CAREER_POS, xpToNext, careerRole, trustOf, hofScore, hofVerdict, careerTotals, HONOR_NAME } from "./career.js";
+import { CAREER_POS, xpToNext, careerRole, trustOf, hofScore, hofVerdict, careerTotals, HONOR_NAME, TRAITS, traitSlots, nextTraitLevel, skillCost, POINTS_PER_LEVEL, pointsOf } from "./career.js";
 
 const BASE = import.meta.env?.BASE_URL ?? "/";
 const FONTS = `
@@ -187,10 +187,11 @@ function PixelSB({ yr, scale = 3.5 }) {
 const rec = (t) => `${t.w || 0}-${t.l || 0}${t.t ? `-${t.t}` : ""}`;
 const pct = (t) => ((t.w || 0) + (t.t || 0) * 0.5) / Math.max(1, (t.w || 0) + (t.l || 0) + (t.t || 0));
 
-export default function EasyShell({ teams, TEAMS, ui, yr, wk, sp, sched, pb, log, msg, step, busy, onFull, onSave, phaseLabel, depthOrder, ezPicks = {}, setEzPicks, awards, onResign, draft, onPick, trades, champs = [], seasonHistory = [], fa = [], faOpen = false, onSignFA, faMarket = null, onOffer = null, shop = null, canExt = null, extRoomFor = null, onExtend = null, devFocus = null, onDevFocus, powerRankings = [], ownerGoal = null, plan = null, career = null }) {
+export default function EasyShell({ teams, TEAMS, ui, yr, wk, sp, sched, pb, log, msg, step, busy, onFull, onSave, phaseLabel, depthOrder, ezPicks = {}, setEzPicks, awards, onResign, draft, onPick, trades, champs = [], seasonHistory = [], fa = [], faOpen = false, onSignFA, faMarket = null, onOffer = null, shop = null, canExt = null, extRoomFor = null, onExtend = null, devFocus = null, onDevFocus, powerRankings = [], ownerGoal = null, plan = null, career = null, onCareerUp = null }) {
   const [view, setView] = useState("home");
   const [sub, setSub] = useState(() => ({ team: "roster", stats: "pass", lineup: "offense", draft: "All", league: "leaders", lead: "pass", scope: "league", conf: teams[ui]?.c || "AFC", moves: sp === "draft" ? "draft" : sp === "freeagency" ? "fa" : "trade", fa: "All", scoreWk: null, board: "All" }));
   const [card, setCard] = useState(null);       // the player card open: { id, ti, p }
+  const [upOpen, setUpOpen] = useState(false);  // Career Mode: the upgrades panel open
   const [slot, setSlot] = useState(null);       // the lineup spot being chosen
   const [devPick, setDevPick] = useState(null); // the development focus side being chosen
   const [walked, setWalked] = useState(() => new Set());
@@ -368,6 +369,37 @@ export default function EasyShell({ teams, TEAMS, ui, yr, wk, sp, sched, pb, log
     LB: [["tkl", "Tkl"], ["tfl", "TFL"], ["sacks", "Sacks"], ["ints", "INT"]],
     DL: [["tkl", "Tkl"], ["sacks", "Sacks"], ["tfl", "TFL"], ["qbH", "QB hits"]],
   };
+  // his skill points and traits: spend a point on a position skill; every five levels, a trait
+  const upgrades = (me) => {
+    const pts = pointsOf(career), slots = traitSlots(career), owned = (TRAITS[career.key] || []).filter((t) => (career.traits || []).includes(t.id)), nxt = nextTraitLevel(career);
+    const skills = Object.entries(me.posAttrs || {}).filter(([, v]) => typeof v === "number");
+    return (
+      <div style={{ marginTop: 10, padding: "8px 10px", background: "#fffdf2", boxShadow: "inset 0 0 0 2px #d6cc9c" }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+          <div style={{ ...SERIF, fontSize: 15 }}><b style={{ color: pts ? "#15803d" : "#111" }}>{pts} skill point{pts === 1 ? "" : "s"}</b>{slots ? <b style={{ color: "#b45309" }}> · trait ready</b> : null}<span style={{ color: "#666", fontSize: 13 }}> ({POINTS_PER_LEVEL} a level)</span></div>
+          {onCareerUp && <Btn kind="blue" onClick={() => setUpOpen((o) => !o)}>{upOpen ? "Close upgrades" : pts ? "Spend points" : "Upgrades"}</Btn>}
+        </div>
+        {owned.length > 0 && <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 6 }}>{owned.map((t) => <span key={t.id} title={t.desc} style={{ ...PH, fontSize: 12, padding: "3px 7px", background: "#1d4ed8", color: "#fff" }}>{t.name}</span>)}</div>}
+        {onCareerUp && slots > 0 && <div style={{ marginTop: 8 }}>
+          <div style={{ ...PH, fontSize: 12, color: "#b45309", textTransform: "uppercase", letterSpacing: 0.5 }}>Choose a trait</div>
+          <div style={{ display: "grid", gridTemplateColumns: narrow ? "1fr" : "1fr 1fr", gap: 6, marginTop: 4 }}>{(TRAITS[career.key] || []).filter((t) => !(career.traits || []).includes(t.id)).map((t) => (
+            <button key={t.id} className="ez-btn" onClick={() => onCareerUp({ kind: "trait", id: t.id })} style={{ textAlign: "left", background: "#fff", color: "#111", padding: "7px 9px", boxShadow: "inset 0 0 0 2px #1d4ed8, 0 3px 0 #0b2a8f" }}>
+              <div style={{ ...PH, fontSize: 14, fontWeight: 700 }}>{t.name}</div>
+              <div style={{ ...SERIF, fontSize: 13, color: "#444" }}>{t.desc}. {Object.entries(t.sk).map(([k, v]) => `+${v} ${PA_LABELS[k] || k}`).join(", ")}</div>
+            </button>))}</div>
+        </div>}
+        {onCareerUp && upOpen && <div style={{ display: "grid", gridTemplateColumns: narrow ? "1fr 1fr" : "repeat(4, minmax(0,1fr))", gap: 6, marginTop: 8 }}>{skills.map(([k, v]) => {
+          const cost = skillCost(v), can = pts >= cost && v < 99;
+          return (
+            <div key={k} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 4, padding: "4px 6px", background: "#fff", boxShadow: "inset 0 0 0 2px #e8e3c8" }}>
+              <div style={{ minWidth: 0 }}><div style={{ ...PH, fontSize: 12, color: "#555", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{PA_LABELS[k] || k}</div><div style={{ ...NUM, fontSize: 18 }}>{v}{(career.spent || {})[k] ? <span style={{ fontSize: 12, color: "#15803d" }}> +{career.spent[k]}</span> : null}</div></div>
+              <button className="ez-btn" aria-label={`Raise ${PA_LABELS[k] || k}`} disabled={!can} onClick={() => onCareerUp({ kind: "skill", attr: k })} style={{ minWidth: 40, height: 36, padding: 0, background: can ? "#ffb300" : "#ddd", color: "#1a1000", fontSize: 13, boxShadow: can ? "0 3px 0 #8a5a00" : "none", opacity: can ? 1 : 0.6 }}>{`+1${cost > 1 ? ` (${cost})` : ""}`}</button>
+            </div>);
+        })}</div>}
+        {!slots && nxt && <div style={{ ...SERIF, fontSize: 13, color: "#666", marginTop: 4 }}>Next trait at level {nxt}.</div>}
+      </div>
+    );
+  };
   const careerCard = () => {
     if (!career) return null;
     const me = roster.find((p) => p.id === career.pid) || (ut?.ir || []).find((p) => p.id === career.pid) || (ut?.ps || []).find((p) => p.id === career.pid);
@@ -398,6 +430,7 @@ export default function EasyShell({ teams, TEAMS, ui, yr, wk, sp, sched, pb, log
           <div role="progressbar" aria-label="Coach trust" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(trust)} style={{ height: 10, background: "#e8e3c8", marginTop: 3, boxShadow: "inset 0 0 0 2px #d6cc9c" }}><div style={{ width: `${trust}%`, height: "100%", background: "#1d4ed8" }} /></div>
           <div style={{ ...SERIF, fontSize: 13, color: "#666", marginTop: 3 }}>{dep?.role === "starter" ? "Keep producing to keep the job." : "Make plays when you're in: trust moves you up the depth chart."}</div>
         </div>
+        {upgrades(me)}
         <div style={{ ...PH, fontSize: 12, color: "#555", textTransform: "uppercase", letterSpacing: 0.5, margin: "10px 0 4px" }}>This season</div>
         <div style={{ display: "grid", gridTemplateColumns: `repeat(${cols.length + 1}, minmax(0,1fr))`, gap: 6 }}>{stat(me.ss?.gp, "Games")}{cols.map(([k, l]) => stat(me.ss?.[k], l))}</div>
         {(career.seasons || []).length > 0 && <>

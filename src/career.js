@@ -196,7 +196,7 @@ export function newMilestones(c, p, live = {}) {
 
 // ---------- a new career ----------
 export function newCareer({ name, key, pid, yr, spot }) {
-  return { v: 1, key, pid, name, startYr: yr, draft: spot, level: 1, xp: 0, total: 0, seasons: [], milestones: {}, games: {}, log: [], tradeReq: null, retired: null, trust: startTrust(spot) };
+  return { v: 1, key, pid, name, startYr: yr, draft: spot, level: 1, xp: 0, total: 0, seasons: [], milestones: {}, games: {}, log: [], tradeReq: null, retired: null, trust: startTrust(spot), points: START_POINTS, traits: [] };
 }
 
 // ---------- coach trust ----------
@@ -299,6 +299,38 @@ export function careerTick(c, p, team, ti, yr, { awards = [] } = {}) {
   const r = addXP(next, xp), ups = (r.ups || 0) + (closed?.ups || 0);
   const dTrust = trustFromGames(pos, { ...dr }, dr.gp || 0, dt, starter) + trustFromGames(pos, dp, dp.gp || 0, 0, starter) + (next.trustLive || 0);
   r.trust = Math.round(clamp(trustOf(next) + dTrust, 0, 100) * 10) / 10; r.trustLive = 0; r.trustLast = Math.round(dTrust * 10) / 10;
+  if (ups) r.points = pointsOf(next) + ups * POINTS_PER_LEVEL;
   const out = { ...r, ups: undefined, snap: { yr, ti, ss: copy(p.ss), pss: copy(p.pss), tg, w: team.w || 0, ovr: p.ovr } };
   return { career: out, ups, xp, closed };
 }
+
+// ---------- upgrades ----------
+// A level is a point of OVR (every skill moves with it) and skill points to spend where you want him to
+// grow: a point buys a point in one of his position skills, two once it's 85, three past 92. Every five
+// levels (to 20) he picks a trait: a small bump to the skills it names, and a few widen a timing window.
+export const POINTS_PER_LEVEL = 2, START_POINTS = 3, TRAIT_LEVELS = [5, 10, 15, 20];
+// a save from before points: what his levels have earned
+export const pointsOf = (c) => c?.points ?? START_POINTS + ((c?.level || 1) - 1) * POINTS_PER_LEVEL;
+export const skillCost = (v) => (v >= 92 ? 3 : v >= 85 ? 2 : 1);
+export function spendPoint(c, p, attr) {
+  const v = p?.posAttrs?.[attr]; if (!c || typeof v !== "number" || v >= 99) return null;
+  const cost = skillCost(v), have = pointsOf(c); if (have < cost) return null;
+  return { career: { ...c, points: have - cost, spent: { ...(c.spent || {}), [attr]: ((c.spent || {})[attr] || 0) + 1 } }, posAttrs: { ...p.posAttrs, [attr]: v + 1 } };
+}
+export const TRAITS = {
+  QB: [{ id: "release", name: "Quick Release", desc: "Gets it out fast", sk: { decisions: 3, pocketAwr: 2 } }, { id: "cannon", name: "Cannon", desc: "Throws through any window", sk: { armStr: 4 } }, { id: "surgeon", name: "Surgeon", desc: "Places it where only his man gets it", sk: { accuracy: 3, touch: 2 } }, { id: "escape", name: "Escape Artist", desc: "Extends plays on the move", sk: { mobility: 4, pocketAwr: 1 } }],
+  RB: [{ id: "hole", name: "Hole Hitter", desc: "Wider window to hit the hole", sk: { vision: 2, burst: 1 }, win: { hole: 1.3 } }, { id: "ankles", name: "Ankle Breaker", desc: "Makes people miss", sk: { elusiveness: 4 } }, { id: "bruiser", name: "Bruiser", desc: "Runs through arm tackles", sk: { breakTkl: 3, stiffArm: 2 } }, { id: "thirddown", name: "Third-Down Back", desc: "Catches and protects", sk: { receiving: 3, passBlock: 2 } }],
+  WR: [{ id: "hands", name: "Sure Hands", desc: "Wider catch window", sk: { catching: 2 }, win: { catch: 1.25 } }, { id: "routes", name: "Route Technician", desc: "Gets open on time", sk: { routeRun: 3, separation: 2 } }, { id: "deep", name: "Deep Threat", desc: "Runs past the coverage", sk: { deepSpd: 3, release: 2 } }, { id: "contested", name: "Contested Catch", desc: "Wins the 50-50 ball", sk: { catchTraffic: 4, bodyCtrl: 1 } }],
+  TE: [{ id: "grader", name: "Road Grader", desc: "Wider window for the block punch", sk: { blocking: 3 }, win: { punch: 1.3 } }, { id: "hands", name: "Sure Hands", desc: "Wider catch window", sk: { receiving: 2 }, win: { catch: 1.25 } }, { id: "seam", name: "Seam Stretcher", desc: "Splits the safeties", sk: { seaming: 3, routeRun: 2 } }, { id: "redzone", name: "Red Zone Target", desc: "Big target near the goal line", sk: { redZone: 4, toughness: 1 } }],
+  LB: [{ id: "film", name: "Film Junkie", desc: "Wider window for the read", sk: { instincts: 2, zoneAwr: 1 }, win: { read: 1.3 } }, { id: "thumper", name: "Thumper", desc: "Hits and holds on", sk: { tackling: 3, runFit: 2 } }, { id: "blitzer", name: "Edge Blitzer", desc: "Gets home on the blitz", sk: { blitzing: 4, shedBlock: 1 } }, { id: "cover", name: "Cover Backer", desc: "Runs with backs and tight ends", sk: { coverage: 3, zoneAwr: 2 } }],
+  DE: [{ id: "getoff", name: "Lightning Get-Off", desc: "Wider window for the get-off", sk: { getOff: 3 }, win: { getoff: 1.3 } }, { id: "bull", name: "Bull Rusher", desc: "Walks the tackle back", sk: { bullRush: 4, motor: 1 } }, { id: "speed", name: "Speed Rusher", desc: "Wins around the edge", sk: { swim: 3, spin: 2 } }, { id: "stuffer", name: "Run Stuffer", desc: "Sets the edge against the run", sk: { runStop: 3, handUse: 2 } }],
+};
+export const traitSlots = (c) => Math.max(0, TRAIT_LEVELS.filter((l) => (c?.level || 1) >= l).length - (c?.traits || []).length);
+export const nextTraitLevel = (c) => TRAIT_LEVELS.find((l) => (c?.level || 1) < l) ?? null;
+export function pickTrait(c, p, id) {
+  const t = (TRAITS[c?.key] || []).find((x) => x.id === id); if (!t || !p || traitSlots(c) < 1 || (c.traits || []).includes(id)) return null;
+  const pa = { ...(p.posAttrs || {}) }; for (const [k, v] of Object.entries(t.sk)) if (typeof pa[k] === "number") pa[k] = clamp(pa[k] + v, 30, 99);
+  return { career: { ...c, traits: [...(c.traits || []), id] }, posAttrs: pa };
+}
+// the timing window a trait widens (1: none)
+export const traitWin = (key, traits = [], kind) => (TRAITS[key] || []).reduce((m, t) => (traits.includes(t.id) && t.win?.[kind] ? m * t.win[kind] : m), 1);

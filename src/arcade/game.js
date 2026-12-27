@@ -11,6 +11,7 @@
 //    Space jukes; to kick, aim with the pointer and hold the button, let go at the top of the meter.
 // Either way, the pass button (Q on a keyboard) switches AUTO / BULLET / LOB, and the arc you see
 // while aiming is the throw you'll get.
+import { traitWin } from "../career.js";
 import { TEAMS, newGame, franchiseGame, lineups, runPlay, simOpponentDrive, situation, snapshot, restore, patWaiting, bookPat, flipSides } from "./bridge.js";
 import { autoState, autoStep, autoCall } from "./autopilot.js";
 import { backForSnap, defStyle, callTimeout } from "../playsim.js";
@@ -424,7 +425,8 @@ export class ArcadeGame {
   // A ring on your man: "close" rings shrink to a moment (the snap for a get-off or a block punch, the hole
   // opening for a back) and want a tap as they close; a "react" ring opens on the throw or the handoff and
   // wants a tap before it's gone (a linebacker's read). W: the window in seconds, wider for better ratings.
-  ringNew(kind, key, at, W, mode = "close") { const P = this.S; if (!P || !key) return; this.cRing = { kind, key, at, W, mode, tap: null, grade: null, applied: false }; P.cRing = { ...this.cRing, now: this.time }; }
+  ringNew(kind, key, at, W, mode = "close") { const P = this.S; if (!P || !key) return; W *= traitWin(this.career?.key, this.career?.traits, kind); // (a trait can widen it)
+    this.cRing = { kind, key, at, W, mode, tap: null, grade: null, applied: false }; P.cRing = { ...this.cRing, now: this.time }; }
   ringGrade(when) {
     const r = this.cRing; if (!r || r.grade) return;
     const d = when - r.at;
@@ -496,7 +498,7 @@ export class ArcadeGame {
     const P = this.S; P.cpuOff = true; P.careerKey = this.careerKeyOn(P, "off"); P.favor = P.careerKey; P.userRoute = P.careerKey; P.callFor = null; P.catchTap = null; P.catchGrade = null;
     this.auto = { call: CONCEPTS[c]?.cat || c, state: { ...autoState(), fav: Math.random() < 0.3 }, snapAt: this.time + 1.8 / this.speed, userD: false, userC: P.careerKey };
     this.staffNote(CONCEPTS[c]?.name || c);
-    this.cRing = null; P.cRing = null; P.cPunch = 0;
+    this.cRing = null; P.cRing = null; P.cPunch = 0; P.catchMul = traitWin(this.career?.key, this.career?.traits, "catch");
     { const m = P.ents[P.careerKey]; if (m && P.careerKey !== "RB" && !P.call.startsWith("pass")) this.ringNew("punch", P.careerKey, this.auto.snapAt, clamp(0.13 + (K.skill(m.p, [["runBlock", 0.5], ["passBlock", 0.3], ["blocking", 0.6], ["str", 0.2]]) - 70) * 0.005, 0.08, 0.25)); }
     this.careerHintN = (this.careerHintN || 0) + 1;
     if (c.startsWith("pass") && this.careerHintN <= 3 && this.cam) this.fx.float(this.input === "touch" ? "DRAG TO RUN YOUR ROUTE - TAP TO CALL FOR IT" : "ARROWS RUN YOUR ROUTE - SPACE CALLS FOR IT", this.cam.W / 2, this.cam.H * 0.27, "#fff", 0.8);

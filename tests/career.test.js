@@ -118,3 +118,18 @@ test("coach trust: it moves his spot, an edge rusher only ever takes an end's sp
   assert.ok(trustFromGames("WR", { rec: 0 }, 1, 1, true) < -3, "a starter's empty game costs it");
   assert.ok(startTrust({ rd: 1 }) > startTrust({ rd: 7 }) && startTrust({ undrafted: true }) < startTrust({ rd: 7 }));
 });
+
+test("skill points buy position skills (dearer at the top), traits unlock every five levels", async () => {
+  const { spendPoint, pickTrait, traitSlots, traitWin, pointsOf, skillCost, newCareer: nc } = await import("../src/career.js");
+  const c = nc({ name: "A B", key: "WR", pid: "me", yr: 2026, spot: { rd: 2 } }), p = { id: "me", posAttrs: { catching: 70, routeRun: 91 } };
+  assert.equal(pointsOf(c), 3, "a rookie starts with three");
+  const r = spendPoint(c, p, "catching"); assert.equal(r.posAttrs.catching, 71); assert.equal(r.career.points, 2); assert.equal(r.career.spent.catching, 1);
+  assert.equal(skillCost(91), 2); assert.equal(spendPoint({ ...c, points: 1 }, p, "routeRun"), null, "two points past 85");
+  assert.equal(spendPoint(c, p, "nope"), null);
+  assert.equal(pointsOf({ level: 6 }), 13, "an old save gets what its levels earned");
+  assert.equal(traitSlots(c), 0); assert.equal(pickTrait(c, p, "hands"), null);
+  const c5 = { ...c, level: 5 }; assert.equal(traitSlots(c5), 1);
+  const t = pickTrait(c5, p, "hands"); assert.deepEqual(t.career.traits, ["hands"]); assert.equal(t.posAttrs.catching, 72);
+  assert.equal(traitSlots(t.career), 0); assert.equal(pickTrait(t.career, p, "routes"), null, "one trait a slot");
+  assert.equal(traitWin("WR", ["hands"], "catch"), 1.25); assert.equal(traitWin("WR", [], "catch"), 1); assert.equal(traitWin("DE", ["getoff"], "getoff"), 1.3);
+});

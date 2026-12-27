@@ -1199,7 +1199,7 @@ export function catchWindow(S, tgt) {
   let w = clamp(0.22 + (r - 70) * 0.007, 0.12, 0.4);
   const at = S.ball.flight ? S.ball.flight.to : tgt, [, dD] = nearestDef(S, at.x, at.y);
   if (dD < 2.4) w *= clamp(0.5 + dD * 0.2 + (K.contested(tgt.p) - 70) * 0.006, 0.5, 0.95);
-  return w;
+  return w * (S.catchMul || 1); // (Career Mode: a Sure Hands trait widens it)
 }
 function arrive(S) {
   const { ents, ball } = S, f = ball.flight, tgt = f.target ? ents[f.target] : null;
