@@ -196,42 +196,71 @@ export function newMilestones(c, p, live = {}) {
 
 // ---------- a new career ----------
 export function newCareer({ name, key, pid, yr, spot }) {
-  return { v: 1, key, pid, name, startYr: yr, draft: spot, level: 1, xp: 0, total: 0, seasons: [], milestones: {}, games: {}, log: [], tradeReq: null, retired: null };
+  return { v: 1, key, pid, name, startYr: yr, draft: spot, level: 1, xp: 0, total: 0, seasons: [], milestones: {}, games: {}, log: [], tradeReq: null, retired: null, trust: startTrust(spot) };
+}
+
+// ---------- coach trust ----------
+// What the staff think of him, 0 to 100. A high pick starts with some (they spent a pick on him), an
+// undrafted man with little. It moves with every game: a productive day for his role earns it, a quiet or
+// sloppy one costs it, and the plays you make yourself on the field count on top (a timed catch, a drop, a
+// sack, a missed tackle: tickTrust's live part). Trust is what puts him on the field: the staff rank him by
+// his rating plus their trust (careerDepth), and a man off the bench plays only a share of the snaps.
+export const startTrust = (spot) => (!spot || spot.undrafted ? 35 : [0, 60, 55, 50, 46, 44, 41, 40][spot.rd] ?? 40);
+export const trustOf = (c) => clamp(c?.trust ?? 50, 0, 100);
+export const trustBoost = (trust) => (clamp(trust, 0, 100) - 50) * 0.25; // (rating points the staff add or take off: about 12 either way)
+// a game's worth of trust from his stat line (per game played), and the week's practice (a backup grinding
+// earns a little just by being there)
+export function trustFromGames(pos, line = {}, games = 0, weeks = 0, starter = false) {
+  let d = 0;
+  if (games > 0) {
+    const perGame = gameXP(pos, line, { played: 0, started: 0, won: 0 }) / games;
+    const par = starter ? 22 : 6; // (what the staff expect from a game in his role: a backup has few chances)
+    d += clamp((perGame - par) / 4, -5, 6) * games;
+  }
+  d += weeks * (starter ? 0.3 : 0.8);
+  return d;
+}
+// His role, from where the staff have him and how far they trust him: a starter plays every snap; a man
+// first off the bench they trust rotates in for about half the series; one they don't, a quarter (a backup
+// quarterback only mops up a game that's decided)
+export const ROLE_NAME = { starter: "Starter", rotation: "Rotation", backup: "Backup" };
+export function careerRole(roster, pid, key, depthOrder = {}, trust = 50) {
+  const d = depthSpot(roster, pid, key, trust, depthOrder);
+  if (!d) return null;
+  const role = d.starter ? "starter" : trust >= 55 ? "rotation" : "backup";
+  return { ...d, role, share: role === "starter" ? 1 : key === "QB" ? 0 : role === "rotation" ? 0.5 : 0.25 };
 }
 
 // ---------- the depth chart ----------
 // Where he stands on his club's depth chart at his spot (the order the games use, careerDepth): 1 is
 // the top. An edge rusher is counted along the whole line (four start).
 export const STARTERS = { QB: 1, RB: 1, WR: 3, TE: 1, LB: 3, DE: 4 };
-export function depthSpot(roster = [], pid, key) {
+export function depthSpot(roster = [], pid, key, trust = 50, depthOrder = {}) {
   const cp = CAREER_POS[key]; if (!cp) return null;
-  const order = careerDepth(roster, pid, key)[cp.pos] || [], i = order.indexOf(pid);
+  const order = careerDepth(roster, pid, key, depthOrder, { trust })[cp.pos] || [], i = order.indexOf(pid);
   if (i < 0) return null;
   const need = DEPTH_STARTERS[cp.pos] || 1, byId = (id) => roster.find((p) => p.id === id);
   return { rank: i + 1, of: order.length, starter: key === "DE" ? i === 0 || i === 3 : i < need, ahead: i > 0 ? byId(order[i - 1]) : null, need };
 }
 
-// The staff give him a look: their order at his spot stands, except that he's never deeper than first
-// off the bench, and he starts once his rating passes a starter's. (A late-rounder buried at WR7 would
-// never see the field to earn the XP that gets him there.) Returns the depth order with his spot set.
-// start: a game you play yourself, where he's in the starting lineup (you're out there to play him). On
-// the line he's an end: the line's order is by spot (end, tackle, tackle, end), so he takes the weaker
-// end's spot when he starts, and waits first in line behind the four when he doesn't. The arcade plays
-// two linebackers (the nickel), so a linebacker who starts is one of the top two there.
-export const PLAY_STARTERS = { QB: 1, RB: 1, WR: 3, TE: 1, LB: 2 };
-export function careerDepth(roster = [], pid, key, depthOrder = {}, { start = false } = {}) {
+// The staff give him a look: their order at his spot stands, except that they rank him by his rating plus
+// their trust in him (trustBoost), and he's never deeper than first off the bench (a late-rounder buried at
+// WR7 would never see the field to earn anything). On the line he's an end: the line's order is by spot
+// (end, tackle, tackle, end), so he takes the weaker end's spot when he wins it, and waits first in line
+// behind the four when he doesn't. Returns the depth order with his spot set.
+export function careerDepth(roster = [], pid, key, depthOrder = {}, { trust = 50 } = {}) {
   const cp = CAREER_POS[key], me = roster.find((p) => p.id === pid);
   if (!cp || !me || me.injured || me.holdout || me.suspended) return depthOrder;
   const pos = cp.pos, others = depthOrderFor(roster, depthOrder, pos).filter((p) => p.id !== pid), ids = others.map((p) => p.id);
+  const mine = (me.ovr || 0) + trustBoost(trust);
   if (key === "DE") {
     const ends = [0, 3].filter((i) => others[i]), weak = ends.sort((a, b) => (others[a].ovr || 0) - (others[b].ovr || 0))[0];
-    if (weak != null && (start || (me.ovr || 0) > (others[weak].ovr || 0))) { const out = ids[weak]; ids[weak] = pid; ids.splice(4, 0, out); }
+    if (weak != null && mine > (others[weak].ovr || 0)) { const out = ids[weak]; ids[weak] = pid; ids.splice(4, 0, out); }
     else ids.splice(Math.min(4, ids.length), 0, pid);
     return { ...depthOrder, [pos]: ids };
   }
-  const above = others.filter((p) => !p.injured && (p.ovr || 0) > (me.ovr || 0)).length;
-  const at = start ? Math.min(above, (PLAY_STARTERS[key] || 1) - 1) : Math.min(above, DEPTH_STARTERS[pos] || 1);
-  ids.splice(at, 0, pid);
+  const above = others.filter((p) => !p.injured && (p.ovr || 0) > mine).length;
+  ids.splice(Math.min(above, DEPTH_STARTERS[pos] || 1), 0, pid);
   return { ...depthOrder, [pos]: ids };
 }
 
@@ -268,6 +297,8 @@ export function careerTick(c, p, team, ti, yr, { awards = [] } = {}) {
   if (dp.gp) xp += gameXP(pos, dp, { played: dp.gp, started: dp.gs || 0, playoff: true });
   xp += dt * practiceXP(starter);
   const r = addXP(next, xp), ups = (r.ups || 0) + (closed?.ups || 0);
+  const dTrust = trustFromGames(pos, { ...dr }, dr.gp || 0, dt, starter) + trustFromGames(pos, dp, dp.gp || 0, 0, starter) + (next.trustLive || 0);
+  r.trust = Math.round(clamp(trustOf(next) + dTrust, 0, 100) * 10) / 10; r.trustLive = 0; r.trustLast = Math.round(dTrust * 10) / 10;
   const out = { ...r, ups: undefined, snap: { yr, ti, ss: copy(p.ss), pss: copy(p.pss), tg, w: team.w || 0, ovr: p.ovr } };
   return { career: out, ups, xp, closed };
 }

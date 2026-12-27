@@ -283,7 +283,7 @@ export class ArcadeGame {
     g.patDefer = mine && !this.career ? { h: true } : null;
     g.koDefer = L.watch || this.career ? null : mine ? { a: true } : { h: true }; // (their kickoff after a score: played on the field, your return)
     if (mine && this.career && this.career.key !== "QB") { this.careerOffSnap(); return; } // (your club's ball, and you're not the quarterback: the staff call it)
-    if (mine) { this.S = null; this.mode = "pick"; this.snapRB = backForSnap(g); this.fade = Math.max(this.fade, 0.6); this.refresh(); return; }
+    if (mine) { this.seriesNote(); this.S = null; this.mode = "pick"; this.snapRB = backForSnap(g); this.fade = Math.max(this.fade, 0.6); this.refresh(); return; }
     // the computer's snap: the engine's coach makes the call (run or pass, or a kick, a kneel, a spike)
     const snap = snapshot(g), ev = runPlay(g);
     const k = ev?.k, scrim = ev && !ev.kneel && !ev.spike && ev.type !== "penalty" && ["run", "pass", "inc", "int", "sack"].includes(k);
@@ -394,13 +394,41 @@ export class ArcadeGame {
   careerKeyOn(P, side) { const pid = this.career?.pid; if (pid == null) return null; return Object.keys(P.ents).find((k) => P.ents[k]?.side === side && String(P.ents[k].p?.id) === String(pid)) || null; }
   // the engine plays every snap he's not part of (the other unit's drives, the kicks, the tries) until the
   // side he plays is on the field; shown as a drive feed, like SIM DRIVE. True if anything was simmed.
+  // Is he out there this series? A starter always; a man off the bench as often as his role says (rolled
+  // once a series, when his unit takes the field); a backup quarterback only when the game's decided.
+  careerIn(g, want) {
+    const c = this.career; if (!c) return true;
+    if (g.poss !== this.cPoss) { this.cPoss = g.poss; this.cRoll = null; }
+    if (g.poss !== want) return false;
+    if (this.cRoll == null) {
+      const decided = (g.qtr || 1) >= 4 && Math.abs((g.score?.h || 0) - (g.score?.a || 0)) >= 17;
+      this.cRoll = c.role === "starter" || (c.share ?? 1) >= 1 ? true : c.key === "QB" ? decided : decided || Math.random() < (c.share ?? 0.25);
+      if (this.cRoll && c.role && c.role !== "starter") this.cNote = c.key === "QB" ? "MOP-UP DUTY: YOU'RE IN" : "IN FOR THIS SERIES";
+    }
+    return this.cRoll;
+  }
+  // a series he rotates in for: he takes the field in the spot he'd play (the slot receiver, the second
+  // linebacker, an end), in place of the man there
+  careerLineup(LU) {
+    const c = this.career, g = this.g, L = this.live; if (!c || !L || L.watch || !LU) return LU;
+    const mine = this.offReal === (L.userSide || "h"); if ((c.side === "off") !== mine) return LU;
+    const pid = String(c.pid), on = [...Object.values(LU.off || {}), ...Object.values(LU.def || {}).flat()].some((p) => p && String(p.id) === pid); if (on) return LU;
+    const side = g.sides?.[c.side === "off" ? "h" : "a"], pos = c.key === "DE" ? "DL" : c.key;
+    const me = (side?.order?.(pos) || []).find((p) => p && String(p.id) === pid); if (!me) return LU;
+    if (c.side === "off") { const k = { QB: ["QB"], RB: ["RB"], WR: ["SLOT", "Z", "X"], TE: ["TE"] }[c.key]?.find((s) => LU.off[s]); if (k) LU.off = { ...LU.off, [k]: me }; }
+    else if (c.key === "LB") { const lb = [...(LU.def.LB || [])]; lb[Math.min(1, Math.max(0, lb.length - 1))] = me; LU.def = { ...LU.def, LB: lb }; }
+    else { const dl = [...(LU.def.DL || [])]; dl[dl.length >= 4 ? 3 : Math.max(0, dl.length - 1)] = me; LU.def = { ...LU.def, DL: dl }; }
+    return LU;
+  }
+  // a play you made that the staff saw: their trust moves (App banks it into the career)
+  careerTrust(d) { if (d && this.career) try { this.live?.onCareer?.(d); } catch { /* the app's gone */ } }
   careerSkip() {
     const g = this.g, L = this.live; if (!g || !L || g.done) return false;
     this.finishRunoff();
     const me = L.userSide || "h", them = me === "h" ? "a" : "h", want = this.career.side === "off" ? me : them;
     this.unflip(); this.S = null; this.auto = null; this.autoKick = null; this.meter = null; this.banner = null;
     const evs = []; let n = 0;
-    while (!g.done && n++ < 150) { if (g.poss === want && !g.koNext && !g.patPending) break; const off = g.poss, ev = runPlay(g); if (!ev) break; evs.push(ev); this.emit(ev, off); }
+    while (!g.done && n++ < 150) { const on = this.careerIn(g, want); if (on && !g.koNext && !g.patPending) break; const off = g.poss, ev = runPlay(g); if (!ev) break; evs.push(ev); this.emit(ev, off); }
     if (!evs.length) return false;
     const shown = evs.filter((e) => e.text).flatMap((e) => (e.note ? [e, { text: `-- ${e.note} --`, note: true }] : [e]));
     this.feed = { list: shown, shown: 0, at: performance.now(), team: L.teams[me], title: "ON THE SIDELINE", career: true };
@@ -434,7 +462,8 @@ export class ArcadeGame {
     return false;
   }
   // the staff's call, shown over the field before the snap
-  staffNote(name) { if (!name || !this.cam) return; this.fx.float(`STAFF CALL: ${String(name).toUpperCase()}`, this.cam.W / 2, this.cam.H * 0.18, "#ffd166", 1.15); }
+  staffNote(name) { if (!name || !this.cam) return; this.fx.float(`STAFF CALL: ${String(name).toUpperCase()}`, this.cam.W / 2, this.cam.H * 0.18, "#ffd166", 1.15); this.seriesNote(); }
+  seriesNote() { if (this.cNote && this.cam) { this.fx.float(this.cNote, this.cam.W / 2, this.cam.H * 0.1, "#7dff9a", 0.9); this.cNote = null; } }
   // a timeout: yours to call, on offense between plays or on defense before their snap
   // The clock between plays: when a play ends in bounds with the clock running, only the play's own few
   // seconds come off at once; the rest runs off before your eyes (the result, the huddle, the call) until
@@ -516,7 +545,7 @@ export class ArcadeGame {
     const g = this.g; this.fade = this.live ? 0.22 : 0.5; // (a live game: just a soft cut between snaps)
     if (this.live && !this.auto) g.hurryUp = this.hurry && !this.live.watch ? "h" : null; // (your snap: the hurry-up as you've set it)
     const look = this.mode === "pick" ? this.lookFor() : null; // (the defense already lined up: its call stands, whatever the play)
-    const P = c === "xp" ? setupKick(g, lineups(g), "fg", { pat: true }) : c === "punt" || c === "fg" ? setupKick(g, lineups(g), c) : setupPlay(g, lineups(g, { rb: this.snapRB }), c, { scheme: look?.scheme });
+    const P = c === "xp" ? setupKick(g, lineups(g), "fg", { pat: true }) : c === "punt" || c === "fg" ? setupKick(g, lineups(g), c) : setupPlay(g, this.careerLineup(lineups(g, { rb: this.snapRB })), c, { scheme: look?.scheme });
     P.dlv = this.live?.watch ? null : this.diff; P.userOff = !this.live?.watch; // (the difficulty: yours on your snaps; liveNext marks theirs)
     if (!P.kind && P.userOff) { P.disguise = disguiseFor(P, P.scheme, P.dlv); const T = (g.tendU ||= { run: 0, pass: 0 }); T[P.call.startsWith("pass") ? "pass" : "run"]++; } // (and it keeps book on what you call)
     this.look = null; this.audOpen = null;
@@ -1247,7 +1276,7 @@ export class ArcadeGame {
     const me = P.ents[P.userRoute]; this.defControls(P, P.userRoute, true);
     const f = P.ball.flight; P.catchWin = f && f.target === P.userRoute && !P.ball.holder ? catchWindow(P, me) : 0;
     if (P.catchWin && this.catchHintFor !== f && (this.catchHintN || 0) < 3 && this.cam) { this.catchHintFor = f; this.catchHintN = (this.catchHintN || 0) + 1; this.fx.float(this.input === "touch" ? "TAP WHEN THE RING CLOSES" : "SPACE WHEN THE RING CLOSES", this.cam.W / 2, this.cam.H * 0.27, "#fff", 0.8); }
-    if (P.catchGrade && !P.catchShown && this.cam) { P.catchShown = true; const g_ = { perfect: ["PERFECT TIMING", "#7dff9a"], good: ["GOOD TIMING", "#cfe8ff"], early: ["TOO EARLY", "#ff7a7a"], late: ["TOO LATE", "#ff7a7a"] }[P.catchGrade]; if (g_) this.fx.float(g_[0], this.cam.W / 2, this.cam.H * 0.27, g_[1], 1); }
+    if (P.catchGrade && !P.catchShown && this.cam) { P.catchShown = true; const g_ = { perfect: ["PERFECT TIMING", "#7dff9a"], good: ["GOOD TIMING", "#cfe8ff"], early: ["TOO EARLY", "#ff7a7a"], late: ["TOO LATE", "#ff7a7a"] }[P.catchGrade]; if (g_) this.fx.float(g_[0], this.cam.W / 2, this.cam.H * 0.27, g_[1], 1); this.careerTrust({ perfect: 1, good: 0.5, early: -1.2, late: -1.2 }[P.catchGrade] || 0); }
   }
   // touch: a tap on (or near) a receiver throws to him, led to where he'll be when it gets there; a tap
   // on open grass throws to that spot. (Fingers are wide and phones are small: "near" is generous.)

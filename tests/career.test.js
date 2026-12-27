@@ -99,15 +99,22 @@ test("careerDepth: never deeper than first off the bench, a starter once he's be
   assert.deepEqual(careerDepth(hurt, "me", "WR", { QB: ["q"] }), { QB: ["q"] });
 });
 
-test("careerDepth start: in a game you play he starts; an edge rusher takes an end's spot, never a tackle's", async () => {
-  const { careerDepth } = await import("../src/career.js");
+test("coach trust: it moves his spot, an edge rusher only ever takes an end's spot, and his role follows", async () => {
+  const { careerDepth, careerRole, trustFromGames, startTrust } = await import("../src/career.js");
   const wr = (id, ovr) => ({ id, pos: "WR", ovr });
-  const roster = [wr("a", 85), wr("b", 80), wr("c", 78), wr("d", 74), wr("me", 66)];
-  assert.equal(careerDepth(roster, "me", "WR", {}, { start: true }).WR.indexOf("me"), 2, "WR3");
+  const roster = [wr("a", 85), wr("b", 80), wr("c", 72), wr("d", 70), wr("me", 66)];
+  assert.equal(careerDepth(roster, "me", "WR", {}, { trust: 50 }).WR.indexOf("me"), 3, "first off the bench");
+  assert.equal(careerDepth(roster, "me", "WR", {}, { trust: 90 }).WR.indexOf("me"), 2, "trusted: WR3 over a 72");
+  assert.equal(careerRole(roster, "me", "WR", {}, 90).role, "starter");
+  assert.equal(careerRole(roster, "me", "WR", {}, 60).role, "rotation");
+  assert.equal(careerRole(roster, "me", "WR", {}, 30).role, "backup");
+  assert.equal(careerRole(roster, "me", "WR", {}, 30).share, 0.25);
   const dl = (id, ovr, mpos) => ({ id, pos: "DL", ovr, mpos });
-  const line = [dl("le", 80, "EDGE"), dl("dt1", 85, "DT"), dl("dt2", 82, "DT"), dl("re", 76, "EDGE"), dl("b1", 70, "EDGE"), dl("me", 64, "EDGE")];
-  const o = careerDepth(line, "me", "DE", { DL: ["le", "dt1", "dt2", "re", "b1"] }, { start: true }).DL;
-  assert.equal(o.indexOf("me"), 3, "the weaker end's spot"); assert.equal(o[4], "re");
-  const bench = careerDepth(line, "me", "DE", { DL: ["le", "dt1", "dt2", "re", "b1"] }).DL;
-  assert.equal(bench.indexOf("me"), 4, "first behind the four");
+  const line = [dl("le", 80, "EDGE"), dl("dt1", 85, "DT"), dl("dt2", 82, "DT"), dl("re", 70, "EDGE"), dl("b1", 66, "EDGE"), dl("me", 64, "EDGE")];
+  const won = careerDepth(line, "me", "DE", { DL: ["le", "dt1", "dt2", "re", "b1"] }, { trust: 90 }).DL;
+  assert.equal(won.indexOf("me"), 3, "the weaker end's spot"); assert.equal(won[4], "re");
+  assert.equal(careerDepth(line, "me", "DE", { DL: ["le", "dt1", "dt2", "re", "b1"] }, { trust: 40 }).DL.indexOf("me"), 4, "first behind the four");
+  assert.ok(trustFromGames("WR", { rec: 7, recYds: 110, recTD: 1 }, 1, 1, false) > 4, "a big game earns it");
+  assert.ok(trustFromGames("WR", { rec: 0 }, 1, 1, true) < -3, "a starter's empty game costs it");
+  assert.ok(startTrust({ rd: 1 }) > startTrust({ rd: 7 }) && startTrust({ undrafted: true }) < startTrust({ rd: 7 }));
 });
