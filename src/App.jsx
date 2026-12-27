@@ -38,7 +38,7 @@ const EasyShell = lazyScreen(() => import("./EasyShell.jsx")); // Easy Mode: loa
 const EasyLive = lazyScreen(() => import("./EasyShell.jsx").then((m) => ({ default: m.EasyLive }))); // Easy Mode's live game
 const CareerCreate = lazyScreen(() => import("./CareerCreate.jsx")); // Career Mode: name, position, draft day
 /* Career Mode is still being built: hidden unless the page is opened with ?career (or in development) */
-const CAREER_ON = import.meta.env.DEV || (typeof location !== "undefined" && /[?&]career\b/.test(location.search));
+const CAREER_ON = import.meta.env.DEV || (import.meta.env.BASE_URL || "").includes("/preview/") || (typeof location !== "undefined" && /[?&]career\b/.test(location.search)); // (a branch preview shows it on the title screen; the live site only with ?career)
 const PlayoffPaper = lazyScreen(() => import("./PlayoffPaper.jsx")); // loaded when first opened
 const ScoutCheckpoint = lazyScreen(() => import("./ScoutCheckpoint.jsx")); // loaded when first opened
 const RetirementClass = lazyScreen(() => import("./RetirementClass.jsx")); // loaded when first opened

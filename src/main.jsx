@@ -1,3 +1,4 @@
+import "./previewStorage.js"; // (first: a branch preview keeps its own saves)
 import React from "react";
 import ReactDOM from "react-dom/client";
 import GridironGM from "./App.jsx";
