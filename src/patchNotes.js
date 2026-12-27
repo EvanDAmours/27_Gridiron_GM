@@ -3183,4 +3183,8 @@ export const PATCH_NOTES = [
     "In full screen the scoreboard stays clear of the Dynamic Island, the notch and the rounded corners, so the team names and scores at either end are no longer cut off. The grass still runs to the edges.",
     "Upright full screen moves Exit full screen into the MENU along with the other controls, so nothing covers the sideline feed. The box score has a Close button that stays at the top while you scroll.",
   ] },
+  { v: "9.1", date: "2026-12-27", title: "Career Mode: a tap in the red is a drop", notes: [
+    "On the catch bar, tapping while the ticker is in the red, or not tapping at all, is now always a drop when the ball reaches your hands. Before, an open receiver still held on about a third of the time, and a covered one sometimes did. The field shows DROPPED, the play is marked dropped, and it counts as a drop in your stats.",
+    "A ball you have to lay out for and can't reach is still just incomplete; it isn't counted as a drop.",
+  ] },
 ];
