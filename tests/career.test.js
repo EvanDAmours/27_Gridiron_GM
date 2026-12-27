@@ -64,10 +64,37 @@ test("milestones are earned once", () => {
 });
 
 test("the depth chart: where he stands at his spot", () => {
-  const roster = [{ id: "a", pos: "WR", ovr: 85 }, { id: "b", pos: "WR", ovr: 80 }, { id: "c", pos: "WR", ovr: 75 }, { id: "me", pos: "WR", ovr: 70 }, { id: "q", pos: "QB", ovr: 90 }];
+  const roster = [{ id: "a", pos: "WR", ovr: 85 }, { id: "b", pos: "WR", ovr: 80 }, { id: "c", pos: "WR", ovr: 75 }, { id: "x", pos: "WR", ovr: 72 }, { id: "me", pos: "WR", ovr: 70 }, { id: "q", pos: "QB", ovr: 90 }];
   const d = depthSpot(roster, "me", "WR");
-  assert.equal(d.rank, 4); assert.equal(d.starter, false); assert.equal(d.ahead.id, "c");
-  const e = depthSpot([{ id: "x", pos: "DL", mpos: "EDGE", ovr: 70 }, { id: "y", pos: "DL", mpos: "DT", ovr: 90 }, { id: "me", pos: "DL", mpos: "EDGE", ovr: 65 }], "me", "DE");
-  assert.equal(e.rank, 2); assert.equal(e.starter, true, "the DT doesn't count against an edge rusher");
+  assert.equal(d.rank, 4, "first off the bench, ahead of a better backup"); assert.equal(d.starter, false); assert.equal(d.ahead.id, "c");
   assert.equal(Object.keys(CAREER_POS).length, 6);
+});
+
+test("careerTick: XP from what's new since the last look, practice for every club game, the season booked when the year turns", async () => {
+  const { careerTick } = await import("../src/career.js");
+  const c0 = newCareer({ name: "A", key: "WR", pid: "me", yr: 2026 });
+  const p = { id: "me", pos: "WR", ovr: 60, ss: { gp: 1, gs: 1, rec: 5, recYds: 80, recTD: 1 } };
+  const t1 = careerTick(c0, p, { w: 1, l: 0 }, 3, 2026);
+  assert.equal(t1.xp, 20 + 16 + 20 + 10 + 15 + 15 + 10, "the game plus a week of practice as a starter");
+  assert.equal(careerTick(t1.career, p, { w: 1, l: 0 }, 3, 2026), null, "nothing new, nothing earned");
+  const p2 = { ...p, ss: { gp: 1, gs: 1, rec: 5, recYds: 80, recTD: 1 } };
+  const t2 = careerTick(t1.career, p2, { w: 1, l: 1 }, 3, 2026);
+  assert.equal(t2.xp, 10, "inactive for a game: practice only");
+  const p3 = { id: "me", pos: "WR", ovr: 64, ss: {} };
+  const t3 = careerTick(t2.career, p3, { w: 0, l: 0 }, 3, 2027, { awards: [{ yr: 2026, champ: 3, honors: { pb: { AFC: [{ pid: "me" }], NFC: [] } } }] });
+  assert.equal(t3.closed.yr, 2026); assert.ok(t3.closed.ring); assert.deepEqual(t3.closed.honors, ["pb"]);
+  assert.equal(t3.closed.bonus, 80 + 300);
+  assert.equal(t3.career.seasons.length, 1); assert.equal(t3.career.seasons[0].line.recYds, 80);
+  assert.equal(t3.career.total, t1.xp + 10 + 380);
+});
+
+test("careerDepth: never deeper than first off the bench, a starter once he's better", async () => {
+  const { careerDepth } = await import("../src/career.js");
+  const wr = (id, ovr) => ({ id, pos: "WR", ovr });
+  const roster = [wr("a", 85), wr("b", 80), wr("c", 78), wr("d", 74), wr("e", 72), wr("f", 70), wr("me", 66)];
+  assert.equal(careerDepth(roster, "me", "WR").WR.indexOf("me"), 3, "WR4: first off the bench");
+  const better = roster.map((p) => (p.id === "me" ? { ...p, ovr: 79 } : p));
+  assert.equal(careerDepth(better, "me", "WR").WR.indexOf("me"), 2, "past the WR3: he starts");
+  const hurt = roster.map((p) => (p.id === "me" ? { ...p, injured: true } : p));
+  assert.deepEqual(careerDepth(hurt, "me", "WR", { QB: ["q"] }), { QB: ["q"] });
 });

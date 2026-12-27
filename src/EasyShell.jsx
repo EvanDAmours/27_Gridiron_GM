@@ -19,6 +19,7 @@ import { awardRaces } from "./awards.js";
 import { weekRecap } from "./weekRecap.js";
 import { OFF_PLANS, DEF_PLANS } from "./gamePlan.js";
 import { perSeason, OFFENSE as DEV_OFF, DEFENSE as DEV_DEF } from "./development.js";
+import { CAREER_POS, xpToNext, depthSpot, hofScore, hofVerdict, careerTotals, HONOR_NAME } from "./career.js";
 
 const BASE = import.meta.env?.BASE_URL ?? "/";
 const FONTS = `
@@ -178,7 +179,7 @@ function PixelSB({ yr, scale = 3.5 }) {
 const rec = (t) => `${t.w || 0}-${t.l || 0}${t.t ? `-${t.t}` : ""}`;
 const pct = (t) => ((t.w || 0) + (t.t || 0) * 0.5) / Math.max(1, (t.w || 0) + (t.l || 0) + (t.t || 0));
 
-export default function EasyShell({ teams, TEAMS, ui, yr, wk, sp, sched, pb, log, msg, step, busy, onFull, onSave, phaseLabel, depthOrder, ezPicks = {}, setEzPicks, awards, onResign, draft, onPick, trades, champs = [], seasonHistory = [], fa = [], faOpen = false, onSignFA, faMarket = null, onOffer = null, shop = null, canExt = null, extRoomFor = null, onExtend = null, devFocus = null, onDevFocus, powerRankings = [], ownerGoal = null, plan = null }) {
+export default function EasyShell({ teams, TEAMS, ui, yr, wk, sp, sched, pb, log, msg, step, busy, onFull, onSave, phaseLabel, depthOrder, ezPicks = {}, setEzPicks, awards, onResign, draft, onPick, trades, champs = [], seasonHistory = [], fa = [], faOpen = false, onSignFA, faMarket = null, onOffer = null, shop = null, canExt = null, extRoomFor = null, onExtend = null, devFocus = null, onDevFocus, powerRankings = [], ownerGoal = null, plan = null, career = null }) {
   const [view, setView] = useState("home");
   const [sub, setSub] = useState(() => ({ team: "roster", stats: "pass", lineup: "offense", draft: "All", league: "leaders", lead: "pass", scope: "league", conf: teams[ui]?.c || "AFC", moves: sp === "draft" ? "draft" : sp === "freeagency" ? "fa" : "trade", fa: "All", scoreWk: null, board: "All" }));
   const [card, setCard] = useState(null);       // the player card open: { id, ti, p }
@@ -350,12 +351,61 @@ export default function EasyShell({ teams, TEAMS, ui, yr, wk, sp, sched, pb, log
       {r.milestones.map((m, i) => item(`m${i}`, "Milestone", `${m.text}.`, (() => { const p = teams[m.ti]?.roster?.find((q) => String(q.id) === String(m.id)); return p ? () => openCard(p, m.ti) : undefined; })()))}
     </div>);
   };
+  // ---- Career Mode: your player, front and center (career.js) ----
+  const CAREER_LINE = {
+    QB: [["passYds", "Pass yds"], ["passTD", "TD"], ["passInt", "INT"], ["rushYds", "Rush yds"]],
+    RB: [["rushYds", "Rush yds"], ["rushTD", "TD"], ["rec", "Rec"], ["recYds", "Rec yds"]],
+    WR: [["rec", "Rec"], ["recYds", "Yds"], ["recTD", "TD"], ["tgt", "Tgt"]],
+    TE: [["rec", "Rec"], ["recYds", "Yds"], ["recTD", "TD"], ["tgt", "Tgt"]],
+    LB: [["tkl", "Tkl"], ["tfl", "TFL"], ["sacks", "Sacks"], ["ints", "INT"]],
+    DL: [["tkl", "Tkl"], ["sacks", "Sacks"], ["tfl", "TFL"], ["qbH", "QB hits"]],
+  };
+  const careerCard = () => {
+    if (!career) return null;
+    const me = roster.find((p) => p.id === career.pid) || (ut?.ir || []).find((p) => p.id === career.pid) || (ut?.ps || []).find((p) => p.id === career.pid);
+    if (!me) return null;
+    const cp = CAREER_POS[career.key], need = xpToNext(career.level), pctXP = Math.min(100, Math.round((career.xp / need) * 100));
+    const dep = depthSpot(roster, me.id, career.key), cols = CAREER_LINE[me.pos] || [];
+    const tot = careerTotals(career.seasons), hof = hofScore(career), yrN = (career.seasons || []).length + 1;
+    const stat = (v, l) => <div key={l} style={{ textAlign: "center", minWidth: 0 }}><div style={{ ...NUM, fontSize: narrow ? 18 : 20 }}>{(v || 0).toLocaleString()}</div><div style={{ ...PH, fontSize: 11, color: "#666", whiteSpace: "nowrap" }}>{l}</div></div>;
+    const lastSeason = (career.seasons || []).slice(-1)[0];
+    return (
+      <div style={{ marginBottom: 16, padding: narrow ? "10px 10px 12px" : "12px 14px 14px", background: "#fffbe6", boxShadow: "inset 0 0 0 3px #f2d16b" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+          <span className="ez-click" onClick={() => openCard(me)}><Face p={me} size={narrow ? 52 : 60} /></span>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ ...CLUB, fontSize: narrow ? 19 : 22, color: INK, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{me.name}</div>
+            <div style={{ ...SERIF, fontSize: 14, color: "#555" }}>{cp.label} · #{me.num ?? "-"} · age {me.age} · year {yrN}</div>
+          </div>
+          <div style={{ textAlign: "center" }}><div style={{ ...PH, fontSize: 11, color: "#666" }}>OVR</div><div style={{ ...NUM, fontSize: narrow ? 26 : 30, color: "#b07a00" }}>{me.ovr}</div></div>
+          <div style={{ textAlign: "center" }}><div style={{ ...PH, fontSize: 11, color: "#666" }}>LEVEL</div><div style={{ ...NUM, fontSize: narrow ? 26 : 30, color: "#1d4ed8" }}>{career.level}</div></div>
+        </div>
+        <div style={{ marginTop: 10 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", ...PH, fontSize: 12, color: "#555" }}><span>XP to level {career.level + 1}</span><span style={NUM}>{career.xp} / {need}</span></div>
+          <div role="progressbar" aria-valuemin={0} aria-valuemax={need} aria-valuenow={career.xp} style={{ height: 12, background: "#e8e3c8", marginTop: 3, boxShadow: "inset 0 0 0 2px #d6cc9c" }}><div style={{ width: `${pctXP}%`, height: "100%", background: "#22a447" }} /></div>
+        </div>
+        {dep && <div style={{ ...SERIF, fontSize: 15, marginTop: 10 }}>{dep.starter ? <b>Starter</b> : <><b>Backup</b>: {dep.rank === 1 ? "" : `#${dep.rank} on the depth chart. `}{dep.ahead ? `${dep.ahead.name} (${dep.ahead.ovr}) is ahead of you.` : ""}</>}{dep.starter && dep.rank > 1 ? ` (#${dep.rank} at ${career.key})` : ""}</div>}
+        <div style={{ ...PH, fontSize: 12, color: "#555", textTransform: "uppercase", letterSpacing: 0.5, margin: "10px 0 4px" }}>This season</div>
+        <div style={{ display: "grid", gridTemplateColumns: `repeat(${cols.length + 1}, minmax(0,1fr))`, gap: 6 }}>{stat(me.ss?.gp, "Games")}{cols.map(([k, l]) => stat(me.ss?.[k], l))}</div>
+        {(career.seasons || []).length > 0 && <>
+          <div style={{ ...PH, fontSize: 12, color: "#555", textTransform: "uppercase", letterSpacing: 0.5, margin: "10px 0 4px" }}>Career</div>
+          <div style={{ display: "grid", gridTemplateColumns: `repeat(${cols.length + 1}, minmax(0,1fr))`, gap: 6 }}>{stat(tot.gp, "Games")}{cols.map(([k, l]) => stat(tot[k], l))}</div>
+        </>}
+        {lastSeason && (lastSeason.honors?.length > 0 || lastSeason.ring) && <div style={{ ...SERIF, fontSize: 14, marginTop: 8 }}>Last season: {[...(lastSeason.ring ? ["Super Bowl champion"] : []), ...(lastSeason.honors || []).map((h) => HONOR_NAME[h])].join(", ")}.</div>}
+        <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 10 }}>
+          <span style={{ ...PH, fontSize: 12, color: "#555", whiteSpace: "nowrap" }}>HALL OF FAME</span>
+          <div style={{ flex: 1, height: 10, background: "#e8e3c8", boxShadow: "inset 0 0 0 2px #d6cc9c" }}><div style={{ width: `${Math.min(100, hof)}%`, height: "100%", background: hof >= 85 ? "#ffb300" : "#9aa7c7" }} /></div>
+          <span style={{ ...SERIF, fontSize: 13, color: "#444", whiteSpace: "nowrap" }}>{hofVerdict(hof)}</span>
+        </div>
+      </div>);
+  };
   const home = () => {
     const opp = next ? TEAMS[next.h === ui ? next.a : next.h] : null, oppT = next ? teams[next.h === ui ? next.a : next.h] : null;
     const offseason = sp === "resign" || sp === "draft";
     return (
       <div style={{ display: "grid", gridTemplateColumns: narrow ? "minmax(0,1fr)" : offseason ? "minmax(0,1.7fr) minmax(0,1fr)" : "minmax(0,1.1fr) minmax(0,1fr)", gap: narrow ? 18 : 32, alignItems: "start" }}>
         <div>
+          {careerCard()}
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
             <Logo ab={T.ab} size={narrow ? 34 : 40} />
             <div style={{ ...CLUB, fontSize: narrow ? 21 : 26, lineHeight: 1.1 }}>{T.city} {T.name}: <span style={{ color: INK }}>{rec(ut)}</span></div>

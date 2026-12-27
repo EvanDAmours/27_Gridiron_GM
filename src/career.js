@@ -7,6 +7,8 @@
 // its own: the positions you can play, the draft that sends you somewhere, XP from a game's stat line,
 // levels, the age curve, a season's summary, milestones and the Hall of Fame case.
 
+import { depthOrderFor, STARTERS as DEPTH_STARTERS } from "./depth.js";
+
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
 // The positions you can play, and what each is in the league's own terms (an edge rusher is a DL who
@@ -42,7 +44,7 @@ export function draftSpot(rand = Math.random) {
 export function careerize(p, { name, key, ovr, yr, spot, num }) {
   const cp = CAREER_POS[key] || CAREER_POS.QB;
   return {
-    ...p, name: name || p.name, pos: cp.pos, ...(cp.mpos ? { mpos: cp.mpos, role: "EDGE" } : {}),
+    ...p, name: name || p.name, pos: cp.pos, ...(cp.mpos ? { mpos: cp.mpos } : {}),
     age: 21, ovr, trueOvr: ovr, pot: 99, truePot: 99, scoutedOvr: ovr, scoutedPot: 99, scoutLvl: 3,
     career: true, contract: 4, cy: yr + 4, salary: rookieSalary(spot?.overall ?? 200),
     draftYr: yr, draftPk: spot?.overall ?? 0, draftRd: spot?.rd ?? 0, pk: spot ? { yr, rd: spot.rd, num: spot.num, overall: spot.overall } : undefined,
@@ -65,14 +67,13 @@ const RATE = {
   LB: { tkl: 5, ast: 2, tfl: 8, sacks: 20, ints: 25, ff: 15, pd: 6, qbH: 4 },
   DL: { tkl: 5, ast: 2, tfl: 10, sacks: 25, qbH: 6, ff: 15, pd: 6, ints: 25 },
 };
+// (played, started and won may be counts, for several games at once)
 export function gameXP(pos, line = {}, { started = false, won = false, playoff = false, superBowl = false, played = true } = {}) {
   const r = RATE[pos] || {};
   let xp = 0;
   for (const [k, v] of Object.entries(r)) xp += (line[k] || 0) * v;
   xp = Math.max(xp, -15); // (a rough day costs a little, never a season)
-  if (played) xp += 10;
-  if (started) xp += 15;
-  if (won) xp += 15;
+  xp += 10 * Number(played) + 15 * Number(started) + 15 * Number(won);
   const mult = superBowl ? 2 : playoff ? 1.5 : 1;
   return Math.round(Math.max(0, xp * mult));
 }
@@ -195,13 +196,64 @@ export function newCareer({ name, key, pid, yr, spot }) {
 }
 
 // ---------- the depth chart ----------
-// Where he stands on his club's depth chart at his spot: 1 is the starter. A receiver's top three
-// and a linebacker's top two start; for an edge rusher, the top two at his spot.
-export const STARTERS = { QB: 1, RB: 1, WR: 3, TE: 1, LB: 2, DE: 2 };
+// Where he stands on his club's depth chart at his spot (the order the games use, careerDepth): 1 is
+// the top. An edge rusher is counted along the whole line (four start).
+export const STARTERS = { QB: 1, RB: 1, WR: 3, TE: 1, LB: 3, DE: 4 };
 export function depthSpot(roster = [], pid, key) {
   const cp = CAREER_POS[key]; if (!cp) return null;
-  const same = roster.filter((p) => p.pos === cp.pos && (!cp.mpos || (p.mpos || p.role) === cp.mpos || p.id === pid) && !p.injured);
-  same.sort((a, b) => (b.ovr || 0) - (a.ovr || 0));
-  const i = same.findIndex((p) => p.id === pid);
-  return i < 0 ? null : { rank: i + 1, of: same.length, starter: i + 1 <= (STARTERS[key] || 1), ahead: i > 0 ? same[i - 1] : null, need: (STARTERS[key] || 1) };
+  const order = careerDepth(roster, pid, key)[cp.pos] || [], i = order.indexOf(pid);
+  if (i < 0) return null;
+  const need = DEPTH_STARTERS[cp.pos] || 1, byId = (id) => roster.find((p) => p.id === id);
+  return { rank: i + 1, of: order.length, starter: i < need, ahead: i > 0 ? byId(order[i - 1]) : null, need };
+}
+
+// The staff give him a look: their order at his spot stands, except that he's never deeper than first
+// off the bench, and he starts once his rating passes a starter's. (A late-rounder buried at WR7 would
+// never see the field to earn the XP that gets him there.) Returns the depth order with his spot set.
+export function careerDepth(roster = [], pid, key, depthOrder = {}) {
+  const cp = CAREER_POS[key], me = roster.find((p) => p.id === pid);
+  if (!cp || !me || me.injured || me.holdout || me.suspended) return depthOrder;
+  const pos = cp.pos, others = depthOrderFor(roster, depthOrder, pos).filter((p) => p.id !== pid);
+  const above = others.filter((p) => !p.injured && (p.ovr || 0) > (me.ovr || 0)).length;
+  const at = Math.min(above, DEPTH_STARTERS[pos] || 1);
+  const ids = others.map((p) => p.id);
+  ids.splice(at, 0, pid);
+  return { ...depthOrder, [pos]: ids };
+}
+
+// ---------- after every game ----------
+// The league writes his games into his season line (ss) and his playoff line (pss). The career keeps a
+// snapshot of both from the last look: what's new since is what he just did, whether that's one game or
+// a whole simmed season. Every game his club plays is a week of practice too. When the year turns, the
+// snapshot becomes the season's entry in the career book, with that year's honors and ring.
+// Returns { career, ups, xp, closed } or null when nothing has happened since.
+const NUM_KEYS = (o) => Object.keys(o || {}).filter((k) => typeof o[k] === "number" && k !== "rate" && k !== "snp");
+const diff = (a = {}, b = {}) => { const o = {}; for (const k of NUM_KEYS(a)) { const v = a[k] - (b[k] || 0); if (v) o[k] = v; } return o; };
+const copy = (a = {}) => { const o = {}; for (const k of NUM_KEYS(a)) o[k] = a[k]; return o; };
+export function careerTick(c, p, team, ti, yr, { awards = [] } = {}) {
+  if (!c || !p || !team) return null;
+  let next = c, closed = null;
+  // a new year: the last season goes into the book
+  if (c.snap && c.snap.yr < yr) {
+    const s = c.snap, aw = awards.find((a) => a.yr === s.yr), honors = honorsFor(c.pid, aw), ring = aw?.champ != null && aw.champ === s.ti;
+    if (s.ss?.gp || s.pss?.gp) {
+      closed = { yr: s.yr, ti: s.ti, ovr: s.ovr, level: c.level, line: s.ss || {}, po: s.pss || {}, honors, ring };
+      const bonus = honors.reduce((a, h) => a + (BONUS_XP[h] || 0), 0) + (ring ? BONUS_XP.ring : 0);
+      next = { ...next, seasons: [...(next.seasons || []), closed] };
+      if (bonus) { const r = addXP(next, bonus); next = { ...r, ups: undefined }; closed.bonus = bonus; closed.ups = r.ups; }
+    }
+    next = { ...next, snap: null };
+  }
+  const snap = next.snap && next.snap.yr === yr ? next.snap : { yr, ti, ss: {}, pss: {}, tg: 0, w: 0 };
+  const tg = (team.w || 0) + (team.l || 0) + (team.t || 0);
+  const dr = diff(p.ss, snap.ss), dp = diff(p.pss, snap.pss), dt = Math.max(0, tg - snap.tg), dw = Math.max(0, (team.w || 0) - snap.w);
+  if (!dr.gp && !dp.gp && !dt && !closed && ti === snap.ti) return null;
+  const pos = p.pos, starter = (p.ss?.gs || 0) > (p.ss?.gp || 0) / 2;
+  let xp = 0;
+  if (dr.gp) xp += gameXP(pos, dr, { played: dr.gp, started: dr.gs || 0, won: Math.min(dw, dr.gp) });
+  if (dp.gp) xp += gameXP(pos, dp, { played: dp.gp, started: dp.gs || 0, playoff: true });
+  xp += dt * practiceXP(starter);
+  const r = addXP(next, xp), ups = (r.ups || 0) + (closed?.ups || 0);
+  const out = { ...r, ups: undefined, snap: { yr, ti, ss: copy(p.ss), pss: copy(p.pss), tg, w: team.w || 0, ovr: p.ovr } };
+  return { career: out, ups, xp, closed };
 }
