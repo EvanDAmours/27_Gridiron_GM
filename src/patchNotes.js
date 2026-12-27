@@ -3133,4 +3133,10 @@ export const PATCH_NOTES = [
     "The position drill (the receiver's gauntlet, the quarterback's target throws and the rest) is harder: faster, less regular, with tighter timing.",
     "Re-sign week no longer shows an empty play button while your contract is up.",
   ] },
+  { v: "8.3", date: "2026-12-27", title: "A real stadium crowd", notes: [
+    "The arcade crowd is new: recorded stadium sound in place of the old synthesized noise. A crowd murmurs under every game you watch or play. It gets louder late in a close game, in the playoffs, and when the road team lines up to snap.",
+    "The crowd reacts to the play: a cheer at a first down or a big catch or run, a roar at a touchdown, a sack or an interception, and a groan when the road team hurts the home side. The home crowd is on the home team's side. At the Super Bowl both fan bases are in the stands, and winning it sets off a full celebration.",
+    "The crowd follows the arcade's Sound on/off switch. Its sound files are small (about 1 MB in all) and are saved for offline play like the rest of the game.",
+    "Career Mode: as a receiver, tight end or running back, your own route is drawn before the snap as a thin white line, so you know when to call for the ball. Teammates' routes stay hidden until your overall reaches 80, when you know the playbook like a veteran.",
+  ] },
 ];

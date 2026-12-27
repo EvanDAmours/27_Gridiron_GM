@@ -1039,9 +1039,17 @@ export function drawRetro(ctx, cam, S, teams, g, opts = {}) {
   // the line to gain lights up the moment the runner crosses it
   if (S.fdHit != null && S.firstDown < 100 && !S.kind) { const fl = Math.max(0, 1 - (S.t - S.fdHit) / 0.9), x = Math.round(yardAt(S.firstDown)); if (fl > 0 && x >= 0 && x <= W) { const w = Math.max(4, lw * 6); ctx.globalAlpha = fl * 0.65; ctx.fillStyle = "#fff3a0"; ctx.fillRect(Math.round(x - w / 2 + lw), Math.round(top), w, Math.round(depth)); ctx.globalAlpha = 1; } }
   // routes, shown faintly before the snap and while the quarterback holds it (Retro Bowl shows them)
-  if (!S.cpuOff && (S.phase === "presnap" || (S.phase === "live" && S.ball.holder === "QB"))) { // (not the other team's: you're on defense)
-    ctx.setLineDash([Math.max(2, s * 0.25), Math.max(2, s * 0.25)]); ctx.lineWidth = Math.max(1, s * 0.08); ctx.strokeStyle = "rgba(255,255,255,.45)";
-    for (const r of ELIGIBLE) { const e = S.ents[r]; if (!e || !e.path?.length) continue; ctx.beginPath(); let [x0, y0] = cam.toScreen(e.x, e.y); ctx.moveTo(x0, y0); for (const p of e.path) { const [x, y] = cam.toScreen(p.x, p.y); ctx.lineTo(x, y); } ctx.stroke(); }
+  // Career Mode on offense (S.careerKey: you're a receiver or a back, the staff call it): your own route
+  // always, so you know when to call for the ball; the others' only once you know the playbook (a veteran)
+  const mineOnly = S.cpuOff && S.careerKey && S.ents[S.careerKey] ? S.careerKey : null;
+  if ((!S.cpuOff || mineOnly) && (S.phase === "presnap" || (S.phase === "live" && S.ball.holder === "QB"))) { // (not the other team's: you're on defense)
+    ctx.setLineDash([Math.max(2, s * 0.25), Math.max(2, s * 0.25)]); ctx.lineWidth = Math.max(1, s * 0.08);
+    for (const r of ELIGIBLE) {
+      const e = S.ents[r]; if (!e || !e.path?.length) continue;
+      if (mineOnly && r !== mineOnly && !S.seeRoutes) continue;
+      ctx.strokeStyle = mineOnly && r === mineOnly ? "rgba(255,255,255,.9)" : "rgba(255,255,255,.45)"; ctx.lineWidth = Math.max(1, s * (mineOnly && r === mineOnly ? 0.11 : 0.08));
+      ctx.beginPath(); let [x0, y0] = cam.toScreen(e.x, e.y); ctx.moveTo(x0, y0); for (const p of e.path) { const [x, y] = cam.toScreen(p.x, p.y); ctx.lineTo(x, y); } ctx.stroke();
+    }
     ctx.setLineDash([]);
   }
   // the throw you're lining up: its real path (a flat bullet or a high lob), where it comes down,

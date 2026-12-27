@@ -20,6 +20,8 @@ import { setupKick, setupKickoff, kickFlick, tickKick, kickPlan, POSTS_X, kickMe
 import { sbName, sbNumber } from "../data/superbowls.js";
 const sbTitle = () => { const d = new Date(), season = d.getMonth() < 2 ? d.getFullYear() - 1 : d.getFullYear(); return sbName(sbNumber(season)); };
 import { sfx, crowd, unlock, toggleMute, isMuted } from "./sfx.js";
+// Career Mode: the overall at which a receiver or a back knows the playbook well enough to see every route (below it, only his own)
+export const ROUTE_VET = 80;
 import { pickMoment, driveLine, driveEnd } from "./moments.js";
 import { FX } from "./fx.js";
 import * as K from "./ratings.js";
@@ -93,7 +95,7 @@ export class ArcadeGame {
     // also watches its own box (and looks again a few beats after a rotation) rather than trusting it
     this.ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => this.fit()) : null; this.ro?.observe(canvas.parentElement);
     this.onTurn = () => { for (const ms of [60, 250, 600]) setTimeout(this.fit, ms); };
-    this.onVis = () => { if (document.hidden) crowd.level(0); }; document.addEventListener("visibilitychange", this.onVis);
+    this.onVis = () => { if (document.hidden) crowd.set({ paused: true }); }; document.addEventListener("visibilitychange", this.onVis);
     window.addEventListener("orientationchange", this.onTurn); window.visualViewport?.addEventListener("resize", this.fit);
     this.fit();
     if (skipMenu) this.start();
@@ -101,7 +103,7 @@ export class ArcadeGame {
   }
   destroy() {
     cancelAnimationFrame(this.raf); this.dead = true; // (a fit still queued from a rotation or full screen does nothing now)
-    crowd.stop(); document.removeEventListener("visibilitychange", this.onVis);
+    crowd.end(); document.removeEventListener("visibilitychange", this.onVis); /* (the bed fades; a roar at the final whistle rings out) */
     this.ro?.disconnect(); window.removeEventListener("orientationchange", this.onTurn); window.visualViewport?.removeEventListener("resize", this.fit);
     window.removeEventListener("resize", this.fit); document.removeEventListener("fullscreenchange", this.fit); document.removeEventListener("webkitfullscreenchange", this.fit); window.removeEventListener("keydown", this.onKey); window.removeEventListener("keyup", this.onKeyUp);
     for (const [n, f] of [["pointerdown", this.onDown], ["pointermove", this.onMove], ["pointerup", this.onUp], ["pointercancel", this.onUp], ["contextmenu", this.noMenu]]) this.cv.removeEventListener(n, f);
@@ -188,6 +190,7 @@ export class ArcadeGame {
     this.ceremony = { ...c, t0: this.time, team: c.team || this.live.teams[c.winner], away: c.away ?? c.winner === "a", last: -1, handed: false };
     this.mode = "ceremony"; this.fade = 1; this.cam.camX = 50 - (this.cam.W * 0.08) / this.cam.s; this.push = 1;
     sfx.touchdown(); this.fx.flashScreen("#fff", 0.5);
+    crowd.play("superBowlWin", { team: "home", playId: `sb-${this.time}` }); // (a neutral site: the whole stadium)
   }
   stepCeremony(dt) {
     const c = this.ceremony, t = this.time - c.t0, cam = this.cam; this.hype = 1;
@@ -531,7 +534,7 @@ export class ArcadeGame {
     this.snapRB = backForSnap(g);
     const c = autoCall(k === "run" ? "run" : "pass");
     this.call(c); if (Math.random() < 0.5) flipPlay(this.S);
-    const P = this.S; P.cpuOff = true; P.careerKey = this.careerKeyOn(P, "off"); P.favor = P.careerKey; P.userRoute = P.careerKey; P.callFor = null; P.catchTap = null; P.catchGrade = null;
+    const P = this.S; P.cpuOff = true; P.careerKey = this.careerKeyOn(P, "off"); P.favor = P.careerKey; P.userRoute = P.careerKey; P.seeRoutes = (P.ents[P.careerKey]?.p?.ovr || 0) >= ROUTE_VET; /* (the rest of the play's routes: a veteran's read of the playbook) */ P.callFor = null; P.catchTap = null; P.catchGrade = null;
     this.auto = { call: CONCEPTS[c]?.cat || c, state: { ...autoState(), fav: Math.random() < 0.3 }, snapAt: this.time + 1.8 / this.speed, userD: false, userC: P.careerKey };
     this.staffNote(CONCEPTS[c]?.name || c);
     this.cRing = null; P.cRing = null; P.cPunch = 0; P.catchMul = traitWin(this.career?.key, this.career?.traits, "catch");
@@ -787,11 +790,26 @@ export class ArcadeGame {
     if ((m === "result") && this.banner && (!this.banner.wait || this.live?.watch || this.simAfter) && now - this.banner.at > (this.banner.stages ? this.banner.stages[0].dur * 1000 + 2600 : /TOUCHDOWN/.test(this.banner.title) ? 3400 : /INTERCEPT|FUMBLE|SACK|FIELD GOAL|NO GOOD|TWO POINTS|SAFETY/.test(this.banner.title || "") ? 2200 / (this.speed || 1) : 1300 / (this.speed || 1))) { if (this.pendingReplay) this.startReplay(); else this.advance(); }
   }
 
-  // the crowd under the game: a murmur, louder late in a close game and in the playoffs, and roaring with the hype
+  // the crowd under the game (stadiumCrowd.js): a murmur, louder late in a close game and in the playoffs,
+  // and with the hype; loudest when the road team is about to snap. The home crowd is partisan; a Super
+  // Bowl is a neutral site (both fan bases)
   crowdLevel() {
-    if (this.paused || this.mode === "menu" || this.mode === "loading" || this.mode === "final") { crowd.level(0); return; }
-    const g = this.g, close = g && Math.abs((g.score?.h ?? 0) - (g.score?.a ?? 0)) <= 8 && (g.qtr >= 4 || g.ot);
-    crowd.level(0.16 + (close ? 0.1 : 0) + (this.sb || g?.playoff ? 0.06 : 0) + this.hype * 0.75);
+    if (this.paused) { crowd.set({ paused: true }); return; }
+    // the final whistle: the winners' crowd roars (a road win at a partisan stadium: a groan), once
+    if (this.mode !== "final") this.crowdEnded = false;
+    else if (!this.crowdEnded && this.g?.done) { this.crowdEnded = true; const s = this.g.score || {}, w = s.h > s.a ? "h" : s.a > s.h ? "a" : null; if (w && !this.ceremony) crowd.play(this.g.playoff ? "playoffWin" : "gameWin", { team: w === "h" ? "home" : "away", playId: `final-${this.g.plays}` }); }
+    const g = this.g, on = !(this.mode === "menu" || this.mode === "loading" || this.mode === "final" || this.mode === "ceremony");
+    const close = g && Math.abs((g.score?.h ?? 0) - (g.score?.a ?? 0)) <= 8 && (g.qtr >= 4 || g.ot);
+    const P = this.S, live = !!P && P.phase !== "presnap" && P.phase !== "done";
+    crowd.set({ on, excitement: Math.min(1, 0.16 + (close ? 0.1 : 0) + (this.sb || g?.playoff ? 0.06 : 0) + this.hype * 0.75), clutch: close ? (g.ot || g.qtr >= 4 ? 0.7 : 0.3) : 0, homeBias: this.neutralSite() ? 0.5 : 0.88, possession: (this.offReal || g?.poss || "h") === "h" ? "home" : "away", live });
+  }
+  neutralSite() { return !!(this.sb || this.g?.sb || this.g?.neutral || this.live?.neutral); }
+  // a crowd reaction for this play: side "off" or "def" (who made the play) or "h"/"a"; one per play
+  cheer(event, side, P = this.S, extra) {
+    const offH = (this.offReal || (P && !P.cpuOff ? this.live?.userSide || "h" : (this.live?.userSide || "h") === "h" ? "a" : "h")) === "h";
+    const home = side === "h" || side === "a" ? side === "h" : (side === "off") === offH;
+    if (!home && event === "firstDown" && !this.neutralSite()) return; // (a home crowd sits on its hands at a road first down; a big road play still gets a groan)
+    crowd.play(event, { team: home ? "home" : "away", playId: `${this.g?.plays ?? 0}.${this.crowdSeq || 0}`, ...extra });
   }
 
   // held keys and the pointer, every frame: the runner's steering, the mouse aim, the kick meter
@@ -838,51 +856,54 @@ export class ArcadeGame {
     if (was.play !== P) { this.heard = { ...now, play: P }; return; }
     const at = (e) => cam.toScreen(e.x, e.y);
     const ours = !P.cpuOff; // (your ball: the crowd is with you; theirs: it groans when they hurt you)
+    if (was.phase === "presnap" && now.phase !== "presnap") this.crowdSeq = (this.crowdSeq || 0) + 1; // (a new play: its own crowd reaction)
     if (was.phase === "presnap" && now.phase !== "presnap" && !P.kind) { sfx.hut(); sfx.snap(); this.audOpen = null; } // (a look that rotates at the snap says nothing: reading it is the quarterback's job)
     if (!was.flight && now.flight) { (P.kind ? sfx.kick : sfx.throw)(); this.throwX = P.ball.x; }
     // a hit, as hard as they met: the freeze, the shake, a ring where they collide; a big one gets the crowd
     if (now.imp > was.imp && P.impact) {
       const im = P.impact, pw = Math.max(0.35, Math.min(1.6, (im.sp - 6) / 8)), [x, y] = at(im); // (closing speed: about 7 from behind, 15 square, 17 and up head on at full tilt)
       sfx.hit(pw); fx.hit(pw); fx.stop = Math.max(fx.stop, 0.04 + 0.07 * pw); fx.ring(x, y - cam.s * 1.2, "#fff", 10 + pw * 10);
-      if (im.sp >= 16.6 && !im.sack) { fx.punch(1.05, 0.35); sfx.ooh(); this.hype = Math.max(this.hype, 0.55); }
+      if (im.sp >= 16.6 && !im.sack) { fx.punch(1.05, 0.35); this.cheer("bigHit", "def", P); this.hype = Math.max(this.hype, 0.55); }
     }
     // the ball carrier: past the line to gain (the line lights up, a chime), dust off his heels in the open,
     // and the last strides into the end zone in slow motion
     const c = !P.kind && P.phase === "carry" ? P.ents[P.ball.holder] : null;
     if (c && c.side === "off") {
-      if (P.firstDown < 100 && P.fdHit == null && c.x >= P.firstDown) { P.fdHit = P.t; sfx.firstDown(); const [x, y] = at(c); fx.sparkle(x, y - cam.s * 2, "#ffd166"); if (ours) this.hype = Math.max(this.hype, 0.45); }
+      if (P.firstDown < 100 && P.fdHit == null && c.x >= P.firstDown) { P.fdHit = P.t; sfx.firstDown(); this.cheer("firstDown", "off", P); const [x, y] = at(c); fx.sparkle(x, y - cam.s * 2, "#ffd166"); if (ours) this.hype = Math.max(this.hype, 0.45); }
       const sp = Math.hypot(c.vx, c.vy), near = Object.values(P.ents).reduce((m, d) => (d.side !== c.side && !d.down ? Math.min(m, Math.hypot(d.x - c.x, d.y - c.y)) : m), 99);
       if (sp > 6 && near > 4 && this.time - (this.dustAt || 0) > 0.09) { this.dustAt = this.time; const [x, y] = at(c); fx.burst(x - Math.sign(c.vx || 1) * cam.s * 0.5, y, { n: 3, colors: ["#c9b79c", "#8f7f66", "#5d8a3c"], speed: 35, up: 18, size: 2, life: 0.35, grav: 120 }); }
       if (ours && near > 4) this.hype = Math.max(this.hype, Math.min(0.85, (c.x - P.los) / 35));
       if (!P.tdSlow && c.x >= 96.5 && near > 1.5) { P.tdSlow = true; fx.slow(0.35, 0.9); fx.punch(1.06, 1.1); }
     }
-    if (now.phase === "loose" && was.phase !== "loose") { const [x, y] = at({ x: P.ball.x, y: P.ball.y }); sfx.turnover(); fx.hit(1.1); fx.slow(0.45, 0.4); void x; void y; this.tag(P, was.holder, "FUMBLE", "#ff8a7a", 2.4); if (ours) sfx.groan(); else sfx.ooh(); this.hype = Math.max(this.hype, 0.6); }
+    if (now.phase === "loose" && was.phase !== "loose") { const [x, y] = at({ x: P.ball.x, y: P.ball.y }); sfx.turnover(); fx.hit(1.1); fx.slow(0.45, 0.4); void x; void y; this.tag(P, was.holder, "FUMBLE", "#ff8a7a", 2.4); this.cheer("fumbleRecovery", "def", P, { intensity: 0.85 }); this.hype = Math.max(this.hype, 0.6); }
     if (now.phase === "carry" && was.phase !== "carry") {
       const h = P.ents[now.holder], [x, y] = at(h);
-      if (h.side === "def") { sfx.turnover(); fx.flashScreen(ours ? "#ff5a4a" : "#7fe3ff", 0.25); fx.hit(0.8); fx.slow(0.4, 0.5); this.tag(P, now.holder, "INTERCEPTED BY", ours ? "#ff8a7a" : "#7fe3ff", 2.6); if (ours) sfx.groan(); else sfx.roar(); this.hype = ours ? 0 : 0.8; }
+      if (h.side === "def") { sfx.turnover(); fx.flashScreen(ours ? "#ff5a4a" : "#7fe3ff", 0.25); fx.hit(0.8); fx.slow(0.4, 0.5); this.tag(P, now.holder, "INTERCEPTED BY", ours ? "#ff8a7a" : "#7fe3ff", 2.6); this.cheer("interception", "def", P); this.hype = ours ? 0 : 0.8; }
       else if (P.scrambled && now.holder === "QB") { /* (the quarterback taking off: no catch to call; his flash says SCRAMBLE) */ }
       else if (P.call?.startsWith("pass")) {
         sfx.catch(); fx.sparkle(x, y - cam.s * 2, "#fff");
         const air = h.x - (this.throwX ?? h.x), tight = Object.values(P.ents).some((d) => d.side === "def" && !d.down && Math.hypot(d.x - h.x, d.y - h.y) < 1.6);
-        if (air >= 22 || (tight && air >= 8) || P.catchKind === "dive") { fx.slow(0.45, 0.45); fx.punch(1.05, 0.4); if (ours) this.hype = Math.max(this.hype, 0.6); }
+        if (air >= 22 || (tight && air >= 8) || P.catchKind === "dive") { fx.slow(0.45, 0.45); fx.punch(1.05, 0.4); this.cheer("bigCatch", "off", P, { intensity: air >= 22 ? 1 : 0.85 }); if (ours) this.hype = Math.max(this.hype, 0.6); }
         this.tag(P, now.holder, P.catchKind === "dive" ? "DIVING CATCH" : tight && P.catchKind === "contested" ? "TOUGH CATCH" : "CATCH", "#9be29b");
       }
     }
     if (now.broke > was.broke) { const h = P.ents[now.holder]; if (h) { const [x, y] = at(h); fx.burst(x, y, { n: 10, colors: ["#6aa84f", "#c9b79c", "#3f7f2f"], speed: 90 }); this.tag(P, now.holder, P.log[P.log.length - 1]?.includes("juked") ? "JUKE" : P.log[P.log.length - 1]?.includes("spins") ? "SPIN" : P.log[P.log.length - 1]?.includes("stiff-arms") ? "STIFF ARM" : "BROKEN TACKLE", "#7fe3ff", 1.4); } sfx.juke(); this.hype = Math.max(this.hype, 0.4); }
     if ((now.phase === "tackle" || now.phase === "fall") && was.phase !== now.phase) {
       const ev = P.result, h = P.ents[P.ball.holder] || P.ents.QB, [x, y] = at(h), gain = ev?.yards;
-      if (ev?.td) { sfx.touchdown(); fx.punch(1.07, 1.2); fx.flashScreen("#fff", 0.3); if (ours) { sfx.roar(); fx.confetti(cam.W, ["#ffd166", "#ffffff", "#7fe3ff", "#ff8a7a", "#9be29b"]); this.hype = 1; } else { sfx.groan(); this.hype = 0; } }
-      else if (ev?.type === "fg") { sfx.good(); fx.sparkle(x, y, "#ffd166"); this.hype = 0.7; }
+      if (ev?.td) { sfx.touchdown(); fx.punch(1.07, 1.2); fx.flashScreen("#fff", 0.3); this.cheer("touchdown", "off", P); if (ours) { fx.confetti(cam.W, ["#ffd166", "#ffffff", "#7fe3ff", "#ff8a7a", "#9be29b"]); this.hype = 1; } else { this.hype = 0; } }
+      else if (ev?.type === "fg") { sfx.good(); this.cheer("fieldGoal", "off", P); fx.sparkle(x, y, "#ffd166"); this.hype = 0.7; }
       else if (ev?.type === "fumble") { sfx.turnover(); fx.hit(1); }
       else if (now.phase === "tackle") {
         const big = ev?.type === "sack" ? 1.3 : 0.8; if (!P.impact) { sfx.tackle(); fx.hit(big); } fx.burst(x, y, { n: ev?.type === "sack" ? 18 : 12 });
         const tk = P.tackler?.key && P.ents[P.tackler.key] === P.tackler ? P.tackler.key : null;
-        if (ev?.type === "sack") { this.tag(P, tk, "SACK", ours ? "#ff8a7a" : "#7fe3ff", 2.6); if (!ours) { sfx.roar(); this.hype = Math.max(this.hype, 0.7); } }
+        if (ev?.type === "sack") { this.tag(P, tk, "SACK", ours ? "#ff8a7a" : "#7fe3ff", 2.6); this.cheer("sack", "def", P); if (!ours) this.hype = Math.max(this.hype, 0.7); }
         else if (tk && (gain != null || P.kind === "ko" || P.kind === "punt")) this.tag(P, tk, "TACKLE", "#cbd5e1", 2.6);
-        if (ev?.firstDown && P.fdHit == null) { setTimeout(sfx.firstDown, 300); if (ours) this.hype = Math.max(this.hype, 0.35); }
+        if (ev?.firstDown && P.fdHit == null) { setTimeout(sfx.firstDown, 300); this.cheer("firstDown", "off", P); }
+        if (gain >= 15 && !P.call?.startsWith("pass") && !P.kind && ev?.type !== "sack") this.cheer("bigRun", "off", P, { intensity: gain >= 30 ? 1.1 : 0.9 });
+        if (ev?.firstDown && P.fdHit == null) { if (ours) this.hype = Math.max(this.hype, 0.35); }
         if (gain >= 20) this.hype = Math.max(this.hype, 0.7);
       }
-      else if (ev?.type === "inc" || ev?.type === "fg_miss") { sfx.incomplete(); fx.burst(x, y, { n: 6, colors: ["#8a4a22", "#c9b79c"], speed: 60 });
+      else if (ev?.type === "inc" || ev?.type === "fg_miss") { sfx.incomplete(); if (ev.type === "fg_miss") this.cheer("missedFieldGoal", "off", P); fx.burst(x, y, { n: 6, colors: ["#8a4a22", "#c9b79c"], speed: 60 });
         // why it fell: dropped, broken up, blanket coverage, overthrown, underthrown, out of reach, out of bounds
         // (bad news for your offense in red; for theirs, your defense's win, in blue)
         if (P.callout && !P.kind && P.ents[P.callout.key]) this.tag(P, P.callout.key, P.callout.text.replace(/!$/, ""), ours ? "#ff8a7a" : "#7fe3ff", 2.8); }
