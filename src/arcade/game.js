@@ -299,7 +299,7 @@ export class ArcadeGame {
     if (userD) P.userDef = this.career ? this.careerKeyOn(P, "def") : !this.playD || this.defPick === "none" ? null : [this.defPick, "LB1", "LB0", "S0"].find((k_) => k_ && P.ents[k_]) || null; // the man you play on defense: the one you picked, every snap, until you let him go (career: always you)
     if (this.career) P.careerKey = P.userDef;
     this.auto = { call: CONCEPTS[c]?.cat || c, state: autoState(), snapAt: this.time + (userD ? 2.4 : 1.5) / this.speed, userD };
-    if (userD && this.career) { this.mode = "dpick"; this.callDef(Math.random() < 0.35 ? "auto" : SCHEME_KEYS[Math.floor(Math.random() * SCHEME_KEYS.length)]); this.staffNote(this.lastDef === "auto" ? "COACH'S CHOICE" : DEF_SCHEMES[this.lastDef]?.name); return; } // (career: the coordinator calls it)
+    if (userD && this.career) { this.mode = "dpick"; this.callDef(Math.random() < 0.35 ? "auto" : SCHEME_KEYS[Math.floor(Math.random() * SCHEME_KEYS.length)]); this.staffNote(this.lastDef === "auto" ? "COACH'S CHOICE" : DEF_SCHEMES[this.lastDef]?.name); this.cRing = null; P.cRing = null; if (this.career.key === "DE" && P.careerKey) { const d = P.ents[P.careerKey]; this.ringNew("getoff", P.careerKey, this.auto.snapAt, clamp(0.12 + (K.getOff(d.p) * 0.5 + K.passRush(d.p) * 0.5 - 70) * 0.005, 0.07, 0.25)); } return; } // (career: the coordinator calls it)
     if (userD && this.playD) { this.mode = "dpick"; this.auto.snapAt = Infinity; } // (your call first: the defense's play cards)
   }
   // ---- play the moments ----
@@ -420,6 +420,54 @@ export class ArcadeGame {
     else { const dl = [...(LU.def.DL || [])]; dl[dl.length >= 4 ? 3 : Math.max(0, dl.length - 1)] = me; LU.def = { ...LU.def, DL: dl }; }
     return LU;
   }
+  // ---- Career Mode timing moments ----
+  // A ring on your man: "close" rings shrink to a moment (the snap for a get-off or a block punch, the hole
+  // opening for a back) and want a tap as they close; a "react" ring opens on the throw or the handoff and
+  // wants a tap before it's gone (a linebacker's read). W: the window in seconds, wider for better ratings.
+  ringNew(kind, key, at, W, mode = "close") { const P = this.S; if (!P || !key) return; this.cRing = { kind, key, at, W, mode, tap: null, grade: null, applied: false }; P.cRing = { ...this.cRing, now: this.time }; }
+  ringGrade(when) {
+    const r = this.cRing; if (!r || r.grade) return;
+    const d = when - r.at;
+    r.grade = r.mode === "react" ? (d <= r.W * 0.5 ? "perfect" : d <= r.W ? "good" : "late")
+      : d < -r.W * 0.5 ? "early" : d <= r.W * 0.4 ? "perfect" : d <= r.W ? "good" : "late";
+    r.tap = when;
+  }
+  ringTap() { const r = this.cRing; if (!r || r.grade || (r.mode === "close" && r.at - this.time > 0.9)) return false; this.ringGrade(this.time); this.ringApply(); return true; }
+  ringStep() {
+    const r = this.cRing, P = this.S; if (!r || !P) return;
+    if (!r.grade && this.time > r.at + r.W) { this.ringGrade(this.time); this.ringApply(); }
+    P.cRing = { ...r, now: this.time };
+    if (this.cBurst && P.t > this.cBurst.until) { const e = P.ents[this.cBurst.key]; if (e) { e.top = this.cBurst.top; e.acc = this.cBurst.acc; } this.cBurst = null; }
+  }
+  burst(P, key, k, secs) { const e = P.ents[key]; if (!e) return; if (this.cBurst) { e.top = this.cBurst.top; e.acc = this.cBurst.acc; } this.cBurst = { key, top: e.top, acc: e.acc, until: P.t + secs }; e.top *= k; e.acc *= k > 1 ? 1.5 : 0.7; }
+  ringApply() {
+    const r = this.cRing, P = this.S; if (!r || !r.grade || r.applied || !P) return;
+    const g = r.grade, ok = g === "perfect" || g === "good", e = P.ents[r.key]; r.applied = true;
+    const TXT = {
+      getoff: { perfect: "GREAT GET-OFF", good: "GOOD JUMP", early: "JUMPED EARLY", late: "SLOW OFF THE BALL" },
+      punch: { perfect: "PANCAKE PUNCH", good: "GOOD PUNCH", early: "LUNGED EARLY", late: "LATE HANDS" },
+      hole: { perfect: "HIT THE HOLE", good: "GOOD BURST", early: "TOO EARLY", late: "HESITATED" },
+      read: { perfect: "GREAT READ", good: "GOOD READ", late: "LATE READ" },
+    }[r.kind] || {};
+    if (r.kind === "getoff" && P.shed && P.shed[r.key] != null) { const t0 = Math.max(P.t, 0); P.shed[r.key] = g === "perfect" ? Math.min(P.shed[r.key], t0 + 0.45) : g === "good" ? Math.min(P.shed[r.key], t0 + 0.85) : P.shed[r.key] + (g === "early" ? 0.6 : 0.35); }
+    if (r.kind === "punch") P.cPunch = { perfect: 0.9, good: 0.5, early: -0.3, late: -0.4 }[g];
+    if (r.kind === "hole" && e) this.burst(P, r.key, g === "perfect" ? 1.24 : g === "good" ? 1.16 : 0.85, ok ? 1.1 : 0.35);
+    if (r.kind === "read" && e) {
+      const f = P.ball.flight;
+      if (ok && f) { e.readJump = g === "perfect" || Math.random() < 0.6; const dx = f.to.x - e.x, dy = f.to.y - e.y, n = Math.hypot(dx, dy) || 1, sp = e.top * 1.1; e.vx = (dx / n) * sp; e.vy = (dy / n) * sp; }
+      else if (ok) this.burst(P, r.key, g === "perfect" ? 1.2 : 1.12, 1.0);
+    }
+    if (this.cam && e && TXT[g]) { const [sx, sy] = this.cam.toScreen(e.x, e.y); this.fx.float(TXT[g], sx, sy - this.cam.s * 3.2, ok ? "#7dff9a" : "#ff7a7a", 0.75); }
+    this.careerTrust({ perfect: 0.8, good: 0.4, early: -0.6, late: -0.5 }[g] || 0);
+  }
+  // each frame of a snap he's on: the moments that open (the handoff to your back; the throw or the
+  // handoff your linebacker reads)
+  careerMoments(P) {
+    const c = this.career, me = P.careerKey; if (!c || !me || P.kind) return;
+    const e = P.ents[me]; if (!e) return;
+    if (c.key === "RB" && !P.cHole && P.phase === "carry" && P.ball.holder === me && !P.call.startsWith("pass")) { P.cHole = true; this.ringNew("hole", me, this.time + 0.55, clamp(0.13 + (K.vision(e.p) * 0.5 + K.burst(e.p) * 0.5 - 70) * 0.005, 0.08, 0.26)); }
+    if (c.key === "LB" && !P.cRead && P.phase !== "presnap" && (P.ball.flight || (P.ball.holder && P.ball.holder !== "QB" && P.ents[P.ball.holder]?.side === "off"))) { P.cRead = true; this.ringNew("read", me, this.time, clamp(0.32 + (K.skill(e.p, [["ballRead", 0.5], ["pursuit", 0.3], ["zoneCov", 0.2]]) - 70) * 0.008, 0.2, 0.55), "react"); }
+  }
   // a play you made that the staff saw: their trust moves (App banks it into the career)
   careerTrust(d) { if (d && this.career) try { this.live?.onCareer?.(d); } catch { /* the app's gone */ } }
   careerSkip() {
@@ -448,6 +496,8 @@ export class ArcadeGame {
     const P = this.S; P.cpuOff = true; P.careerKey = this.careerKeyOn(P, "off"); P.favor = P.careerKey; P.userRoute = P.careerKey; P.callFor = null; P.catchTap = null; P.catchGrade = null;
     this.auto = { call: CONCEPTS[c]?.cat || c, state: { ...autoState(), fav: Math.random() < 0.3 }, snapAt: this.time + 1.8 / this.speed, userD: false, userC: P.careerKey };
     this.staffNote(CONCEPTS[c]?.name || c);
+    this.cRing = null; P.cRing = null; P.cPunch = 0;
+    { const m = P.ents[P.careerKey]; if (m && P.careerKey !== "RB" && !P.call.startsWith("pass")) this.ringNew("punch", P.careerKey, this.auto.snapAt, clamp(0.13 + (K.skill(m.p, [["runBlock", 0.5], ["passBlock", 0.3], ["blocking", 0.6], ["str", 0.2]]) - 70) * 0.005, 0.08, 0.25)); }
     this.careerHintN = (this.careerHintN || 0) + 1;
     if (c.startsWith("pass") && this.careerHintN <= 3 && this.cam) this.fx.float(this.input === "touch" ? "DRAG TO RUN YOUR ROUTE - TAP TO CALL FOR IT" : "ARROWS RUN YOUR ROUTE - SPACE CALLS FOR IT", this.cam.W / 2, this.cam.H * 0.27, "#fff", 0.8);
   }
@@ -455,6 +505,7 @@ export class ArcadeGame {
   // tap as it gets to you catches it (the window: catchWindow). With the ball, a tap jukes.
   careerTap(P, what = "all") { // what: "catch" (a finger landing: catch it, juke), "call" (a quick tap let go: call for it), "all" (a key)
     const me = P.ents[this.auto?.userC]; if (!me || P.kind) return false;
+    if (what !== "call" && this.ringTap()) return true; // (a timing moment open: the tap is for it)
     const f = P.ball.flight, cam = this.cam;
     if (what !== "call" && f && !P.ball.holder && f.target === me.key && P.catchTap == null) { if (P.t >= f.t0) { P.catchTap = P.t; sfx.select?.(); } return true; }
     if (what !== "catch" && P.phase === "live" && P.ball.holder === "QB" && P.call?.startsWith("pass") && !P.callFor && !["block", "back"].includes(me.mode)) { P.callFor = { key: me.key, at: P.t }; sfx.select?.(); if (cam) { const [sx, sy] = cam.toScreen(me.x, me.y); this.fx.float("I'M OPEN!", sx, sy - cam.s * 3, "#ffd166", 0.8); } return true; }
@@ -655,7 +706,7 @@ export class ArcadeGame {
     const P = this.S, cam = this.cam, m = this.mode;
     if (this.runoff) { if (m === "play" && P && P.phase !== "presnap") this.finishRunoff(); else if (!this.paused) this.stepRunoff(dt); }
     if (P && cam) {
-      if (this.auto && !P.kind) { if (P.phase === "presnap" && this.time >= this.auto.snapAt) snap(P); if (this.auto.userC && P.ball.holder === this.auto.userC && P.phase !== "presnap") this.controls(P, dt); /* (career: the ball's yours) */ else { if (P.userRoute) this.careerRoute(P); autoStep(P, this.auto.call, this.auto.state); } if (this.auto.userD) this.defControls(P); } else this.controls(P, dt);
+      if (this.auto && !P.kind) { if (P.phase === "presnap" && this.time >= this.auto.snapAt) snap(P); if (this.auto.userC && P.ball.holder === this.auto.userC && P.phase !== "presnap") this.controls(P, dt); /* (career: the ball's yours) */ else { if (P.userRoute) this.careerRoute(P); autoStep(P, this.auto.call, this.auto.state); } if (this.auto.userD) this.defControls(P); if (this.career) { this.careerMoments(P); this.ringStep(); } } else this.controls(P, dt);
       if (P.kind && this.autoKick && P.phase === "presnap" && this.time >= this.autoKick.at) { this.autoKick = null; try { kickAuto(P); } catch (e) { console.error(e); } }
       // the play runs a touch quicker than the clock on the wall (PLAY_PACE): everyone on the field, and the ball,
       // move faster to the eye while the football is the same (who gets where first, and the result, don't
@@ -943,6 +994,7 @@ export class ArcadeGame {
       const d = P.userDef && P.ents[P.userDef], nm = d ? `${String(d.p?.name || "").split(" ").pop().toUpperCase()} ${d.p?.pos || ""}` : "";
       if (!this.playD) drawHint(ctx, cam, "THE COMPUTER IS PLAYING YOUR DEFENSE", hintY);
       // (the how-to goes once you've played a few snaps; who you are stays)
+      else if (this.career && d) drawHint(ctx, cam, P.phase === "presnap" ? (this.cRing && !this.cRing.grade ? `YOU: ${nm} - ${this.mobile ? "TAP" : "SPACE"} AS THE GOLD RING CLOSES` : `YOU: ${nm}`) : P.cRing?.kind === "read" && !P.cRing.grade ? (this.mobile ? "TAP NOW: READ IT AND JUMP IT" : "SPACE NOW: READ IT AND JUMP IT") : !this.tip("dlive") || !["live", "carry"].includes(P.phase) ? "" : this.mobile ? "DRAG TO RUN - TAP: TACKLE, LEAP, SHED" : "MOUSE OR WASD TO MOVE - SPACE: TACKLE, LEAP, SHED", hintY);
       else drawHint(ctx, cam, P.phase === "presnap" ? (d ? (this.mobile ? (this.tip("dpre") ? `YOU: ${nm} - HOLD A DIRECTION TO GET A JUMP - TAP ANOTHER MAN TO SWITCH` : `YOU: ${nm}`) : this.tip("dpre") ? `${DEF_SCHEMES[P.scheme]?.name || ""} - YOU: ${nm} - CLICK ANOTHER (OR TAB) TO SWITCH` : `${DEF_SCHEMES[P.scheme]?.name || ""} - YOU: ${nm}`) : this.mobile ? "TAP A DEFENDER TO PLAY HIM" : "CLICK A DEFENDER (OR TAB) TO PLAY HIM") : !d || !this.tip("dlive") || !["live", "carry"].includes(P.phase) ? "" : this.mobile ? "DRAG ANYWHERE TO RUN - TAP OR 2ND FINGER: TACKLE, LEAP, SHED" : "HOLD THE MOUSE OR WASD TO MOVE HIM - SPACE: TACKLE, LEAP OR SHED A BLOCK", hintY);
     }
     else if (m === "play" && P && !this.auto) {
@@ -1140,6 +1192,7 @@ export class ArcadeGame {
     const p = this.pt(e); this.mouse = p;
     if (this.tapUI(p)) return;
     const P = this.S; if (this.mode !== "play" || !P) return;
+    if (this.career && this.auto && !P.kind && this.ringTap()) { if (this.auto.userD || P.phase === "presnap") return; } // (career: a timing moment open takes the tap)
     if (this.auto?.userD && !P.kind) { try { this.cv.setPointerCapture?.(e.pointerId); } catch { /* gone */ } return this.defDown(P, e, p); } // (their snap: you play a defender)
     if (this.auto?.userC && !P.kind && P.phase !== "presnap") { // (career: your finger is on your man; it steers him once the ball is his)
       try { this.cv.setPointerCapture?.(e.pointerId); } catch { /* gone */ }
@@ -1388,6 +1441,7 @@ export class ArcadeGame {
     if (m !== "play" || !P) return;
     if (k === "t" && this.chips.toLive && !this.chips.toLive.now) { this.toQueued = !this.toQueued; sfx.select?.(); return; } // (T during the play, late in a half: the timeout at the whistle)
     if (k === "q" && !P.kind) { this.cycleKind(); return; }
+    if (this.career && this.auto && !P.kind && (k === " " || k === "enter" || k === "e") && this.ringTap()) return; // (career: a timing moment open takes the key)
     if (k === "n" && this.auto?.userD) { this.simDrive(); return; }
     if (this.auto?.userD && !P.kind && !this.playD) return; // (PLAY D off: nothing to steer)
     if (this.auto?.userD && !P.kind) { // your defense: Tab picks the next man before the snap; Space (or E) dives or leaps

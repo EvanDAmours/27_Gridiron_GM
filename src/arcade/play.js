@@ -598,7 +598,7 @@ function block(S, b, d) {
   const bl = K.runBlock(b.p), sh = K.runStop(d.p);
   // (an outside run takes about twice as long to get to the edge as an inside one takes to hit the line: the blocks
   // out on the perimeter, the tight end's and the receivers', are sustained until the back's gone by)
-  d.heldUntil = S.t + clamp(0.9 + (S.olVs !== OL_VS && S.olVs && S.userOff && !LINE.includes(b.key) ? 0.6 : 0) + (bl - sh) * 0.05 + rnd(S) * 0.6, 0.25, 3.4); d.heldBy = b.key; d.freeOf = { key: b.key, until: d.heldUntil + 1.0 };
+  d.heldUntil = S.t + clamp(0.9 + (S.olVs !== OL_VS && S.olVs && S.userOff && !LINE.includes(b.key) ? 0.6 : 0) + (bl - sh) * 0.05 + rnd(S) * 0.6 + (S.careerKey === b.key ? S.cPunch || 0 : 0), 0.25, 3.6); // (Career Mode: your timed punch holds him longer, a late one less) d.heldBy = b.key; d.freeOf = { key: b.key, until: d.heldUntil + 1.0 };
   b.blocking = d.key;
 }
 const canBlock = (S, b, d) => d.side === "def" && d.down <= 0 && d.mode !== "rush" && !(d.heldUntil > S.t) && !(d.freeOf && d.freeOf.key === b.key && d.freeOf.until > S.t);
@@ -1207,6 +1207,7 @@ function arrive(S) {
   let [d, dD] = nearestDef(S, ball.x, ball.y);
   // your man leapt for it just as it got there: he's in on it
   { const u = S.userDef && ents[S.userDef]; if (u && u.lungeAt != null && S.t - u.lungeAt < 0.6 && u.down <= 0 && hyp(u.x - ball.x, u.y - ball.y) < 2.3) { d = u; dD = Math.min(hyp(u.x - ball.x, u.y - ball.y), 1.0); } }
+  { const u = S.userDef && ents[S.userDef]; if (u && u.readJump && u.down <= 0 && hyp(u.x - ball.x, u.y - ball.y) < 3.0) { d = u; dD = Math.min(hyp(u.x - ball.x, u.y - ball.y), 0.9); } } // (Career Mode: you read it and jumped the throw)
   // (a receiver you play: did you tap for it in time?)
   let uGrade = null;
   if (tgt && S.userRoute === tgt.key) { const W = catchWindow(S, tgt), arr = f.t0 + f.T, tap = S.catchTap; uGrade = tap == null ? "late" : tap < arr - W ? "early" : arr - tap < W * 0.4 ? "perfect" : "good"; S.catchGrade = uGrade; }

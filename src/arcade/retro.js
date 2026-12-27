@@ -1080,6 +1080,16 @@ export function drawRetro(ctx, cam, S, teams, g, opts = {}) {
       const band = Math.max(2, S.catchWin * k); ctx.strokeStyle = "rgba(90,230,120,0.55)"; ctx.lineWidth = band; ctx.beginPath(); ctx.ellipse(sx, sy, R0 + band / 2, (R0 + band / 2) * sq, 0, 0, Math.PI * 2); ctx.stroke();
       if (R < s * 14) { ctx.strokeStyle = S.catchTap == null ? "#fff" : left <= S.catchWin ? "#7dff9a" : "#ff6b6b"; ctx.lineWidth = Math.max(2, Math.round(s * 0.16)); ctx.beginPath(); ctx.ellipse(sx, sy, R, R * sq, 0, 0, Math.PI * 2); ctx.stroke(); }
     }
+    // Career Mode timing moments (a get-off, a punch, hitting the hole, a read): a gold ring closes on your man
+    // with the window as a band; a read's ring opens on the throw or handoff and shrinks as the time runs out
+    if (S.cRing && S.cRing.key === e.key && !S.cRing.grade && S.phase !== "done") {
+      const r = S.cRing, [sx, sy] = cam.toScreen(e.x, e.y), sq = cam.sq ?? SQUASH, R0 = s * 1.3, k = s * 9;
+      const left = r.mode === "react" ? Math.max(0, r.at + r.W - r.now) : r.at - r.now;
+      if (left < 0.95) {
+        const band = Math.max(2, r.W * 0.5 * k); ctx.strokeStyle = r.mode === "react" ? "rgba(255,209,102,0.5)" : "rgba(90,230,120,0.55)"; ctx.lineWidth = band; ctx.beginPath(); ctx.ellipse(sx, sy, R0 + band / 2, (R0 + band / 2) * sq, 0, 0, Math.PI * 2); ctx.stroke();
+        const R = R0 + Math.max(0, left) * k; ctx.strokeStyle = "#ffd166"; ctx.lineWidth = Math.max(2, Math.round(s * 0.16)); ctx.beginPath(); ctx.ellipse(sx, sy, R, R * sq, 0, 0, Math.PI * 2); ctx.stroke();
+      }
+    }
     if (opts.ring && S.ball.holder === e.key && S.phase !== "presnap") { const [sx, sy] = cam.toScreen(e.x, e.y); ctx.strokeStyle = "#fff"; ctx.lineWidth = Math.max(1, s * 0.08); ctx.beginPath(); ctx.ellipse(sx, sy, s * 1.1, s * 1.1 * (cam.sq ?? SQUASH), 0, 0, Math.PI * 2); ctx.stroke(); }
   }
   if (!refDrawn) sceneSprite(ctx, cam, null, false, ref.pose, ref.x, ref.y, ref.face, 0.95);
