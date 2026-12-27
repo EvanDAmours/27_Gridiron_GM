@@ -19,6 +19,7 @@ import { awardRaces } from "./awards.js";
 import { weekRecap } from "./weekRecap.js";
 import { OFF_PLANS, DEF_PLANS } from "./gamePlan.js";
 import { perSeason, OFFENSE as DEV_OFF, DEFENSE as DEV_DEF } from "./development.js";
+import { bustGrid, gridURL } from "./careerLook.js";
 import { CAREER_POS, xpToNext, depthSpot, hofScore, hofVerdict, careerTotals, HONOR_NAME } from "./career.js";
 
 const BASE = import.meta.env?.BASE_URL ?? "/";
@@ -76,7 +77,13 @@ function spriteOf(src, res) {
   }));
   return FACES.get(key);
 }
-function PixelFace({ p, ab, clr, size = 40, res = 28 }) {
+// a career player you designed: his own 8-bit bust, in his club's colours (careerLook.js); anyone else, his photo
+function PixelFace(props) { return props.p?.face?.career ? <CareerFace {...props} /> : <PhotoFace {...props} />; }
+function CareerFace({ p, clr, size = 40 }) {
+  const f = p.face, url = gridURL(bustGrid(f.career, { clr: f.kit?.clr || "#9aa3b2", ac: f.kit?.ac || "#ffffff" }), 1);
+  return <span style={{ width: size, height: size, flexShrink: 0, display: "inline-flex", alignItems: "flex-end", justifyContent: "center", overflow: "hidden", background: clr || "#1d4ed8", boxShadow: "inset 0 0 0 2px #0002" }}>{url && <img src={url} alt="" draggable="false" style={{ width: size * 0.92, height: size, imageRendering: "pixelated", display: "block" }} />}</span>;
+}
+function PhotoFace({ p, ab, clr, size = 40, res = 28 }) {
   const f = p?.face || {};
   const src = f.espn ? headshotUrl(f.espn, 160, !!f.cfb) : f.pid ? portraitSrc(f.pid) : null;
   const [url, setUrl] = useState(null), [bad, setBad] = useState(!src);
@@ -1064,7 +1071,7 @@ export default function EasyShell({ teams, TEAMS, ui, yr, wk, sp, sched, pb, log
         <PixelLogo ab={T.ab} size={narrow ? 38 : 46} style={{ filter: "drop-shadow(2px 0 0 #fff) drop-shadow(-2px 0 0 #fff) drop-shadow(0 2px 0 #fff) drop-shadow(0 -2px 0 #fff) drop-shadow(3px 3px 0 #0a1f6b)" }} />
         <div>
           <div style={{ ...GOLD, fontSize: narrow ? 23 : 32, lineHeight: 1.05, textShadow: "0 3px 0 #0a1f6b" }}>{T.city} {T.name}</div>
-          <div style={{ ...H, fontSize: narrow ? 13 : 15, fontWeight: 600, marginTop: 4 }}>{yr} Season · Easy Mode</div>
+          <div style={{ ...H, fontSize: narrow ? 13 : 15, fontWeight: 600, marginTop: 4 }}>{yr} Season{career ? "" : " · Easy Mode"}</div>
         </div>
       </div>
       <div style={{ position: "relative", zIndex: 3, flex: 1, minHeight: 0, width: "100%", maxWidth: 1120, margin: "0 auto", padding: narrow ? "0 8px" : "0 24px", display: "flex", flexDirection: "column" }}>
@@ -1077,7 +1084,7 @@ export default function EasyShell({ teams, TEAMS, ui, yr, wk, sp, sched, pb, log
       </div>
       <footer style={{ position: "relative", zIndex: 3, display: "flex", justifyContent: "center", gap: 10, padding: narrow ? "12px 8px calc(env(safe-area-inset-bottom) + 10px)" : "12px 10px 12px", flexWrap: "wrap" }}>
         <Btn kind="dark" onClick={onSave}>Save</Btn>
-        <Btn kind="dark" onClick={onFull}>Switch to full mode</Btn>
+        {!career && <Btn kind="dark" onClick={onFull}>Switch to full mode</Btn>}
       </footer>
       {card && cardView()}
       {gameBox && <div onClick={() => setGameBox(null)} style={{ position: "absolute", inset: 0, zIndex: 10, background: "#0a1f6bb3", display: "flex", alignItems: "center", justifyContent: "center", padding: 12 }}>

@@ -41,14 +41,18 @@ export function draftSpot(rand = Math.random) {
 // Turn a generated league player into the career player: his name, his spot, a rookie's age and a
 // rating to start from. The league's own yearly development leaves him alone (career: true); he grows
 // through XP instead.
-export function careerize(p, { name, key, ovr, yr, spot, num }) {
-  const cp = CAREER_POS[key] || CAREER_POS.QB;
+// combine: his combine line; phys: the ratings it makes (combToPhys); look and kit: his design and the
+// club's colours (careerLook.js); ht and wt: by his build.
+export function careerize(p, { name, key, ovr, yr, spot, num, combine = null, phys = null, look = null, kit = null, ht = null, wt = null }) {
+  const cp = CAREER_POS[key] || CAREER_POS.QB, und = !spot || spot.undrafted;
   return {
     ...p, name: name || p.name, pos: cp.pos, ...(cp.mpos ? { mpos: cp.mpos } : {}),
     age: 21, ovr, trueOvr: ovr, pot: 99, truePot: 99, scoutedOvr: ovr, scoutedPot: 99, scoutLvl: 3,
-    career: true, contract: 4, cy: yr + 4, salary: rookieSalary(spot?.overall ?? 200),
-    draftYr: yr, draftPk: spot?.overall ?? 0, draftRd: spot?.rd ?? 0, pk: spot ? { yr, rd: spot.rd, num: spot.num, overall: spot.overall } : undefined,
+    career: true, contract: und ? 3 : 4, cy: yr + (und ? 3 : 4), salary: und ? 0.8 : rookieSalary(spot.overall),
+    draftYr: yr, draftPk: und ? 0 : spot.overall, draftRd: und ? 0 : spot.rd, pk: und ? undefined : { yr, rd: spot.rd, num: spot.num, overall: spot.overall },
     num: num ?? p.num, injured: false, injWk: 0, holdout: false, want: "ring",
+    ...(phys || {}), ...(combine ? { combine } : {}), ...(ht ? { ht_: ht } : {}), ...(wt ? { wt } : {}),
+    ...(look ? { face: { ...(p.face || {}), career: look, kit, pid: undefined, espn: undefined } } : {}),
   };
 }
 // a rookie deal by where he went: about $10M a year at the top of the draft, down to under a million
