@@ -135,7 +135,7 @@ test("skill points buy position skills (dearer at the top), traits unlock every 
 });
 
 test("the business side: offers when his deal is up, trade suitors, retirement into the book", async () => {
-  const { contractOffers, tradeSuitors, canRequestTrade, canRetire, mustRetire, retireCareer, marketPay, NEW_CLUB_TRUST } = await import("../src/career.js");
+  const { contractOffers, tradeSuitors, canRetire, mustRetire, retireCareer, marketPay, NEW_CLUB_TRUST } = await import("../src/career.js");
   const mk = (id, ovr, extra = {}) => ({ id, name: `P${id}`, pos: "WR", ovr, age: 25, ...extra });
   const teams = [{ roster: [mk("a", 90), mk("b", 85), mk("c", 80), mk("me", 70)] }, { roster: [mk("d", 90), mk("e", 60)] }, { roster: [mk("f", 75)] }, { roster: [] }];
   const c = { key: "WR", pid: "me", trust: 50, seasons: [] }, me = teams[0].roster[3], R = seeded(3);
@@ -146,9 +146,32 @@ test("the business side: offers when his deal is up, trade suitors, retirement i
   assert.equal(contractOffers({ ...c, trust: 10 }, me, teams, 0, R)[0].own, false, "no offer from a club that's lost faith");
   assert.ok(marketPay("QB", 95) > marketPay("WR", 95) && marketPay("WR", 95) > marketPay("WR", 70));
   const s = tradeSuitors(c, me, teams, 0, R); assert.equal(s.length, 3); const sd = s.find((x) => x.ti === 1); if (sd) assert.equal(sd.back.id, "e", "the man nearest his rating comes back");
-  assert.ok(canRequestTrade(c, 2026, "regular", 3, 8)); assert.ok(!canRequestTrade(c, 2026, "regular", 9, 8)); assert.ok(!canRequestTrade({ ...c, tradeYr: 2026 }, 2026, "preseason", 0, 8)); assert.ok(!canRequestTrade(c, 2026, "playoffs", 0, 8));
   assert.ok(!canRetire(c, "combine"), "not before a season"); const vet = { ...c, seasons: [{ yr: 2026, line: { gp: 17, recYds: 900 } }] };
   assert.ok(canRetire(vet, "combine")); assert.ok(!canRetire(vet, "regular")); assert.ok(mustRetire(vet, 38)); assert.ok(!mustRetire(vet, 33));
   const done = retireCareer({ ...vet, snap: { yr: 2027, ti: 0, ss: { gp: 16, recYds: 1000 }, pss: {} } }, me, 2027, "GB", []);
   assert.equal(done.seasons.length, 2, "the last season goes into the book"); assert.equal(done.retired.team, "GB"); assert.ok(done.retired.verdict); assert.equal(NEW_CLUB_TRUST, 45);
+});
+
+test("trade requests take leverage; a poor, overpaid player ends up on the block and the GM moves him", async () => {
+  const { tradeAsk, gmTradeCheck, overpaid, withNews } = await import("../src/career.js");
+  const vet = { key: "WR", pid: "me", trust: 50, seasons: [{ yr: 2026, line: { gp: 17 } }] }, rookie = { ...vet, seasons: [] };
+  assert.equal(tradeAsk(rookie, { ovr: 85 }, 2027, "regular", 3, 8).ok, false, "a rookie can't ask");
+  assert.match(tradeAsk(vet, { ovr: 70 }, 2027, "regular", 3, 8).why, /75/, "nor a low-rated player");
+  assert.deepEqual(tradeAsk(vet, { ovr: 80 }, 2027, "regular", 3, 8), { ok: true, choose: false }, "80: the front office decides");
+  assert.equal(tradeAsk(vet, { ovr: 92 }, 2027, "regular", 3, 8).choose, true, "90+: he picks");
+  assert.equal(tradeAsk(vet, { ovr: 92 }, 2027, "playoffs", 0, 8).ok, false); assert.equal(tradeAsk({ ...vet, tradeYr: 2027 }, { ovr: 92 }, 2027, "regular", 1, 8).ok, false);
+  const me = { name: "Jace", ovr: 70, salary: 12 }; assert.ok(overpaid("WR", me)); assert.ok(!overpaid("WR", { ovr: 90, salary: 12 }));
+  const always = () => 0, never = () => 0.99, at = { sp: "regular", wk: 3, deadlineWk: 8 };
+  let c = { ...vet, trust: 25 }, r = gmTradeCheck(c, me, "Packers", { ...at, rand: always });
+  assert.equal(r.patch.heat, 2); assert.match(r.news[0], /taken calls/); assert.equal(r.trade, null, "a rumour first");
+  c = { ...c, heat: 2 }; r = gmTradeCheck(c, me, "Packers", { ...at, rand: always }); assert.equal(r.patch.heat, 4); assert.match(r.news[0], /shopping/); assert.equal(r.trade, null, "then the block");
+  c = { ...c, heat: 4 }; assert.equal(gmTradeCheck(c, me, "Packers", { ...at, rand: always }).trade, "gm", "then the deal");
+  assert.equal(gmTradeCheck(c, me, "Packers", { ...at, wk: 9, rand: always }).trade, null, "not past the deadline");
+  assert.equal(gmTradeCheck({ ...c, trust: 60 }, me, "Packers", { ...at, rand: always }).patch.heat, 3, "playing well cools it");
+  assert.equal(gmTradeCheck({ ...vet, trust: 60 }, me, "Packers", { ...at, rand: always }).patch.heat, 0, "a man playing well is safe");
+  assert.equal(gmTradeCheck({ ...rookie, trust: 10 }, me, "Packers", { ...at, rand: always }).trade, null, "a rookie is left alone");
+  const req = { ...vet, tradeReq: { yr: 2027 } };
+  assert.equal(gmTradeCheck(req, { ...me, ovr: 80 }, "Packers", { ...at, rand: always }).trade, "req"); assert.equal(gmTradeCheck(req, { ...me, ovr: 80 }, "Packers", { ...at, rand: never }).trade, null);
+  r = gmTradeCheck(req, me, "Packers", { ...at, wk: 9, rand: always }); assert.equal(r.patch.tradeReq, null); assert.match(r.news[0], /deadline/);
+  assert.equal(withNews({}, ["a", "b"], { yr: 1 }).news.length, 2);
 });

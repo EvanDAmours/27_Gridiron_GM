@@ -416,6 +416,11 @@ export default function EasyShell({ teams, TEAMS, ui, yr, wk, sp, sched, pb, log
     const offers = career.offers?.yr === yr ? career.offers.list : null, suitors = career.suitors?.yr === yr ? career.suitors.list : null;
     return (
       <div style={{ marginTop: 10, padding: "8px 10px", background: "#fffdf2", boxShadow: B.dealDue || B.mustRetire ? "inset 0 0 0 3px #b45309" : "inset 0 0 0 2px #d6cc9c" }}>
+        {(career.heat || 0) >= 1 && !career.tradeReq && <div style={{ ...PH, fontSize: 12, fontWeight: 700, color: career.heat >= 3 ? "#b91c1c" : "#b45309", textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 4 }}>{career.heat >= 3 ? "On the trading block" : "Trade rumors"}</div>}
+        {(career.news || []).length > 0 && <div style={{ marginBottom: 8 }}>
+          <div style={{ ...PH, fontSize: 12, color: "#555", textTransform: "uppercase", letterSpacing: 0.5 }}>In the news</div>
+          {[...career.news].reverse().slice(0, 3).map((n, i) => <div key={i} style={{ ...SERIF, fontSize: 14, marginTop: 3, color: i ? "#555" : INK }}><span style={{ ...NUM, fontSize: 12, color: "#888" }}>{n.sp === "regular" ? `WK ${n.wk || 1}` : String(n.yr)} </span>{n.text}</div>)}
+        </div>}
         {!B.dealDue && <div style={{ ...SERIF, fontSize: 14 }}>Contract: <b>signed through {B.through}</b>, ${B.salary}M a year</div>}
         {B.dealDue && <>
           {head("Your contract is up", "#b45309")}
@@ -428,7 +433,9 @@ export default function EasyShell({ teams, TEAMS, ui, yr, wk, sp, sched, pb, log
           {suitors.map((s, i) => club(s.ti, <Btn kind="blue" onClick={() => onCareerBiz({ kind: "go", i })}>Go</Btn>, `${ROLE[s.role]}${s.role !== "starter" && s.ahead ? ` behind ${s.ahead}` : ""}.${s.back ? ` ${s.back.name} (${s.back.ovr}) comes back.` : ""}`))}
           <div style={{ marginTop: 6 }}><Btn kind="dark" onClick={() => onCareerBiz({ kind: "stay" })}>Stay put</Btn></div>
         </>}
-        {!suitors && B.canTrade && <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginTop: 8 }}><Btn kind="dark" onClick={() => onCareerBiz({ kind: "trade" })}>Request a trade</Btn><span style={{ ...SERIF, fontSize: 13, color: "#666" }}>Once a season; asking out costs a little trust.</span></div>}
+        {!suitors && career.tradeReq && <div style={{ ...SERIF, fontSize: 14, marginTop: 8 }}><b>Trade requested.</b> The front office is shopping you; they pick where you go, and they may keep you.</div>}
+        {!suitors && !career.tradeReq && B.trade?.ok && <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginTop: 8 }}><Btn kind="dark" onClick={() => onCareerBiz({ kind: "trade" })}>Request a trade</Btn><span style={{ ...SERIF, fontSize: 13, color: "#666" }}>{B.trade.choose ? "At 90+ you pick from the clubs that call." : "The front office decides if and where."} Costs a little trust.</span></div>}
+        {!suitors && !career.tradeReq && !B.trade?.ok && B.trade?.why && <div style={{ ...SERIF, fontSize: 13, color: "#666", marginTop: 8 }}>{B.trade.why}</div>}
         {B.mustRetire && <div style={{ marginTop: 8 }}>{head("Time to hang them up", "#b45309")}<div style={{ ...SERIF, fontSize: 14, margin: "4px 0 6px" }}>At {B.age}, his body has made the call.</div><Btn onClick={() => onCareerBiz({ kind: "retire" })}>Retire</Btn></div>}
         {!B.mustRetire && B.canRetire && !B.dealDue && (retireAsk
           ? <div style={{ marginTop: 8 }}><div style={{ ...SERIF, fontSize: 14, marginBottom: 6 }}>Retire now? His career ends and the Hall of Fame votes on it.</div><div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><Btn onClick={() => { setRetireAsk(false); onCareerBiz({ kind: "retire" }); }}>Yes, retire</Btn><Btn kind="dark" onClick={() => setRetireAsk(false)}>Keep playing</Btn></div></div>

@@ -372,8 +372,49 @@ export function tradeSuitors(c, me, teams, myTi, rand = Math.random) {
     return { ti, back: back ? { id: back.id, name: back.name, ovr: back.ovr } : null, ...roleAt(teams[ti], me, c.key) };
   });
 }
-// a trade request: once a season, and not on deadline day or in the playoffs
-export const canRequestTrade = (c, yr, sp, wk, deadlineWk) => !!c && !c.retired && c.tradeYr !== yr && ((sp === "regular" && wk < deadlineWk) || ["combine", "freeagency", "draft", "preseason"].includes(sp));
+// ---- trades ----
+// The window: the regular season up to the deadline, and the off-season (not the playoffs).
+export const tradeWindow = (sp, wk, deadlineWk) => (sp === "regular" && wk <= deadlineWk) || ["combine", "freeagency", "draft", "preseason"].includes(sp);
+// Asking out takes leverage: no rookie (his first season) and nobody under 75 can. Under 90 the front
+// office decides if and where he goes; at 90 and up he picks from the clubs that call. Once a season.
+export const LEVERAGE_OVR = 75, CHOOSE_OVR = 90;
+export const isRookie = (c) => !(c?.seasons || []).length;
+export function tradeAsk(c, me, yr, sp, wk, deadlineWk) {
+  if (!c || c.retired || !me || !tradeWindow(sp, wk, deadlineWk)) return { ok: false, why: null };
+  if (c.tradeReq) return { ok: false, why: null };
+  if (c.tradeYr === yr) return { ok: false, why: "You've already asked out this season." };
+  if (isRookie(c)) return { ok: false, why: "Rookies have no leverage to ask for a trade." };
+  if ((me.ovr || 0) < LEVERAGE_OVR) return { ok: false, why: `No leverage yet: it takes a ${LEVERAGE_OVR}+ rating to ask for a trade.` };
+  return { ok: true, choose: (me.ovr || 0) >= CHOOSE_OVR };
+}
+// paid well past what his rating is worth on the market
+export const overpaid = (key, me) => (me?.salary || 0) > Math.max(3, marketPay(key, me?.ovr || 60) * 1.3);
+// Once a week in season (and once a phase in the off-season): a trade he asked for may go through, and
+// the GM weighs moving him himself. Playing poorly (low trust) on a contract that's more than he's worth
+// builds heat; the papers notice first (the rumours, then the club shopping him), and only once he's been
+// on the block does the deal come, wherever the GM sends him. Playing his way back cools it. A rookie is
+// left alone. Returns { patch (career fields), news (headlines), trade: null | "req" | "gm" }.
+export function gmTradeCheck(c, me, club, { sp, wk, deadlineWk, rand = Math.random }) {
+  const out = { patch: {}, news: [], trade: null };
+  if (!c || c.retired || !me) return out;
+  const open = tradeWindow(sp, wk, deadlineWk), nm = me.name || c.name;
+  if (c.tradeReq) {
+    if (sp === "regular" && wk > deadlineWk) { out.patch.tradeReq = null; out.news.push(`The ${club} hold on to ${nm} past the trade deadline`); }
+    else if (open && rand() < clamp(0.35 + ((me.ovr || 0) - LEVERAGE_OVR) * 0.02, 0.2, 0.7)) out.trade = "req";
+    return out;
+  }
+  if (isRookie(c)) return out;
+  const trust = trustOf(c), bad = overpaid(c.key, me) && trust < 40, h0 = c.heat || 0;
+  const heat = bad ? Math.min(5, h0 + (trust < 30 ? 2 : 1)) : Math.max(0, h0 - 1);
+  out.patch.heat = heat;
+  if (heat >= 1 && h0 < 1) out.news.push(`Sources: the ${club} have taken calls about ${nm}`);
+  if (heat >= 3 && h0 < 3) out.news.push(`The ${club} are shopping ${nm} and his contract, per league sources`);
+  if (heat === 0 && h0 >= 1) out.news.push(`Trade talk around ${nm} has cooled`);
+  if (heat >= 3 && h0 >= 3 && open && rand() < 0.3) out.trade = "gm";
+  return out;
+}
+// headlines about him, newest last (the last eight kept)
+export const withNews = (c, items, when) => (items.length ? { ...c, news: [...(c.news || []), ...items.map((text) => ({ ...when, text }))].slice(-8) } : c);
 // he can call it a career in any off-season after his first year; past his position's usual end the
 // body makes the call for him (forced)
 export const canRetire = (c, sp) => !!c && !c.retired && ["combine", "resign", "freeagency", "draft", "preseason"].includes(sp) && ((c.seasons || []).length > 0 || !!c.snap?.ss?.gp);
