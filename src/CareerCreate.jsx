@@ -4,7 +4,9 @@
 import React, { useMemo, useState } from "react";
 import { MOBILE } from "./mobile.js";
 import { CAREER_POS, CAREER_KEYS } from "./career.js";
-import { SKINS, HAIR_COLORS, HAIRS, HAIR_NAMES, BEARDS, BEARD_NAMES, BUILDS, BUILD_NAMES, defaultLook, randomLook, bustGrid, bodyGrid, gridURL } from "./careerLook.js";
+import { STARTER, appearanceFrom, legacyLook, teamColors, TO_OLD_BUILD } from "./careerAppearance.js";
+import PlayerSprite from "./PlayerSprite.jsx";
+import CareerDesigner from "./CareerDesigner.jsx";
 import { lineFromDrills, classAvg, prospectGrade, startOvr, gradeLabel, projection, draftFromGrade } from "./careerCombine.js";
 import { pixText, pixWidth } from "./arcade/pixfont.js";
 
@@ -17,7 +19,6 @@ const GOLD = { fontFamily: SANS, fontWeight: 800, color: "#ffb300", textShadow: 
 const BASE = import.meta.env?.BASE_URL ?? "/";
 const ORD = ["", "first", "second", "third", "fourth", "fifth", "sixth", "seventh"];
 const nth = (n) => `${n}${["th", "st", "nd", "rd"][(n % 100 > 10 && n % 100 < 14) ? 0 : n % 10 < 4 ? n % 10 : 0] || "th"}`;
-const NEUTRAL = { clr: "#3b4a6b", ac: "#ffffff", pants: "#d9dde6" };
 
 function Pix({ text, px = 3, color = "#fff", shadow = "#0a1f6b" }) {
   const ref = React.useRef(null), w = pixWidth(text, px) + px, h = px * 8;
@@ -27,18 +28,16 @@ function Pix({ text, px = 3, color = "#fff", shadow = "#0a1f6b" }) {
 const Btn = ({ children, onClick, disabled, kind = "gold", style }) => (
   <button className="ez-btn" onClick={onClick} disabled={disabled} style={{ fontFamily: SANS, fontWeight: 800, fontSize: 18, padding: "14px 26px", border: 0, cursor: disabled ? "default" : "pointer", opacity: disabled ? 0.55 : 1,
     background: kind === "gold" ? "#ffb300" : kind === "dark" ? "#0b1d63" : "#fff", color: kind === "gold" ? "#1a1000" : kind === "dark" ? "#fff" : DEEP, boxShadow: kind === "gold" ? "0 4px 0 #8a5a00" : kind === "dark" ? "0 4px 0 #050d33" : "0 4px 0 #9fb2e8", ...style }}>{children}</button>);
-const Sprite = ({ g, h }) => { const url = gridURL(g, 1); return url ? <img src={url} alt="" draggable="false" style={{ height: h, width: (h * g[0].length) / g.length, imageRendering: "pixelated", display: "block" }} /> : null; };
-const Label = ({ children }) => <div style={{ fontFamily: SANS, fontWeight: 800, fontSize: 14, color: INK, margin: "14px 0 6px" }}>{children}</div>;
-const Choice = ({ on, onClick, children, style }) => <button className="ez-btn" onClick={onClick} aria-pressed={on} style={{ fontFamily: SANS, fontWeight: 700, fontSize: 14, border: 0, cursor: "pointer", padding: "8px 11px", background: on ? BLUE : "#eef3ff", color: on ? "#fff" : INK, boxShadow: on ? "0 3px 0 #0a1f6b" : "inset 0 0 0 2px #c9d6f5", ...style }}>{children}</button>;
 
 export default function CareerCreate({ TEAMS, onStart, onBack }) {
   const [step, setStep] = useState("design");
   const [first, setFirst] = useState(""), [last, setLast] = useState(""), [key, setKey] = useState("QB");
-  const [look, setLook] = useState(defaultLook), [num, setNum] = useState("12");
+  const [app, setApp] = useState(() => appearanceFrom({ ...STARTER })), [num, setNum] = useState("12");
   const [drills, setDrills] = useState(null), [spot, setSpot] = useState(null);
   const name = `${first.trim()} ${last.trim()}`.trim(), pos = CAREER_POS[key].pos, jersey = Math.max(0, Math.min(99, parseInt(num, 10) || 0));
   const ok = first.trim().length >= 1 && last.trim().length >= 2 && num !== "";
-  const L = (k, v) => setLook((x) => ({ ...x, [k]: v }));
+  // (the design, with who he is: the name, number and position drawn on him)
+  const look = appearanceFrom(app, { name: name || "Your name", number: jersey, position: key });
   const combine = useMemo(() => (drills ? lineFromDrills(pos, drills) : null), [drills, pos]);
   const grade = combine ? prospectGrade(pos, combine, drills.skill ?? 0.5) : 0, ovr = startOvr(grade);
   const field = { fontFamily: SANS, fontWeight: 700, fontSize: 17, padding: "11px 12px", border: 0, outline: "none", width: "100%", boxShadow: "inset 0 0 0 3px #9fb2e8", color: INK, background: "#fff", minWidth: 0 };
@@ -47,7 +46,7 @@ export default function CareerCreate({ TEAMS, onStart, onBack }) {
   const buttons = (...b) => <div style={{ display: "flex", justifyContent: "center", gap: 12, marginTop: 22, flexWrap: "wrap" }}>{b}</div>;
 
   // ---- step 3: the combine ----
-  if (step === "combine") return <React.Suspense fallback={<div style={{ minHeight: "100vh", background: BLUE }} />}><CareerCombine pos={pos} build={look.build} look={look} name={name} onDone={(r) => { setDrills(r); setStep("results"); }} /></React.Suspense>;
+  if (step === "combine") return <React.Suspense fallback={<div style={{ minHeight: "100vh", background: BLUE }} />}><CareerCombine pos={pos} build={TO_OLD_BUILD[look.build]} look={legacyLook(look)} name={name} onDone={(r) => { setDrills(r); setStep("results"); }} /></React.Suspense>;
 
   // ---- step 4: the scouts' verdict ----
   if (step === "results" && combine) {
@@ -57,7 +56,7 @@ export default function CareerCreate({ TEAMS, onStart, onBack }) {
         <div style={{ display: "flex", justifyContent: "center", marginBottom: 14 }}><Pix text="COMBINE RESULTS" px={MOBILE ? 3 : 4} color="#ffb300" shadow="#3a2200" /></div>
         <div style={panel}>
           <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-            <Sprite g={bustGrid(look, NEUTRAL)} h={MOBILE ? 64 : 76} />
+            <div style={{ background: "#0877b4", boxShadow: "0 0 0 2px #182c46", flex: "none" }}><PlayerSprite app={look} kind="portrait" height={MOBILE ? 64 : 88} /></div>
             <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontWeight: 900, fontSize: 21, color: INK }}>{name}</div><div style={{ fontFamily: SERIF, fontSize: 15, color: "#555" }}>{CAREER_POS[key].label}</div></div>
             <div style={{ textAlign: "center" }}><div style={{ fontWeight: 700, fontSize: 11, color: "#666" }}>OVERALL</div><div style={{ ...GOLD, fontSize: 32 }}>{ovr}</div></div>
           </div>
@@ -81,7 +80,7 @@ export default function CareerCreate({ TEAMS, onStart, onBack }) {
 
   // ---- step 5: draft day ----
   if (step === "draft" && spot) {
-    const team = TEAMS[spot.team], kit = { clr: team.clr, ac: team.ac || "#ffffff", pants: "#e8e8e8", num: jersey };
+    const team = TEAMS[spot.team];
     return (
       <div className="ez" style={page}><div style={{ width: "100%", maxWidth: 620, textAlign: "center" }}>
         <div style={{ display: "flex", justifyContent: "center", marginBottom: 10 }}><Pix text="DRAFT DAY" px={MOBILE ? 4 : 5} color="#ffb300" shadow="#3a2200" /></div>
@@ -89,7 +88,7 @@ export default function CareerCreate({ TEAMS, onStart, onBack }) {
         <div style={panel}>
           <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "center", gap: MOBILE ? 14 : 24 }}>
             <img src={`${BASE}logos/${team.ab}.png`} alt={team.name} width={MOBILE ? 84 : 110} height={MOBILE ? 84 : 110} style={{ objectFit: "contain", imageRendering: "pixelated", marginBottom: 10 }} />
-            <Sprite g={bodyGrid(look, kit, "stand")} h={MOBILE ? 130 : 160} />
+            <PlayerSprite app={look} colors={teamColors(team)} height={MOBILE ? 192 : 256} alt={`${name} in ${team.name} colours`} />
           </div>
           <div style={{ fontFamily: SERIF, fontSize: MOBILE ? 17 : 20, lineHeight: 1.5, color: "#1d1d1d", marginTop: 10 }}>
             {spot.undrafted ? <>Seven rounds and nobody called your name. Then the phone rings: the <b>{team.city} {team.name}</b> sign</> : <>With the {nth(spot.num)} pick in the {ORD[spot.rd]} round, the <b>{team.city} {team.name}</b> select</>}
@@ -108,52 +107,13 @@ export default function CareerCreate({ TEAMS, onStart, onBack }) {
       </div></div>);
   }
 
-  // ---- steps 1 and 2: who you are and what you look like ----
-  const swatch = (c, on, onClick, k) => <button key={k} className="ez-btn" aria-pressed={on} aria-label={`colour ${k}`} onClick={onClick} style={{ width: 34, height: 34, border: 0, cursor: "pointer", background: c, boxShadow: on ? "0 0 0 3px #fff, 0 0 0 6px #1d4ed8" : "inset 0 0 0 2px #0002" }} />;
-  const kitPreview = { ...NEUTRAL, num: jersey };
+  // ---- steps 1 and 2: who you are and what you look like (the V4.1 character creator) ----
   return (
-    <div className="ez" style={page}><div style={{ width: "100%", maxWidth: 860 }}>
+    <div className="ez" style={page}><div style={{ width: "100%", maxWidth: 1200 }}>
       <div style={{ display: "flex", justifyContent: "center", marginBottom: 8 }}><Pix text="CAREER MODE" px={MOBILE ? 4 : 5} color="#ffb300" shadow="#3a2200" /></div>
-      <div style={{ ...H, fontSize: MOBILE ? 15 : 17, textAlign: "center", marginBottom: 16, lineHeight: 1.4 }}>One player. One career. Build him, run the combine, get drafted, win rings, make the Hall of Fame.</div>
-      <div style={{ display: "grid", gridTemplateColumns: MOBILE ? "minmax(0,1fr)" : "minmax(0,1fr) 230px", gap: 18, alignItems: "start" }}>
-        <div style={panel}>
-          <Label>Name</Label>
-          <div style={{ display: "flex", gap: 8 }}>
-            <input aria-label="First name" placeholder="First" maxLength={14} value={first} onChange={(e) => setFirst(e.target.value.replace(/[^A-Za-z' .-]/g, ""))} style={field} />
-            <input aria-label="Last name" placeholder="Last" maxLength={16} value={last} onChange={(e) => setLast(e.target.value.replace(/[^A-Za-z' .-]/g, ""))} style={field} />
-            <input aria-label="Jersey number" inputMode="numeric" maxLength={2} value={num} onChange={(e) => setNum(e.target.value.replace(/\D/g, "").slice(0, 2))} style={{ ...field, width: 64, flex: "0 0 64px", textAlign: "center" }} />
-          </div>
-          <Label>Position</Label>
-          <div role="radiogroup" aria-label="Position" style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0,1fr))", gap: 8 }}>
-            {CAREER_KEYS.map((k) => { const on = k === key; return (
-              <button key={k} role="radio" aria-checked={on} className="ez-btn" onClick={() => setKey(k)} style={{ fontFamily: SANS, border: 0, cursor: "pointer", padding: "10px 4px", textAlign: "center", background: on ? BLUE : "#eef3ff", color: on ? "#fff" : INK, boxShadow: on ? "0 4px 0 #0a1f6b" : "inset 0 0 0 3px #c9d6f5" }}>
-                <div style={{ fontWeight: 900, fontSize: 20 }}>{k}</div><div style={{ fontWeight: 700, fontSize: 12, opacity: 0.85, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{CAREER_POS[k].label}</div>
-              </button>); })}
-          </div>
-          <Label>Build</Label>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>{BUILDS.map((b) => <Choice key={b} on={look.build === b} onClick={() => L("build", b)}>{BUILD_NAMES[b]}</Choice>)}</div>
-          <div style={{ fontFamily: SERIF, fontSize: 13, color: "#555", marginTop: 6 }}>{look.build === "lean" ? "Lighter: quicker in the forty and the cone drill, fewer reps on the bench." : look.build === "power" ? "Heavier: more reps on the bench, a step slower in the forty." : "A bit of everything."}</div>
-          <Label>Skin</Label>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>{SKINS.map((c, i) => swatch(c, look.skin === i, () => L("skin", i), i + 1))}</div>
-          <Label>Hair</Label>
-          <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>{HAIRS.map((h) => <Choice key={h} on={look.hair === h} onClick={() => L("hair", h)}>{HAIR_NAMES[h]}</Choice>)}</div>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>{Object.entries(HAIR_COLORS).map(([k, c]) => swatch(c, look.hairColor === k, () => L("hairColor", k), k))}</div>
-          <Label>Facial hair</Label>
-          <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>{BEARDS.map((b) => <Choice key={b} on={look.beard === b} onClick={() => L("beard", b)}>{BEARD_NAMES[b]}</Choice>)}</div>
-          <Label>Eye black</Label>
-          <div style={{ display: "flex", gap: 8 }}><Choice on={look.eyeBlack} onClick={() => L("eyeBlack", true)}>On</Choice><Choice on={!look.eyeBlack} onClick={() => L("eyeBlack", false)}>Off</Choice></div>
-        </div>
-        <div style={{ ...panel, display: "flex", flexDirection: MOBILE ? "row" : "column", alignItems: "center", justifyContent: "center", gap: 14, position: MOBILE ? "static" : "sticky", top: 20, order: MOBILE ? -1 : 0 }}>
-          <Sprite g={bustGrid(look, kitPreview)} h={MOBILE ? 92 : 132} />
-          <Sprite g={bodyGrid(look, kitPreview, "stand")} h={MOBILE ? 124 : 210} />
-          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6 }}>
-            <div style={{ fontWeight: 900, fontSize: 16, color: INK, textAlign: "center" }}>{name || "Your name"}</div>
-            <div style={{ fontFamily: SERIF, fontSize: 13, color: "#555" }}>{key} · #{jersey}</div>
-            <Choice on={false} onClick={() => setLook((x) => ({ ...randomLook(), build: x.build }))}>Randomize</Choice>
-          </div>
-        </div>
-      </div>
-      <div style={{ fontFamily: SERIF, fontSize: 15, color: "#dbe6ff", textAlign: "center", marginTop: 14, lineHeight: 1.45 }}>Next: the NFL Combine. Your drills decide your starting rating and where you go in the draft.</div>
+      <div style={{ ...H, fontSize: MOBILE ? 15 : 17, textAlign: "center", marginBottom: 16, lineHeight: 1.4 }}>Create your player. Then run the combine, get drafted, win rings, make the Hall of Fame.</div>
+      <CareerDesigner app={look} setApp={setApp} first={first} setFirst={setFirst} last={last} setLast={setLast} num={num} setNum={setNum} posKey={key} setPosKey={setKey} wide={!MOBILE} />
+      <div style={{ fontFamily: SERIF, fontSize: 15, color: "#dbe6ff", textAlign: "center", marginTop: 16, lineHeight: 1.45 }}>Next: the NFL Combine. Your drills decide your starting rating and where you go in the draft.</div>
       {buttons(<Btn key="c" onClick={() => setStep("combine")} disabled={!ok}>To the combine</Btn>, <Btn key="b" kind="dark" onClick={onBack}>Back</Btn>)}
     </div></div>);
 }

@@ -19,7 +19,7 @@ import { awardRaces } from "./awards.js";
 import { weekRecap } from "./weekRecap.js";
 import { OFF_PLANS, DEF_PLANS } from "./gamePlan.js";
 import { perSeason, OFFENSE as DEV_OFF, DEFENSE as DEV_DEF } from "./development.js";
-import { bustGrid, gridURL } from "./careerLook.js";
+import { appearanceFrom, kitColors, spriteURL } from "./careerAppearance.js";
 import { CAREER_POS, xpToNext, depthSpot, hofScore, hofVerdict, careerTotals, HONOR_NAME } from "./career.js";
 
 const BASE = import.meta.env?.BASE_URL ?? "/";
@@ -77,11 +77,12 @@ function spriteOf(src, res) {
   }));
   return FACES.get(key);
 }
-// a career player you designed: his own 8-bit bust, in his club's colours (careerLook.js); anyone else, his photo
+// a career player you designed: his own portrait from the V4.1 renderer, in his club's colours (careerAppearance.js);
+// anyone else, his photo
 function PixelFace(props) { return props.p?.face?.career ? <CareerFace {...props} /> : <PhotoFace {...props} />; }
 function CareerFace({ p, clr, size = 40 }) {
-  const f = p.face, url = gridURL(bustGrid(f.career, { clr: f.kit?.clr || "#9aa3b2", ac: f.kit?.ac || "#ffffff" }), 1);
-  return <span style={{ width: size, height: size, flexShrink: 0, display: "inline-flex", alignItems: "flex-end", justifyContent: "center", overflow: "hidden", background: clr || "#1d4ed8", boxShadow: "inset 0 0 0 2px #0002" }}>{url && <img src={url} alt="" draggable="false" style={{ width: size * 0.92, height: size, imageRendering: "pixelated", display: "block" }} />}</span>;
+  const f = p.face, url = spriteURL(appearanceFrom(f.career, { name: p.name, number: p.num ?? 0 }), kitColors(f.kit), "portrait");
+  return <span style={{ width: size, height: size, flexShrink: 0, display: "inline-flex", alignItems: "flex-end", justifyContent: "center", overflow: "hidden", background: clr || "#1d4ed8", boxShadow: "inset 0 0 0 2px #0002" }}>{url && <img src={url} alt="" draggable="false" width={size} height={size} style={{ width: size, height: size, imageRendering: "pixelated", display: "block" }} />}</span>;
 }
 function PhotoFace({ p, ab, clr, size = 40, res = 28 }) {
   const f = p?.face || {};
