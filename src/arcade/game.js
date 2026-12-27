@@ -32,6 +32,7 @@ const ordinal = (n) => ["1ST", "2ND", "3RD", "4TH"][n - 1] || `${n}TH`;
 // quarter lengths on offer (minutes): short like Retro Bowl by default, up to a full NFL quarter
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const QMINS = [3, 5, 8, 15];
+export const PLAY_PACE = 1.2; // how much faster than real time a play runs on the field
 // the weather setting: AUTO rolls the home club's own city (a dome stays a dome)
 // the wind for a day like this: a breeze most days, a real wind on a windy one (rough in a storm),
 // none indoors; from any direction (yards a second along and across the field; 1 mph = 0.49 yd/s)
@@ -572,7 +573,10 @@ export class ArcadeGame {
     if (P && cam) {
       if (this.auto && !P.kind) { if (P.phase === "presnap" && this.time >= this.auto.snapAt) snap(P); autoStep(P, this.auto.call, this.auto.state); if (this.auto.userD) this.defControls(P); } else this.controls(P, dt);
       if (P.kind && this.autoKick && P.phase === "presnap" && this.time >= this.autoKick.at) { this.autoKick = null; try { kickAuto(P); } catch (e) { console.error(e); } }
-      const going = P.kind ? tickKick(P, live) : tick(P, live);
+      // the play runs a touch quicker than the clock on the wall (PLAY_PACE): everyone on the field, and the ball,
+      // move faster to the eye while the football is the same (who gets where first, and the result, don't
+      // change). In small steps, so nothing is stepped over on a slow frame.
+      let going = true; { const pd = live * PLAY_PACE, n = Math.max(1, Math.ceil(pd / (1 / 60) - 0.01)); for (let i = 0; i < n && going; i++) going = P.kind ? tickKick(P, pd / n) : tick(P, pd / n); }
       this.react(P);
       if (this.live && !P.kind && m === "play") this.recFrame(P);
       // the camera leads the ball a little; with a throw in the air it frames the ball and where it's going

@@ -3106,4 +3106,9 @@ export const PATCH_NOTES = [
     "Franchise games you play yourself, every snap or just the moments, now have 8-minute quarters. Scores come out closer to a real NFL game instead of 40 to 35 shootouts.",
     "Games you watch and every simulated game in the league keep full 15-minute quarters.",
   ] },
+  { v: "7.55", date: "2026-12-22", title: "A faster field", notes: [
+    "Plays on the arcade field now run 20% faster. Everyone moves quicker, linemen and quarterbacks included, and so does the ball.",
+    "The football is the same: speeds, routes, coverage and results all keep their balance. It just looks and feels quicker.",
+    "The game clock is unchanged.",
+  ] },
 ];
