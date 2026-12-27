@@ -8,23 +8,12 @@ import { STARTER, appearanceFrom, legacyLook, teamColors, TO_OLD_BUILD } from ".
 import PlayerSprite from "./PlayerSprite.jsx";
 import PixelLogo from "./PixelLogo.jsx";
 import CareerDesigner from "./CareerDesigner.jsx";
-import { lineFromDrills, classAvg, prospectGrade, startOvr, gradeLabel, projection, draftFromGrade } from "./careerCombine.js";
-import { pixText, pixWidth } from "./arcade/pixfont.js";
+import { lineFromDrills, classAvg, prospectGrade, startOvr, gradeLabel, projection, draftFromGrade, boardRank } from "./careerCombine.js";
+import { simCollege, draftGrade } from "./careerCollege.js";
+import { CollegePick, CollegeCareer } from "./CareerCollege.jsx";
+import { SANS, SERIF, BLUE, DEEP, INK, H, GOLD, ORD, nth, Pix, Btn } from "./careerUI.jsx";
 
 const CareerCombine = React.lazy(() => import("./CareerCombine.jsx"));
-const SANS = '"Segoe UI", "Open Sans", system-ui, sans-serif';
-const SERIF = 'Georgia, "Times New Roman", serif';
-const BLUE = "#1d4ed8", DEEP = "#0b2a8f", INK = "#151515";
-const H = { fontFamily: SANS, fontWeight: 800, color: "#fff", textShadow: "2px 2px 0 #0a1f6b" };
-const GOLD = { fontFamily: SANS, fontWeight: 800, color: "#ffb300", textShadow: "2px 2px 0 #3a2200" };
-const ORD = ["", "first", "second", "third", "fourth", "fifth", "sixth", "seventh"];
-const nth = (n) => `${n}${["th", "st", "nd", "rd"][(n % 100 > 10 && n % 100 < 14) ? 0 : n % 10 < 4 ? n % 10 : 0] || "th"}`;
-
-function Pix({ text, px = 3, color = "#fff", shadow = "#0a1f6b" }) {
-  const ref = React.useRef(null), w = pixWidth(text, px) + px, h = px * 8;
-  React.useEffect(() => { const c = ref.current; if (!c) return; const x = c.getContext("2d"); x.clearRect(0, 0, w, h); if (shadow) pixText(x, text, px, px, px, shadow); pixText(x, text, 0, 0, px, color); }, [text, px, color, shadow, w, h]);
-  return <canvas ref={ref} width={w} height={h} aria-label={text} role="img" style={{ display: "block", imageRendering: "pixelated", maxWidth: "100%" }} />;
-}
 // ---- draft day's reveal: a stock-exchange ticker. A black LED strip runs its items right to left, fast, then
 // slows and stops with the one that's his under the gold marker, lit; it stays there. ----
 const TICK_MS = 3200;
@@ -63,10 +52,6 @@ function Ticker({ label, items, target, go, fast, onStop, itemW, render, narrow 
 }
 const TICK_CSS = "@keyframes ggmTickLit { 0% { filter: brightness(1.6) } 100% { filter: brightness(1) } } @keyframes ggmCardIn { from { opacity: 0 } to { opacity: 1 } }";
 
-const Btn = ({ children, onClick, disabled, kind = "gold", style }) => (
-  <button className="ez-btn" onClick={onClick} disabled={disabled} style={{ fontFamily: SANS, fontWeight: 800, fontSize: 18, padding: "14px 26px", border: 0, cursor: disabled ? "default" : "pointer", opacity: disabled ? 0.55 : 1,
-    background: kind === "gold" ? "#ffb300" : kind === "dark" ? "#0b1d63" : "#fff", color: kind === "gold" ? "#1a1000" : kind === "dark" ? "#fff" : DEEP, boxShadow: kind === "gold" ? "0 4px 0 #8a5a00" : kind === "dark" ? "0 4px 0 #050d33" : "0 4px 0 #9fb2e8", ...style }}>{children}</button>);
-
 // a narrow screen (a phone, whichever build it's on) or a short one
 function useScreen() {
   const get = () => ({ narrow: MOBILE || (typeof window !== "undefined" && window.innerWidth < 760), short: typeof window === "undefined" ? false : window.innerHeight < 600 ? "tiny" : window.innerHeight < 700 });
@@ -80,18 +65,22 @@ export default function CareerCreate({ TEAMS, onStart, onBack }) {
   const [step, setStep] = useState("design");
   const [first, setFirst] = useState(""), [last, setLast] = useState(""), [key, setKey] = useState("QB");
   const [app, setApp] = useState(() => appearanceFrom({ ...STARTER })), [num, setNum] = useState("12");
-  const [drills, setDrills] = useState(null), [spot, setSpot] = useState(null);
+  const [drills, setDrills] = useState(null), [spot, setSpot] = useState(null), [college, setCollege] = useState(null);
   const [tick, setTick] = useState(0), [skip, setSkip] = useState(false); // (draft day: which ticker is running; 3 when all have stopped)
   const name = `${first.trim()} ${last.trim()}`.trim(), pos = CAREER_POS[key].pos, jersey = Math.max(0, Math.min(99, parseInt(num, 10) || 0));
   const ok = first.trim().length >= 1 && last.trim().length >= 2 && num !== "";
   // (the design, with who he is: the name, number and position drawn on him)
   const look = appearanceFrom(app, { name: name || "Your name", number: jersey, position: key });
   const combine = useMemo(() => (drills ? lineFromDrills(pos, drills) : null), [drills, pos]);
-  const grade = combine ? prospectGrade(pos, combine, drills.skill ?? 0.5) : 0, ovr = startOvr(grade);
+  const combineGrade = combine ? prospectGrade(pos, combine, drills.skill ?? 0.5) : 0, grade = combine ? draftGrade(college, combineGrade) : 0, ovr = startOvr(grade);
   const field = { fontFamily: SANS, fontWeight: 700, fontSize: 17, padding: "11px 12px", border: 0, outline: "none", width: "100%", boxShadow: "inset 0 0 0 3px #9fb2e8", color: INK, background: "#fff", minWidth: 0 };
   const page = { minHeight: "var(--vh, 100vh)", background: BLUE, fontFamily: SANS, padding: narrow ? "calc(16px + env(safe-area-inset-top)) 12px 28px" : "32px 24px", display: "flex", justifyContent: "center" };
   const panel = { width: "100%", background: "#fff", boxShadow: "0 0 0 4px #0b2a8f, 8px 8px 0 4px #0a1f6b", padding: narrow ? "16px 12px" : "22px 26px" };
   const buttons = (...b) => <div style={{ display: "flex", justifyContent: "center", gap: 12, marginTop: 22, flexWrap: "wrap" }}>{b}</div>;
+
+  // ---- step 2: the college years: pick the school, then simulate it ----
+  if (step === "college") return <CollegePick posKey={key} look={look} name={name} narrow={narrow} short={short} onBack={() => setStep("design")} onSim={(school) => { setCollege(simCollege({ key, school, build: TO_OLD_BUILD[look.build] || look.build })); setStep("collegeSim"); }} />;
+  if (step === "collegeSim" && college) return <CollegeCareer college={college} posKey={key} look={look} name={name} narrow={narrow} short={short} onNext={() => setStep("combine")} />;
 
   // ---- step 3: the combine ----
   if (step === "combine") return <React.Suspense fallback={<div style={{ minHeight: "100vh", background: BLUE }} />}><CareerCombine pos={pos} build={TO_OLD_BUILD[look.build]} app={look} name={name} onDone={(r) => { setDrills(r); setStep("results"); }} /></React.Suspense>;
@@ -120,6 +109,7 @@ export default function CareerCreate({ TEAMS, onStart, onBack }) {
           <div style={{ marginTop: 12, padding: "10px 12px", background: "#fffbe6", boxShadow: "inset 0 0 0 3px #f2d16b" }}>
             <div style={{ fontWeight: 900, fontSize: 18, color: INK }}>{gradeLabel(grade)}</div>
             <div style={{ fontFamily: SERIF, fontSize: 15, color: "#444", marginTop: 2 }}>{projection(grade)}</div>
+            {college && (() => { const moved = boardRank(college.grade) - boardRank(grade); return <div style={{ fontFamily: SERIF, fontSize: 14, color: "#5a3a00", marginTop: 4 }}>{college.school}'s tape: {gradeLabel(college.grade).toLowerCase()}. {Math.abs(moved) < 4 ? "The combine held you there." : moved > 0 ? `The combine moved you up ${moved} spots on the board.` : `The combine dropped you ${-moved} spots on the board.`}</div>; })()}
           </div>
         </div>
         {buttons(<Btn key="d" onClick={() => { setSpot(draftFromGrade(grade)); setTick(0); setSkip(false); setStep("draft"); }}>Go to the draft</Btn>)}
@@ -149,7 +139,7 @@ export default function CareerCreate({ TEAMS, onStart, onBack }) {
             {spot.undrafted ? <>Seven rounds and nobody called your name. Then the phone rings: the <b>{team.city} {team.name}</b> sign</> : <>With the {nth(spot.num)} pick in the {ORD[spot.rd]} round ({nth(spot.overall)} overall), the <b>{team.city} {team.name}</b> select</>}
           </div>
           <div style={{ fontWeight: 900, fontSize: narrow ? 27 : 33, color: INK, margin: "6px 0 2px" }}>{name}</div>
-          <div style={{ fontWeight: 700, fontSize: 16, color: "#555" }}>{CAREER_POS[key].label} · #{jersey}</div>
+          <div style={{ fontWeight: 700, fontSize: 16, color: "#555" }}>{CAREER_POS[key].label}{college ? ` · ${college.school}` : ""} · #{jersey}</div>
           <div style={{ display: "flex", justifyContent: "center", gap: 18, marginTop: 14 }}>
             <div><div style={{ fontWeight: 700, fontSize: 12, color: "#666" }}>OVERALL</div><div style={{ ...GOLD, fontSize: 32 }}>{ovr}</div></div>
             <div><div style={{ fontWeight: 700, fontSize: 12, color: "#666" }}>LEVEL</div><div style={{ ...GOLD, fontSize: 32 }}>1</div></div>
@@ -158,26 +148,26 @@ export default function CareerCreate({ TEAMS, onStart, onBack }) {
             {spot.undrafted ? "Nobody's handing you anything. Make the roster, then make plays." : spot.rd <= 2 ? "A high pick: they'll expect you to play early." : spot.rd <= 4 ? "A mid-round pick with a chance to earn snaps." : "A late-round flyer. Earn it."} Make plays to earn XP, level up, and win the job.
           </div>
         </div>}
-        {shown && buttons(<Btn key="s" onClick={() => onStart({ name, key, spot, look, num: jersey, combine, ovr, grade })}>Start my career</Btn>)}
+        {shown && buttons(<Btn key="s" onClick={() => onStart({ name, key, spot, look, num: jersey, combine, ovr, grade, college })}>Start my career</Btn>)}
       </div></div>);
   }
 
-  // ---- steps 1 and 2: who you are and what you look like (the V4.1 character creator) ----
+  // ---- step 1: who you are and what you look like (the V4.1 character creator) ----
   if (narrow) return (
     <div className="ez" style={{ height: "100dvh", background: BLUE, fontFamily: SANS, padding: "calc(8px + env(safe-area-inset-top)) 10px calc(8px + env(safe-area-inset-bottom))", display: "flex", flexDirection: "column", overflow: "hidden" }}>
       {short !== "tiny" && <div style={{ display: "flex", justifyContent: "center", marginBottom: 8, flex: "none" }}><Pix text="CREATE YOUR PLAYER" px={2} color="#ffb300" shadow="#3a2200" /></div>}
       <CareerDesigner compact short={short} app={look} setApp={setApp} first={first} setFirst={setFirst} last={last} setLast={setLast} num={num} setNum={setNum} posKey={key} setPosKey={setKey}
         footer={<div style={{ display: "flex", gap: 8, marginTop: 8, flex: "none" }}>
           <Btn kind="dark" onClick={onBack} style={{ flex: "0 0 auto", padding: "12px 16px", fontSize: 16 }}>Back</Btn>
-          <Btn onClick={() => setStep("combine")} disabled={!ok} style={{ flex: 1, padding: "12px 10px", fontSize: 16 }}>{ok ? "To the combine" : "Name him to go on"}</Btn>
+          <Btn onClick={() => setStep("college")} disabled={!ok} style={{ flex: 1, padding: "12px 10px", fontSize: 16 }}>{ok ? "Pick your college" : "Name him to go on"}</Btn>
         </div>} />
     </div>);
   return (
     <div className="ez" style={page}><div style={{ width: "100%", maxWidth: 1200 }}>
       <div style={{ display: "flex", justifyContent: "center", marginBottom: 8 }}><Pix text="CAREER MODE" px={narrow ? 4 : 5} color="#ffb300" shadow="#3a2200" /></div>
-      <div style={{ ...H, fontSize: narrow ? 15 : 17, textAlign: "center", marginBottom: 16, lineHeight: 1.4 }}>Create your player. Then run the combine, get drafted, win rings, make the Hall of Fame.</div>
+      <div style={{ ...H, fontSize: narrow ? 15 : 17, textAlign: "center", marginBottom: 16, lineHeight: 1.4 }}>Create your player. Then play college ball, run the combine, get drafted, win rings, make the Hall of Fame.</div>
       <CareerDesigner app={look} setApp={setApp} first={first} setFirst={setFirst} last={last} setLast={setLast} num={num} setNum={setNum} posKey={key} setPosKey={setKey} wide={!narrow} />
-      <div style={{ fontFamily: SERIF, fontSize: 15, color: "#dbe6ff", textAlign: "center", marginTop: 16, lineHeight: 1.45 }}>Next: the NFL Combine. Your drills decide your starting rating and where you go in the draft.</div>
-      {buttons(<Btn key="c" onClick={() => setStep("combine")} disabled={!ok}>To the combine</Btn>, <Btn key="b" kind="dark" onClick={onBack}>Back</Btn>)}
+      <div style={{ fontFamily: SERIF, fontSize: 15, color: "#dbe6ff", textAlign: "center", marginTop: 16, lineHeight: 1.45 }}>Next: pick your college and play it out. Then the NFL Combine: your college career and your drills decide your starting rating and where you go in the draft.</div>
+      {buttons(<Btn key="c" onClick={() => setStep("college")} disabled={!ok}>Pick your college</Btn>, <Btn key="b" kind="dark" onClick={onBack}>Back</Btn>)}
     </div></div>);
 }

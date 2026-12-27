@@ -3144,4 +3144,14 @@ export const PATCH_NOTES = [
     "His trophy case holds the six trophies he can win at his position, drawn as 8-bit pixel art from the game's trophy room: MVP, Offensive or Defensive Player of the Year, Offensive or Defensive Rookie of the Year, Super Bowl MVP, the Lombardi Trophy, and the Hall of Fame gold jacket. Each one lights up the first time he wins it and counts every win after that. All-Pro, Pro Bowl and Comeback Player of the Year selections show as badges.",
     "Below that are his stats this season, his career totals, and a year-by-year table with this season's numbers so far. It all fits on one screen, on a phone or a computer.",
   ] },
+  { v: "8.5", date: "2026-12-27", title: "Career Mode: college football and the Heisman", notes: [
+    "After you create your player, you pick your college. Three LED strips work like the draft-day ticker, except you drive them: Division I FBS or FCS, then the conference, then the school. All of Division I is there in its 2026 conferences, each school with its real logo turned into 8-bit pixels like the NFL clubs' logos. Your player stands in that school's game jersey (LSU: white with purple numbers).",
+    "Press Simulate college career and you get what you get. How good you really are is random. Whether you redshirt, how soon you start (harder at a national power) and your team's record all come from it, season by season.",
+    "College stats are realistic for the position and the level of play. Honors go to the seasons that earn them: All-Conference, All-American, the award for your position, national and conference titles. FCS players can win the Walter Payton or Buck Buchanan Award.",
+    "The Heisman Trophy, drawn as an 8-bit pixel trophy, goes to a season that would win it in real life. It's mostly quarterbacks and running backs on winning teams at big schools, now and then a great receiver, and almost never a defender. A season like Joe Burrow's 2019 or Derrick Henry's 2015 wins it. FCS players can't win it.",
+    "You declare for the draft after three to five years, so you start your NFL career at 21 to 23. A good junior year can send you out early.",
+    "The college career sets your draft stock, and the combine then moves you up or down. The combine results tell you how far. The Career tab shows your school, and your Heisman goes in the trophy case.",
+    "The school logos are saved with the game for offline play (about 240 KB in all).",
+    "Heisman image: adapted from a photo by Robert J. La Verghetta (Wikimedia Commons, CC BY-SA 3.0).",
+  ] },
 ];

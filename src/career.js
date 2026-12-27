@@ -43,16 +43,17 @@ export function draftSpot(rand = Math.random) {
 // through XP instead.
 // combine: his combine line; phys: the ratings it makes (combToPhys); look and kit: his design and the
 // club's colours (careerLook.js); ht and wt: by his build.
-export function careerize(p, { name, key, ovr, yr, spot, num, combine = null, phys = null, look = null, kit = null, ht = null, wt = null }) {
+export function careerize(p, { name, key, ovr, yr, spot, num, combine = null, phys = null, look = null, kit = null, ht = null, wt = null, age = 21, college = null }) {
   const cp = CAREER_POS[key] || CAREER_POS.QB, und = !spot || spot.undrafted;
   return {
     ...p, name: name || p.name, pos: cp.pos, ...(cp.mpos ? { mpos: cp.mpos } : {}),
-    age: 21, ovr, trueOvr: ovr, pot: 99, truePot: 99, scoutedOvr: ovr, scoutedPot: 99, scoutLvl: 3,
+    age, ovr, trueOvr: ovr, pot: 99, truePot: 99, scoutedOvr: ovr, scoutedPot: 99, scoutLvl: 3,
     career: true, contract: und ? 3 : 4, cy: yr + (und ? 3 : 4), salary: und ? 0.8 : rookieSalary(spot.overall),
     draftYr: yr, draftPk: und ? 0 : spot.overall, draftRd: und ? 0 : spot.rd, pk: und ? undefined : { yr, rd: spot.rd, num: spot.num, overall: spot.overall },
     num: num ?? p.num, injured: false, injWk: 0, holdout: false, want: "ring",
     ...(phys || {}), ...(combine ? { combine } : {}), ...(ht ? { ht_: ht } : {}), ...(wt ? { wt } : {}),
     ...(look ? { face: { ...(p.face || {}), career: look, kit, pid: undefined, espn: undefined } } : {}),
+    ...(college ? { bio: { ...(p.bio || {}), college } } : {}),
   };
 }
 // a rookie deal by where he went: about $10M a year at the top of the draft, down to under a million

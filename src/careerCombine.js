@@ -82,6 +82,8 @@ export const startOvr = (grade) => Math.round(54 + clamp(grade, 0, 1) * 14);
 const CLASS = 300, PICKS = 224;
 const boardSpot = (g) => 1 + (1 - clamp(g, 0, 1)) * (CLASS - 1);
 const roundOf = (spot) => Math.ceil(spot / 32);
+// his place on the board (1 is the top of the class)
+export const boardRank = (g) => Math.round(boardSpot(g));
 export const gradeLabel = (g) => { const s = boardSpot(g); return s <= 32 ? "First-round talent" : s <= 96 ? "Day-two pick" : s <= 160 ? "Mid-round prospect" : s <= PICKS ? "Late-round flyer" : "Fighting for a spot"; };
 // the scouts' word on him before the draft: the rounds they see him in
 export function projection(grade) {
