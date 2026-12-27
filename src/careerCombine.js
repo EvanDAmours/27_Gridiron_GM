@@ -41,7 +41,8 @@ export const fortyFor = (pos, build, rate) => r2(base(pos).f + 0.32 - clamp((rat
 // The bench: the reps you made, give or take the build (the drill itself is tuned by position, benchSpec)
 export const benchSpec = (pos, build) => { const B = Math.max(8, base(pos).b + fx(build).bench); return { B, w0: 0.34, shrink: 1 / (B * 1.55), speed0: 1.0, speedUp: 0.03 }; };
 // The vertical from the power you jumped with (0 to 1)
-export const vertFor = (pos, build, power) => Math.round((base(pos).v - 6 + clamp(power, 0, 1) * 11 + fx(build).vert) * 2) / 2;
+// (power cubed: a release short of the top costs a lot: 80% of the way is about average, the very top six inches over)
+export const vertFor = (pos, build, power) => Math.round((base(pos).v - 6 + Math.pow(clamp(power, 0, 1), 3) * 12 + fx(build).vert) * 2) / 2;
 // The three-cone and shuttle from your reaction (ms, averaged, misses counted as slow)
 export const coneFor = (pos, build, ms) => r2(base(pos).t + 0.35 - clamp((720 - ms) / 450, 0, 1) * 0.7 + fx(build).cone);
 export const shuttleFor = (pos, cone) => r2(base(pos).s + (cone - base(pos).t) * 0.55);

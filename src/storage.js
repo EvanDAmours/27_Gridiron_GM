@@ -24,6 +24,13 @@ export function saveJSON(key, value) {
   saveNow(key, value);
 }
 
+// The same save, written before this returns (the page is being hidden or closed: a worker's reply could
+// come too late). Any write of this key still being compressed is dropped as older.
+export function saveJSONNow(key, value) {
+  written[key] = ++nextId;
+  saveNow(key, value);
+}
+
 export function loadJSON(key) {
   const raw = localStorage.getItem(key);
   if (!raw) return null;

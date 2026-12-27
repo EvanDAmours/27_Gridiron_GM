@@ -134,7 +134,7 @@ function Vertical({ pos, build, me, onResult }) {
   const release = () => { const S = s.current; if (!S.hold || S.done) return; S.hold = false; const p = S.m, v = vertFor(pos, build, p); S.jump = { t: 0, v, p }; };
   useLoop(ref, (c, dt) => {
     const S = s.current;
-    if (S.hold) { S.ht += dt; S.m = 0.5 - 0.5 * Math.cos(S.ht * Math.PI * 2 * 0.85); }
+    if (S.hold) { S.ht += dt; S.m = 0.5 - 0.5 * Math.cos(S.ht * Math.PI * 2 * 1.45); } // (about 0.7 s a swing)
     let lift = 0;
     if (S.jump) { S.jump.t += dt; const T = 0.9, k = S.jump.t / T; lift = k < 1 ? Math.sin(k * Math.PI) * S.jump.v * 1.6 : 0;
       if (S.jump.t > T + 0.5) { S.tries.push(S.jump.v); const best = Math.max(...S.tries); S.jump = null; S.m = 0; if (S.tries.length >= 2) { S.done = true; onResult(best); } setSt({ tries: S.tries.length, done: S.done }); } }
@@ -146,7 +146,7 @@ function Vertical({ pos, build, me, onResult }) {
     drawMe(c, me, 150, 64 - Math.round(lift), S.jump ? (lift > 0 ? "air" : "stand") : S.hold ? "crouch" : "stand");
     // the power meter
     c.fillStyle = "#0b1d63"; c.fillRect(20, 30, 16, 104); c.fillStyle = "#c0392b"; c.fillRect(22, 32, 12, 100);
-    c.fillStyle = "#2ecc71"; c.fillRect(22, 32, 12, 14); c.fillStyle = "#ffb300"; c.fillRect(22, 132 - Math.round(S.m * 100), 12, Math.round(S.m * 100));
+    c.fillStyle = "#2ecc71"; c.fillRect(22, 32, 12, 7); c.fillStyle = "#ffb300"; c.fillRect(22, 132 - Math.round(S.m * 100), 12, Math.round(S.m * 100));
     label(c, "POWER", 28, 140, 1, "#fff", "center");
     const shown = S.jump && S.jump.t > 0.9 ? S.jump.v : S.tries.length ? Math.max(...S.tries) : null;
     label(c, shown ? `${shown}"` : `JUMP ${Math.min(2, S.tries.length + 1)} OF 2`, W - 8, 8, 2, "#ffb300", "right");
@@ -186,14 +186,14 @@ function Cone({ pos, build, me, onResult }) {
 
 // ---- 5: the position drill: timing ----
 function Skill({ pos, me, onResult }) {
-  const ref = useRef(null), N = 6, s = useRef({ i: 0, x: W + 10, v: 120, score: 0, res: [], msg: null, wait: 0.8, done: false });
+  const ref = useRef(null), N = 6, s = useRef({ i: 0, x: W + 10, v: 160, score: 0, res: [], msg: null, wait: 0.8, done: false });
   const [done, setDone] = useState(false);
   const TX = 92, qb = pos === "QB";
-  const finish = (pts, txt) => { const S = s.current; S.res.push(pts); S.score += pts; S.msg = { t: 0.7, txt, ok: pts > 0 }; S.i++; S.x = W + 10; S.v = 120 + S.i * 22; S.wait = 0.6 + Math.random() * 0.6; if (S.i >= N) { S.done = true; setDone(true); onResult(S.score / N); } };
-  const tap = () => { const S = s.current; if (S.done || S.wait > 0) return; const d = Math.abs(S.x - TX); if (d <= 4) finish(1, "PERFECT"); else if (d <= 11) finish(0.65, "GOOD"); else if (d <= 20) finish(0.3, "LATE"); else finish(0, qb ? "MISSED" : "DROPPED"); };
+  const finish = (pts, txt) => { const S = s.current; S.res.push(pts); S.score += pts; S.msg = { t: 0.7, txt, ok: pts > 0 }; S.i++; S.x = W + 10; S.v = (160 + S.i * 26) * (0.85 + Math.random() * 0.35); /* (faster each rep, and never quite the same pace) */ S.wait = 0.4 + Math.random() * 0.9; if (S.i >= N) { S.done = true; setDone(true); onResult(S.score / N); } };
+  const tap = () => { const S = s.current; if (S.done || S.wait > 0) return; const d = Math.abs(S.x - TX); if (d <= 3.5) finish(1, "PERFECT"); else if (d <= 8) finish(0.6, "GOOD"); else if (d <= 14) finish(0.25, S.x > TX ? "EARLY" : "LATE"); else finish(0, qb ? "MISSED" : "DROPPED"); };
   useLoop(ref, (c, dt) => {
     const S = s.current;
-    if (!S.done) { if (S.wait > 0) S.wait -= dt; else { S.x -= S.v * dt; if (S.x < TX - 26) finish(0, qb ? "MISSED" : "DROPPED"); } }
+    if (!S.done) { if (S.wait > 0) S.wait -= dt; else { S.x -= S.v * dt; if (S.x < TX - 16) finish(0, qb ? "MISSED" : "DROPPED"); } }
     if (S.msg) S.msg.t -= dt;
     field(c, { lines: false });
     drawMe(c, me, 30, 62);

@@ -67,7 +67,7 @@ test("everything the full save writes, the loader reads back", () => {
 });
 
 test("the automatic save and Continue use the full save and the full loader", () => {
-  assert.match(src, /const autoSave=\(\)=>\{[^}]*const d=fullSaveData\(\)/, "autosave writes fullSaveData()");
+  assert.match(src, /const autoSave=\([^)]*\)=>\{[^}]*const d=fullSaveData\(\)/, "autosave writes fullSaveData()");
   assert.match(src, /const applyAutoSave=d=>\{if\(!d\?\.teams\)return;applyFullSave\(d/, "Continue loads through applyFullSave");
 });
 

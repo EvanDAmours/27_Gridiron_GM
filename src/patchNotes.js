@@ -3124,4 +3124,13 @@ export const PATCH_NOTES = [
     "Your draft stock reads the combine like real scouts do. Each drill is measured against real NFL Combine numbers at your position, and weighted by what matters there: the forty for receivers and backs, much less for quarterbacks.",
     "A slow forty at a speed position is a red flag now. A five-second receiver goes in the seventh round or not at all, however good his hands are.",
   ] },
+  { v: "8.2", date: "2026-12-27", title: "Career Mode: one-screen home, full screen games, a tougher combine", notes: [
+    "On a computer, the Career Mode home fits on one screen: your player and recent games on the left; this week's game and its buttons, your skill points, your contract and the news on the right.",
+    "Live games on a phone have a Full screen button. Turn the phone sideways for the biggest field. EXIT FULL SCREEN, top left, puts it back.",
+    "Career Mode saves itself whenever your player changes (a point spent, a deal signed, a trade asked for), not only when the league moves on.",
+    "The game also saves the moment you leave it (the app swiped away or the tab closed), in every mode, so nothing done in the last few seconds is lost.",
+    "The combine's vertical jump is harder: the meter moves faster and only a release right at the top is a big jump.",
+    "The position drill (the receiver's gauntlet, the quarterback's target throws and the rest) is harder: faster, less regular, with tighter timing.",
+    "Re-sign week no longer shows an empty play button while your contract is up.",
+  ] },
 ];

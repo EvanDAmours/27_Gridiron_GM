@@ -470,7 +470,7 @@ export default function EasyShell({ teams, TEAMS, ui, yr, wk, sp, sched, pb, log
       </div>
     );
   };
-  const careerCard = () => {
+  const careerCard = ({ side = true } = {}) => { // (side: his skill points and contract inside the card; the desktop home puts them in its right column)
     if (!career) return null;
     const me = roster.find((p) => p.id === career.pid) || (ut?.ir || []).find((p) => p.id === career.pid) || (ut?.ps || []).find((p) => p.id === career.pid);
     if (!me) return null;
@@ -479,7 +479,7 @@ export default function EasyShell({ teams, TEAMS, ui, yr, wk, sp, sched, pb, log
     const tot = careerTotals(career.seasons), hof = hofScore(career), yrN = (career.seasons || []).length + 1;
     const lastSeason = (career.seasons || []).slice(-1)[0];
     return (
-      <div style={{ marginBottom: 16, padding: narrow ? "10px 10px 12px" : "12px 14px 14px", background: "#fffbe6", boxShadow: "inset 0 0 0 3px #f2d16b" }}>
+      <div style={{ marginBottom: side ? 16 : 0, padding: narrow ? "10px 10px 12px" : "12px 14px 14px", background: "#fffbe6", boxShadow: "inset 0 0 0 3px #f2d16b" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
           <span className="ez-click" onClick={() => openCard(me)}><Face p={me} size={narrow ? 52 : 60} /></span>
           <div style={{ flex: 1, minWidth: 0 }}>
@@ -500,8 +500,8 @@ export default function EasyShell({ teams, TEAMS, ui, yr, wk, sp, sched, pb, log
           <div role="progressbar" aria-label="Coach trust" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(trust)} style={{ height: 10, background: "#e8e3c8", marginTop: 3, boxShadow: "inset 0 0 0 2px #d6cc9c" }}><div style={{ width: `${trust}%`, height: "100%", background: "#1d4ed8" }} /></div>
           <div style={{ ...SERIF, fontSize: 13, color: "#666", marginTop: 3 }}>{dep?.role === "starter" ? "Keep producing to keep the job." : "Make plays when you're in: trust moves you up the depth chart."}</div>
         </div>
-        {upgrades(me)}
-        {business()}
+        {side && upgrades(me)}
+        {side && business()}
         <div style={{ ...PH, fontSize: 12, color: "#555", textTransform: "uppercase", letterSpacing: 0.5, margin: "10px 0 4px" }}>This season</div>
         <div style={{ display: "grid", gridTemplateColumns: `repeat(${cols.length + 1}, minmax(0,1fr))`, gap: 6 }}>{stat(me.ss?.gp, "Games")}{cols.map(([k, l]) => stat(me.ss?.[k], l))}</div>
         {(career.seasons || []).length > 0 && <>
@@ -516,8 +516,50 @@ export default function EasyShell({ teams, TEAMS, ui, yr, wk, sp, sched, pb, log
         </div>
       </div>);
   };
+  // the buttons for this week (a game: play it, play the moments or sim it; otherwise the next step)
+  const stepButtons = () => step && !myCall && (step.play || step.run || step.simAll || step.alt) && <div style={{ marginTop: 16, display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
+    {step.play ? <>
+      <Btn big onClick={step.play} disabled={busy} style={{ flex: narrow ? "1 1 100%" : "0 0 auto" }}>▶ {step.playLabel || "Play"}</Btn>
+      {step.moments && <Btn kind="blue" onClick={step.moments} disabled={busy} style={narrow ? { flex: "1 1 0" } : undefined}>Play the moments</Btn>}
+      <Btn kind="blue" onClick={step.run} disabled={busy} style={narrow ? { flex: "1 1 0" } : undefined}>{busy ? <span style={{ animation: "ezBlink .6s steps(2) infinite" }}>Working…</span> : "Sim"}</Btn>
+    </> : step.run && <Btn big onClick={step.run} disabled={busy} style={{ flex: narrow ? "1 1 100%" : "0 0 auto" }}>{busy ? <span style={{ animation: "ezBlink .6s steps(2) infinite" }}>Working…</span> : <>▶ {step.label}</>}</Btn>}
+    {step.simAll && <Btn kind="dark" onClick={step.simAll} disabled={busy} style={narrow ? { flex: "1 1 0" } : undefined}>Sim the season</Btn>}
+    {step.alt && <Btn kind="dark" onClick={step.alt.run} disabled={busy} style={narrow ? { flex: "1 1 0" } : undefined}>{step.alt.label}</Btn>}
+  </div>;
+  // ---- Career Mode's home on a computer: one screen, no scrolling. Left, his card; right, this week (the club,
+  // the game and its buttons) on top, his points and his deal, then the news. His recent games sit under his card ----
+  const careerHome = () => {
+    const me = roster.find((p) => p.id === career.pid) || (ut?.ir || []).find((p) => p.id === career.pid) || (ut?.ps || []).find((p) => p.id === career.pid);
+    const opp = next ? TEAMS[next.h === ui ? next.a : next.h] : null, oppT = next ? teams[next.h === ui ? next.a : next.h] : null;
+    return (
+      <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)", gap: 28, alignItems: "start" }}>
+        <div>
+          {careerCard({ side: false })}
+          <div style={{ marginTop: 14, marginBottom: 4, fontSize: 16 }}><Mark>Recent games</Mark></div>
+          {games.length ? games.slice(0, 4).map(gameRow) : <div style={{ ...SERIF, fontSize: 15, padding: "4px 2px" }}>No games played yet.</div>}
+        </div>
+        <div>
+          <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+            <Logo ab={T.ab} size={36} />
+            <div style={{ ...CLUB, fontSize: 23, lineHeight: 1.1 }}>{T.city} {T.name}: <span style={{ color: INK }}>{rec(ut)}</span></div>
+            {opp && <div style={{ display: "flex", alignItems: "center", gap: 8, marginLeft: "auto", padding: "4px 10px", background: "#eef3ff", boxShadow: "inset 0 0 0 2px #c9d6f5" }}>
+              <span style={{ ...PH, fontSize: 15 }}>{next.h === ui ? "vs" : "at"}</span><Logo ab={opp.ab} size={30} /><span style={{ ...NUM, fontSize: 15 }}>{oppT ? rec(oppT) : ""}</span>
+            </div>}
+          </div>
+          <div style={{ marginTop: 8, fontSize: 17, lineHeight: 1.45 }}><Mark>{phaseLabel}:</Mark> <span style={SERIF}>{step?.note || (opp ? `${next.h === ui ? "Home against" : "On the road at"} the ${opp.city} ${opp.name}.` : "")}</span></div>
+          {stepButtons()}
+          {msg && <div style={{ ...SERIF, fontSize: 15, marginTop: 8, fontStyle: "italic" }}>{msg}</div>}
+          {me && upgrades(me)}
+          {business()}
+          <div style={{ marginTop: 14, marginBottom: 4, fontSize: 16 }}><Mark>News</Mark></div>
+          {(log || []).filter((l) => !/INJUR|injur|placed on IR/.test(String(l))).slice(0, 5).map((l, i) => <div key={i} style={{ ...SERIF, fontSize: 14, lineHeight: 1.35, padding: "4px 2px", borderBottom: "2px solid #e4e4dc", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{String(l)}</div>)}
+        </div>
+      </div>
+    );
+  };
   const home = () => {
     if (career?.retired) return hallOfFame();
+    if (career && !narrow) return careerHome();
     const opp = next ? TEAMS[next.h === ui ? next.a : next.h] : null, oppT = next ? teams[next.h === ui ? next.a : next.h] : null;
     const offseason = sp === "resign" || sp === "draft";
     return (
@@ -536,16 +578,7 @@ export default function EasyShell({ teams, TEAMS, ui, yr, wk, sp, sched, pb, log
               <div style={{ textAlign: "center" }}><Logo ab={opp.ab} size={narrow ? 52 : 62} /><div style={{ ...NUM, fontSize: 16, marginTop: 4 }}>{oppT ? rec(oppT) : ""}</div></div>
             </div>
           )}
-          {step && !myCall && <div style={{ marginTop: 16, display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
-            {/* a game this week: PLAY it (on the field, every snap yours), or play the moments, or sim it */}
-            {step.play ? <>
-              <Btn big onClick={step.play} disabled={busy} style={{ flex: narrow ? "1 1 100%" : "0 0 auto" }}>▶ {step.playLabel || "Play"}</Btn>
-              {step.moments && <Btn kind="blue" onClick={step.moments} disabled={busy} style={narrow ? { flex: "1 1 0" } : undefined}>Play the moments</Btn>}
-              <Btn kind="blue" onClick={step.run} disabled={busy} style={narrow ? { flex: "1 1 0" } : undefined}>{busy ? <span style={{ animation: "ezBlink .6s steps(2) infinite" }}>Working…</span> : "Sim"}</Btn>
-            </> : <Btn big onClick={step.run} disabled={busy} style={{ flex: narrow ? "1 1 100%" : "0 0 auto" }}>{busy ? <span style={{ animation: "ezBlink .6s steps(2) infinite" }}>Working…</span> : <>▶ {step.label}</>}</Btn>}
-            {step.simAll && <Btn kind="dark" onClick={step.simAll} disabled={busy} style={narrow ? { flex: "1 1 0" } : undefined}>Sim the season</Btn>}
-            {step.alt && <Btn kind="dark" onClick={step.alt.run} disabled={busy} style={narrow ? { flex: "1 1 0" } : undefined}>{step.alt.label}</Btn>}
-          </div>}
+          {stepButtons()}
           {msg && <div style={{ ...SERIF, fontSize: 16, marginTop: 12, fontStyle: "italic" }}>{msg}</div>}
           {(() => { // the playoff picture, in a line
             if (sp !== "regular" || !playedAny) return null;
@@ -1215,6 +1248,20 @@ const ORD = ["", "1st", "2nd", "3rd", "4th"];
 export function EasyLive({ TEAMS, ui, live, log, field, paused, onPause, speed, onSpeed, onFinish, onBack, onDone, callMode = "watch", onCallMode, onSimQuarter, box = null, fullLog = null, career = false }) {
   const [tab, setTab] = useState("plays"), [boxOpen, setBoxOpen] = useState(false);
   const narrow = MOBILE, INK = "#151515";
+  // Full screen (a phone): the field's own box grows to cover the screen (the game inside isn't moved or
+  // restarted; it fits itself to the box), turn the phone for the wide view. Where the browser has real
+  // full screen (Android, a computer) it's used too; an iPhone's Safari doesn't offer it for a game.
+  const [full, setFull] = useState(false);
+  const goFull = (on) => {
+    setFull(on);
+    try {
+      const d = document, el = d.documentElement;
+      if (on && el.requestFullscreen && !d.fullscreenElement) el.requestFullscreen().catch(() => {});
+      if (!on && d.fullscreenElement && d.exitFullscreen) d.exitFullscreen().catch(() => {});
+    } catch { /* no full screen here: the box covers the screen anyway */ }
+  };
+  useEffect(() => { if (live.done && full) goFull(false); }, [live.done]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { const k = () => { if (!document.fullscreenElement) setFull(false); }; document.addEventListener("fullscreenchange", k); return () => document.removeEventListener("fullscreenchange", k); }, []);
   const H2 = { h: TEAMS[live.h], a: TEAMS[live.a] };
   const off = H2[live.poss], def = H2[live.poss === "h" ? "a" : "h"];
   const spot = live.yard == null ? "" : live.yard === 50 ? "the 50" : live.yard > 50 ? `${def?.ab} ${100 - live.yard}` : `${off?.ab} ${live.yard}`;
@@ -1255,11 +1302,15 @@ export function EasyLive({ TEAMS, ui, live, log, field, paused, onPause, speed, 
                   {["h", "a"].map((sd, k) => <React.Fragment key={sd}>{k === 1 && <span style={{ fontFamily: SANS, fontWeight: 800, fontSize: narrow ? 20 : 28, color: "#888" }}>-</span>}<div style={{ display: "flex", flexDirection: k ? "row-reverse" : "row", alignItems: "center", gap: narrow ? 10 : 18 }}><PixelLogo ab={H2[sd]?.ab} size={narrow ? 56 : 96} style={{ filter: "drop-shadow(3px 3px 0 #0002)" }} /><span style={{ fontFamily: SANS, fontWeight: 800, fontSize: narrow ? 40 : 64, color: INK, fontVariantNumeric: "tabular-nums" }}>{sd === "h" ? live.hs : live.as}</span></div></React.Fragment>)}
                 </div>
                 <div style={{ marginTop: 14, fontFamily: 'Georgia, serif', fontSize: narrow ? 17 : 20 }}><span style={{ background: tie ? "#e8ecf5" : won ? "#fff23a" : "#ffd6d6", fontWeight: 700, padding: "2px 8px" }}>{tie ? "A tie." : won ? `The ${TEAMS[ui]?.name} win!` : `The ${TEAMS[ui]?.name} lose.`}</span></div></>}
-              </div>); })() : <div style={{ border: "3px solid #111", boxShadow: "6px 6px 0 #0a1f6b", background: "#0b0e14", lineHeight: 0, ...(narrow ? { aspectRatio: "16 / 10", position: "relative" } : {}) }}>{field}</div>}
+              </div>); })() : <div style={full ? { position: "fixed", inset: 0, zIndex: 20, background: "#0b0e14", lineHeight: 0, padding: "env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)" } : { border: "3px solid #111", boxShadow: "6px 6px 0 #0a1f6b", background: "#0b0e14", lineHeight: 0, ...(narrow ? { aspectRatio: "16 / 10", position: "relative" } : {}) }}>{field}
+                {full && <button className="ez-btn" onClick={() => goFull(false)} aria-label="Exit full screen" style={{ position: "fixed", zIndex: 21, left: "calc(env(safe-area-inset-left) + 6px)", top: "calc(env(safe-area-inset-top) + 36px)", fontFamily: SANS, fontWeight: 800, fontSize: 12, lineHeight: 1, padding: "7px 9px", border: "2px solid #111", background: "#ffffffd9", color: INK }}>EXIT FULL SCREEN</button>} {/* (top left, across from the game's MENU: clear of the field and the sideline feed) */}
+                {full && <><style>{"@media (orientation: landscape) { .ez-turn { display: none !important } }"}</style><div className="ez-turn" style={{ position: "fixed", zIndex: 21, left: 0, right: 0, top: "calc(env(safe-area-inset-top) + 18%)", textAlign: "center", pointerEvents: "none" }}><span style={{ fontFamily: SANS, fontWeight: 800, fontSize: 13, lineHeight: 1.2, padding: "6px 10px", background: "#ffb300", color: INK, border: "2px solid #111" }}>Turn your phone sideways for a bigger field</span></div></>}
+              </div>}
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
               {live.done ? <Btn big onClick={onDone} style={{ flex: narrow ? "1 1 100%" : "0 0 auto" }}>▶ Continue</Btn> : <>
                 {/* watch it, or call and play your own snaps on the field */}
                 <div style={{ display: "flex", border: "3px solid #111", background: "#0b2a8f" }}>{[["watch", "Watch"], ["snaps", "Play your snaps"], ...(career ? [] : [["moments", "Play the moments"]])].map(([k, l]) => <button key={k} className="ez-btn" onClick={() => onCallMode?.(k)} aria-pressed={callMode === k} style={{ fontSize: narrow ? 14 : 15, padding: narrow ? "8px 10px" : "9px 14px", background: callMode === k ? "#ffb300" : "transparent", color: callMode === k ? "#1a1000" : "#dbe6ff" }}>{l}</button>)}</div>
+                {narrow && field && B("Full screen", () => goFull(true), "gold")}
                 {B(paused ? "Resume" : "Pause", onPause, "gold")}
                 {B(`Speed: ${speed}`, () => onSpeed(speeds[(speeds.indexOf(speed) + 1) % speeds.length] || "Normal"), "blue")}
                 {live.q < 4 && onSimQuarter && B(`Sim to end of Q${live.q}`, onSimQuarter)}

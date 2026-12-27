@@ -8,7 +8,7 @@ import { SectionHero } from "./DeskHome.jsx";
 import { C, oC, pC, PA_LABELS, Bdg, Btn, PN, Face, TeamLogo , CloseX , sheetWrap, sheetBox, SheetGrip, OverflowMenu, kickoff, Segments, Chips, Hero, Icon, Dialog, DBtn, softBox, Pills, card, cardTitle, field, actBtn } from "./ui.jsx";
 import M27 from "./data/madden27.json";
 import REAL_SCHED from "./data/schedule2026.json";
-import { saveJSON, loadJSON, removeJSON } from "./storage.js";
+import { saveJSON, saveJSONNow, loadJSON, removeJSON } from "./storage.js";
 import GmOutro from "./GmOutro.jsx";
 import { isFaceOf } from "./faceOfFranchise.js";
 import { capCompliance, openFreeAgency as openFA, aiSignings, starterSignings, fillRosters, askingPrice, isFranchisePlayer, shortGaps, fillDepth, keepBackups, setMarket, leagueShift } from "./offseason.js";
@@ -639,7 +639,7 @@ const _wireLog=useRef(null);
   
   const callUpPS=(pid)=>{if(sp!=='regular'){sm("Only during regular season!");return;}if(scPts<1){sm("Need 1 SP!");return;}const r=fromPracticeSquad(teams[ui],pid,{minSal:leagueMin(),capRoom:capSpace(teams[ui]),callUp:{wk}});if(r.error){sm(r.error);return;}_putUi(r.team);setScPts(x=>x-1);sm(`${r.player.name} called up from PS (returns in 3 wks)`);};
 
-  const autoSave=()=>{if(!teams.length||phase!=='main'||retiringRef.current)return;try{const d=fullSaveData();/* the same full save as a save slot (it used to leave out the coach pool, franchise tag, owner goals and more) */saveJSON('gm_autosave',d);setAutoSaveTs(new Date().toLocaleTimeString());}catch{}};
+  const autoSave=(now=false)=>{if(!teams.length||phase!=='main'||retiringRef.current)return;try{const d=fullSaveData();/* the same full save as a save slot (it used to leave out the coach pool, franchise tag, owner goals and more) */(now===true?saveJSONNow:saveJSON)('gm_autosave',d);setAutoSaveTs(new Date().toLocaleTimeString());}catch{}};
   // Continue (and the reload after an update) load through the same full loader as save slots,
   // so the two can never drift apart again.
   const applyAutoSave=d=>{if(!d?.teams)return;applyFullSave(d,'Franchise loaded — welcome back!');};
@@ -713,7 +713,8 @@ const _wireLog=useRef(null);
   // Saves 0.9s after things settle, but never waits more than 3s: during a running draft a pick lands
   // every second, which kept pushing the save back so a reload mid-draft went back to free agency.
   /* automatic updates (autoUpdate.js): not in the middle of a game, and save the franchise before the new version loads */useEffect(()=>{window.__gmApp={busy:()=>!!(liveSim&&!liveDone)||simming,save:autoSave};});
-  useEffect(()=>{if(phase==='main'&&teams.length){const due=Date.now()-lastAutoSave.current>3000;const t=setTimeout(()=>{lastAutoSave.current=Date.now();autoSave();},due?0:900);return()=>clearTimeout(t);}},[wk,sp,teams,dc,scouting,devFocus,ezPicks,awards,injuriesOn,noFire,deadline,recordBook,retired,ownerPatience,draftHistory,draftIdx,faCoaches,ownerGoals,tradeHistory,waivers,talks,faMarket,gamePlan,milestones,preseasonGames,lkrMeetingUsed,trProp,rehabChoices,udfaPool,exits,docs,gmRetired,papers,offSnap,gmAch,clinched,restYr,retireClass,docCard,sgLog,wire,h2h,retireTalks,/* changes that can happen on their own (a depth chart, a playoff round, a pick traded): saved too */depthOrder,playingTime,snapPins,fa,draftPicks,futurePicks,sched,pb,champs,yr,scPts]);
+  useEffect(()=>{if(phase==='main'&&teams.length){const due=Date.now()-lastAutoSave.current>3000;const t=setTimeout(()=>{lastAutoSave.current=Date.now();autoSave();},due?0:900);return()=>clearTimeout(t);}},[wk,sp,teams,dc,scouting,devFocus,ezPicks,awards,injuriesOn,noFire,deadline,recordBook,retired,ownerPatience,draftHistory,draftIdx,faCoaches,ownerGoals,tradeHistory,waivers,talks,faMarket,gamePlan,milestones,preseasonGames,lkrMeetingUsed,trProp,rehabChoices,udfaPool,exits,docs,gmRetired,papers,offSnap,gmAch,clinched,restYr,retireClass,docCard,sgLog,wire,h2h,retireTalks,/* changes that can happen on their own (a depth chart, a playoff round, a pick traded): saved too */depthOrder,playingTime,snapPins,fa,draftPicks,futurePicks,sched,pb,champs,yr,scPts,/* Career Mode: a point spent, a deal signed, a trade asked for */career]);
+  /* and right away when the page is hidden or closed (the app swiped away, a tab closed): the change made in the last second isn't lost waiting for the timer */const autoSaveRef=useRef(null);autoSaveRef.current=autoSave;useEffect(()=>{const f=(e)=>{if(e?.type==="pagehide"||document.visibilityState==="hidden"){try{autoSaveRef.current?.(true);lastAutoSave.current=Date.now();}catch{/* storage full: the timer tries again */}}};document.addEventListener("visibilitychange",f);window.addEventListener("pagehide",f);return()=>{document.removeEventListener("visibilitychange",f);window.removeEventListener("pagehide",f);};},[]);
   // The Gazette's special editions: Deadline Day once the 4 PM bell rings, the Draft Extra once the last pick is in.
   useEffect(()=>{if(!deadline?.done||deadline.yr!==yr||!teams.length||papers.some(x=>x.kind==='deadline'&&x.yr===yr))return;try{const _ed=deadlineEdition({state:deadline,teams,ui,yr});addPaper(_ed);}catch(e){console.error(e);}},[deadline?.done,yr]);// eslint-disable-line react-hooks/exhaustive-deps
   useEffect(()=>{if(!draftPicks.length||draftIdx<draftPicks.length||draftLog.length<32||!teams.length||papers.some(x=>x.kind==='draft'&&x.yr===yr))return;try{const _ed=draftEdition({log:draftLog,teams,ui,yr});addPaper(_ed);}catch(e){console.error(e);}},[draftIdx,draftLog.length,yr]);// eslint-disable-line react-hooks/exhaustive-deps
