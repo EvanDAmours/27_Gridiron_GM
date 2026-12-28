@@ -1093,8 +1093,8 @@ export class ArcadeGame {
       // (a phone: the chips only until the snap, so a thumb steering your man can't land on SIM DRIVE or PLAY D)
       const top = this.mobile && P.phase === "presnap" && this.playD;
       const row = this.mobile && P.phase !== "presnap" && this.playD ? {} : this.chipRow(ctx, top ? this.topChipsY() : cy_, [["simDrive", this.simAfter ? "SIMMING..." : this.mobile ? "SIM DRIVE" : "SIM DRIVE (N)", { color: "#7fe3ff", active: !!this.simAfter }],
-        ["playD", this.playD ? "PLAY D: ON" : "PLAY D: OFF", { color: this.playD ? "#9be29b" : "#cbd5e1", active: this.playD }],
-        ...(P.phase === "presnap" && (this.g?.to?.[this.mySide()] ?? 0) > 0 ? [["timeout", this.mobile ? `TIMEOUT ${this.g.to[this.mySide()]}` : `TIMEOUT (${this.g.to[this.mySide()]})`, { color: "#ffd166" }]] : [])], this.mobile, top, top && this.defOnLeft(P));
+        ...(this.career ? [] : [["playD", this.playD ? "PLAY D: ON" : "PLAY D: OFF", { color: this.playD ? "#9be29b" : "#cbd5e1", active: this.playD }]]),
+        ...(P.phase === "presnap" && (this.g?.to?.[this.mySide()] ?? 0) > 0 ? [["timeout", this.mobile ? `TIMEOUT ${this.g.to[this.mySide()]}` : `TIMEOUT (${this.g.to[this.mySide()]})`, { color: "#ffd166" }]] : [])], this.mobile, top, top && !this.career && this.defOnLeft(P)); /* (career: you always play your man, and the chips stay right, clear of his stick) */
       this.chips.simDrive = row.simDrive; this.chips.playD = row.playD; if (row.timeout) this.chips.timeout = row.timeout;
       const d = P.userDef && P.ents[P.userDef], nm = d ? `${String(d.p?.name || "").split(" ").pop().toUpperCase()} ${d.p?.pos || ""}` : "";
       if (!this.playD) drawHint(ctx, cam, "THE COMPUTER IS PLAYING YOUR DEFENSE", hintY);
@@ -1154,8 +1154,8 @@ export class ArcadeGame {
       this.buttons = drawPlayCards(ctx, cam, `THEIR BALL - ${ordinal(st.down)} & ${st.toGo >= 100 - st.yard ? "GOAL" : st.toGo} - CALL YOUR DEFENSE`, items, teams.opp?.clr || teams.user.clr, { keys: !this.mobile, hover: hover || null, sub: ((u) => (this.mobile && u ? `YOU: ${String(u.p?.name || "").split(" ").pop().toUpperCase()} ${u.p?.pos || ""} - TAP ANOTHER MAN TO SWITCH` : null))(P.userDef && P.ents[P.userDef]) || (this.lastDef && this.lastDef !== "auto" ? `LAST CALL: ${DEF_SCHEMES[this.lastDef]?.name || ""}` : null) });
       // the chips over the cards: SIM DRIVE, PLAY D, TIMEOUT
       { const big = this.mobile, ch = big ? Math.max(px * 19, 48) : px * 11, y = big ? this.topChipsY() : Math.round(Math.min(...this.buttons.map((b) => b.y)) - px * 10 - px * 16 - ch - (this.buttons.head || 0));
-        const row = this.chipRow(ctx, y, [["simDrive", this.mobile ? "SIM DRIVE" : "SIM DRIVE (N)", { color: "#7fe3ff" }], ["playD", "PLAY D: ON", { color: "#9be29b", active: true }],
-          ...((this.g?.to?.[this.mySide()] ?? 0) > 0 ? [["timeout", this.mobile ? `TIMEOUT ${this.g.to[this.mySide()]}` : `TIMEOUT (${this.g.to[this.mySide()]})`, { color: "#ffd166" }]] : [])], big, big, big && this.defOnLeft(P));
+        const row = this.chipRow(ctx, y, [["simDrive", this.mobile ? "SIM DRIVE" : "SIM DRIVE (N)", { color: "#7fe3ff" }], ...(this.career ? [] : [["playD", "PLAY D: ON", { color: "#9be29b", active: true }]]),
+          ...((this.g?.to?.[this.mySide()] ?? 0) > 0 ? [["timeout", this.mobile ? `TIMEOUT ${this.g.to[this.mySide()]}` : `TIMEOUT (${this.g.to[this.mySide()]})`, { color: "#ffd166" }]] : [])], big, big, big && !this.career && this.defOnLeft(P));
         this.chips.simDrive = row.simDrive; this.chips.playD = row.playD; if (row.timeout) this.chips.timeout = row.timeout; }
       this.lastButtons = this.buttons;
     }

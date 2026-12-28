@@ -3250,4 +3250,8 @@ export const PATCH_NOTES = [
     "Team roster: a rookie has the gold R after his name, and an injured player has the injury report's tag: Q (questionable, playing hurt), D (doubtful), OUT or IR, with when he's back on hover. Players on injured reserve are listed too, and the line at the top counts your rookies and injured players. Long names wrap instead of being cut off.",
     "Fixed: your Career Mode player counted as a rookie in his second season (and could be up for Rookie of the Year then, not in his real rookie year).",
   ] },
+  { v: "10.3", date: "2026-12-28", title: "Career home upright, and the stick for every defender", notes: [
+    "Career Mode on a phone held upright: the home screen is laid out like the sideways one. Your card (rating, level, role, coach trust, this season and your career, the Hall of Fame bar), then your club, this week's opponent and the Play and Sim buttons, then your skill points, your contract, your recent games and the news. On a smaller phone like the SE, this week and its buttons come first so Play is on screen without scrolling.",
+    "Career Mode on defense: before the snap, the SIM DRIVE and TIMEOUT tiles sit on the right so they no longer cover your joystick, and the PLAY D tile is gone (you always play your man in a career). Every non-quarterback position now has the joystick on screen from before the snap to the whistle.",
+  ] },
 ];

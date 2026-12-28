@@ -630,7 +630,7 @@ export default function EasyShell({ teams, TEAMS, ui, yr, wk, sp, sched, pb, log
           <div style={{ textAlign: "center" }}><div style={{ ...PH, fontSize: 11, color: "#666" }}>OVR</div><div style={{ ...NUM, fontSize: narrow ? 26 : 30, color: "#b07a00" }}>{me.ovr}</div></div>
           <div style={{ textAlign: "center" }}><div style={{ ...PH, fontSize: 11, color: "#666" }}>LEVEL</div><div style={{ ...NUM, fontSize: narrow ? 26 : 30, color: "#1d4ed8" }}>{career.level}</div></div>
         </div>
-        {isVet(me.age) ? <div style={{ ...SERIF, fontSize: 14, marginTop: 10, color: "#555", lineHeight: 1.35 }}><b style={{ color: INK }}>Veteran</b>: no more levels or skill points from 30. The years take a little more every offseason now.</div> : <div style={{ marginTop: 10 }}>
+        {isVet(me.age) ? (narrow && !land ? null : <div style={{ ...SERIF, fontSize: 14, marginTop: 10, color: "#555", lineHeight: 1.35 }}><b style={{ color: INK }}>Veteran</b>: no more levels or skill points from 30. The years take a little more every offseason now.</div>) : <div style={{ marginTop: 10 }}>
           <div style={{ display: "flex", justifyContent: "space-between", ...PH, fontSize: 12, color: "#555" }}><span>XP to level {career.level + 1}</span><span style={NUM}>{career.xp} / {need}</span></div>
           <div role="progressbar" aria-valuemin={0} aria-valuemax={need} aria-valuenow={career.xp} style={{ height: 12, background: "#e8e3c8", marginTop: 3, boxShadow: "inset 0 0 0 2px #d6cc9c" }}><div style={{ width: `${pctXP}%`, height: "100%", background: "#22a447" }} /></div>
         </div>}
@@ -639,7 +639,7 @@ export default function EasyShell({ teams, TEAMS, ui, yr, wk, sp, sched, pb, log
         <div style={{ marginTop: 8 }}>
           <div style={{ display: "flex", justifyContent: "space-between", ...PH, fontSize: 12, color: "#555" }}><span>Coach trust</span><span style={NUM}>{Math.round(trust)} / 100{career.trustLast ? <span style={{ color: career.trustLast > 0 ? "#15803d" : "#b91c1c" }}>{` (${career.trustLast > 0 ? "+" : ""}${Math.round(career.trustLast)} last game)`}</span> : null}</span></div>
           <div role="progressbar" aria-label="Coach trust" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(trust)} style={{ height: 10, background: "#e8e3c8", marginTop: 3, boxShadow: "inset 0 0 0 2px #d6cc9c" }}><div style={{ width: `${trust}%`, height: "100%", background: "#1d4ed8" }} /></div>
-          <div style={{ ...SERIF, fontSize: 13, color: "#666", marginTop: 3 }}>{dep?.role === "starter" ? "Keep producing to keep the job." : "Make plays when you're in: trust moves you up the depth chart."}</div>
+          {!(narrow && !land) && <div style={{ ...SERIF, fontSize: 13, color: "#666", marginTop: 3 }}>{dep?.role === "starter" ? "Keep producing to keep the job." : "Make plays when you're in: trust moves you up the depth chart."}</div>}
         </div>
         {side && upgrades(me)}
         {side && business()}
@@ -695,17 +695,16 @@ export default function EasyShell({ teams, TEAMS, ui, yr, wk, sp, sched, pb, log
   const careerHome = () => {
     const me = roster.find((p) => p.id === career.pid) || (ut?.ir || []).find((p) => p.id === career.pid) || (ut?.ps || []).find((p) => p.id === career.pid);
     const opp = next ? TEAMS[next.h === ui ? next.a : next.h] : null, oppT = next ? teams[next.h === ui ? next.a : next.h] : null;
-    return (
-      <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)", gap: land ? 14 : 28, alignItems: "start" }}>
-        <div>
-          {careerCard({ side: false })}
-          <div style={{ marginTop: 14, marginBottom: 4, fontSize: 16 }}><Mark>Recent games</Mark></div>
-          {games.length ? games.slice(0, 4).map(gameRow) : <div style={{ ...SERIF, fontSize: 15, padding: "4px 2px" }}>No games played yet.</div>}
-        </div>
-        <div>
-          <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-            <Logo ab={T.ab} size={36} />
-            <div style={{ ...CLUB, fontSize: 23, lineHeight: 1.1 }}>{T.city} {T.name}: <span style={{ color: INK }}>{rec(ut)}</span></div>
+    /* a phone held upright: the same home in one column. His card, then this week and its buttons, his points and his deal, then his games and the news */
+    const one = narrow && !land;
+    const recent = <>
+      <div style={{ marginTop: 14, marginBottom: 4, fontSize: 16 }}><Mark>Recent games</Mark></div>
+      {games.length ? games.slice(0, one ? 3 : 4).map(gameRow) : <div style={{ ...SERIF, fontSize: 15, padding: "4px 2px" }}>No games played yet.</div>}
+    </>;
+    const week = <>
+          <div style={{ display: "flex", alignItems: "center", gap: one ? 10 : 12, flexWrap: one ? "nowrap" : "wrap" }}>
+            <Logo ab={T.ab} size={one ? 30 : 36} />
+            <div style={{ ...CLUB, fontSize: one ? 20 : 23, lineHeight: 1.1, whiteSpace: one ? "nowrap" : undefined }}>{one ? T.name : `${T.city} ${T.name}`}: <span style={{ color: INK }}>{rec(ut)}</span></div>
             {opp && <div style={{ display: "flex", alignItems: "center", gap: 8, marginLeft: "auto", padding: "4px 10px", background: "#eef3ff", boxShadow: "inset 0 0 0 2px #c9d6f5" }}>
               <span style={{ ...PH, fontSize: 15 }}>{next.h === ui ? "vs" : "at"}</span><Logo ab={opp.ab} size={30} /><span style={{ ...NUM, fontSize: 15 }}>{oppT ? rec(oppT) : ""}</span>
             </div>}
@@ -713,11 +712,35 @@ export default function EasyShell({ teams, TEAMS, ui, yr, wk, sp, sched, pb, log
           <div style={{ marginTop: 8, fontSize: 17, lineHeight: 1.45 }}><Mark>{phaseLabel}:</Mark> <span style={SERIF}>{step?.note || nextLine(opp)}</span></div>
           {stepButtons()}
           {msg && <div style={{ ...SERIF, fontSize: 15, marginTop: 8, fontStyle: "italic" }}>{msg}</div>}
+    </>;
+    const rest = <>
           {sbCard()}
           {me && upgrades(me)}
           {business()}
+          {one && recent}
           <div style={{ marginTop: 14, marginBottom: 4, fontSize: 16 }}><Mark>News</Mark></div>
-          {(log || []).filter((l) => career || !/INJUR|injur|placed on IR/.test(String(l))).slice(0, 5).map((l, i) => <div key={i} style={{ ...SERIF, fontSize: 14, lineHeight: 1.35, padding: "4px 2px", borderBottom: "2px solid #e4e4dc", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{String(l)}</div>)}
+          {(log || []).filter((l) => career || !/INJUR|injur|placed on IR/.test(String(l))).slice(0, one ? 4 : 5).map((l, i) => <div key={i} style={{ ...SERIF, fontSize: 14, lineHeight: 1.35, padding: "4px 2px", borderBottom: "2px solid #e4e4dc", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{String(l)}</div>)}
+    </>;
+    /* (a short phone, an SE: this week and its buttons go above his card, so Play is on the first screen) */
+    if (one) {
+      const short = typeof window !== "undefined" && window.innerHeight < 740;
+      return (
+        <div>
+          {short && <div style={{ marginBottom: 14 }}>{week}</div>}
+          {careerCard({ side: false })}
+          {!short && <div style={{ marginTop: 16 }}>{week}</div>}
+          {rest}
+        </div>);
+    }
+    return (
+      <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)", gap: land ? 14 : 28, alignItems: "start" }}>
+        <div>
+          {careerCard({ side: false })}
+          {recent}
+        </div>
+        <div>
+          {week}
+          {rest}
         </div>
       </div>
     );
@@ -728,7 +751,7 @@ export default function EasyShell({ teams, TEAMS, ui, yr, wk, sp, sched, pb, log
       <SaveToHof career={career} champs={champs} />
       {onNewCareer && <><Btn big onClick={onNewCareer}>Start a new career</Btn><div style={{ ...SERIF, fontSize: 13, color: "#666", marginTop: 6 }}>This career stays in the league's history.</div></>}
     </div>} />;
-    if (career && (!narrow || land)) return careerHome();
+    if (career) return careerHome();
     const opp = next ? TEAMS[next.h === ui ? next.a : next.h] : null, oppT = next ? teams[next.h === ui ? next.a : next.h] : null;
     const offseason = sp === "resign" || sp === "draft";
     return (
