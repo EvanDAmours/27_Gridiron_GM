@@ -451,7 +451,7 @@ export class ArcadeGame {
     const g = r.grade, ok = g === "perfect" || g === "good", e = P.ents[r.key]; r.applied = true;
     const TXT = {
       getoff: { perfect: "GREAT GET-OFF", good: "GOOD JUMP", early: "JUMPED EARLY", late: "SLOW OFF THE BALL" },
-      punch: { perfect: "PANCAKE PUNCH", good: "GOOD PUNCH", early: "LUNGED EARLY", late: "LATE HANDS" },
+      punch: { perfect: "SUCCESSFUL BLOCK", good: "SOLID BLOCK", early: "LUNGED EARLY", late: "LATE HANDS" },
       hole: { perfect: "HIT THE HOLE", good: "GOOD BURST", early: "TOO EARLY", late: "HESITATED" },
       read: { perfect: "GREAT READ", good: "GOOD READ", late: "LATE READ" },
     }[r.kind] || {};
@@ -463,7 +463,9 @@ export class ArcadeGame {
       if (ok && f) { e.readJump = g === "perfect" || Math.random() < 0.6; const dx = f.to.x - e.x, dy = f.to.y - e.y, n = Math.hypot(dx, dy) || 1, sp = e.top * 1.1; e.vx = (dx / n) * sp; e.vy = (dy / n) * sp; }
       else if (ok) this.burst(P, r.key, g === "perfect" ? 1.2 : 1.12, 1.0);
     }
-    if (this.cam && e && TXT[g]) { const [sx, sy] = this.cam.toScreen(e.x, e.y); this.fx.float(TXT[g], sx, sy - this.cam.s * 3.2, ok ? "#7dff9a" : "#ff7a7a", 0.75); }
+    /* over his head, or under his feet when that would run into the scoreboard and the chips at the top (as the catch bar does); the text rises as it fades */
+    if (this.cam && e && TXT[g]) { const cam = this.cam, [sx, sy] = cam.toScreen(e.x, e.y), k = uiPx(cam), rise = 20 * k, hudLow = Math.max(cam.H * 0.2, k * 26) + k * 9, over = sy - cam.s * 3.2;
+      this.fx.float(TXT[g], sx, over - rise >= hudLow ? over : Math.min(cam.H - k * 4, sy + cam.s * 1.6 + k * 9 + rise), ok ? "#7dff9a" : "#ff7a7a", 0.75); }
     this.careerTrust({ perfect: 0.8, good: 0.4, early: -0.6, late: -0.5 }[g] || 0);
   }
   // each frame of a snap he's on: the moments that open (the handoff to your back; the throw or the
@@ -482,7 +484,7 @@ export class ArcadeGame {
     const T = this.input === "touch" || this.mobile, tap = T ? "TAP" : "SPACE", drag = T ? "DRAG" : "ARROWS OR THE MOUSE";
     const L = {
       WR: [`${drag} TO STEER YOUR ROUTE`, `${T ? "QUICK TAP" : "SPACE"}: CALL FOR THE BALL`, `${tap} WHEN THE TICKER IS IN THE GREEN TO CATCH`, `WITH THE BALL: ${drag} TO RUN, ${tap} TO JUKE`],
-      TE: [`RUNS: ${tap} AS THE GOLD RING CLOSES TO PUNCH`, `PASSES: ${drag} YOUR ROUTE, ${T ? "QUICK TAP" : "SPACE"} TO CALL FOR IT`, `${tap} WHEN THE TICKER IS IN THE GREEN TO CATCH`],
+      TE: [`RUNS: ${tap} AS THE GOLD RING CLOSES TO BLOCK`, `PASSES: ${drag} YOUR ROUTE, ${T ? "QUICK TAP" : "SPACE"} TO CALL FOR IT`, `${tap} WHEN THE TICKER IS IN THE GREEN TO CATCH`],
       RB: [`HANDOFF: ${tap} AS THE GOLD RING CLOSES`, `${drag} TO RUN, ${tap} TO JUKE`, `PASSES: ${tap} WHEN THE TICKER IS IN THE GREEN TO CATCH`],
       QB: [T ? "TAP A RECEIVER - OR DRAG TO AIM" : "AIM WITH THE MOUSE - CLICK TO THROW", "NOBODY OPEN: SCRAMBLE", `ON THE RUN: ${drag} TO RUN`],
       DE: [`SNAP: ${tap} AS THE GOLD RING CLOSES`, `BLOCKED: ${tap} TO SHED`, `FREE: ${drag} TO CHASE, ${tap} TO TACKLE`],

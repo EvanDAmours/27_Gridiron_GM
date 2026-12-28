@@ -3201,4 +3201,8 @@ export const PATCH_NOTES = [
     "The playoffs on Home: when your club is still alive, Home shows who you play in each round, home or away, with their seed and record, as it does in the regular season.",
     "The Super Bowl on Home: once the two clubs are set, a gold card shows the matchup, whether you are in it or not. After the game it shows the final score and the champion (tap it for the box score), and it stays up through the combine. This works in Franchise Mode too.",
   ] },
+  { v: "9.5", date: "2026-12-28", title: "The trophy ceremony is for the Super Bowl only; blocking callouts", notes: [
+    "Fixed: winning the AFC or NFC Championship on the field set off the Super Bowl trophy ceremony. The game checked which round the playoffs had reached, and as soon as your conference title game was booked that was already the Super Bowl. It now checks the game you just played: a conference championship ends with the normal final card, and the Lombardi Trophy ceremony comes only when you win the Super Bowl.",
+    "Career Mode blocking: a perfectly timed block now reads SUCCESSFUL BLOCK (it said PANCAKE PUNCH), and a good one SOLID BLOCK. Timing callouts drop under your player when he is near the top of the screen, so they never run into the scoreboard, and they stay inside the screen near a sideline.",
+  ] },
 ];

@@ -49,7 +49,9 @@ export class FX {
     for (const t of this.texts) {
       const u = t.t / t.life, px = Math.max(2, Math.round(t.size * this.k * 1.3)), y = t.y - u * 20 * this.k;
       ctx.globalAlpha = u < 0.75 ? 1 : 1 - (u - 0.75) / 0.25;
-      pixText(ctx, t.text, t.x + px, y + px, px, "rgba(0,0,0,.6)", "center"); pixText(ctx, t.text, t.x, y, px, t.color, "center");
+      /* kept inside the screen: a callout over a man on the sideline isn't cut off (the pixel font: 6 px a letter) */
+      const hw = (String(t.text).length * 6 * px - px) / 2 + px * 2, x = W > hw * 2 ? Math.min(W - hw, Math.max(hw, t.x)) : W / 2;
+      pixText(ctx, t.text, x + px, y + px, px, "rgba(0,0,0,.6)", "center"); pixText(ctx, t.text, x, y, px, t.color, "center");
     }
     ctx.globalAlpha = 1;
     if (this.flash > 0) { ctx.globalAlpha = this.flash; ctx.fillStyle = this.flashColor; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
