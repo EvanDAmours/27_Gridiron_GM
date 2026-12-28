@@ -66,14 +66,21 @@ export function kitColors(kit) {
 
 // Drawn once per look and kept (the creator's advice: never rebuild a sprite every frame).
 const cache = new Map();
-export function spriteURL(app, colors = null, kind = "full", scale = 1) {
+const spriteEntry = (app, colors, kind, scale) => {
   if (typeof document === "undefined") return null;
   const a = { ...appearanceFrom(app), ...(colors || {}) }, k = JSON.stringify([kind, scale, a]);
-  let url = cache.get(k);
-  if (!url) {
-    try { url = (kind === "portrait" ? R.createPortrait(a, scale) : R.createCanvas(a, scale)).toDataURL("image/png"); } catch { return null; }
+  let e = cache.get(k);
+  if (!e) {
+    try { const cv = kind === "portrait" ? R.createPortrait(a, scale) : R.createCanvas(a, scale); e = { url: cv.toDataURL("image/png"), gems: cv.gems || [] }; } catch { return null; }
     if (cache.size > 160) cache.delete(cache.keys().next().value);
-    cache.set(k, url);
+    cache.set(k, e);
   }
-  return url;
+  return e;
+};
+export function spriteURL(app, colors = null, kind = "full", scale = 1) { return spriteEntry(app, colors, kind, scale)?.url || null; }
+// where his diamonds sit, as fractions of the image (at most n, spread across his chains, pendant, ears and grill), to twinkle
+export function spriteGems(app, colors = null, kind = "full", n = 5) {
+  const g = spriteEntry(app, colors, kind, 1)?.gems || [], w = kind === "portrait" ? PORTRAIT : SPRITE_W, h = kind === "portrait" ? PORTRAIT : SPRITE_H;
+  const pick = g.length <= n ? g : Array.from({ length: n }, (_, i) => g[Math.floor(((i + 0.5) * g.length) / n)]);
+  return pick.map(([x, y]) => [(x + 0.5) / w, (y + 0.5) / h]);
 }

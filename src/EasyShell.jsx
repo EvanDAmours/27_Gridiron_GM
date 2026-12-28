@@ -2,7 +2,7 @@
 // make the calls (contracts, free agency, the draft, the depth chart, trades are left alone) and you
 // press CONTINUE. Drawn like a 16-bit sports broadcast: royal blue, chunky pixel lettering, gold
 // numbers, pixelated club logos, green and red arrows for wins and losses.
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { logoUrl, PA_LABELS } from "./ui.jsx";
 import { trophySprite, SB_TROPHY_H } from "./arcade/lombardi.js";
 import lombardiArt from "./assets/lombardi.webp";
@@ -31,7 +31,8 @@ import { awardRaces } from "./awards.js";
 import { weekRecap } from "./weekRecap.js";
 import { OFF_PLANS, DEF_PLANS } from "./gamePlan.js";
 import { perSeason, OFFENSE as DEV_OFF, DEFENSE as DEV_DEF } from "./development.js";
-import { appearanceFrom, kitColors, spriteURL, teamColors } from "./careerAppearance.js";
+import { appearanceFrom, kitColors, spriteURL, spriteGems, teamColors } from "./careerAppearance.js";
+import Sparkles from "./Sparkles.jsx";
 import { spriteLook, spriteNumber, usesSprite } from "./spriteLook.js";
 import { characterTags, money as cash } from "./careerCharacter.js";
 import { FateCard } from "./CareerFate.jsx";
@@ -93,13 +94,16 @@ function spriteOf(src, res) {
 // anyone else, his photo
 // anyone else without a real photo (every made-up draft class), a face from that same creator, his for life (spriteLook.js)
 function PixelFace(props) { return props.p?.face?.career ? <CareerFace {...props} /> : usesSprite(props.p) ? <SpriteFace {...props} /> : <PhotoFace {...props} />; }
+// (his diamonds twinkle on a face big enough to see them: a card, his own home; not every row of a roster)
+const GLINT_MIN = 44;
 function SpriteFace({ p, ab, clr, size = 40 }) {
-  const url = spriteURL(appearanceFrom(spriteLook(p), { name: p.name, number: spriteNumber(p), position: p.pos }), clr === "#6b7280" ? { jerseyHex: clr } : teamColors({ ab, clr }), "portrait"); /* (a free agent: plain grey) */
-  return <span style={{ width: size, height: size, flexShrink: 0, display: "inline-flex", alignItems: "flex-end", justifyContent: "center", overflow: "hidden", background: clr || "#1d4ed8", boxShadow: "inset 0 0 0 2px #0002" }}>{url && <img src={url} alt="" draggable="false" width={size} height={size} style={{ width: size, height: size, imageRendering: "pixelated", display: "block" }} />}</span>;
+  const app = appearanceFrom(spriteLook(p), { name: p.name, number: spriteNumber(p), position: p.pos }), kit = clr === "#6b7280" ? { jerseyHex: clr } : teamColors({ ab, clr }); /* (a free agent: plain grey) */
+  const url = spriteURL(app, kit, "portrait");
+  return <span style={{ position: "relative", width: size, height: size, flexShrink: 0, display: "inline-flex", alignItems: "flex-end", justifyContent: "center", overflow: "hidden", background: clr || "#1d4ed8", boxShadow: "inset 0 0 0 2px #0002" }}>{url && <img src={url} alt="" draggable="false" width={size} height={size} style={{ width: size, height: size, imageRendering: "pixelated", display: "block" }} />}{url && size >= GLINT_MIN && <Sparkles gems={spriteGems(app, kit, "portrait", 3)} px={size / 88} />}</span>;
 }
 function CareerFace({ p, clr, size = 40 }) {
-  const f = p.face, url = spriteURL(appearanceFrom(f.career, { name: p.name, number: p.num ?? 0 }), kitColors(f.kit), "portrait");
-  return <span style={{ width: size, height: size, flexShrink: 0, display: "inline-flex", alignItems: "flex-end", justifyContent: "center", overflow: "hidden", background: clr || "#1d4ed8", boxShadow: "inset 0 0 0 2px #0002" }}>{url && <img src={url} alt="" draggable="false" width={size} height={size} style={{ width: size, height: size, imageRendering: "pixelated", display: "block" }} />}</span>;
+  const f = p.face, app = appearanceFrom(f.career, { name: p.name, number: p.num ?? 0 }), kit = kitColors(f.kit), url = spriteURL(app, kit, "portrait");
+  return <span style={{ position: "relative", width: size, height: size, flexShrink: 0, display: "inline-flex", alignItems: "flex-end", justifyContent: "center", overflow: "hidden", background: clr || "#1d4ed8", boxShadow: "inset 0 0 0 2px #0002" }}>{url && <img src={url} alt="" draggable="false" width={size} height={size} style={{ width: size, height: size, imageRendering: "pixelated", display: "block" }} />}{url && size >= GLINT_MIN && <Sparkles gems={spriteGems(app, kit, "portrait", 4)} px={size / 88} />}</span>;
 }
 function PhotoFace({ p, ab, clr, size = 40, res = 28 }) {
   const f = p?.face || {};
@@ -194,6 +198,17 @@ const CAREER_LINE = {
   LB: [["tkl", "Tkl"], ["tfl", "TFL"], ["sacks", "Sacks"], ["ints", "INT"]],
   DL: [["tkl", "Tkl"], ["sacks", "Sacks"], ["tfl", "TFL"], ["qbH", "QB hits"]],
 };
+// as many whole rows as fit the space left (a phone held sideways has no room to scroll): fixed-height rows, the heading only when a row fits
+function FitList({ items, rowH, head, headH = 0, render }) {
+  const ref = useRef(null), [n, setN] = useState(0);
+  useLayoutEffect(() => {
+    const el = ref.current; if (!el) return;
+    const f = () => setN(Math.max(0, Math.floor((el.clientHeight - headH) / rowH)));
+    f(); const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(f) : null; ro?.observe(el); return () => ro?.disconnect();
+  }, [rowH, headH]);
+  const k = Math.min(n, items.length);
+  return <div ref={ref} style={{ flex: "1 1 0", minHeight: 0, overflow: "hidden" }}>{k > 0 && head}{items.slice(0, k).map((it, i) => <div key={i} style={{ height: rowH, overflow: "hidden" }}>{render(it, i)}</div>)}</div>;
+}
 const stat = (v, l) => <div key={l} style={{ textAlign: "center", minWidth: 0 }}><div style={{ ...NUM, fontSize: narrow ? 18 : 20 }}>{(v || 0).toLocaleString()}</div><div style={{ ...PH, fontSize: 11, color: "#666", whiteSpace: "nowrap" }}>{l}</div></div>;
 const CASE = {
   off: [["mvp", mvpArt, "MVP"], ["opoy", opoyArt, "Offensive Player of the Year"], ["oroy", oroyArt, "Offensive Rookie of the Year"], ["sbmvp", sbmvpArt, "Super Bowl MVP"], ["ring", lombardiArt, "Super Bowl champion"], ["hof", jacketArt, "Hall of Fame"]],
@@ -232,7 +247,7 @@ export function LegacyPage({ career, champs = [], TEAMS, T, footer = null }) {
   const [hView, setHView] = useState("team"); // his clubs, or year by year
   const R = career.retired, T0 = TEAMS.find((x) => x.ab === R.team) || T, pos = CAREER_POS[career.key]?.pos || career.key;
   const seasons = career.seasons || [], tot = careerTotals(seasons), cols = CAREER_LINE[pos] || [];
-  const url = spriteURL(appearanceFrom(career.look, { name: career.name, number: R.num ?? 0, position: career.key }), teamColors(T0), "full", 1);
+  const _app = appearanceFrom(career.look, { name: career.name, number: R.num ?? 0, position: career.key }), url = spriteURL(_app, teamColors(T0), "full", 1);
   const ry = ringYears(career, champs), rings = ry.length, won = wonOf(career, rings, R.hof), owned = (TRAITS[career.key] || []).filter((x) => (career.traits || []).includes(x.id));
   const L = legacyRating(career, rings), tier = legacyTier(L, career.key), peak = Math.max(R.ovr || 0, ...seasons.map((s) => s.ovr || 0));
   const lc = L >= 88 ? "#b07a00" : L >= 74 ? "#15803d" : L >= 62 ? "#1d4ed8" : "#555";
@@ -254,7 +269,7 @@ export function LegacyPage({ career, champs = [], TEAMS, T, footer = null }) {
           {Array.isArray(R.presser) && R.presser[0] && <div style={{ ...SERIF, fontStyle: "italic", fontSize: 15, color: "#333", marginTop: 6, lineHeight: 1.4 }}>"{R.presser[0]}"</div>}
       </div>}
       <div style={{ display: "grid", gridTemplateColumns: narrow ? "auto 1fr" : "auto 1fr", gap: narrow ? 12 : 24, alignItems: "center", marginTop: 12 }}>
-        <div style={{ display: "flex", justifyContent: "center" }}>{url && <img src={url} alt={career.name} width={narrow ? 72 : 150} height={narrow ? 144 : 300} style={{ imageRendering: "pixelated" }} />}</div>
+        <div style={{ display: "flex", justifyContent: "center" }}>{url && <span style={{ position: "relative", display: "inline-block", lineHeight: 0 }}><img src={url} alt={career.name} width={narrow ? 72 : 150} height={narrow ? 144 : 300} style={{ imageRendering: "pixelated" }} /><Sparkles gems={spriteGems(_app, teamColors(T0), "full")} px={(narrow ? 144 : 300) / 256} /></span>}</div>
         <div style={{ minWidth: 0 }}>
           {/* his legacy at his position */}
           <div style={{ display: "flex", alignItems: "center", gap: narrow ? 10 : 14 }}>
@@ -331,7 +346,7 @@ export default function EasyShell({ onCareerPaper = null, legacy = null, draftCl
   const gameRow = (g, i) => { const r = res(g); return (
     <Row key={i} onClick={g.boxH || g.boxA ? () => setGameBox(g) : undefined}>
       {r.tie ? <span style={{ width: 16 }} /> : <Arrow up={r.win} />}
-      <span style={{ ...PH, fontSize: 13, width: narrow ? 50 : 70, color: "#555" }}>{/^P/.test(String(g.wk)) ? "Playoff" : `Week ${g.wk}`}</span>
+      <span style={{ ...PH, fontSize: 13, minWidth: narrow ? 50 : 70, whiteSpace: "nowrap", color: "#555" }}>{/^P/.test(String(g.wk)) ? "Playoff" : `Week ${g.wk}`}</span>
       <Logo ab={T.ab} size={narrow ? 28 : 32} />
       <span style={{ ...NUM, fontSize: narrow ? 18 : 21, flex: 1, textAlign: "center" }}>{r.us}-{r.them}</span>
       <span style={{ ...PH, fontSize: 13, color: "#555" }}>{r.home ? "vs" : "at"}</span>
@@ -474,17 +489,17 @@ export default function EasyShell({ onCareerPaper = null, legacy = null, draftCl
   };
   // ---- Career Mode: your player, front and center (career.js) ----
   // his skill points and traits: spend a point on a position skill; every five levels, a trait
-  const upgrades = (me) => {
+  const upgrades = (me, tight = false) => {
     const pts = pointsOf(career), slots = traitSlots(career), owned = (TRAITS[career.key] || []).filter((t) => (career.traits || []).includes(t.id)), nxt = nextTraitLevel(career);
     const skills = Object.entries(me.posAttrs || {}).filter(([, v]) => typeof v === "number");
     return (
-      <div style={{ marginTop: 10, padding: "8px 10px", background: "#fffdf2", boxShadow: "inset 0 0 0 2px #d6cc9c" }}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
-          <div style={{ ...SERIF, fontSize: 15 }}><b style={{ color: pts ? "#15803d" : "#111" }}>{pts} skill point{pts === 1 ? "" : "s"}</b>{slots ? <b style={{ color: "#b45309" }}> · trait ready</b> : null}<span style={{ color: "#666", fontSize: 13 }}> ({isVet(me.age) ? "banked, no more coming" : `${POINTS_PER_LEVEL} a level`})</span></div>
-          {onCareerUp && <Btn kind="blue" onClick={() => setUpOpen((o) => !o)}>{upOpen ? "Close upgrades" : pts ? "Spend points" : "Upgrades"}</Btn>}
+      <div style={{ marginTop: tight ? 8 : 10, padding: tight ? "6px 8px" : "8px 10px", background: "#fffdf2", boxShadow: "inset 0 0 0 2px #d6cc9c" }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: tight ? "nowrap" : "wrap" }}>
+          <div style={{ ...SERIF, fontSize: 15, minWidth: 0, lineHeight: tight ? 1.2 : undefined }}><b style={{ color: pts ? "#15803d" : "#111" }}>{pts} skill point{pts === 1 ? "" : "s"}</b>{slots ? <b style={{ color: "#b45309" }}> · trait ready</b> : null}{tight ? <div style={{ color: "#666", fontSize: 12 }}>{isVet(me.age) ? "Banked, no more coming" : `${POINTS_PER_LEVEL} a level${!slots && nxt ? ` · next trait at level ${nxt}` : ""}`}</div> : <span style={{ color: "#666", fontSize: 13 }}> ({isVet(me.age) ? "banked, no more coming" : `${POINTS_PER_LEVEL} a level`})</span>}</div>
+          {onCareerUp && <Btn kind="blue" onClick={() => setUpOpen((o) => !o)} style={tight ? { padding: "7px 10px", fontSize: 14, flex: "none" } : undefined}>{upOpen ? (tight ? "Close" : "Close upgrades") : tight && slots ? "Pick a trait" : pts ? "Spend points" : "Upgrades"}</Btn>}
         </div>
         {owned.length > 0 && <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 6 }}>{owned.map((t) => <span key={t.id} title={t.desc} style={{ ...PH, fontSize: 12, padding: "3px 7px", background: "#1d4ed8", color: "#fff" }}>{t.name}</span>)}</div>}
-        {onCareerUp && slots > 0 && <div style={{ marginTop: 8 }}>
+        {onCareerUp && slots > 0 && (!tight || upOpen) && <div style={{ marginTop: 8 }}>
           <div style={{ ...PH, fontSize: 12, color: "#b45309", textTransform: "uppercase", letterSpacing: 0.5 }}>Choose a trait</div>
           <div style={{ display: "grid", gridTemplateColumns: narrow ? "1fr" : "1fr 1fr", gap: 6, marginTop: 4 }}>{(TRAITS[career.key] || []).filter((t) => !(career.traits || []).includes(t.id)).map((t) => (
             <button key={t.id} className="ez-btn" onClick={() => onCareerUp({ kind: "trait", id: t.id })} style={{ textAlign: "left", background: "#fff", color: "#111", padding: "7px 9px", boxShadow: "inset 0 0 0 2px #1d4ed8, 0 3px 0 #0b2a8f" }}>
@@ -500,7 +515,7 @@ export default function EasyShell({ onCareerPaper = null, legacy = null, draftCl
               <button className="ez-btn" aria-label={`Raise ${PA_LABELS[k] || k}`} disabled={!can} onClick={() => onCareerUp({ kind: "skill", attr: k })} style={{ minWidth: 40, height: 36, padding: 0, background: can ? "#ffb300" : "#ddd", color: "#1a1000", fontSize: 13, boxShadow: can ? "0 3px 0 #8a5a00" : "none", opacity: can ? 1 : 0.6 }}>{`+1${cost > 1 ? ` (${cost})` : ""}`}</button>
             </div>);
         })}</div>}
-        {!slots && nxt && !isVet(me.age) && <div style={{ ...SERIF, fontSize: 13, color: "#666", marginTop: 4 }}>Next trait at level {nxt}.</div>}
+        {!tight && !slots && nxt && !isVet(me.age) && <div style={{ ...SERIF, fontSize: 13, color: "#666", marginTop: 4 }}>Next trait at level {nxt}.</div>}
       </div>
     );
   };
@@ -556,7 +571,7 @@ export default function EasyShell({ onCareerPaper = null, legacy = null, draftCl
     const R0 = career.retired, T0 = R0 ? TEAMS.find((x) => x.ab === R0.team) || T : T, pos = CAREER_POS[career.key]?.pos || career.key, cp = CAREER_POS[career.key];
     const seasons = career.seasons || [], cols = CAREER_LINE[pos] || [], now = !R0 && me?.ss?.gp ? me.ss : null;
     const all = careerTotals([...seasons, ...(now ? [{ line: now }] : [])]);
-    const url = spriteURL(appearanceFrom(career.look, { name: career.name, number: me?.num ?? R0?.num ?? 0, position: career.key }), teamColors(T0), "full", 1);
+    const _app = appearanceFrom(career.look, { name: career.name, number: me?.num ?? R0?.num ?? 0, position: career.key }), url = spriteURL(_app, teamColors(T0), "full", 1);
     /* his Super Bowls: every one, this season's too once it's won */
     const rings = ringYears(career, champs, !R0 && sp === "playoffs" && pb?.ch != null && pb.ch === ui ? yr : null).length;
     const won = wonOf(career, rings, R0?.hof), caseList = caseFor(career), chips = chipsOf(won);
@@ -616,7 +631,7 @@ export default function EasyShell({ onCareerPaper = null, legacy = null, draftCl
         {/* the player, head to toe, on his club's colours */}
         <div style={{ display: "flex", flexDirection: narrow ? "row" : "column", alignItems: land ? "flex-start" : "center", gap: land ? 10 : narrow ? 12 : 8 }}>
           <div style={{ background: `linear-gradient(180deg, ${T0.clr || "#1d4ed8"} 0 78%, #3f7f2f 78%)`, boxShadow: "inset 0 0 0 3px #111, 4px 4px 0 #0a1f6b", padding: narrow ? "8px 10px 6px" : "12px 18px 8px", lineHeight: 0, flexShrink: 0 }}>
-            {url ? <img src={url} alt={career.name} width={sw} height={sw * 2} style={{ imageRendering: "pixelated", display: "block" }} /> : <div style={{ width: sw, height: sw * 2 }} />}
+            {url ? <span style={{ position: "relative", display: "block" }}><img src={url} alt={career.name} width={sw} height={sw * 2} style={{ imageRendering: "pixelated", display: "block" }} /><Sparkles gems={spriteGems(_app, teamColors(T0), "full")} px={(sw * 2) / 256} /></span> : <div style={{ width: sw, height: sw * 2 }} />}
           </div>
           <div style={{ textAlign: narrow ? "left" : "center", minWidth: 0 }}>
             <div style={{ ...CLUB, fontSize: land ? 17 : narrow ? 20 : 22, color: INK, lineHeight: 1.1 }}>{career.name}</div>
@@ -658,6 +673,9 @@ export default function EasyShell({ onCareerPaper = null, legacy = null, draftCl
     );
   };
   // his career's over: the induction (or the farewell), the full-body sprite in his last club's colours
+  // where he stands: suspended, hurt or holding out; else starter, rotation or backup
+  const roleLine = (me, dep, st) => !dep ? ((me.suspended || me.injured || me.holdout) && <div style={{ ...SERIF, ...st, color: "#b91c1c" }}><b>{me.suspended ? "Suspended" : me.injured ? "Injured" : "Holding out"}</b>{me.suspended && me.suspWksLeft ? `: ${me.suspWksLeft} more week${me.suspWksLeft === 1 ? "" : "s"}.` : "."} He's off the depth chart until he's back.</div>)
+    : <div style={{ ...SERIF, ...st }}>{dep.role === "starter" ? <><b>Starter</b>: every snap.{dep.rank > 1 ? ` (#${dep.rank} at ${career.key})` : ""}</> : dep.role === "rotation" ? <><b>Rotation</b>: in for about half the series. </> : <><b>Backup</b>: {career.key === "QB" ? "you play when a game's decided. " : "in for a series here and there. "}</>}{dep.role !== "starter" && dep.ahead ? `${dep.ahead.name} (${dep.ahead.ovr}) is ahead of you.` : ""}</div>;
   const careerCard = ({ side = true } = {}) => { // (side: his skill points and contract inside the card; the desktop home puts them in its right column)
     if (!career) return null;
     const me = roster.find((p) => p.id === career.pid) || (ut?.ir || []).find((p) => p.id === career.pid) || (ut?.ps || []).find((p) => p.id === career.pid);
@@ -681,8 +699,7 @@ export default function EasyShell({ onCareerPaper = null, legacy = null, draftCl
           <div style={{ display: "flex", justifyContent: "space-between", ...PH, fontSize: 12, color: "#555" }}><span>XP to level {career.level + 1}</span><span style={NUM}>{career.xp} / {need}</span></div>
           <div role="progressbar" aria-valuemin={0} aria-valuemax={need} aria-valuenow={career.xp} style={{ height: 12, background: "#e8e3c8", marginTop: 3, boxShadow: "inset 0 0 0 2px #d6cc9c" }}><div style={{ width: `${pctXP}%`, height: "100%", background: "#22a447" }} /></div>
         </div>}
-        {!dep && (me.suspended || me.injured || me.holdout) && <div style={{ ...SERIF, fontSize: 15, marginTop: 10, color: "#b91c1c" }}><b>{me.suspended ? "Suspended" : me.injured ? "Injured" : "Holding out"}</b>{me.suspended && me.suspWksLeft ? `: ${me.suspWksLeft} more week${me.suspWksLeft === 1 ? "" : "s"}.` : "."} He's off the depth chart until he's back.</div>}
-        {dep && <div style={{ ...SERIF, fontSize: 15, marginTop: 10 }}>{dep.role === "starter" ? <><b>Starter</b>: every snap.{dep.rank > 1 ? ` (#${dep.rank} at ${career.key})` : ""}</> : dep.role === "rotation" ? <><b>Rotation</b>: in for about half the series. </> : <><b>Backup</b>: {career.key === "QB" ? "you play when a game's decided. " : "in for a series here and there. "}</>}{dep.role !== "starter" && dep.ahead ? `${dep.ahead.name} (${dep.ahead.ovr}) is ahead of you.` : ""}</div>}
+        {roleLine(me, dep, { fontSize: 15, marginTop: 10 })}
         <div style={{ marginTop: 8 }}>
           <div style={{ display: "flex", justifyContent: "space-between", ...PH, fontSize: 12, color: "#555" }}><span>Coach trust</span><span style={NUM}>{Math.round(trust)} / 100{career.trustLast ? <span style={{ color: career.trustLast > 0 ? "#15803d" : "#b91c1c" }}>{` (${career.trustLast > 0 ? "+" : ""}${Math.round(career.trustLast)} last game)`}</span> : null}</span></div>
           <div role="progressbar" aria-label="Coach trust" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(trust)} style={{ height: 10, background: "#e8e3c8", marginTop: 3, boxShadow: "inset 0 0 0 2px #d6cc9c" }}><div style={{ width: `${trust}%`, height: "100%", background: "#1d4ed8" }} /></div>
@@ -705,15 +722,15 @@ export default function EasyShell({ onCareerPaper = null, legacy = null, draftCl
       </div>);
   };
   // the buttons for this week (a game: play it, play the moments or sim it; otherwise the next step)
-  const stepButtons = () => step && !myCall && (step.play || step.run || step.simAll || step.alt) && <div style={{ marginTop: 16, display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
+  const stepButtons = (tight = false) => { const B = tight ? { padding: "8px 8px", fontSize: 15 } : {}, BIG = tight ? { padding: "10px 12px", fontSize: 18 } : {}; return step && !myCall && (step.play || step.run || step.simAll || step.alt) && <div style={{ marginTop: tight ? 8 : 16, display: "flex", gap: tight ? 8 : 12, flexWrap: "wrap", alignItems: "center" }}>
     {step.play ? <>
-      <Btn big onClick={step.play} disabled={busy} style={{ flex: narrow ? "1 1 100%" : "0 0 auto" }}>▶ {step.playLabel || "Play"}</Btn>
-      {step.moments && <Btn kind="blue" onClick={step.moments} disabled={busy} style={narrow ? { flex: "1 1 0" } : undefined}>Play the moments</Btn>}
-      <Btn kind="blue" onClick={step.run} disabled={busy} style={narrow ? { flex: "1 1 0" } : undefined}>{busy ? <span style={{ animation: "ezBlink .6s steps(2) infinite" }}>Working…</span> : "Sim"}</Btn>
-    </> : step.run && <Btn big onClick={step.run} disabled={busy} style={{ flex: narrow ? "1 1 100%" : "0 0 auto" }}>{busy ? <span style={{ animation: "ezBlink .6s steps(2) infinite" }}>Working…</span> : <>▶ {step.label}</>}</Btn>}
-    {step.simAll && <Btn kind="dark" onClick={step.simAll} disabled={busy} style={narrow ? { flex: "1 1 0" } : undefined}>Sim the season</Btn>}
-    {step.alt && <Btn kind="dark" onClick={step.alt.run} disabled={busy} style={narrow ? { flex: "1 1 0" } : undefined}>{step.alt.label}</Btn>}
-  </div>;
+      <Btn big onClick={step.play} disabled={busy} style={{ flex: narrow ? "1 1 100%" : "0 0 auto", ...BIG }}>▶ {step.playLabel || "Play"}</Btn>
+      {step.moments && <Btn kind="blue" onClick={step.moments} disabled={busy} style={narrow ? { flex: "1 1 0", ...B } : undefined}>{tight ? "Moments" : "Play the moments"}</Btn>}
+      <Btn kind="blue" onClick={step.run} disabled={busy} style={narrow ? { flex: "1 1 0", ...B } : undefined}>{busy ? <span style={{ animation: "ezBlink .6s steps(2) infinite" }}>Working…</span> : "Sim"}</Btn>
+    </> : step.run && <Btn big onClick={step.run} disabled={busy} style={{ flex: narrow ? "1 1 100%" : "0 0 auto", ...BIG }}>{busy ? <span style={{ animation: "ezBlink .6s steps(2) infinite" }}>Working…</span> : <>▶ {step.label}</>}</Btn>}
+    {step.simAll && <Btn kind="dark" onClick={step.simAll} disabled={busy} style={narrow ? { flex: "1 1 0", ...B } : undefined}>Sim the season</Btn>}
+    {step.alt && <Btn kind="dark" onClick={step.alt.run} disabled={busy} style={narrow ? { flex: "1 1 0", ...B } : undefined}>{step.alt.label}</Btn>}
+  </div>; };
   // ---- Career Mode's home on a computer: one screen, no scrolling. Left, his card; right, this week (the club,
   // the game and its buttons) on top, his points and his deal, then the news. His recent games sit under his card ----
   const sbCard = () => {
@@ -778,6 +795,89 @@ export default function EasyShell({ onCareerPaper = null, legacy = null, draftCl
           <div style={{ marginTop: 14, marginBottom: 4, fontSize: 16 }}><Mark>News</Mark></div>
           {(log || []).filter((l) => career || !/INJUR|injur|placed on IR/.test(String(l))).slice(0, one ? 4 : 5).map((l, i) => <div key={i} style={{ ...SERIF, fontSize: 14, lineHeight: 1.35, padding: "4px 2px", borderBottom: "2px solid #e4e4dc", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{String(l)}</div>)}
     </>;
+    /* a phone held sideways: one screen, no scrolling. Left, his card in short (name, ratings, the two bars, his
+       line this year and for his career in one table, the Hall of Fame bar) and as many recent games as fit; right,
+       this week and its buttons, his points and his deal, then as much news as fits */
+    if (land && me) {
+      const cp = CAREER_POS[career.key], need = xpToNext(career.level), vet = isVet(me.age);
+      const trust = trustOf(career), dep = careerRole(roster, me.id, career.key, {}, trust), cols = CAREER_LINE[me.pos] || [];
+      const tot = careerTotals(career.seasons), hof = hofScore(career), yrN = (career.seasons || []).length + 1, hasCar = (career.seasons || []).length > 0;
+      const lastSeason = (career.seasons || []).slice(-1)[0];
+      const bar = (label, val, pct, clr) => <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", gap: 4, ...PH, fontSize: 11, color: "#555", whiteSpace: "nowrap" }}><span>{label}</span><span style={NUM}>{val}</span></div>
+        <div style={{ height: 8, background: "#e8e3c8", marginTop: 2, boxShadow: "inset 0 0 0 2px #d6cc9c" }}><div style={{ width: `${Math.min(100, pct)}%`, height: "100%", background: clr }} /></div></div>;
+      const big = (l, v, c) => <span style={{ display: "inline-flex", alignItems: "baseline", gap: 4, marginRight: 12 }}><span style={{ ...PH, fontSize: 11, color: "#666" }}>{l}</span><span style={{ ...NUM, fontSize: 22, color: c, lineHeight: 1 }}>{v}</span></span>;
+      const td = { ...NUM, fontSize: 14, textAlign: "right", padding: "1px 0 1px 4px", whiteSpace: "nowrap" }, th = { ...PH, fontSize: 10, color: "#666", textAlign: "right", fontWeight: 600, padding: "0 0 1px 4px", whiteSpace: "nowrap" };
+      const lineRow = (label, L) => <tr><td style={{ ...PH, fontSize: 11, color: "#555", padding: "1px 0", whiteSpace: "nowrap" }}>{label}</td><td style={td}>{(L.gp || 0).toLocaleString()}</td>{cols.map(([k]) => <td key={k} style={td}>{(L[k] || 0).toLocaleString()}</td>)}</tr>;
+      const head = (s) => <div style={{ marginTop: 8, marginBottom: 2, fontSize: 15 }}><Mark>{s}</Mark></div>;
+      const news = (log || []).filter((l) => career || !/INJUR|injur|placed on IR/.test(String(l))).slice(0, 8), small = typeof window !== "undefined" && window.innerWidth < 760; // (an SE on its side: the club's logo makes room for the opponent)
+      return (
+        <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)", gap: 14, height: "100%" }}>
+          <div style={{ display: "flex", flexDirection: "column", minHeight: 0 }}>
+            <div style={{ flex: "none", padding: "8px 9px 9px", background: "#fffbe6", boxShadow: "inset 0 0 0 3px #f2d16b" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
+                <span className="ez-click" onClick={() => openCard(me)}><Face p={me} size={56} /></span>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ ...CLUB, fontSize: 17, color: INK, lineHeight: 1.1, overflowWrap: "anywhere" }}>{me.name}</div>
+                  <div style={{ ...SERIF, fontSize: 13, color: "#555", lineHeight: 1.25 }}>{cp.pos === "DL" ? "DE" : cp.pos} · #{me.num ?? "-"} · age {me.age} · year {yrN}</div>
+                  <div style={{ marginTop: 2 }}>{big("OVR", me.ovr, "#b07a00")}{big("LEVEL", career.level, "#1d4ed8")}</div>
+                </div>
+              </div>
+              <div style={{ display: "flex", gap: 10, marginTop: 7 }}>
+                {!vet && bar(`XP to lvl ${career.level + 1}`, `${career.xp}/${need}`, (career.xp / need) * 100, "#22a447")}
+                {bar("Coach trust", <>{Math.round(trust)}/100{career.trustLast ? <span style={{ color: career.trustLast > 0 ? "#15803d" : "#b91c1c" }}>{` (${career.trustLast > 0 ? "+" : ""}${Math.round(career.trustLast)})`}</span> : null}</>, trust, "#1d4ed8")}
+              </div>
+              {roleLine(me, dep, { fontSize: 14, marginTop: 5, lineHeight: 1.3 })}
+              <table style={{ width: "100%", borderCollapse: "collapse", marginTop: 4 }}>
+                <thead><tr><th style={{ ...th, textAlign: "left", padding: 0 }} /><th style={th}>Games</th>{cols.map(([k, l]) => <th key={k} style={th}>{l}</th>)}</tr></thead>
+                <tbody>{lineRow(String(yr), me.ss || {})}{hasCar && lineRow("Career", tot)}</tbody>
+              </table>
+              {lastSeason && lastSeason.ring && <div style={{ ...SERIF, fontSize: 13, marginTop: 3 }}>Last season: Super Bowl champion.</div>}
+              <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 6 }}>
+                <span style={{ ...PH, fontSize: 11, color: "#555", whiteSpace: "nowrap" }}>HALL OF FAME</span>
+                <div style={{ flex: 1, minWidth: 28, height: 8, background: "#e8e3c8", boxShadow: "inset 0 0 0 2px #d6cc9c" }}><div style={{ width: `${Math.min(100, hof)}%`, height: "100%", background: hof >= 85 ? "#ffb300" : "#9aa7c7" }} /></div>
+                <span style={{ ...SERIF, fontSize: 12, color: "#444", textAlign: "right", lineHeight: 1.15, minWidth: 0 }}>{hofVerdict(hof)}</span>
+              </div>
+            </div>
+            {games.length ? <FitList items={games.slice(0, 6)} rowH={42} headH={27} head={head("Recent games")} render={(g, i) => { const r = res(g); return (
+              <Row key={i} onClick={g.boxH || g.boxA ? () => setGameBox(g) : undefined} style={{ gap: 8, height: 42, boxSizing: "border-box" }}>
+                {r.tie ? <span style={{ width: 16 }} /> : <Arrow up={r.win} />}
+                <span style={{ ...PH, fontSize: 13, whiteSpace: "nowrap", color: "#555" }}>{/^P/.test(String(g.wk)) ? "Playoff" : `Week ${g.wk}`}</span>
+                <span style={{ ...NUM, fontSize: 18, flex: 1, textAlign: "center", whiteSpace: "nowrap" }}>{r.us}-{r.them}</span>
+                <span style={{ ...PH, fontSize: 13, color: "#555" }}>{r.home ? "vs" : "at"}</span>
+                <Logo ab={TEAMS[r.opp]?.ab} size={26} />
+              </Row>); }} />
+              : <div>{head("Recent games")}<div style={{ ...SERIF, fontSize: 14, padding: "2px 2px" }}>No games played yet.</div></div>}
+          </div>
+          <div style={{ display: "flex", flexDirection: "column", minHeight: 0 }}>
+            <div style={{ flex: "none" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                {!small && <Logo ab={T.ab} size={28} />}
+                <div style={{ ...CLUB, fontSize: small ? 17 : 19, lineHeight: 1.1, whiteSpace: "nowrap" }}>{T.name}: <span style={{ color: INK }}>{rec(ut)}</span></div>
+                {opp && <div style={{ display: "flex", alignItems: "center", gap: 6, marginLeft: "auto", padding: "2px 8px", background: "#eef3ff", boxShadow: "inset 0 0 0 2px #c9d6f5", flex: "none" }}>
+                  <span style={{ ...PH, fontSize: 13 }}>{next.h === ui ? "vs" : "at"}</span><Logo ab={opp.ab} size={24} /><span style={{ ...NUM, fontSize: 13 }}>{oppT ? rec(oppT) : ""}</span>
+                </div>}
+              </div>
+              <div style={{ marginTop: 6, fontSize: 15, lineHeight: 1.35 }}><Mark>{phaseLabel}:</Mark> <span style={SERIF}>{step?.note || nextLine(opp)}</span></div>
+              {stepButtons(true)}
+              {msg && <div style={{ ...SERIF, fontSize: 14, marginTop: 6, fontStyle: "italic" }}>{msg}</div>}
+              {draftClass?.length > 0 && <div style={{ marginTop: 8 }}>
+                <div style={{ marginBottom: 4, fontSize: 15 }}><Mark>The {T.name}' {yr - 1} draft class</Mark></div>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 4 }}>{draftClass.map((e) => { const p = roster.find((q) => q.id === e.id); return (
+                  <div key={e.id || e.overall} className={p ? "ez-click" : undefined} onClick={p ? () => openCard(p) : undefined} style={{ display: "flex", alignItems: "center", gap: 5, padding: "3px 5px", background: "#eef3ff", boxShadow: "inset 0 0 0 2px #c9d6f5", minWidth: 0 }}>
+                    <span style={{ ...NUM, fontSize: 11, color: "#fff", background: "#1d4ed8", padding: "1px 4px", flex: "none" }}>{e.pos}</span>
+                    <span style={{ ...SERIF, fontSize: 13, flex: 1, minWidth: 0, overflowWrap: "anywhere", lineHeight: 1.15 }}>{String(e.name || "").replace(/^(\S)\S*\s+/, "$1. ")}</span>
+                    <span style={{ ...NUM, fontSize: 12, flex: "none" }}>{e.ovr}</span>
+                  </div>); })}</div>
+              </div>}
+              {sbCard()}
+              {upgrades(me, true)}
+              {business()}
+            </div>
+            <FitList items={news} rowH={27} headH={27} head={head("News")} render={(l) => <div style={{ ...SERIF, fontSize: 13.5, lineHeight: "25px", padding: "0 2px", borderBottom: "2px solid #e4e4dc", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{String(l)}</div>} />
+          </div>
+        </div>);
+    }
     /* (a short phone, an SE: this week and its buttons go above his card, so Play is on the first screen) */
     if (one) {
       const short = typeof window !== "undefined" && window.innerHeight < 740;

@@ -3311,4 +3311,9 @@ export const PATCH_NOTES = [
     "Career Mode: the national championship trophy in the trophy case and on the college career screen is now the real College Football Playoff trophy, run through the same 8-bit filter as the Heisman.",
     "National championship trophy image: adapted from a photo by Legoktm (Wikimedia Commons, CC BY-SA 4.0).",
   ] },
+  { v: "10.13", date: "2026-12-28", title: "Career home on a phone held sideways, a real shot at the Heisman, and diamonds that sparkle", notes: [
+    "Career Mode on a phone held sideways: the home screen now fits on one screen with no scrolling. Your full name shows, your season and career lines share one small table, and the recent games and news show as many as fit.",
+    "The Heisman: a star at a big program now has a real shot. A quarterback or running back at a top school wins it about a third of the time, a receiver about one in five, and a tight end or defender about one in ten. Winning it twice is still rare, and it still takes an FBS school.",
+    "Diamonds sparkle: the stones in chains, pendants, earrings and grills are brighter, with little glints, and on the bigger pictures of a player (his card, your home screen, the Career tab, the creator) they twinkle one after another.",
+  ] },
 ];

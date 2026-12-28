@@ -40,12 +40,12 @@ test("a college career: three to five years, an age to match, honest seasons", (
   }
 });
 
-test("the Heisman: rare, mostly quarterbacks and backs at big schools, never in FCS", () => {
+test("the Heisman: mostly quarterbacks and backs at big schools, never in FCS", () => {
   const R = seeded(11), rate = (key, n, N = 1500) => { let h = 0; for (let i = 0; i < N; i++) h += simCollege({ key, school: findSchool(n), R }).heisman ? 1 : 0; return h / N; };
   const qb = rate("QB", "Alabama"), wr = rate("WR", "Alabama"), te = rate("TE", "Alabama");
-  assert.ok(qb > 0.05 && qb < 0.3, `QB ${qb}`); // (rare, but a star quarterback at a power has a real shot)
+  assert.ok(qb > 0.2 && qb < 0.55, `QB ${qb}`); // (a quarterback at a power has a real shot, not a sure one)
   assert.ok(wr < qb, `WR ${wr}`);
-  assert.ok(te < 0.01, `TE ${te}`);
+  assert.ok(te < 0.15 && te < wr, `TE ${te}`);
   assert.equal(rate("QB", "North Dakota State", 400), 0);
 });
 
@@ -70,4 +70,15 @@ test("careerize takes his age and his school from college", () => {
   const p = careerize({ id: 1, name: "x", pos: "WR", bio: { college: "Somewhere" } }, { name: "Jace Holloway", key: "WR", ovr: 62, yr: 2026, spot: { rd: 3, num: 4, overall: 68 }, num: 12, age: 23, college: "LSU" });
   assert.equal(p.age, 23); assert.equal(p.bio.college, "LSU");
   assert.equal(careerize({ id: 1, pos: "WR" }, { key: "WR", ovr: 60, yr: 2026, spot: null }).age, 21);
+});
+
+test("the Heisman: a real shot for a skill player at a top program, rare on defense and for a repeat, never below FBS", () => {
+  const all = DIVISIONS.flatMap((d) => Object.values(d.conferences).flat()), top = all.filter((s) => s.div === "FBS" && levelOf(s) >= 0.88);
+  const fcs = all.find((s) => s.div !== "FBS"), R = seeded(2026), N = 1200;
+  const rate = (key, pool) => { let w = 0, two = 0; for (let i = 0; i < N; i++) { const h = simCollege({ key, school: pool[i % pool.length], R }).heisman; if (h) w++; if (h >= 2) two++; } return [w / N, two / N]; };
+  const [qb, qb2] = rate("QB", top), [lb] = rate("LB", top), [low] = rate("QB", [fcs]);
+  assert.ok(qb > 0.25 && qb < 0.45, `top-program QB ${qb}`);
+  assert.ok(qb2 < 0.07, `repeat winners ${qb2}`);
+  assert.ok(lb > 0.02 && lb < 0.15, `top-program LB ${lb}`);
+  assert.equal(low, 0);
 });

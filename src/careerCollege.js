@@ -26,7 +26,9 @@ export function seasonScore(key, s = {}) {
 // the award for the best player at each position, and the Heisman's pull for each (a quarterback wins it
 // most years; a great receiver now and then; a defender almost never)
 export const POS_AWARD = { QB: "Davey O'Brien Award", RB: "Doak Walker Award", WR: "Biletnikoff Award", TE: "John Mackey Award", LB: "Butkus Award", DE: "Ted Hendricks Award" };
-const HEIS_PULL = { QB: 1, RB: 0.96, WR: 0.92, TE: 0.6, LB: 0.5, DE: 0.5 };
+const HEIS_PULL = { QB: 1, RB: 0.98, WR: 1.01, TE: 1.0, LB: 0.9, DE: 0.9 };
+// the bar a season has to clear to win it (the rest of the country's best that year, give or take)
+export const HEIS_FIELD = 2.12;
 export const HONOR_LABEL = { heisman: "Heisman Trophy", heisFinal: "Heisman finalist", aa: "All-American", allconf: "All-Conference", pos: "Position award", payton: "Walter Payton Award", buchanan: "Buck Buchanan Award", natty: "National champion", confChamp: "Conference champion" };
 
 // one season's line: per-game rates from his talent (t), his share of the snaps and the level of play
@@ -81,15 +83,15 @@ export function simCollege({ key, school, draftYr = 2026, build = "balanced", ta
     if ((year >= 3 && grade >= 0.62 && R() < 0.8) || played >= 4) declared = true;
   }
   // the honors, season by season (the Heisman against the rest of the country's best that year)
-  let pi = 0;
+  let pi = 0, won = 0; // (won: Heismans so far; voters want someone new, so a repeat needs a better year)
   const seasons = raw.map((s, i) => {
     const yr = draftYr - raw.length + i, cls = s.redshirt ? "RS" : (redshirt ? "RS " : "") + ["FR", "SO", "JR", "SR"][Math.min(3, pi++)];
     if (s.redshirt) return { yr, cls: "RS", redshirt: true, honors: [] };
     const sc = seasonScore(key, s.line), honors = [];
     if (s.natty) honors.push("natty"); else if (s.confChamp) honors.push("confChamp");
     if (fbs) {
-      const hs = sc * (HEIS_PULL[key] ?? 0.5) + (s.w >= 12 ? 0.2 : s.w >= 11 ? 0.12 : s.w <= 8 ? -0.25 : 0) + (level - 0.8) * 0.3, field = 2.35 + gauss(R) * 0.12;
-      if (s.role === "starter" && hs > field) honors.push("heisman"); else if (s.role === "starter" && hs > field - 0.2) honors.push("heisFinal");
+      const hs = sc * (HEIS_PULL[key] ?? 0.5) + (s.w >= 12 ? 0.2 : s.w >= 11 ? 0.12 : s.w <= 8 ? -0.25 : 0) + (level - 0.8) * 0.3, field = HEIS_FIELD + won * 0.3 + gauss(R) * 0.12;
+      if (s.role === "starter" && hs > field) { honors.push("heisman"); won++; } else if (s.role === "starter" && hs > field - 0.2) honors.push("heisFinal");
       if (sc >= 1.85 && s.role === "starter") honors.push("pos");
       if (sc >= 1.75) honors.push("aa"); else if (sc >= 1.3) honors.push("allconf");
     } else {
