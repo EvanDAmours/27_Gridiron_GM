@@ -175,3 +175,20 @@ test("trade requests take leverage; a poor, overpaid player ends up on the block
   r = gmTradeCheck(req, me, "Packers", { ...at, wk: 9, rand: always }); assert.equal(r.patch.tradeReq, null); assert.match(r.news[0], /deadline/);
   assert.equal(withNews({}, ["a", "b"], { yr: 1 }).news.length, 2);
 });
+
+test("his rookie deal runs four seasons (three undrafted), and its end brings offers or the option", async () => {
+  const { rookieDealEnd, dealThrough, rookieDealFix, careerOptionDue } = await import("../src/career.js");
+  const me = { draftYr: 2026, draftPk: 100, contract: 1, cy: 2029, ovr: 80 }, c = {};
+  assert.equal(rookieDealEnd(me), 2029);
+  assert.equal(rookieDealEnd({ draftYr: 2026, draftPk: 0 }), 2028);
+  assert.equal(dealThrough({ contract: 1 }, 2028, "draft"), 2029, "after the year's tick, a deal runs a year past yr + contract - 1");
+  assert.equal(dealThrough({ contract: 1 }, 2029, "resign"), 2029);
+  assert.equal(rookieDealFix(c, me, 2028, "draft"), null, "a deal that ends on time is left alone");
+  assert.deepEqual(rookieDealFix(c, { ...me, contract: 2 }, 2029, "draft"), { contract: 0, cy: 2030 }, "an old silent extension: his deal is up now");
+  assert.deepEqual(rookieDealFix(c, { ...me, contract: 3 }, 2029, "regular"), { contract: 1, cy: 2029 }, "in season: up at this year's re-sign week");
+  assert.equal(rookieDealFix({ dealYr: 2029 }, { ...me, contract: 3 }, 2029, "regular"), null, "a deal he signed himself is his");
+  assert.equal(careerOptionDue(c, me, 2029), false, "no option for a fourth-rounder");
+  assert.equal(careerOptionDue(c, { ...me, draftPk: 10 }, 2029), true, "a first-round starter: the club picks it up");
+  assert.equal(careerOptionDue(c, { ...me, draftPk: 10, ovr: 70 }, 2029), false, "a first-rounder who didn't become a starter hits the market");
+  assert.equal(careerOptionDue(c, { ...me, draftPk: 10 }, 2028), false);
+});

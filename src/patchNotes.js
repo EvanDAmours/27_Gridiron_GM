@@ -3190,4 +3190,10 @@ export const PATCH_NOTES = [
   { v: "9.2", date: "2026-12-28", title: "Career Mode: the draft no longer freezes your career", notes: [
     "Fixed: when your club was on the clock early in the draft, Career Mode stopped with no button to go on, waiting for a pick you had no way to make. The front office now makes all of the club's picks: Finish the draft is always there, then Start next season. A career stuck on the draft picks up as soon as this update loads.",
   ] },
+  { v: "9.3", date: "2026-12-28", title: "Career Mode: your rookie deal ends, and the league calls", notes: [
+    "Fixed: as your rookie deal ran out, the club quietly gave you three more years at your rookie pay without asking. That is gone. A drafted player's rookie deal covers four seasons (three if you went undrafted), and when it ends you hear offers: your own club (if it still trusts you) and three others, each with the role you would have there. You pick.",
+    "The fifth-year option: a first-round pick who turned into a solid starter (74 or better) has his option picked up for one more year at the option price, then hears offers. A first-rounder who did not become a starter hits the market like anyone else.",
+    "A career that already got the free extension is put right when it loads: the extra years are taken off, and if your rookie deal is already over, Your contract is up shows on the Home screen, even in the middle of free agency or the draft.",
+    "The contract line now shows the right final season during free agency and the draft (it read a year short).",
+  ] },
 ];

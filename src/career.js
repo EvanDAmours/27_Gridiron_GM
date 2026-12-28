@@ -354,6 +354,30 @@ const yearsFor = (age) => (age >= 33 ? 1 : age >= 30 ? 3 : 4);
 export const NEW_CLUB_TRUST = 45;
 function roleAt(team, me, key) { const r = careerRole([...(team.roster || []).filter((p) => p.id !== me.id), { ...me, injured: false, suspended: false, holdout: false }], me.id, key, {}, NEW_CLUB_TRUST); return r ? { role: r.role, ahead: r.ahead?.name || null } : { role: "backup", ahead: null }; }
 function otherClubs(teams, myTi, n, rand) { const ids = teams.map((_, i) => i).filter((i) => i !== myTi); for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; } return ids.slice(0, n); }
+// ---- his rookie deal ----
+// Four seasons for a draft pick (his draft year is his first), three for an undrafted man. He has
+// signed nothing yet if he hasn't heard offers, re-signed, or had his option picked up.
+export const rookieDealEnd = (me) => (me.draftYr || 0) + (me.draftPk > 0 ? 4 : 3) - 1;
+export const neverSigned = (c, me) => !!c && !!me && c.dealYr == null && !me.resigned && !me.opt5;
+// Free agency and the draft come after the year's contracts tick down, so a deal there runs a year
+// past yr + contract - 1.
+const POST_TICK = new Set(["freeagency", "draft"]);
+export const dealThrough = (me, yr, sp) => yr + (me.contract || 0) - 1 + (POST_TICK.has(sp) ? 1 : 0);
+// Saves from before 9.3 gave a career player three more years at his rookie pay as his deal ran out,
+// without asking. The contract it should be (he hears offers at the end of his rookie deal), or null.
+export function rookieDealFix(c, me, yr, sp) {
+  if (!neverSigned(c, me) || !me.draftYr) return null;
+  const end = rookieDealEnd(me);
+  if (dealThrough(me, yr, sp) <= end) return null;
+  const post = POST_TICK.has(sp);
+  return { contract: Math.max(post ? 0 : 1, end - yr + 1 - (post ? 1 : 0)), cy: post ? yr + 1 : yr };
+}
+// The fifth-year option: a first-round pick finishing the fourth season of his rookie deal. His club
+// picks it up (one more year at the option price) if he became a solid starter; if not, his deal is up
+// and he hears offers from around the league.
+export const OPTION_OVR = 74;
+export const careerOptionDue = (c, me, yr) => neverSigned(c, me) && me.draftPk > 0 && me.draftPk <= 32 && rookieDealEnd(me) === yr && (me.ovr || 0) >= OPTION_OVR;
+
 // His deal is up: his club's offer (more years and money the more they trust him; none if they've lost
 // faith) and three others, each with the role he'd walk into.
 export function contractOffers(c, me, teams, myTi, rand = Math.random) {
