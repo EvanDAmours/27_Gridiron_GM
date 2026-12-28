@@ -10,6 +10,7 @@ const src = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
 // Screen and moment-to-moment state: open popups, tabs, the live game in progress, draft timers,
 // one-off modals, and a few unused leftovers. Fine to lose on a reload.
 const SESSION_ONLY = new Set([
+  "autoOff", "farewell", // Career Mode: the off-season running itself, his farewell after the final season (a step in progress, not state)
   "careerRules", // a new career's difficulty and injuries, between its first screen and the draft (then kept in the career itself)
   "coordGate", // the hire-your-coordinators gate before kickoff (it opens again on the next Start Season)
   "coordNote", // the coordinator contract notice (the inbox keeps the reminder)

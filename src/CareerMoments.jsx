@@ -39,20 +39,20 @@ const sparks = (n, color) => Array.from({ length: n }, (_, i) => (
 export function MilestoneMoment({ career, moment, more = 0, team, num, onClose }) {
   const narrow = MOBILE || (typeof window !== "undefined" && window.innerWidth < 760);
   const url = spriteURL(appearanceFrom(career.look, { name: career.name, number: num ?? 0, position: career.key }), teamColors(team), "full", 1);
-  const big = ["ring", "rings3", "mvp", "ap1", "hof"].includes(moment.id);
+  const big = moment.big || ["ring", "rings3", "mvp", "ap1", "hof"].includes(moment.id);
   return (
     <div role="dialog" aria-label="Milestone" style={{ position: "fixed", inset: 0, zIndex: 80, background: "#000b", display: "flex", alignItems: "center", justifyContent: "center", padding: 14 }}>
       <style>{CSS}</style>
       <div style={{ width: "100%", maxWidth: 420, background: "#fff", boxShadow: "0 0 0 4px #0b2a8f, 8px 8px 0 4px #0a1f6b", animation: "ggmPop .25s steps(4) both", fontFamily: SANS }}>
         <div style={{ position: "relative", overflow: "hidden", background: team?.clr || "#1d4ed8", padding: narrow ? "12px 10px 8px" : "16px 14px 10px", display: "flex", flexDirection: "column", alignItems: "center", gap: 8, boxShadow: "inset 0 -4px 0 #0006" }}>
           {sparks(big ? 14 : 8, "#ffd166")}
-          <Pix text={big ? "HISTORY" : "MILESTONE"} px={narrow ? 3 : 4} color="#ffd166" shadow="#3a2200" />
+          <Pix text={moment.id === "legacy" ? "RECORD BOOK" : big ? "HISTORY" : "MILESTONE"} px={narrow ? 3 : 4} color="#ffd166" shadow="#3a2200" />
           {url && <img src={url} alt={career.name} width={narrow ? 64 : 80} height={narrow ? 128 : 160} style={{ imageRendering: "pixelated", position: "relative" }} />}
         </div>
         <div style={{ padding: narrow ? "12px 14px 16px" : "14px 20px 18px", textAlign: "center" }}>
-          <div style={{ fontWeight: 900, fontSize: narrow ? 22 : 25, color: INK, lineHeight: 1.15 }}>{milestoneLabel(moment.id)}</div>
+          <div style={{ fontWeight: 900, fontSize: narrow ? 22 : 25, color: INK, lineHeight: 1.15 }}>{moment.text || milestoneLabel(moment.id)}</div>
           <div style={{ fontWeight: 700, fontSize: 13, color: "#666", marginTop: 4 }}>{career.name} · {moment.yr}{team ? ` · ${team.city} ${team.name}` : ""}</div>
-          <div style={{ fontFamily: SERIF, fontSize: 15, color: "#333", marginTop: 8, lineHeight: 1.4 }}>{FLAVOR[moment.id] || "Another mark in the record book."}</div>
+          <div style={{ fontFamily: SERIF, fontSize: 15, color: "#333", marginTop: 8, lineHeight: 1.4 }}>{FLAVOR[moment.id] || (moment.id === "legacy" ? (big ? "A name the league will remember. This one goes in the history books." : "His name is in the club's record book now.") : "Another mark in the record book.")}</div>
           <div style={{ marginTop: 14 }}><Btn onClick={onClose}>{more ? `Next (${more} more)` : "Continue"}</Btn></div>
         </div>
       </div>
@@ -89,6 +89,44 @@ export function PressConference({ career, champs, team, num, onDone }) {
         <div style={{ fontFamily: SERIF, fontWeight: 700, fontSize: narrow ? 18 : 20, color: INK, margin: "6px 0 10px", lineHeight: 1.3 }}>"{L.q[step]}"</div>
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           {L.a[step].map((a) => <button key={a} type="button" className="ez-btn" onClick={() => pick(a)} style={{ textAlign: "left", fontFamily: SERIF, fontSize: narrow ? 15 : 16, lineHeight: 1.35, color: INK, background: "#fff", border: 0, padding: narrow ? "9px 11px" : "11px 14px", cursor: "pointer", boxShadow: "inset 0 0 0 3px #1d4ed8, 3px 3px 0 #0a1f6b" }}>{a}</button>)}
+        </div>
+      </div>
+    </div>);
+}
+
+// ---- the general manager's office: an aging player is sat down once an off-season ----
+// The front office thinks it's time, but it's his call: hang them up now, or one more season, his last.
+export function GmOffice({ career, team, num, age, seasons = 0, rings = 0, onRetire, onFinal }) {
+  const narrow = MOBILE || (typeof window !== "undefined" && window.innerWidth < 760);
+  const url = spriteURL(appearanceFrom(career.look, { name: career.name, number: num ?? 0, position: career.key }), teamColors(team), "full", 1);
+  const first = String(career.name || "").split(" ")[0];
+  const clr = team?.clr || "#1d4ed8", ac = team?.ac || "#ffd166";
+  return (
+    <div role="dialog" aria-label="The general manager's office" style={{ position: "fixed", inset: 0, zIndex: 80, background: "#000c", display: "flex", alignItems: "center", justifyContent: "center", padding: 14 }}>
+      <style>{CSS}</style>
+      <div style={{ width: "100%", maxWidth: 460, background: "#fff", boxShadow: "0 0 0 4px #111, 8px 8px 0 4px #0a1f6b", animation: "ggmPop .25s steps(4) both", fontFamily: SANS }}>
+        {/* the office: wood-panel wall, the club's banner, a window, the desk with his nameplate, and him across from it */}
+        <div style={{ position: "relative", overflow: "hidden", height: narrow ? 150 : 176, background: "repeating-linear-gradient(90deg, #6b4423 0 22px, #5c3a1e 22px 24px)", boxShadow: "inset 0 -4px 0 #111" }}>
+          <div style={{ position: "absolute", left: 0, right: 0, top: 8, display: "flex", justifyContent: "center" }}><Pix text="THE GM'S OFFICE" px={narrow ? 3 : 4} color="#ffd166" shadow="#2a1a08" /></div>
+          <div style={{ position: "absolute", left: 16, top: narrow ? 38 : 44, width: narrow ? 70 : 84, height: narrow ? 48 : 56, background: "linear-gradient(180deg, #7fb2ff 0 60%, #3f6fb5 60%)", boxShadow: "inset 0 0 0 4px #2a1a08" }}>
+            <div style={{ position: "absolute", left: "50%", top: 4, bottom: 4, width: 4, marginLeft: -2, background: "#2a1a08" }} />
+          </div>
+          <div style={{ position: "absolute", right: 18, top: narrow ? 36 : 42, width: narrow ? 46 : 54, height: narrow ? 60 : 70, background: clr, boxShadow: `inset 0 0 0 3px ${ac}`, clipPath: "polygon(0 0, 100% 0, 100% 100%, 50% 82%, 0 100%)", display: "flex", justifyContent: "center", paddingTop: 8, boxSizing: "border-box" }}>
+            <PixelLogo ab={team?.ab} size={narrow ? 28 : 34} />
+          </div>
+          {url && <img src={url} alt={career.name} width={narrow ? 48 : 56} height={narrow ? 96 : 112} style={{ imageRendering: "pixelated", position: "absolute", left: "50%", marginLeft: narrow ? -24 : -28, bottom: narrow ? 18 : 22 }} />}
+          <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: narrow ? 34 : 40, background: "#3b2412", boxShadow: "inset 0 4px 0 #8a5a2b, inset 0 -4px 0 #111", display: "flex", alignItems: "center", justifyContent: "center" }}>
+            <span style={{ background: "#c9a227", color: "#2a1a08", fontWeight: 900, fontSize: narrow ? 10 : 11, letterSpacing: 1.5, padding: "3px 10px", boxShadow: "inset 0 0 0 2px #2a1a08" }}>GENERAL MANAGER</span>
+          </div>
+        </div>
+        <div style={{ padding: narrow ? "12px 14px 14px" : "16px 20px 18px" }}>
+          <div style={{ fontFamily: SERIF, fontSize: narrow ? 15 : 16, color: "#222", lineHeight: 1.45 }}>
+            "Sit down, {first}. {seasons} season{seasons === 1 ? "" : "s"}{rings ? `, ${rings} ring${rings === 1 ? "" : "s"}` : ""}. You've had an incredible career, and this club is proud of every snap of it. At {age}, we think it would be best to hang it up now, on your own terms. But if you want one more season, we support you, and it will be your final season."
+          </div>
+          <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 14 }}>
+            <Btn onClick={onRetire} style={{ flex: "1 1 160px" }}>Retire now</Btn>
+            <Btn kind="dark" onClick={onFinal} style={{ flex: "1 1 160px" }}>One last season</Btn>
+          </div>
         </div>
       </div>
     </div>);

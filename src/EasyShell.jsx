@@ -33,13 +33,16 @@ import { perSeason, OFFENSE as DEV_OFF, DEFENSE as DEV_DEF } from "./development
 import { appearanceFrom, kitColors, spriteURL, teamColors } from "./careerAppearance.js";
 import { characterTags, money as cash } from "./careerCharacter.js";
 import { FateCard } from "./CareerFate.jsx";
+import { fmt as lfmt } from "./careerLegacy.js";
+import { normName } from "./history.js";
 import { CAREER_POS, isVet, ringYears, legacyRating, legacyTier, xpToNext, careerRole, trustOf, hofScore, hofVerdict, careerTotals, HONOR_NAME, TRAITS, traitSlots, nextTraitLevel, skillCost, POINTS_PER_LEVEL, pointsOf } from "./career.js";
 import { archetypeOf } from "./careerIdentity.js";
 import { inMyHof, saveToMyHof } from "./myHof.js";
 import { isRookie, RookieDot } from "./PlayerTags.jsx";
 import { InjTag } from "./InjuryTag.jsx";
 import { injStatus } from "./injuries.js";
-import { MilestoneMoment, PressConference } from "./CareerMoments.jsx";
+import { MilestoneMoment, PressConference, GmOffice } from "./CareerMoments.jsx";
+import { CareerPaper } from "./CareerPaper.jsx";
 
 const BASE = import.meta.env?.BASE_URL ?? "/";
 const FONTS = `
@@ -281,7 +284,7 @@ export function LegacyPage({ career, champs = [], TEAMS, T, footer = null }) {
   );
 }
 
-export default function EasyShell({ teams, TEAMS, ui, yr, wk, sp, sched, pb, log, msg, step, busy, onFull, onSave, onMenu, phaseLabel, depthOrder, ezPicks = {}, setEzPicks, awards, onResign, draft, onPick, trades, champs = [], seasonHistory = [], fa = [], faOpen = false, onSignFA, faMarket = null, onOffer = null, shop = null, canExt = null, extRoomFor = null, onExtend = null, devFocus = null, onDevFocus, powerRankings = [], ownerGoal = null, plan = null, career = null, onCareerUp = null, onCareerMoment = null, onCareerPresser = null, careerBiz = null, onCareerBiz = null, onNewCareer = null }) {
+export default function EasyShell({ onCareerPaper = null, legacy = null, draftClass = null, retired = [], teams, TEAMS, ui, yr, wk, sp, sched, pb, log, msg, step, busy, onFull, onSave, onMenu, phaseLabel, depthOrder, ezPicks = {}, setEzPicks, awards, onResign, draft, onPick, trades, champs = [], seasonHistory = [], fa = [], faOpen = false, onSignFA, faMarket = null, onOffer = null, shop = null, canExt = null, extRoomFor = null, onExtend = null, devFocus = null, onDevFocus, powerRankings = [], ownerGoal = null, plan = null, career = null, onCareerUp = null, onCareerMoment = null, onCareerPresser = null, careerBiz = null, onCareerBiz = null, onNewCareer = null }) {
   const [view, setView] = useState("home");
   const [sub, setSub] = useState(() => ({ team: "roster", stats: "pass", lineup: "offense", draft: "All", league: "leaders", lead: "pass", scope: "league", conf: teams[ui]?.c || "AFC", moves: sp === "draft" ? "draft" : sp === "freeagency" ? "fa" : "trade", fa: "All", scoreWk: null, board: "All" }));
   const [card, setCard] = useState(null);       // the player card open: { id, ti, p }
@@ -528,8 +531,9 @@ export default function EasyShell({ teams, TEAMS, ui, yr, wk, sp, sched, pb, log
         {!suitors && career.tradeReq && <div style={{ ...SERIF, fontSize: 14, marginTop: 8 }}><b>Trade requested.</b> The front office is shopping you; they pick where you go, and they may keep you.</div>}
         {!suitors && !career.tradeReq && B.trade?.ok && <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginTop: 8 }}><Btn kind="dark" onClick={() => onCareerBiz({ kind: "trade" })}>Request a trade</Btn><span style={{ ...SERIF, fontSize: 13, color: "#666" }}>{B.trade.choose ? "At 90+ you pick from the clubs that call." : "The front office decides if and where."} Costs a little trust.</span></div>}
         {!suitors && !career.tradeReq && !B.trade?.ok && B.trade?.why && <div style={{ ...SERIF, fontSize: 13, color: "#666", marginTop: 8 }}>{B.trade.why}</div>}
-        {B.mustRetire && <div style={{ marginTop: 8 }}>{head("Time to hang them up", "#b45309")}<div style={{ ...SERIF, fontSize: 14, margin: "4px 0 6px" }}>At {B.age}, his body has made the call.</div><Btn onClick={() => onCareerBiz({ kind: "retire" })}>Retire</Btn></div>}
-        {!B.mustRetire && B.canRetire && !B.dealDue && (retireAsk
+        {B.finalYr != null && !B.finalDone && <div style={{ ...SERIF, fontSize: 14, marginTop: 6, color: "#b45309" }}><b>Final season: {B.finalYr}.</b> He retires when it's over.</div>}
+        {B.finalDone && <div style={{ marginTop: 8 }}>{head("Time to say goodbye", "#b45309")}<div style={{ ...SERIF, fontSize: 14, margin: "4px 0 6px" }}>That was his final season, the one he chose.</div><Btn onClick={() => onCareerBiz({ kind: "retire" })}>Retire</Btn></div>}
+        {!B.finalDone && B.canRetire && !B.dealDue && (retireAsk
           ? <div style={{ marginTop: 8 }}><div style={{ ...SERIF, fontSize: 14, marginBottom: 6 }}>Retire now? His career ends and the Hall of Fame votes on it.</div><div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><Btn onClick={() => { setRetireAsk(false); onCareerBiz({ kind: "retire" }); }}>Yes, retire</Btn><Btn kind="dark" onClick={() => setRetireAsk(false)}>Keep playing</Btn></div></div>
           : <div style={{ marginTop: 8 }}><Btn kind="dark" onClick={() => setRetireAsk(true)}>Retire</Btn></div>)}
       </div>
@@ -572,6 +576,33 @@ export default function EasyShell({ teams, TEAMS, ui, yr, wk, sp, sched, pb, log
       {(career.spent && Object.keys(career.spent).length > 0) && <div style={{ ...SERIF, fontSize: 12, color: "#777" }}>+N: skill points you've put in.</div>}
     </div> : null;
     const sum = po ? careerTotals(poRows) : all, nSeasons = regRows.length;
+    /* his legacy (careerLegacy.js): for each stat his position chases, his club's single-season record and
+       all-time leader, and the NFL's single-season and career records, each a bar to the mark; then the marks he's reached */
+    const lgList = Object.entries(career.legacy || {}).map(([id, v]) => ({ id, ...v })).sort((a, b) => a.yr - b.yr);
+    const hasRec = !!(legacy?.rows?.length || lgList.length), recs = cStat === "rec" && hasRec;
+    const club = legacy?.club || T0.name;
+    const tile = (title, k, val, goal, line1, line2, mine) => { const f = goal > 0 ? Math.min(1, val / goal) : 0; return (
+      <div key={title} style={{ minWidth: 0, padding: narrow ? "6px 8px" : "8px 10px", background: mine ? "#fff6d6" : "#f6f4ea", boxShadow: `inset 0 0 0 2px ${mine ? "#e6b800" : "#e4e0c8"}` }}>
+        <div style={{ ...PH, fontSize: 11, color: "#555", textTransform: "uppercase", letterSpacing: 0.4 }}>{title}</div>
+        <div style={{ display: "flex", alignItems: "baseline", gap: 4, flexWrap: "wrap", marginTop: 1 }}><span style={{ ...NUM, fontSize: narrow ? 17 : 19 }}>{lfmt(k, val)}</span>{goal > 0 && <span style={{ ...NUM, fontSize: 12, color: "#777" }}>/ {lfmt(k, goal)}</span>}</div>
+        <div style={{ display: "flex", gap: 2, margin: "4px 0 3px" }}>{Array.from({ length: 10 }, (_, i) => <span key={i} style={{ flex: 1, height: 7, background: i < Math.round(f * 10) || (i === 0 && f > 0) ? (mine ? "#e6a100" : "#1d4ed8") : "#dcd8c4" }} />)}</div>
+        <div style={{ ...SERIF, fontSize: 12, color: "#444", lineHeight: 1.3 }}>{line1}</div>
+        {line2 && <div style={{ ...SERIF, fontSize: 12, color: "#777", lineHeight: 1.3 }}>{line2}</div>}
+      </div>); };
+    const held = (r) => (r ? (r.mine ? `Yours${r.yr ? ` (${r.yr})` : ""}` : `${r.name}${r.yr ? `, ${r.yr}` : ""}`) : "No mark yet");
+    const recView = recs ? <div style={{ display: "flex", flexDirection: "column", gap: narrow ? 10 : 12 }}>
+      {(legacy?.rows || []).map((r) => { const cs = r.season.club, ns = r.season.nfl, cc = r.career.club, nc = r.career.nfl; return (
+        <div key={r.key}>
+          {head(r.label)}
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 6 }}>
+            {tile(`${club} season`, r.key, r.season.val, cs?.val || 0, `Record: ${held(cs)}`, null, !!cs?.mine)}
+            {tile(`${club} all-time`, r.key, cc.val, cc.leader?.val || 0, cc.rank ? `#${cc.rank} in club history` : cc.tenth > cc.val ? `${lfmt(r.key, cc.tenth - cc.val)} to the club's top 10` : "Not on the board yet", cc.leader ? (cc.leader.mine ? "You lead the club" : cc.next ? `Next: ${cc.next.name}` : `Leader: ${cc.leader.name}`) : null, !!cc.leader?.mine)}
+            {tile("NFL season", r.key, r.season.val, ns?.val || 0, `Record: ${held(ns)}`, null, !!ns?.mine)}
+            {tile("NFL all-time", r.key, nc.val, nc.record?.val || 0, nc.rank ? `#${nc.rank} all-time` : nc.toList ? `${lfmt(r.key, nc.toList)} to the all-time top 25` : "Not on the board yet", nc.record ? (nc.record.mine ? "The record is yours" : nc.next ? `Next: ${nc.next.name}` : `Record: ${nc.record.name}`) : null, !!nc.record?.mine)}
+          </div>
+        </div>); })}
+      <div>{head("His marks")}{lgList.length ? lgList.map((m) => <div key={m.id} style={{ ...SERIF, fontSize: 14, padding: "3px 0", borderBottom: "1px solid #e8e3c8" }}><span style={{ ...NUM, fontSize: 13, color: "#777", marginRight: 6 }}>{m.yr}</span>{m.text}</div>) : <div style={{ ...SERIF, fontSize: 14, color: "#555" }}>None yet. Club records, a place in the club's top 10 and the NFL's top 25 land here.</div>}</div>
+    </div> : null;
     return (
       <div style={{ display: "grid", gridTemplateColumns: land ? "262px minmax(0,1fr)" : narrow ? "1fr" : `${sw + 40}px minmax(0,1fr)`, gap: land ? 12 : narrow ? 12 : 22 }}>
         {/* the player, head to toe, on his club's colours */}
@@ -603,16 +634,17 @@ export default function EasyShell({ teams, TEAMS, ui, yr, wk, sp, sched, pb, log
             <div>{head("Career")}<div style={{ display: "grid", gridTemplateColumns: `repeat(${cols.length + 1}, minmax(0,1fr))`, gap: 6 }}>{stat(all.gp, "Games")}{cols.map(([k, l]) => stat(all[k], l))}</div></div>
           </div>}
           {/* year by year */}
-          {(poRows.length > 0 || me) && <div role="tablist" style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>{[["reg", `Regular season (${nSeasons})`], ...(poRows.length ? [["po", `Playoffs (${poRows.length})`]] : []), ...(me ? [["att", "Attributes"]] : [])].map(([k, l]) => { const on = att ? k === "att" : k !== "att" && (k === "po") === po; return <button key={k} role="tab" aria-selected={on} className="ez-btn" onClick={() => setCStat(k)} style={{ ...PH, fontSize: 13, padding: "6px 10px", minHeight: 32, border: 0, cursor: "pointer", color: on ? "#fff" : INK, background: on ? "#1d4ed8" : "#eef3ff", boxShadow: on ? "inset 0 -3px 0 #0b2a8f" : "inset 0 0 0 2px #c9d6f5" }}>{l}</button>; })}</div>}
+          {(poRows.length > 0 || me) && <div role="tablist" style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>{[["reg", `Regular season (${nSeasons})`], ...(poRows.length ? [["po", `Playoffs (${poRows.length})`]] : []), ...(me ? [["att", "Attributes"]] : []), ...(hasRec ? [["rec", "Records"]] : [])].map(([k, l]) => { const on = att ? k === "att" : recs ? k === "rec" : k !== "att" && k !== "rec" && (k === "po") === po; return <button key={k} role="tab" aria-selected={on} className="ez-btn" onClick={() => setCStat(k)} style={{ ...PH, fontSize: 13, padding: "6px 10px", minHeight: 32, border: 0, cursor: "pointer", color: on ? "#fff" : INK, background: on ? "#1d4ed8" : "#eef3ff", boxShadow: on ? "inset 0 -3px 0 #0b2a8f" : "inset 0 0 0 2px #c9d6f5" }}>{l}</button>; })}</div>}
           {attView}
-          {!att && rows.length > 0 && <div style={{ overflowX: "auto" }}><table style={{ borderCollapse: "collapse", width: "100%", minWidth: 300 }}>
+          {recs && recView}
+          {!att && !recs && rows.length > 0 && <div style={{ overflowX: "auto" }}><table style={{ borderCollapse: "collapse", width: "100%", minWidth: 300 }}>
             <thead><tr>{["Year", "Club", "OVR", "G", ...cols.map((c) => c[1])].map((h, i) => <th key={h + i} style={{ ...PH, fontSize: 12, color: "#555", textAlign: i < 2 ? "left" : "right", padding: narrow ? "3px 4px" : "4px 6px", borderBottom: "2px solid #d6cc9c" }}>{h}</th>)}</tr></thead>
             <tbody>
               {shown.map((s) => <tr key={s.yr} style={s.cur ? { background: "#fffbe6" } : null}><td style={{ ...tdS, textAlign: "left" }}>{s.yr}{s.ring ? " (SB)" : ""}{s.cur ? " *" : ""}</td><td style={{ ...tdS, textAlign: "left" }}>{s.ab}</td><td style={tdS}>{s.ovr}</td><td style={tdS}>{s.line.gp || 0}</td>{cols.map(([k]) => <td key={k} style={tdS}>{(s.line[k] || 0).toLocaleString()}</td>)}</tr>)}
               <tr><td colSpan={3} style={{ ...tdS, textAlign: "left", ...PH, borderBottom: "none" }}>{po ? "Playoffs" : "Career"} ({rows.length} season{rows.length === 1 ? "" : "s"})</td><td style={{ ...tdS, borderBottom: "none" }}>{sum.gp || 0}</td>{cols.map(([k]) => <td key={k} style={{ ...tdS, borderBottom: "none", fontWeight: 800 }}>{(sum[k] || 0).toLocaleString()}</td>)}</tr>
             </tbody>
           </table>{(po ? poNow : now) && <div style={{ ...SERIF, fontSize: 12, color: "#777", marginTop: 3 }}>* this {po ? "postseason" : "season"}, so far</div>}</div>}
-          {!att && !rows.length && <div style={{ ...SERIF, fontSize: 15, color: "#555" }}>His first season starts soon. Every game he plays lands here.</div>}
+          {!att && !recs && !rows.length && <div style={{ ...SERIF, fontSize: 15, color: "#555" }}>His first season starts soon. Every game he plays lands here.</div>}
         </div>
       </div>
     );
@@ -719,6 +751,16 @@ export default function EasyShell({ teams, TEAMS, ui, yr, wk, sp, sched, pb, log
           <div style={{ marginTop: 8, fontSize: 17, lineHeight: 1.45 }}><Mark>{phaseLabel}:</Mark> <span style={SERIF}>{step?.note || nextLine(opp)}</span></div>
           {stepButtons()}
           {msg && <div style={{ ...SERIF, fontSize: 15, marginTop: 8, fontStyle: "italic" }}>{msg}</div>}
+          {draftClass?.length > 0 && <div style={{ marginTop: 14 }}>
+            <div style={{ marginBottom: 6, fontSize: 16 }}><Mark>The {T.name}' {yr - 1} draft class</Mark></div>
+            <div style={{ display: "grid", gridTemplateColumns: one ? "1fr 1fr" : "repeat(4, minmax(0,1fr))", gap: 6 }}>{draftClass.map((e) => { const p = roster.find((q) => q.id === e.id); return (
+              <div key={e.id || e.overall} className={p ? "ez-click" : undefined} onClick={p ? () => openCard(p) : undefined} style={{ display: "flex", alignItems: "center", gap: 6, padding: "5px 6px", background: "#eef3ff", boxShadow: "inset 0 0 0 2px #c9d6f5", minWidth: 0 }}>
+                <span style={{ ...NUM, fontSize: 12, color: "#555", flex: "none" }}>R{e.rd}</span>
+                <span style={{ ...NUM, fontSize: 12, color: "#fff", background: "#1d4ed8", padding: "1px 5px", flex: "none" }}>{e.pos}</span>
+                <span style={{ ...SERIF, fontSize: 13, flex: 1, minWidth: 0, overflowWrap: "anywhere", lineHeight: 1.2 }}>{String(e.name || "").replace(/^(\S)\S*\s+/, "$1. ")}</span>
+                <span style={{ ...NUM, fontSize: 13, flex: "none" }}>{e.ovr}</span>
+              </div>); })}</div>
+          </div>}
     </>;
     const rest = <>
           {sbCard()}
@@ -954,28 +996,55 @@ export default function EasyShell({ teams, TEAMS, ui, yr, wk, sp, sched, pb, log
     int: ["INTs", (s) => (s.ints || 0) * 100 + (s.pd || 0), [["INT", (s) => s.ints || 0, 40], ["PD", (s) => s.pd || 0, 40], ["Tkl", (s) => (s.tkl || 0) + (s.ast || 0)]]],
     kick: ["Kicking", (s) => (s.fgM || 0) * 3 + (s.xpM || 0), [["FG", (s) => `${s.fgM || 0}/${s.fgA || 0}`, 60], ["XP", (s) => `${s.xpM || 0}/${s.xpA || 0}`, 60], ["Pts", (s) => (s.fgM || 0) * 3 + (s.xpM || 0), 44]]],
   };
-  const leaderRow = ({ p, ti }, k, cols) => (
-    <Row key={`${ti}-${p.id}`} onClick={() => openCard(p, ti)} style={{ gap: narrow ? 8 : 12, background: ti === ui ? "#fff9c4" : undefined }}>
+  // Seasons gone by: every season of this league (each player's season lines, retired players' too), and
+  // before it the real NFL seasons from 2016 (the players who were in the league in 2026: realSeasons.json).
+  const LEAGUE0 = 2026, REAL0 = 2016;
+  const lyr = Math.min(yr, Math.max(REAL0, sub.lyr ?? yr));
+  const [realS, setRealS] = useState(null);
+  useEffect(() => { if (view === "league" && lyr < LEAGUE0 && !realS) import("./data/realSeasons.json").then((m) => setRealS(m.default || m)).catch(() => {}); }, [view, lyr, realS]);
+  const pastPlayers = useMemo(() => {
+    if (lyr >= yr || view !== "league") return null;
+    const tiOf = (ab) => TEAMS.findIndex((x) => x.ab === ab);
+    const pool = [], seen = new Set();
+    const add = (p, cur) => { if (p && p.id != null && !seen.has(p.id)) { seen.add(p.id); pool.push({ p, cur }); } };
+    teams.forEach((t, ti) => [...(t.roster || []), ...(t.ir || []), ...(t.ps || [])].forEach((p) => add(p, ti)));
+    (fa || []).forEach((p) => add(p, -1)); (retired || []).forEach((r) => add(r.card || r, -2));
+    if (lyr >= LEAGUE0) return pool.flatMap(({ p, cur }) => { const s = (p.sh || []).find((x) => x.y === lyr); return s ? [{ p: { ...p, ss: s }, ti: tiOf(s.tm), tm: s.tm, orig: p, cur }] : []; });
+    if (!realS) return [];
+    const byName = new Map(pool.map((x) => [normName(x.p.name), x]));
+    const title = (n) => n.replace(/\b\w/g, (c) => c.toUpperCase());
+    return Object.entries(realS).flatMap(([nm, gs]) => gs.flatMap((g) => g.s.filter((s) => s.y === lyr).map((s) => { const x = byName.get(nm); return { p: { ...(x?.p || { id: `real-${nm}`, name: title(nm) }), pos: x?.p?.pos || g.g, ss: s }, ti: tiOf(s.tm), tm: s.tm, orig: x?.p || null, cur: x?.cur ?? -3 }; })));
+  }, [lyr, yr, view, teams, fa, retired, realS, TEAMS]);
+  const leaderRow = ({ p, ti, tm, orig, cur }, k, cols) => (
+    <Row key={`${ti}-${p.id}`} onClick={tm ? (orig && cur >= -1 ? () => openCard(orig, cur) : undefined) : () => openCard(p, ti)} style={{ gap: narrow ? 8 : 12, background: ti === ui ? "#fff9c4" : undefined }}>
       <span style={{ ...NUM, fontSize: 14, width: 22, color: "#666", textAlign: "right", flexShrink: 0 }}>{k + 1}</span>
       <Face p={p} ti={ti} size={narrow ? 32 : 36} />
-      <span style={{ flex: 1, minWidth: 0 }}><Name size={narrow ? 15 : 16} me={ti === ui}>{p.name}</Name><span style={{ ...PH, fontSize: 12, color: "#666" }}>{p.pos} · {TEAMS[ti]?.ab}</span></span>
+      <span style={{ flex: 1, minWidth: 0 }}><Name size={narrow ? 15 : 16} me={ti === ui}>{p.name}</Name><span style={{ ...PH, fontSize: 12, color: "#666" }}>{p.pos} · {tm || TEAMS[ti]?.ab}</span></span>
       {statCells(p.ss || {}, cols)}
     </Row>);
   const raceBox = (title, list) => list?.length ? <div style={{ marginBottom: 16 }}><div style={{ marginBottom: 4, fontSize: 16 }}><Mark>{title}</Mark></div>
     {list.slice(0, 5).map((x, k) => <Row key={x.pid} style={{ gap: 10, padding: "5px 4px", background: x.ti === ui ? "#fff9c4" : undefined }}><span style={{ ...NUM, fontSize: 14, width: 16, color: "#666" }}>{k + 1}</span><Logo ab={TEAMS[x.ti]?.ab} size={26} /><span style={{ flex: 1, minWidth: 0 }}><Name size={15} me={x.ti === ui}>{x.name}</Name><span style={{ ...SERIF, fontSize: 13, color: "#666" }}>{x.pos}, {x.team}{x.stat ? ` · ${x.stat}` : ""}</span></span></Row>)}</div> : null;
   const leadersView = () => {
-    const [, key, cols] = LEAD[sub.lead], mine = sub.scope === "team";
-    const list = allPlayers.filter((x) => (!mine || x.ti === ui) && key(x.p.ss || {}) > 0).sort((a, b) => key(b.p.ss || {}) - key(a.p.ss || {})).slice(0, mine ? 15 : 25);
-    const aw = [...(awards || [])].sort((a, b) => b.yr - a.yr)[0];
+    const [, key, cols] = LEAD[sub.lead], mine = sub.scope === "team", past = lyr < yr;
+    const list = (past ? pastPlayers || [] : allPlayers).filter((x) => (!mine || x.ti === ui) && key(x.p.ss || {}) > 0).sort((a, b) => key(b.p.ss || {}) - key(a.p.ss || {})).slice(0, mine ? 15 : 25);
+    const aw = past ? (awards || []).find((a) => a.yr === lyr) : [...(awards || [])].sort((a, b) => b.yr - a.yr)[0];
+    const stepBtn = (d, label, off) => <button className="ez-btn" disabled={off} onClick={() => setS("lyr", lyr + d)} style={{ ...PH, fontSize: 15, minWidth: 40, minHeight: 34, border: 0, cursor: off ? "default" : "pointer", color: off ? "#aaa" : "#fff", background: off ? "#e4e4dc" : "#1d4ed8", boxShadow: off ? "none" : "inset 0 -3px 0 #0b2a8f" }}>{label}</button>;
     return (<div style={{ display: "grid", gridTemplateColumns: narrow ? "minmax(0,1fr)" : "minmax(0,1.6fr) minmax(0,1fr)", gap: narrow ? 18 : 30, alignItems: "start" }}>
       <div>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
+          {stepBtn(-1, "◀", lyr <= REAL0)}
+          <span style={{ ...NUM, fontSize: 20, minWidth: 54, textAlign: "center" }}>{lyr}</span>
+          {stepBtn(1, "▶", lyr >= yr)}
+          <span style={{ ...SERIF, fontSize: 13, color: "#555", lineHeight: 1.25, minWidth: 0 }}>{lyr >= yr ? "This season" : lyr >= LEAGUE0 ? "Your league" : "The real NFL season (players who were in the league in 2026)"}</span>
+          {past && <button className="ez-btn" onClick={() => setS("lyr", yr)} style={{ ...PH, fontSize: 13, marginLeft: "auto", minHeight: 34, padding: "0 10px", border: 0, cursor: "pointer", color: INK, background: "#eef3ff", boxShadow: "inset 0 0 0 2px #c9d6f5", flex: "none" }}>Now</button>}
+        </div>
         <Chips items={[["league", "Whole league"], ["team", `${T.name} only`]]} on={sub.scope} set={(v) => setS("scope", v)} />
         <Chips items={Object.entries(LEAD).map(([k, v]) => [k, v[0]])} on={sub.lead} set={(v) => setS("lead", v)} />
         <Head cols={cols} lead={narrow ? 70 : 84} />
-        {list.length ? list.map((x, k) => leaderRow(x, k, cols)) : <div style={{ ...SERIF, fontSize: 16, padding: 6 }}>No stats yet this season.</div>}
+        {list.length ? list.map((x, k) => leaderRow(x, k, cols)) : <div style={{ ...SERIF, fontSize: 16, padding: 6 }}>{past ? (lyr < LEAGUE0 && !realS ? "Loading…" : "No stats for this season.") : "No stats yet this season."}</div>}
       </div>
       <div>
-        {races && sp === "regular" && playedAny && <>{raceBox("MVP race", races.mvp)}{raceBox("Defensive Player of the Year race", races.dpoy)}{raceBox("Offensive Rookie of the Year race", races.oroy)}</>}
+        {!past && races && sp === "regular" && playedAny && <>{raceBox("MVP race", races.mvp)}{raceBox("Defensive Player of the Year race", races.dpoy)}{raceBox("Offensive Rookie of the Year race", races.oroy)}</>}
         <div style={{ marginBottom: 6, fontSize: 16 }}><Mark>{aw ? `${aw.yr} awards` : "Awards"}</Mark></div>
         {aw ? AWARD.filter(([k]) => aw[k]).map(([k, l]) => { const w = aw[k]; return <Row key={k} style={{ gap: 10, padding: "6px 4px", background: w.ti === ui ? "#fff9c4" : undefined }}><Logo ab={TEAMS[w.ti]?.ab} size={28} /><span style={{ flex: 1, minWidth: 0 }}><span style={{ ...PH, fontSize: 13, color: "#555", display: "block" }}>{l}</span><Name size={15} me={w.ti === ui}>{w.name}</Name><span style={{ ...SERIF, fontSize: 13, color: "#666" }}>{w.pos}, {w.team}</span></span></Row>; }) : <div style={{ ...SERIF, fontSize: 16, padding: 6 }}>Awards are handed out when the regular season ends.</div>}
       </div>
@@ -1444,7 +1513,9 @@ export default function EasyShell({ teams, TEAMS, ui, yr, wk, sp, sched, pb, log
   const tabClick = (k) => { setView(k); setCard(null); if (k === "moves") setS("moves", sp === "draft" ? "draft" : sp === "freeagency" ? "fa" : sub.moves); };
   const overlays = <>
     {/* a milestone moment, the week he passes it */}
-    {career && !career.retired && career.moments?.length > 0 && onCareerMoment && (() => { const me = roster.find((p) => p.id === career.pid); return <MilestoneMoment career={career} moment={career.moments[0]} more={career.moments.length - 1} team={T} num={me?.num} onClose={onCareerMoment} />; })()}
+    {career && !career.retired && career.papers?.length > 0 && onCareerPaper && (() => { const me = roster.find((p) => p.id === career.pid) || (ut?.ir || []).find((p) => p.id === career.pid) || (ut?.ps || []).find((p) => p.id === career.pid); return <CareerPaper paper={career.papers[0]} more={career.papers.length - 1} career={career} team={T} who={{ name: career.name, pos: CAREER_POS[career.key]?.label?.toLowerCase() || career.key, club: T.name, city: T.city, salary: me?.salary || 0, num: me?.num }} onClose={onCareerPaper} />; })()}
+    {career && !career.retired && !(career.papers?.length > 0) && careerBiz?.talk && onCareerBiz && !(career.moments?.length > 0) && (() => { const me = roster.find((p) => p.id === career.pid) || (ut?.ir || []).find((p) => p.id === career.pid); const rings = ringYears(career, champs).length; return <GmOffice career={career} team={T} num={me?.num} age={careerBiz.age} seasons={(career.seasons || []).length + (sp !== "preseason" && !(career.seasons || []).some((s) => s.yr === yr) ? 1 : 0)} rings={rings} onRetire={() => onCareerBiz({ kind: "retire" })} onFinal={() => onCareerBiz({ kind: "final" })} />; })()}
+    {career && !career.retired && !(career.papers?.length > 0) && career.moments?.length > 0 && onCareerMoment && (() => { const me = roster.find((p) => p.id === career.pid); return <MilestoneMoment career={career} moment={career.moments[0]} more={career.moments.length - 1} team={T} num={me?.num} onClose={onCareerMoment} />; })()}
     {card && cardView()}
     {gameBox && <div onClick={() => setGameBox(null)} style={{ position: "absolute", inset: 0, zIndex: 10, background: "#0a1f6bb3", display: "flex", alignItems: "center", justifyContent: "center", padding: 12 }}>
       <div onClick={(e) => e.stopPropagation()} style={{ width: "min(980px, 100%)", maxHeight: "100%", overflowY: "auto", background: "#fbfbf8", border: "4px solid #111", boxShadow: "8px 8px 0 #0a1f6b", padding: narrow ? 12 : 20 }}>

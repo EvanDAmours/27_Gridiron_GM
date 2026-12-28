@@ -1,0 +1,25 @@
+// The morning paper's story for Career Mode (CareerPaper.jsx draws it): a suspension (why, how long, the pay)
+// or an injury (what it is, the weeks out, when he's back).
+const W = (n) => `${n} week${n === 1 ? "" : "s"}`;
+const G = (n) => `${n} game${n === 1 ? "" : "s"}`;
+const an = (s) => (/^[aeiou]/i.test(s || "") ? "an" : "a");
+// paper: { kind: "injury" | "drug" | "dv" | "assault", yr, wk, ... }. who: { name, pos, club, city, salary }.
+export function paperArticle(paper, who) {
+  const last = String(who.name || "").split(" ").slice(-1)[0].toUpperCase();
+  if (paper.kind === "injury") {
+    const n = paper.wks || 1, back = (paper.wk || 0) + n + 1, type = String(paper.type || "injury").toLowerCase();
+    return {
+      head: paper.ir ? `${last} TO INJURED RESERVE` : n >= 8 ? `${last} LOST FOR MONTHS` : `${last} OUT ${n} WEEK${n === 1 ? "" : "S"}`,
+      dek: `${who.name} went down in week ${paper.wk || "?"} with ${an(type)} ${type}.`,
+      body: `The ${who.club} ${who.pos} was helped off the field, and the team doctors have their verdict: ${an(type)} ${type}, and ${W(n)} on the sideline. ${n >= 8 ? "It's a long road back, and the club will have to find a way without him." : n >= 3 ? "The club will have to find a way without him for a while." : "He should be back soon."}`,
+      facts: [["Injury", paper.type || "Injury"], ["Out", W(n)], ["Back", back > 18 ? "Next season" : `Around week ${back}`], ...(paper.ir ? [["Status", "Injured reserve"]] : [])],
+    };
+  }
+  const n = paper.wks || 1, lost = who.salary ? (who.salary / 17) * n : 0;
+  return {
+    head: paper.release ? `${last} SUSPENDED AND RELEASED` : `${last} SUSPENDED ${n} GAME${n === 1 ? "" : "S"}`,
+    dek: paper.why ? `${paper.why}.` : "",
+    body: paper.text || "",
+    facts: [["Why", paper.why || "Violating league policy"], ["Suspended", `${G(n)}, without pay`], ...(lost ? [["Pay lost", `$${lost.toFixed(1)}M`]] : []), ...(paper.strike > 1 ? [["Record", paper.kind === "drug" ? `Failed test #${paper.strike}` : `Arrest #${paper.strike}`]] : []), ["Status", paper.release ? "Released by the club" : "Off the depth chart until he's back"]],
+  };
+}

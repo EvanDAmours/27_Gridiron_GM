@@ -60,7 +60,7 @@ export function characterWeek(p, t, { yr, wk, rand = Math.random } = {}) {
     if (release) p.cutFor = "drugs";
     const head = `${p.name} suspended ${W(wks)} after a failed drug test`;
     const text = `The ${club} ${pos} tested positive for ${d.label}${n > 1 ? `, his ${n === 2 ? "second" : n === 3 ? "third" : `${n}th`} failed test` : ""}. The league suspended him ${W(wks)} without pay.${release ? ` The ${t?.name || "club"} have seen enough: they're releasing him.` : n === 1 ? " He enters the league's treatment program." : " Another failed test could cost him his job."}`;
-    return { k: "drug", wks, head, text, release };
+    return { k: "drug", wks, head, text, release, why: `Failed drug test: ${d.label}${n > 1 ? ` (strike ${n})` : ""}`, strike: n };
   }
   if (ch.felon && rand() < FELONY_P) {
     const r = rand(), n = (p.felonies || 0) + 1;
@@ -77,7 +77,7 @@ export function characterWeek(p, t, { yr, wk, rand = Math.random } = {}) {
     if (release) p.cutFor = "felony";
     const head = dv ? `${p.name} arrested on domestic violence charges` : `${p.name} arrested for assault`;
     const text = `${dv ? `The ${club} ${pos} was arrested on domestic violence charges` : `The ${club} ${pos} was arrested after a fight outside a nightclub and charged with assault`}. The league suspended him ${W(wks)} under the personal conduct policy.${release ? ` It's his third arrest, and the ${t?.name || "club"} are releasing him.` : n > 1 ? " It's not his first arrest, and the club's patience is running out." : ""}`;
-    return { k: dv ? "dv" : "assault", wks, head, text, release };
+    return { k: dv ? "dv" : "assault", wks, head, text, release, why: dv ? "Arrested on domestic violence charges" : "Arrested for assault", strike: n };
   }
   return null;
 }

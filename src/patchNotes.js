@@ -3285,4 +3285,14 @@ export const PATCH_NOTES = [
     "The AI never cuts your Career Mode player to make room. Only his own story (contracts, trades, suspensions) moves him.",
     "Easy Mode player card, redone: his number on the photo, rookie and injury tags, the Overall and star ratings across the full width so nothing gets cut off, block bars for his speed, strength and best position skills, and his contract, development, draft slot, season and career below. It fits on any phone without scrolling.",
   ] },
+  { v: "10.9", date: "2026-12-28", title: "A legacy, a last season and the morning paper", notes: [
+    "Career Mode: the off-season is the front office's job now. One button, Sim the off-season, runs re-signings, free agency and the draft straight through to the new season. It only stops if your player has a decision to make (his contract is up, or the GM wants a word).",
+    "When the new season starts, the home screen shows your club's draft class: round, position, name and rating for every pick.",
+    "A Records page on the Career tab: for each stat your position chases, how close you are to your club's single-season record and its all-time leader, and to the NFL's single-season and career records, with bars. Setting a club record, cracking the club's top 10 or the NFL's top 25, and taking the top spot each get a Record Book moment, and the marks you've reached are listed.",
+    "Your player never retires on his own any more. Once he's old (or close to it and fading), the general manager calls him into the office: hang them up now, or one last season. Choose the last season, and when it's over there are no new contracts and no next season, just Retire and the farewell.",
+    "The morning paper: when your player is suspended, the Gazette tells you exactly why (the failed test and the drug, or the arrest), how many games, and the pay he loses. When he's hurt in a game, it says what the injury is, how many weeks he's out and when he should be back.",
+    "League > Leaders: step back through past seasons with the arrows, every season of your league, and before it the real NFL seasons from 2016 to 2025 (for players who were in the league in 2026).",
+    "AI clubs re-sign their good players far more often: most quality starters in their prime are kept or tagged before they reach the market, as in the real NFL. The market gets older players, the middle of the pack and the ones a club can't afford.",
+    "Fixed: a career player could be retired automatically when his contract ran out late in his career, or while he sat in free agency.",
+  ] },
 ];

@@ -132,7 +132,7 @@ export function openFreeAgency(teams, ui, yr, rand = Math.random, { cap = league
         continue;
       }
       // well past his position's retirement age, or no longer an NFL player
-      if (p.age >= retireAge(p) + 3 || p.ovr < 45) { retired.push({ p, team: i }); continue; }
+      if (!p.career && (p.age >= retireAge(p) + 3 || p.ovr < 45)) { retired.push({ p, team: i }); continue; } // (never the Career Mode player: he decides)
       const fa = { ...p, contract: 0, cy, formerTeam: i, ss: p.ss, gl: [], av: 0 };
       pool.push(fa);
       if (i === ui) mine.push(fa);
@@ -164,9 +164,14 @@ export const shortGaps = (t) => Object.entries(ROSTER_MIN).map(([pos, min]) => (
 export function keepChance(p) {
   if (isFranchisePlayer(p)) return 1;
   const a = p.pos === "QB" ? p.age - 3 : p.age;
-  if (p.ovr >= 88) return a <= 28 ? 0.98 : a <= 30 ? 0.85 : a <= 32 ? 0.5 : 0.25;
-  if (p.ovr >= 82) return a <= 27 ? 0.85 : a <= 29 ? 0.65 : a <= 31 ? 0.35 : 0.15;
-  if (p.ovr >= 76) return a <= 26 ? 0.6 : a <= 29 ? 0.35 : 0.1;
+  // Clubs pay to keep their good players, as real ones do (most quality starters are extended or
+  // tagged before they ever reach the market): the market gets the aging, the middling and the
+  // ones a club truly can't afford.
+  if (p.ovr >= 88) return a <= 28 ? 0.98 : a <= 31 ? 0.9 : a <= 33 ? 0.55 : 0.25; // (at 0.95 and up a club cuts others to keep him)
+  if (p.ovr >= 84) return a <= 28 ? 0.96 : a <= 30 ? 0.82 : a <= 32 ? 0.45 : 0.18;
+  if (p.ovr >= 80) return a <= 27 ? 0.88 : a <= 29 ? 0.7 : a <= 31 ? 0.35 : 0.12;
+  if (p.ovr >= 76) return a <= 26 ? 0.7 : a <= 29 ? 0.45 : 0.12;
+  if (p.ovr >= 72 && a <= 25) return 0.35; // a young starter-in-waiting on a cheap second deal
   return 0;
 }
 
