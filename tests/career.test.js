@@ -145,7 +145,7 @@ test("the business side: offers when his deal is up, trade suitors, retirement i
   assert.equal(o.find((x) => x.ti === 3)?.role ?? "starter", "starter", "an empty room starts him");
   assert.equal(contractOffers({ ...c, trust: 10 }, me, teams, 0, R)[0].own, false, "no offer from a club that's lost faith");
   assert.ok(marketPay("QB", 95) > marketPay("WR", 95) && marketPay("WR", 95) > marketPay("WR", 70));
-  const s = tradeSuitors(c, me, teams, 0, R); assert.equal(s.length, 3); const sd = s.find((x) => x.ti === 1); if (sd) assert.equal(sd.back.id, "e", "the man nearest his rating comes back");
+  const s = tradeSuitors(c, me, teams, 0, R); assert.equal(s.length, 2, "a club with nobody at his spot to send back can't deal"); const sd = s.find((x) => x.ti === 1); if (sd) assert.equal(sd.back.id, "e", "the man nearest his rating comes back");
   assert.ok(!canRetire(c, "combine"), "not before a season"); const vet = { ...c, seasons: [{ yr: 2026, line: { gp: 17, recYds: 900 } }] };
   assert.ok(canRetire(vet, "combine")); assert.ok(!canRetire(vet, "regular")); assert.ok(mustRetire(vet, 38)); assert.ok(!mustRetire(vet, 33));
   const done = retireCareer({ ...vet, snap: { yr: 2027, ti: 0, ss: { gp: 16, recYds: 1000 }, pss: {} } }, me, 2027, "GB", []);
@@ -216,4 +216,23 @@ test("rings and legacy: rings from the league's champions too, and production dr
   assert.ok(hof >= 78 && hof <= 90, `a 12,000-yard WR is near Hall of Fame (${hof})`);
   assert.ok(tiny < 55, `honors alone don't make a legacy (${tiny})`);
   assert.match(legacyTier(96, "QB"), /greatest QBs/);
+});
+
+test("the cap rules for him like anyone: offers, trades and a cut", async () => {
+  const { contractOffers, tradeSuitors, cutLanding, marketPay } = await import("../src/career.js");
+  const mk = (id, ovr, extra = {}) => ({ id, name: `P${id}`, pos: "WR", ovr, age: 26, salary: 5, ...extra });
+  const teams = [0, 1, 2, 3, 4].map((i) => ({ i, roster: [mk(`w${i}`, 80, { salary: i === 4 ? 40 : 6 })] }));
+  const me = { ...mk("me", 90, { salary: 3 }) }, c = { key: "WR", pid: "me", trust: 70, seasons: [] }, R = seeded(5);
+  const want = marketPay("WR", 90);
+  const room = (t) => ({ 0: 50, 1: 0.5, 2: want * 2, 3: want * 0.7, 4: 0.3 }[t.i]);
+  const o = contractOffers(c, me, teams, 0, R, { room: (t) => room(t) });
+  assert.ok(o.every((x) => x.sal <= room(teams[x.ti]) + 1e-9), "nobody offers more than they can fit");
+  assert.ok(!o.some((x) => x.ti === 1 || x.ti === 4), "a capped-out club makes no offer");
+  assert.ok(o.find((x) => x.ti === 3)?.capped, "a club close to his price offers what it can");
+  const broke = contractOffers(c, me, teams, 0, R, { room: (t) => (t.i === 2 ? 2 : 0.1) });
+  assert.ok(broke.length >= 1 && broke.every((x) => x.ti === 2 && x.sal <= 2), "with no room anywhere, the roomiest club offers what it has");
+  const s = tradeSuitors(c, { ...me, salary: 20 }, teams, 0, R, { room: (t) => room(t) });
+  assert.ok(s.every((x) => room(teams[x.ti]) + x.back.salary >= 20), "his new club can take on his salary");
+  const land = cutLanding(c, me, teams, 0, { room: (t) => room(t) });
+  assert.ok(land && land.ti !== 0 && land.sal <= room(teams[land.ti]));
 });

@@ -4,6 +4,8 @@
 // numbers, pixelated club logos, green and red arrows for wins and losses.
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { logoUrl, PA_LABELS } from "./ui.jsx";
+import { trophySprite, SB_TROPHY_H } from "./arcade/lombardi.js";
+import lombardiArt from "./assets/lombardi.webp";
 import PixelLogo from "./PixelLogo.jsx";
 import { MOBILE } from "./mobile.js";
 import { headshotUrl } from "./headshots.js";
@@ -14,7 +16,6 @@ import { yearlyAsk, maxYears } from "./negotiation.js";
 import { FA_DAYS, MARKET_MIN, OVERPAY, bidsFor, committed, decideDay, standing } from "./faMarket.js";
 import { nflSeeds, makeBracket, ROUND_NAMES, seedLabel } from "./playoffs.js";
 import { sbName, sbNumber } from "./data/superbowls.js";
-import lombardiArt from "./assets/lombardi.webp";
 import mvpArt from "./assets/mvp.webp";
 import opoyArt from "./assets/opoy.webp";
 import dpoyArt from "./assets/dpoy.webp";
@@ -31,6 +32,8 @@ import { OFF_PLANS, DEF_PLANS } from "./gamePlan.js";
 import { perSeason, OFFENSE as DEV_OFF, DEFENSE as DEV_DEF } from "./development.js";
 import { appearanceFrom, kitColors, spriteURL, teamColors } from "./careerAppearance.js";
 import { CAREER_POS, isVet, ringYears, legacyRating, legacyTier, xpToNext, careerRole, trustOf, hofScore, hofVerdict, careerTotals, HONOR_NAME, TRAITS, traitSlots, nextTraitLevel, skillCost, POINTS_PER_LEVEL, pointsOf } from "./career.js";
+import { archetypeOf } from "./careerIdentity.js";
+import { inMyHof, saveToMyHof } from "./myHof.js";
 
 const BASE = import.meta.env?.BASE_URL ?? "/";
 const FONTS = `
@@ -131,35 +134,6 @@ const SLOTS = { offense: [["QB", "QB", 0], ["RB", "RB", 0], ["WR1", "WR", 0], ["
 // bracket stands over its Super Bowl, put through an 8-bit filter (shrunk to 56 pixels tall, held to a
 // five-step silver ramp spread over the trophy's own shades, hard edges, a dark outline) and blown back
 // up with no smoothing, the game's numeral under it in the arcade's pixel font. Made once and kept.
-const SB_TROPHY_H = 56, SB_RAMP = [[52, 58, 72], [98, 108, 124], [150, 159, 173], [198, 205, 215], [236, 240, 246], [255, 255, 255]];
-let sbSprite = null;
-function trophySprite() {
-  return (sbSprite ||= new Promise((ok) => {
-    const im = new Image();
-    im.onerror = () => ok(null);
-    im.onload = () => { try {
-      // the art's own box (its transparent margins trimmed)
-      const fw = im.naturalWidth, fh = im.naturalHeight, f = document.createElement("canvas"); f.width = fw; f.height = fh;
-      const fc = f.getContext("2d"); fc.drawImage(im, 0, 0); const fd = fc.getImageData(0, 0, fw, fh).data;
-      let x0 = fw, y0 = fh, x1 = 0, y1 = 0;
-      for (let y = 0; y < fh; y++) for (let x = 0; x < fw; x++) if (fd[(y * fw + x) * 4 + 3] > 20) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
-      if (x1 < x0) return ok(null);
-      const H = SB_TROPHY_H, W = Math.max(8, Math.round(((x1 - x0 + 1) * H) / (y1 - y0 + 1)));
-      const cv = document.createElement("canvas"); cv.width = W + 2; cv.height = H + 2; const c = cv.getContext("2d");
-      c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high"; c.drawImage(im, x0, y0, x1 - x0 + 1, y1 - y0 + 1, 1, 1, W, H);
-      const d = c.getImageData(0, 0, W + 2, H + 2), a = d.data, n = (W + 2) * (H + 2), solid = new Uint8Array(n), lum = (o) => 0.3 * a[o] + 0.59 * a[o + 1] + 0.11 * a[o + 2];
-      // the ramp's steps fall at the trophy's own shades (it's mostly bright: fixed steps would wash it out)
-      const ls = []; for (let i = 0; i < n; i++) if (a[i * 4 + 3] > 120) ls.push(lum(i * 4)); ls.sort((p, q) => p - q);
-      const cut = [0.12, 0.3, 0.52, 0.75, 0.93].map((q) => ls[Math.floor(q * (ls.length - 1))]);
-      for (let i = 0; i < n; i++) { const o = i * 4; if (a[o + 3] > 120) { const L = lum(o), k = cut.filter((v) => L > v).length, [r, g, b] = SB_RAMP[k]; a[o] = r; a[o + 1] = g; a[o + 2] = b; a[o + 3] = 255; solid[i] = 1; } else a[o + 3] = 0; }
-      // a one-pixel dark outline, like a sprite
-      const w2 = W + 2;
-      for (let i = 0; i < n; i++) { if (solid[i]) continue; const x = i % w2; if ((x > 0 && solid[i - 1]) || (x < w2 - 1 && solid[i + 1]) || solid[i - w2] || solid[i + w2]) { const o = i * 4; a[o] = 10; a[o + 1] = 16; a[o + 2] = 40; a[o + 3] = 255; } }
-      c.putImageData(d, 0, 0); ok(cv);
-    } catch { ok(null); } };
-    im.src = lombardiArt;
-  }));
-}
 function PixelSB({ yr, scale = 3.5 }) {
   const ref = useRef(null);
   const num = yr ? sbName(sbNumber(yr)).replace("Super Bowl ", "") : "";
@@ -185,6 +159,118 @@ function PixelSB({ yr, scale = 3.5 }) {
 const rec = (t) => `${t.w || 0}-${t.l || 0}${t.t ? `-${t.t}` : ""}`;
 const pct = (t) => ((t.w || 0) + (t.t || 0) * 0.5) / Math.max(1, (t.w || 0) + (t.l || 0) + (t.t || 0));
 
+// ---- shared by the shell and the retirement page: the white page's type, the career stat columns, a
+// stat tile, and the trophy case ----
+const narrow = MOBILE;
+const INK = "#151515", LINK = "#1a3fc4";
+const PH = { fontFamily: SANS, fontWeight: 700, color: INK };
+const NUM = { fontFamily: SANS, fontWeight: 800, color: INK, fontVariantNumeric: "tabular-nums" };
+const SERIF = { fontFamily: 'Georgia, "Times New Roman", serif', color: "#1d1d1d" };
+const CLUB = { fontFamily: SANS, fontWeight: 700, color: LINK };
+const Mark = ({ children }) => <span style={{ ...SERIF, fontWeight: 700, background: "#fff23a", padding: "1px 5px", boxDecorationBreak: "clone", WebkitBoxDecorationBreak: "clone" }}>{children}</span>;
+const Logo = (p) => <PixelLogo {...p} style={{ filter: "drop-shadow(2px 2px 0 #0002)", ...p.style }} />;
+const CAREER_LINE = {
+  QB: [["passYds", "Pass yds"], ["passTD", "TD"], ["passInt", "INT"], ["rushYds", "Rush yds"]],
+  RB: [["rushYds", "Rush yds"], ["rushTD", "TD"], ["rec", "Rec"], ["recYds", "Rec yds"]],
+  WR: [["rec", "Rec"], ["recYds", "Yds"], ["recTD", "TD"], ["tgt", "Tgt"]],
+  TE: [["rec", "Rec"], ["recYds", "Yds"], ["recTD", "TD"], ["tgt", "Tgt"]],
+  LB: [["tkl", "Tkl"], ["tfl", "TFL"], ["sacks", "Sacks"], ["ints", "INT"]],
+  DL: [["tkl", "Tkl"], ["sacks", "Sacks"], ["tfl", "TFL"], ["qbH", "QB hits"]],
+};
+const stat = (v, l) => <div key={l} style={{ textAlign: "center", minWidth: 0 }}><div style={{ ...NUM, fontSize: narrow ? 18 : 20 }}>{(v || 0).toLocaleString()}</div><div style={{ ...PH, fontSize: 11, color: "#666", whiteSpace: "nowrap" }}>{l}</div></div>;
+const CASE = {
+  off: [["mvp", mvpArt, "MVP"], ["opoy", opoyArt, "Offensive Player of the Year"], ["oroy", oroyArt, "Offensive Rookie of the Year"], ["sbmvp", sbmvpArt, "Super Bowl MVP"], ["ring", lombardiArt, "Super Bowl champion"], ["hof", jacketArt, "Hall of Fame"]],
+  def: [["mvp", mvpArt, "MVP"], ["dpoy", dpoyArt, "Defensive Player of the Year"], ["droy", droyArt, "Defensive Rookie of the Year"], ["sbmvp", sbmvpArt, "Super Bowl MVP"], ["ring", lombardiArt, "Super Bowl champion"], ["hof", jacketArt, "Hall of Fame"]],
+};
+/* his trophy case: the trophy room's art as 8-bit pixels, the ones he can win at his position, lit (and counted) once he has them */
+const caseFor = (c) => { const heis = c.college?.heisman || 0; return [...((c.college && (c.college.div === "FBS" || heis)) ? [["heisman", heismanArt, "Heisman Trophy"]] : []), ...CASE[["LB", "DE"].includes(c.key) ? "def" : "off"]]; };
+const wonOf = (c, ringN, hof) => { const won = {}; for (const s of c.seasons || []) for (const h of s.honors || []) won[h] = (won[h] || 0) + 1; if (ringN) won.ring = ringN; if (hof) won.hof = 1; const heis = c.college?.heisman || 0; if (heis) won.heisman = heis; return won; };
+const chipsOf = (won) => [["ap1", "ALL-PRO"], ["ap2", "2ND-TEAM ALL-PRO"], ["pb", "PRO BOWL"], ["cpoy", "COMEBACK PLAYER"]].filter(([k]) => won[k]);
+const trophyShelf = (won, caseList, chips) => (
+        <div style={{ background: "linear-gradient(180deg, #2a1d12, #1a120b)", boxShadow: "inset 0 0 0 3px #111, 4px 4px 0 #0a1f6b", padding: narrow ? "8px 8px 6px" : "10px 14px 8px" }}>
+          <div style={{ ...PH, fontSize: 12, color: "#f2d16b", letterSpacing: 1, marginBottom: 6 }}>TROPHY CASE</div>
+          <div style={{ display: "grid", gridTemplateColumns: `repeat(${caseList.length}, minmax(0,1fr))`, gap: narrow ? 3 : 8 }}>
+            {caseList.map(([k, art, name]) => { const n = won[k] || 0; return (
+              <div key={k} title={name} style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "flex-end", gap: 4, minWidth: 0, borderBottom: "4px solid #6b4a2b", paddingBottom: 4 }}>
+                <PixelTrophy src={art} res={k === "hof" ? 26 : 30} height={narrow ? 40 : 76} lit={n > 0} label={name} />
+                <div style={{ ...PH, fontSize: narrow ? 8.5 : 11, color: n ? "#ffd166" : "#8a7a66", textAlign: "center", lineHeight: 1.15, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: "100%" }}>{n > 1 ? `${n}x ` : ""}{{ heisman: "HEISMAN", mvp: "MVP", opoy: "OPOY", dpoy: "DPOY", oroy: "OROY", droy: "DROY", sbmvp: "SB MVP", ring: narrow ? "RING" : "SUPER BOWL", hof: narrow ? "HOF" : "HALL OF FAME" }[k]}</div>
+              </div>); })}
+          </div>
+          {chips.length > 0 && <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 8 }}>{chips.map(([k, l]) => <span key={k} style={{ ...PH, fontSize: 11, color: "#111", background: "#ffd166", padding: "3px 7px", boxShadow: "inset 0 0 0 2px #8a5a00" }}>{won[k] > 1 ? `${won[k]}x ` : ""}{l}</span>)}</div>}
+        </div>
+);
+const ordn = (n) => { const s = ["th", "st", "nd", "rd"], v = n % 100; return `${n}${s[(v - 20) % 10] || s[v] || s[0]}`; };
+// ---- the retirement page: his legacy, trophies and every club he played for (Career Mode, and the
+// players saved to My Hall of Fame) ----
+// keep a retired player for good: My Hall of Fame, on the main menu
+function SaveToHof({ career, champs }) {
+  const [saved, setSaved] = useState(() => inMyHof(career));
+  return <div style={{ marginBottom: 14 }}>
+    {saved ? <div style={{ ...SERIF, fontSize: 15, fontWeight: 700, color: "#15803d" }}>In My Hall of Fame. Open it from the main menu any time.</div>
+      : <><Btn big onClick={() => setSaved(saveToMyHof(career, champs))}>Save to My Hall of Fame</Btn><div style={{ ...SERIF, fontSize: 13, color: "#666", marginTop: 6 }}>Keep his career for good, to look back on from the main menu.</div></>}
+  </div>;
+}
+export function LegacyPage({ career, champs = [], TEAMS, T, footer = null }) {
+  const [hView, setHView] = useState("team"); // his clubs, or year by year
+  const R = career.retired, T0 = TEAMS.find((x) => x.ab === R.team) || T, pos = CAREER_POS[career.key]?.pos || career.key;
+  const seasons = career.seasons || [], tot = careerTotals(seasons), cols = CAREER_LINE[pos] || [];
+  const url = spriteURL(appearanceFrom(career.look, { name: career.name, number: R.num ?? 0, position: career.key }), teamColors(T0), "full", 1);
+  const ry = ringYears(career, champs), rings = ry.length, won = wonOf(career, rings, R.hof), owned = (TRAITS[career.key] || []).filter((x) => (career.traits || []).includes(x.id));
+  const L = legacyRating(career, rings), tier = legacyTier(L, career.key), peak = Math.max(R.ovr || 0, ...seasons.map((s) => s.ovr || 0));
+  const lc = L >= 88 ? "#b07a00" : L >= 74 ? "#15803d" : L >= 62 ? "#1d4ed8" : "#555";
+  const abOf = (s) => TEAMS[s.ti]?.ab || (typeof s.team === "string" ? s.team : TEAMS[s.team]?.ab) || "";
+  /* every club he played for, in the order he got there: his years, games and numbers there, and the rings he won with them */
+  const clubs = []; for (const s of seasons) { const ab = abOf(s); let g = clubs.find((x) => x.ab === ab); if (!g) clubs.push((g = { ab, ti: s.ti, ys: [], ss: [] })); g.ys.push(s.yr); g.ss.push(s); }
+  /* his seasons with a club, run by run: 2022-23, 2036 (a return is its own run, not one long span) */
+  const span = (ys) => { const s = [...new Set(ys)].sort((x, y) => x - y), runs = []; for (const y of s) { const r = runs[runs.length - 1]; if (r && y === r[1] + 1) r[1] = y; else runs.push([y, y]); } return runs.map(([lo, hi]) => (lo === hi ? `${lo}` : `${lo}-${String(hi).slice(-2)}`)).join(", "); };
+  const tdS = { padding: narrow ? "3px 4px" : "4px 6px", borderBottom: "1px solid #e8e3c8", ...NUM, fontSize: narrow ? 13 : 14, textAlign: "right", whiteSpace: "nowrap" };
+  const th = (h, i, left) => <th key={h + i} style={{ ...PH, fontSize: 12, color: "#555", textAlign: left ? "left" : "right", padding: narrow ? "3px 4px" : "4px 6px", borderBottom: "2px solid #d6cc9c" }}>{h}</th>;
+  const tabs = [["team", `By team (${clubs.length})`], ["year", `Year by year (${seasons.length})`]];
+  return (
+    <div style={{ background: R.hof ? "linear-gradient(#fff8dc, #f5e6b0)" : "#fffdf2", boxShadow: `inset 0 0 0 4px ${R.hof ? "#d4a017" : "#d6cc9c"}`, padding: narrow ? 14 : 22 }}>
+      <div style={{ textAlign: "center" }}>
+        <div style={{ ...PH, fontSize: narrow ? 13 : 15, letterSpacing: 2, color: R.hof ? "#8a5a00" : "#555" }}>{R.hof ? `PRO FOOTBALL HALL OF FAME · CLASS OF ${R.yr + 5}` : "CAREER COMPLETE"}</div>
+        <div style={{ ...CLUB, fontSize: narrow ? 28 : 36, marginTop: 6 }}>{career.name}</div>
+        <div style={{ ...SERIF, fontSize: 16, color: "#444" }}>{CAREER_POS[career.key]?.label || career.key} · {career.startYr === R.yr ? R.yr : `${career.startYr} to ${R.yr}`} · {seasons.length} season{seasons.length === 1 ? "" : "s"}{clubs.length > 1 ? ` · ${clubs.length} clubs` : ""}</div>
+      </div>
+      <div style={{ display: "grid", gridTemplateColumns: narrow ? "auto 1fr" : "auto 1fr", gap: narrow ? 12 : 24, alignItems: "center", marginTop: 12 }}>
+        <div style={{ display: "flex", justifyContent: "center" }}>{url && <img src={url} alt={career.name} width={narrow ? 72 : 150} height={narrow ? 144 : 300} style={{ imageRendering: "pixelated" }} />}</div>
+        <div style={{ minWidth: 0 }}>
+          {/* his legacy at his position */}
+          <div style={{ display: "flex", alignItems: "center", gap: narrow ? 10 : 14 }}>
+            <div style={{ textAlign: "center", flexShrink: 0, background: "#fff", padding: narrow ? "4px 8px" : "6px 12px", boxShadow: `inset 0 0 0 3px ${lc}, 3px 3px 0 #0a1f6b` }}><div style={{ ...PH, fontSize: 10, color: "#666", letterSpacing: 1 }}>LEGACY</div><div style={{ ...NUM, fontSize: narrow ? 32 : 42, color: lc, lineHeight: 1 }}>{L}</div></div>
+            <div style={{ minWidth: 0 }}><div style={{ ...PH, fontSize: narrow ? 15 : 19, fontWeight: 700, color: lc, lineHeight: 1.2 }}>{tier}</div><div style={{ ...SERIF, fontSize: 13, color: "#555", marginTop: 2 }}>{R.verdict} · Hall of Fame case {R.score} (85 gets in)</div></div>
+          </div>
+          <div style={{ height: 8, background: "#e8e3c8", marginTop: 8, boxShadow: "inset 0 0 0 2px #d6cc9c" }}><div style={{ width: `${L}%`, height: "100%", background: lc }} /></div>
+          <div style={{ ...SERIF, fontSize: 14, marginTop: 8, lineHeight: 1.45 }}>
+            {rings > 0 && <div><b>{rings === 1 ? "Super Bowl champion" : `${rings}-time Super Bowl champion`}</b> ({ry.join(", ")})</div>}
+            <div>Level {career.level}, peak OVR {peak}{owned.length > 0 ? ` · ${owned.map((x) => x.name).join(", ")}` : ""}</div>
+          </div>
+        </div>
+      </div>
+      <div style={{ display: "grid", gridTemplateColumns: `repeat(${cols.length + 1}, minmax(0,1fr))`, gap: 6, marginTop: 12 }}>{stat(seasons.reduce((a, s) => a + (s.line?.gp || 0), 0), "Games")}{cols.map(([k, l]) => stat(tot[k], l))}</div>
+      <div style={{ marginTop: 12 }}>{trophyShelf(won, caseFor(career), chipsOf(won))}</div>
+      {seasons.length > 0 && <>
+        <div role="tablist" style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 14 }}>{tabs.map(([k, l]) => { const on = hView === k; return <button key={k} role="tab" aria-selected={on} className="ez-btn" onClick={() => setHView(k)} style={{ ...PH, fontSize: 13, padding: "6px 10px", minHeight: 32, border: 0, cursor: "pointer", color: on ? "#fff" : INK, background: on ? "#1d4ed8" : "#eef3ff", boxShadow: on ? "inset 0 -3px 0 #0b2a8f" : "inset 0 0 0 2px #c9d6f5" }}>{l}</button>; })}</div>
+        <div style={{ overflowX: "auto", marginTop: 6 }}><table style={{ borderCollapse: "collapse", width: "100%", minWidth: 300 }}>
+          {hView === "team" ? <>
+            <thead><tr>{["Club", "Years", "Yrs", "G", ...cols.map((c) => c[1]), "SB"].map((h, i) => th(h, i, i < 2))}</tr></thead>
+            <tbody>{clubs.map((g) => { const L2 = careerTotals(g.ss), rg = ry.filter((y) => g.ys.includes(y)).length; return <tr key={g.ab}>
+              <td style={{ ...tdS, textAlign: "left" }}><span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><Logo ab={g.ab} size={narrow ? 20 : 24} />{narrow ? g.ab : TEAMS.find((x) => x.ab === g.ab)?.name || g.ab}</span></td>
+              <td style={{ ...tdS, textAlign: "left", whiteSpace: "normal", minWidth: 64 }}>{span(g.ys)}</td><td style={tdS}>{g.ys.length}</td><td style={tdS}>{L2.gp || 0}</td>
+              {cols.map(([k]) => <td key={k} style={tdS}>{(L2[k] || 0).toLocaleString()}</td>)}<td style={{ ...tdS, color: rg ? "#b07a00" : "#999", fontWeight: rg ? 800 : 400 }}>{rg || "-"}</td></tr>; })}</tbody>
+          </> : <>
+            <thead><tr>{["Year", "Club", "OVR", "G", ...cols.map((c) => c[1])].map((h, i) => th(h, i, i < 2))}</tr></thead>
+            <tbody>{seasons.map((s) => <tr key={s.yr}><td style={{ ...tdS, textAlign: "left" }}>{s.yr}{ry.includes(s.yr) ? " (SB)" : ""}</td><td style={{ ...tdS, textAlign: "left" }}>{abOf(s)}</td><td style={tdS}>{s.ovr}</td><td style={tdS}>{s.line?.gp || 0}</td>{cols.map(([k]) => <td key={k} style={tdS}>{(s.line?.[k] || 0).toLocaleString()}</td>)}</tr>)}</tbody>
+          </>}
+        </table></div>
+      </>}
+      {(career.log || []).length > 0 && <div style={{ ...SERIF, fontSize: 13, color: "#555", marginTop: 10 }}>{career.log.map((x, i) => <div key={i}>{x.yr}: {x.text}</div>)}</div>}
+      {footer}
+    </div>
+  );
+}
+
 export default function EasyShell({ teams, TEAMS, ui, yr, wk, sp, sched, pb, log, msg, step, busy, onFull, onSave, onMenu, phaseLabel, depthOrder, ezPicks = {}, setEzPicks, awards, onResign, draft, onPick, trades, champs = [], seasonHistory = [], fa = [], faOpen = false, onSignFA, faMarket = null, onOffer = null, shop = null, canExt = null, extRoomFor = null, onExtend = null, devFocus = null, onDevFocus, powerRankings = [], ownerGoal = null, plan = null, career = null, onCareerUp = null, careerBiz = null, onCareerBiz = null, onNewCareer = null }) {
   const [view, setView] = useState("home");
   const [sub, setSub] = useState(() => ({ team: "roster", stats: "pass", lineup: "offense", draft: "All", league: "leaders", lead: "pass", scope: "league", conf: teams[ui]?.c || "AFC", moves: sp === "draft" ? "draft" : sp === "freeagency" ? "fa" : "trade", fa: "All", scoreWk: null, board: "All" }));
@@ -196,7 +282,6 @@ export default function EasyShell({ teams, TEAMS, ui, yr, wk, sp, sched, pb, log
   const [walked, setWalked] = useState(() => new Set());
   const [gameBox, setGameBox] = useState(null); // a played game's box score, opened from its row
   const [cStat, setCStat] = useState("reg");
-  const [hView, setHView] = useState("team"); // the retirement page: his clubs, or year by year // Career tab: the regular season or the playoffs, year by year
   const ut = teams[ui], T = TEAMS[ui];
   const narrow = MOBILE;
   // a phone on its side: the screen is short and wide, so the club, the tabs and Save go in a rail down the left
@@ -217,13 +302,6 @@ export default function EasyShell({ teams, TEAMS, ui, yr, wk, sp, sched, pb, log
   const setS = (k, v) => setSub((x) => ({ ...x, [k]: v }));
 
   // inside the white page: crisp sans headings, newspaper serif, blue names, a yellow highlighter
-  const INK = "#151515", LINK = "#1a3fc4";
-  const PH = { fontFamily: SANS, fontWeight: 700, color: INK };
-  const NUM = { fontFamily: SANS, fontWeight: 800, color: INK, fontVariantNumeric: "tabular-nums" };
-  const SERIF = { fontFamily: 'Georgia, "Times New Roman", serif', color: "#1d1d1d" };
-  const CLUB = { fontFamily: SANS, fontWeight: 700, color: LINK };
-  const Mark = ({ children }) => <span style={{ ...SERIF, fontWeight: 700, background: "#fff23a", padding: "1px 5px", boxDecorationBreak: "clone", WebkitBoxDecorationBreak: "clone" }}>{children}</span>;
-  const Logo = (p) => <PixelLogo {...p} style={{ filter: "drop-shadow(2px 2px 0 #0002)", ...p.style }} />;
   const Face = ({ p, size = 36, res: r = 28, ti = ui }) => <PixelFace p={p} ab={TEAMS[ti]?.ab || T.ab} clr={ti < 0 ? "#6b7280" : TEAMS[ti]?.clr || T.clr} size={size} res={r} />;
   const Row = ({ children, style, onClick }) => <div className={onClick ? "ez-row ez-click" : "ez-row"} onClick={onClick} style={{ display: "flex", alignItems: "center", gap: narrow ? 10 : 14, padding: narrow ? "6px 4px" : "6px 10px", borderBottom: "2px solid #e4e4dc", ...style }}>{children}</div>;
   const Chips = ({ items, on, set }) => <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 12 }}>{items.map(([k, l]) => <button key={k} className="ez-btn" onClick={() => set(k)} style={{ fontSize: 14, padding: "6px 12px", background: on === k ? "#1d4ed8" : "#e8ecf5", color: on === k ? "#fff" : INK, boxShadow: on === k ? "0 3px 0 #0b2a8f" : "0 3px 0 #c5ccdc" }}>{l}</button>)}</div>;
@@ -372,14 +450,6 @@ export default function EasyShell({ teams, TEAMS, ui, yr, wk, sp, sched, pb, log
     </div>);
   };
   // ---- Career Mode: your player, front and center (career.js) ----
-  const CAREER_LINE = {
-    QB: [["passYds", "Pass yds"], ["passTD", "TD"], ["passInt", "INT"], ["rushYds", "Rush yds"]],
-    RB: [["rushYds", "Rush yds"], ["rushTD", "TD"], ["rec", "Rec"], ["recYds", "Rec yds"]],
-    WR: [["rec", "Rec"], ["recYds", "Yds"], ["recTD", "TD"], ["tgt", "Tgt"]],
-    TE: [["rec", "Rec"], ["recYds", "Yds"], ["recTD", "TD"], ["tgt", "Tgt"]],
-    LB: [["tkl", "Tkl"], ["tfl", "TFL"], ["sacks", "Sacks"], ["ints", "INT"]],
-    DL: [["tkl", "Tkl"], ["sacks", "Sacks"], ["tfl", "TFL"], ["qbH", "QB hits"]],
-  };
   // his skill points and traits: spend a point on a position skill; every five levels, a trait
   const upgrades = (me) => {
     const pts = pointsOf(career), slots = traitSlots(career), owned = (TRAITS[career.key] || []).filter((t) => (career.traits || []).includes(t.id)), nxt = nextTraitLevel(career);
@@ -411,7 +481,6 @@ export default function EasyShell({ teams, TEAMS, ui, yr, wk, sp, sched, pb, log
       </div>
     );
   };
-  const stat = (v, l) => <div key={l} style={{ textAlign: "center", minWidth: 0 }}><div style={{ ...NUM, fontSize: narrow ? 18 : 20 }}>{(v || 0).toLocaleString()}</div><div style={{ ...PH, fontSize: 11, color: "#666", whiteSpace: "nowrap" }}>{l}</div></div>;
   // the business side: his deal (offers when it's up), a trade request, retirement
   const business = () => {
     const B = careerBiz; if (!B || !onCareerBiz) return null;
@@ -435,11 +504,12 @@ export default function EasyShell({ teams, TEAMS, ui, yr, wk, sp, sched, pb, log
         {B.dealDue && <>
           {head("Your contract is up", "#b45309")}
           {!offers ? <div style={{ marginTop: 6 }}><Btn onClick={() => onCareerBiz({ kind: "offers" })}>Hear the offers</Btn></div>
-            : offers.map((o, i) => club(o.ti, <Btn kind={o.own ? "gold" : "blue"} onClick={() => onCareerBiz({ kind: "sign", i })}>{o.own ? "Re-sign" : "Sign"}</Btn>, `${o.yrs} yr${o.yrs > 1 ? "s" : ""}, $${o.sal}M a year. ${ROLE[o.role]}${o.role !== "starter" && o.ahead ? ` behind ${o.ahead}` : ""}.`))}
-          {offers && !offers.some((o) => o.own) && <div style={{ ...SERIF, fontSize: 13, color: "#b91c1c", marginTop: 4 }}>Your club didn't make an offer: the staff lost faith.</div>}
+            : offers.map((o, i) => club(o.ti, <Btn kind={o.own ? "gold" : "blue"} onClick={() => onCareerBiz({ kind: "sign", i })}>{o.own ? "Re-sign" : "Sign"}</Btn>, `${o.yrs} yr${o.yrs > 1 ? "s" : ""}, $${o.sal}M a year. ${ROLE[o.role]}${o.role !== "starter" && o.ahead ? ` behind ${o.ahead}` : ""}.${o.capped ? " All the cap room they have." : ""}`))}
+          {offers && !offers.some((o) => o.own) && <div style={{ ...SERIF, fontSize: 13, color: "#b91c1c", marginTop: 4 }}>{career.offers?.ownCap != null ? `Your club didn't make an offer: they have $${career.offers.ownCap}M in cap space, not enough for you.` : "Your club didn't make an offer: the staff lost faith."}</div>}
         </>}
         {suitors && <>
           <div style={{ marginTop: 8 }}>{head("Clubs that would trade for you", "#1d4ed8")}</div>
+          {!suitors.length && <div style={{ ...SERIF, fontSize: 14, marginTop: 4 }}>No club can fit your contract under the cap right now.</div>}
           {suitors.map((s, i) => club(s.ti, <Btn kind="blue" onClick={() => onCareerBiz({ kind: "go", i })}>Go</Btn>, `${ROLE[s.role]}${s.role !== "starter" && s.ahead ? ` behind ${s.ahead}` : ""}.${s.back ? ` ${s.back.name} (${s.back.ovr}) comes back.` : ""}`))}
           <div style={{ marginTop: 6 }}><Btn kind="dark" onClick={() => onCareerBiz({ kind: "stay" })}>Stay put</Btn></div>
         </>}
@@ -456,28 +526,6 @@ export default function EasyShell({ teams, TEAMS, ui, yr, wk, sp, sched, pb, log
   // ---- the Career tab: the whole player, head to toe, in his club's colours; his trophy case (the trophy
   // room's art as 8-bit pixels: the ones he can win at his position, lit once he has one); this season,
   // his career totals and his year-by-year line ----
-  const CASE = {
-    off: [["mvp", mvpArt, "MVP"], ["opoy", opoyArt, "Offensive Player of the Year"], ["oroy", oroyArt, "Offensive Rookie of the Year"], ["sbmvp", sbmvpArt, "Super Bowl MVP"], ["ring", lombardiArt, "Super Bowl champion"], ["hof", jacketArt, "Hall of Fame"]],
-    def: [["mvp", mvpArt, "MVP"], ["dpoy", dpoyArt, "Defensive Player of the Year"], ["droy", droyArt, "Defensive Rookie of the Year"], ["sbmvp", sbmvpArt, "Super Bowl MVP"], ["ring", lombardiArt, "Super Bowl champion"], ["hof", jacketArt, "Hall of Fame"]],
-  };
-  /* his trophy case: the trophy room's art as 8-bit pixels, the ones he can win at his position, lit (and counted) once he has them */
-  const caseFor = (c) => { const heis = c.college?.heisman || 0; return [...((c.college && (c.college.div === "FBS" || heis)) ? [["heisman", heismanArt, "Heisman Trophy"]] : []), ...CASE[["LB", "DE"].includes(c.key) ? "def" : "off"]]; };
-  const wonOf = (c, ringN, hof) => { const won = {}; for (const s of c.seasons || []) for (const h of s.honors || []) won[h] = (won[h] || 0) + 1; if (ringN) won.ring = ringN; if (hof) won.hof = 1; const heis = c.college?.heisman || 0; if (heis) won.heisman = heis; return won; };
-  const chipsOf = (won) => [["ap1", "ALL-PRO"], ["ap2", "2ND-TEAM ALL-PRO"], ["pb", "PRO BOWL"], ["cpoy", "COMEBACK PLAYER"]].filter(([k]) => won[k]);
-  const trophyShelf = (won, caseList, chips) => (
-          <div style={{ background: "linear-gradient(180deg, #2a1d12, #1a120b)", boxShadow: "inset 0 0 0 3px #111, 4px 4px 0 #0a1f6b", padding: narrow ? "8px 8px 6px" : "10px 14px 8px" }}>
-            <div style={{ ...PH, fontSize: 12, color: "#f2d16b", letterSpacing: 1, marginBottom: 6 }}>TROPHY CASE</div>
-            <div style={{ display: "grid", gridTemplateColumns: `repeat(${caseList.length}, minmax(0,1fr))`, gap: narrow ? 3 : 8 }}>
-              {caseList.map(([k, art, name]) => { const n = won[k] || 0; return (
-                <div key={k} title={name} style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "flex-end", gap: 4, minWidth: 0, borderBottom: "4px solid #6b4a2b", paddingBottom: 4 }}>
-                  <PixelTrophy src={art} res={k === "hof" ? 26 : 30} height={narrow ? 40 : 76} lit={n > 0} label={name} />
-                  <div style={{ ...PH, fontSize: narrow ? 8.5 : 11, color: n ? "#ffd166" : "#8a7a66", textAlign: "center", lineHeight: 1.15, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: "100%" }}>{n > 1 ? `${n}x ` : ""}{{ heisman: "HEISMAN", mvp: "MVP", opoy: "OPOY", dpoy: "DPOY", oroy: "OROY", droy: "DROY", sbmvp: "SB MVP", ring: narrow ? "RING" : "SUPER BOWL", hof: narrow ? "HOF" : "HALL OF FAME" }[k]}</div>
-                </div>); })}
-            </div>
-            {chips.length > 0 && <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 8 }}>{chips.map(([k, l]) => <span key={k} style={{ ...PH, fontSize: 11, color: "#111", background: "#ffd166", padding: "3px 7px", boxShadow: "inset 0 0 0 2px #8a5a00" }}>{won[k] > 1 ? `${won[k]}x ` : ""}{l}</span>)}</div>}
-          </div>
-  );
-  const ordn = (n) => { const s = ["th", "st", "nd", "rd"], v = n % 100; return `${n}${s[(v - 20) % 10] || s[v] || s[0]}`; };
   const careerTab = () => {
     if (!career) return null;
     const me = roster.find((p) => p.id === career.pid) || (ut?.ir || []).find((p) => p.id === career.pid) || (ut?.ps || []).find((p) => p.id === career.pid);
@@ -521,7 +569,7 @@ export default function EasyShell({ teams, TEAMS, ui, yr, wk, sp, sched, pb, log
           </div>
           <div style={{ textAlign: narrow ? "left" : "center", minWidth: 0 }}>
             <div style={{ ...CLUB, fontSize: land ? 17 : narrow ? 20 : 22, color: INK, lineHeight: 1.1 }}>{career.name}</div>
-            <div style={{ ...SERIF, fontSize: 14, color: "#555", marginTop: 2 }}>{cp?.label || career.key}{me?.num != null ? ` · #${me.num}` : ""}</div>
+            <div style={{ ...SERIF, fontSize: 14, color: "#555", marginTop: 2 }}>{cp?.label || career.key}{career.arch && archetypeOf(career.key, career.arch) ? ` · ${archetypeOf(career.key, career.arch).name}` : ""}{me?.num != null ? ` · #${me.num}` : ""}</div>
             <div style={{ ...SERIF, fontSize: 14, color: "#555" }}>{R0 ? `Retired ${R0.yr}` : `${T0.city} ${T0.name}`}</div>
             {me && <div style={{ ...SERIF, fontSize: 14, color: "#555" }}>Age {me.age}{me.ht_ ? ` · ${typeof me.ht_ === "number" ? `${Math.floor(me.ht_ / 12)}'${me.ht_ % 12}"` : me.ht_}` : ""}{me.wt ? ` · ${me.wt} lb` : ""}</div>}
             <div style={{ display: "flex", gap: 14, justifyContent: narrow ? "flex-start" : "center", marginTop: 6 }}>
@@ -556,64 +604,6 @@ export default function EasyShell({ teams, TEAMS, ui, yr, wk, sp, sched, pb, log
     );
   };
   // his career's over: the induction (or the farewell), the full-body sprite in his last club's colours
-  const hallOfFame = () => {
-    const R = career.retired, T0 = TEAMS.find((x) => x.ab === R.team) || T, pos = CAREER_POS[career.key]?.pos || career.key;
-    const seasons = career.seasons || [], tot = careerTotals(seasons), cols = CAREER_LINE[pos] || [];
-    const url = spriteURL(appearanceFrom(career.look, { name: career.name, number: R.num ?? 0, position: career.key }), teamColors(T0), "full", 1);
-    const ry = ringYears(career, champs), rings = ry.length, won = wonOf(career, rings, R.hof), owned = (TRAITS[career.key] || []).filter((x) => (career.traits || []).includes(x.id));
-    const L = legacyRating(career, rings), tier = legacyTier(L, career.key), peak = Math.max(R.ovr || 0, ...seasons.map((s) => s.ovr || 0));
-    const lc = L >= 88 ? "#b07a00" : L >= 74 ? "#15803d" : L >= 62 ? "#1d4ed8" : "#555";
-    const abOf = (s) => TEAMS[s.ti]?.ab || (typeof s.team === "string" ? s.team : TEAMS[s.team]?.ab) || "";
-    /* every club he played for, in the order he got there: his years, games and numbers there, and the rings he won with them */
-    const clubs = []; for (const s of seasons) { const ab = abOf(s); let g = clubs.find((x) => x.ab === ab); if (!g) clubs.push((g = { ab, ti: s.ti, ys: [], ss: [] })); g.ys.push(s.yr); g.ss.push(s); }
-    const span = (ys) => { const lo = Math.min(...ys), hi = Math.max(...ys); return lo === hi ? `${lo}` : `${lo}-${String(hi).slice(-2)}`; };
-    const tdS = { padding: narrow ? "3px 4px" : "4px 6px", borderBottom: "1px solid #e8e3c8", ...NUM, fontSize: narrow ? 13 : 14, textAlign: "right", whiteSpace: "nowrap" };
-    const th = (h, i, left) => <th key={h + i} style={{ ...PH, fontSize: 12, color: "#555", textAlign: left ? "left" : "right", padding: narrow ? "3px 4px" : "4px 6px", borderBottom: "2px solid #d6cc9c" }}>{h}</th>;
-    const tabs = [["team", `By team (${clubs.length})`], ["year", `Year by year (${seasons.length})`]];
-    return (
-      <div style={{ background: R.hof ? "linear-gradient(#fff8dc, #f5e6b0)" : "#fffdf2", boxShadow: `inset 0 0 0 4px ${R.hof ? "#d4a017" : "#d6cc9c"}`, padding: narrow ? 14 : 22 }}>
-        <div style={{ textAlign: "center" }}>
-          <div style={{ ...PH, fontSize: narrow ? 13 : 15, letterSpacing: 2, color: R.hof ? "#8a5a00" : "#555" }}>{R.hof ? `PRO FOOTBALL HALL OF FAME · CLASS OF ${R.yr + 5}` : "CAREER COMPLETE"}</div>
-          <div style={{ ...CLUB, fontSize: narrow ? 28 : 36, marginTop: 6 }}>{career.name}</div>
-          <div style={{ ...SERIF, fontSize: 16, color: "#444" }}>{CAREER_POS[career.key]?.label || career.key} · {career.startYr === R.yr ? R.yr : `${career.startYr} to ${R.yr}`} · {seasons.length} season{seasons.length === 1 ? "" : "s"}{clubs.length > 1 ? ` · ${clubs.length} clubs` : ""}</div>
-        </div>
-        <div style={{ display: "grid", gridTemplateColumns: narrow ? "auto 1fr" : "auto 1fr", gap: narrow ? 12 : 24, alignItems: "center", marginTop: 12 }}>
-          <div style={{ display: "flex", justifyContent: "center" }}>{url && <img src={url} alt={career.name} width={narrow ? 72 : 150} height={narrow ? 144 : 300} style={{ imageRendering: "pixelated" }} />}</div>
-          <div style={{ minWidth: 0 }}>
-            {/* his legacy at his position */}
-            <div style={{ display: "flex", alignItems: "center", gap: narrow ? 10 : 14 }}>
-              <div style={{ textAlign: "center", flexShrink: 0, background: "#fff", padding: narrow ? "4px 8px" : "6px 12px", boxShadow: `inset 0 0 0 3px ${lc}, 3px 3px 0 #0a1f6b` }}><div style={{ ...PH, fontSize: 10, color: "#666", letterSpacing: 1 }}>LEGACY</div><div style={{ ...NUM, fontSize: narrow ? 32 : 42, color: lc, lineHeight: 1 }}>{L}</div></div>
-              <div style={{ minWidth: 0 }}><div style={{ ...PH, fontSize: narrow ? 15 : 19, fontWeight: 700, color: lc, lineHeight: 1.2 }}>{tier}</div><div style={{ ...SERIF, fontSize: 13, color: "#555", marginTop: 2 }}>{R.verdict} · Hall of Fame case {R.score} (85 gets in)</div></div>
-            </div>
-            <div style={{ height: 8, background: "#e8e3c8", marginTop: 8, boxShadow: "inset 0 0 0 2px #d6cc9c" }}><div style={{ width: `${L}%`, height: "100%", background: lc }} /></div>
-            <div style={{ ...SERIF, fontSize: 14, marginTop: 8, lineHeight: 1.45 }}>
-              {rings > 0 && <div><b>{rings === 1 ? "Super Bowl champion" : `${rings}-time Super Bowl champion`}</b> ({ry.join(", ")})</div>}
-              <div>Level {career.level}, peak OVR {peak}{owned.length > 0 ? ` · ${owned.map((x) => x.name).join(", ")}` : ""}</div>
-            </div>
-          </div>
-        </div>
-        <div style={{ display: "grid", gridTemplateColumns: `repeat(${cols.length + 1}, minmax(0,1fr))`, gap: 6, marginTop: 12 }}>{stat(seasons.reduce((a, s) => a + (s.line?.gp || 0), 0), "Games")}{cols.map(([k, l]) => stat(tot[k], l))}</div>
-        <div style={{ marginTop: 12 }}>{trophyShelf(won, caseFor(career), chipsOf(won))}</div>
-        {seasons.length > 0 && <>
-          <div role="tablist" style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 14 }}>{tabs.map(([k, l]) => { const on = hView === k; return <button key={k} role="tab" aria-selected={on} className="ez-btn" onClick={() => setHView(k)} style={{ ...PH, fontSize: 13, padding: "6px 10px", minHeight: 32, border: 0, cursor: "pointer", color: on ? "#fff" : INK, background: on ? "#1d4ed8" : "#eef3ff", boxShadow: on ? "inset 0 -3px 0 #0b2a8f" : "inset 0 0 0 2px #c9d6f5" }}>{l}</button>; })}</div>
-          <div style={{ overflowX: "auto", marginTop: 6 }}><table style={{ borderCollapse: "collapse", width: "100%", minWidth: 300 }}>
-            {hView === "team" ? <>
-              <thead><tr>{["Club", "Years", "Yrs", "G", ...cols.map((c) => c[1]), "SB"].map((h, i) => th(h, i, i < 2))}</tr></thead>
-              <tbody>{clubs.map((g) => { const L2 = careerTotals(g.ss), rg = ry.filter((y) => g.ys.includes(y)).length; return <tr key={g.ab}>
-                <td style={{ ...tdS, textAlign: "left" }}><span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><Logo ab={g.ab} size={narrow ? 20 : 24} />{narrow ? g.ab : TEAMS.find((x) => x.ab === g.ab)?.name || g.ab}</span></td>
-                <td style={{ ...tdS, textAlign: "left" }}>{span(g.ys)}</td><td style={tdS}>{g.ys.length}</td><td style={tdS}>{L2.gp || 0}</td>
-                {cols.map(([k]) => <td key={k} style={tdS}>{(L2[k] || 0).toLocaleString()}</td>)}<td style={{ ...tdS, color: rg ? "#b07a00" : "#999", fontWeight: rg ? 800 : 400 }}>{rg || "-"}</td></tr>; })}</tbody>
-            </> : <>
-              <thead><tr>{["Year", "Club", "OVR", "G", ...cols.map((c) => c[1])].map((h, i) => th(h, i, i < 2))}</tr></thead>
-              <tbody>{seasons.map((s) => <tr key={s.yr}><td style={{ ...tdS, textAlign: "left" }}>{s.yr}{ry.includes(s.yr) ? " (SB)" : ""}</td><td style={{ ...tdS, textAlign: "left" }}>{abOf(s)}</td><td style={tdS}>{s.ovr}</td><td style={tdS}>{s.line?.gp || 0}</td>{cols.map(([k]) => <td key={k} style={tdS}>{(s.line?.[k] || 0).toLocaleString()}</td>)}</tr>)}</tbody>
-            </>}
-          </table></div>
-        </>}
-        {(career.log || []).length > 0 && <div style={{ ...SERIF, fontSize: 13, color: "#555", marginTop: 10 }}>{career.log.map((x, i) => <div key={i}>{x.yr}: {x.text}</div>)}</div>}
-        {onNewCareer && <div style={{ textAlign: "center", marginTop: 16 }}><Btn big onClick={onNewCareer}>Start a new career</Btn><div style={{ ...SERIF, fontSize: 13, color: "#666", marginTop: 6 }}>This career stays in the league's history.</div></div>}
-      </div>
-    );
-  };
   const careerCard = ({ side = true } = {}) => { // (side: his skill points and contract inside the card; the desktop home puts them in its right column)
     if (!career) return null;
     const me = roster.find((p) => p.id === career.pid) || (ut?.ir || []).find((p) => p.id === career.pid) || (ut?.ps || []).find((p) => p.id === career.pid);
@@ -720,13 +710,16 @@ export default function EasyShell({ teams, TEAMS, ui, yr, wk, sp, sched, pb, log
           {me && upgrades(me)}
           {business()}
           <div style={{ marginTop: 14, marginBottom: 4, fontSize: 16 }}><Mark>News</Mark></div>
-          {(log || []).filter((l) => !/INJUR|injur|placed on IR/.test(String(l))).slice(0, 5).map((l, i) => <div key={i} style={{ ...SERIF, fontSize: 14, lineHeight: 1.35, padding: "4px 2px", borderBottom: "2px solid #e4e4dc", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{String(l)}</div>)}
+          {(log || []).filter((l) => career || !/INJUR|injur|placed on IR/.test(String(l))).slice(0, 5).map((l, i) => <div key={i} style={{ ...SERIF, fontSize: 14, lineHeight: 1.35, padding: "4px 2px", borderBottom: "2px solid #e4e4dc", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{String(l)}</div>)}
         </div>
       </div>
     );
   };
   const home = () => {
-    if (career?.retired) return hallOfFame();
+    if (career?.retired) return <LegacyPage career={career} champs={champs} TEAMS={TEAMS} T={T} footer={<div style={{ textAlign: "center", marginTop: 16 }}>
+      <SaveToHof career={career} champs={champs} />
+      {onNewCareer && <><Btn big onClick={onNewCareer}>Start a new career</Btn><div style={{ ...SERIF, fontSize: 13, color: "#666", marginTop: 6 }}>This career stays in the league's history.</div></>}
+    </div>} />;
     if (career && (!narrow || land)) return careerHome();
     const opp = next ? TEAMS[next.h === ui ? next.a : next.h] : null, oppT = next ? teams[next.h === ui ? next.a : next.h] : null;
     const offseason = sp === "resign" || sp === "draft";
@@ -773,7 +766,7 @@ export default function EasyShell({ teams, TEAMS, ui, yr, wk, sp, sched, pb, log
           <div style={{ marginBottom: 6, fontSize: 16 }}><Mark>Recent games</Mark></div>
           {games.length ? games.slice(0, narrow ? 3 : 4).map(gameRow) : <div style={{ ...SERIF, fontSize: 16, padding: "6px 2px" }}>No games played yet.</div>}
           <div style={{ margin: "16px 0 6px", fontSize: 16 }}><Mark>News</Mark></div>
-          {(log || []).filter((l) => !/INJUR|injur|placed on IR/.test(String(l))).slice(0, narrow ? 4 : 5).map((l, i) => <div key={i} style={{ ...SERIF, fontSize: 15, lineHeight: 1.4, padding: "5px 2px", borderBottom: "2px solid #e4e4dc", overflow: "hidden", textOverflow: "ellipsis", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical" }}>{String(l)}</div>)}
+          {(log || []).filter((l) => career || !/INJUR|injur|placed on IR/.test(String(l))).slice(0, narrow ? 4 : 5).map((l, i) => <div key={i} style={{ ...SERIF, fontSize: 15, lineHeight: 1.4, padding: "5px 2px", borderBottom: "2px solid #e4e4dc", overflow: "hidden", textOverflow: "ellipsis", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical" }}>{String(l)}</div>)}
         </div>
       </div>
     );

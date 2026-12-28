@@ -7,6 +7,7 @@ import React, { useState } from "react";
 import { CAREER_POS, CAREER_KEYS } from "./career.js";
 import { PlayerSpriteRenderer as R, STARTER, appearanceFrom } from "./careerAppearance.js";
 import PlayerSprite from "./PlayerSprite.jsx";
+import { ARCHETYPES, archetypeOf } from "./careerIdentity.js";
 
 // ---- the creator's labels ----
 const LABELS = { darkBrown: "Dark brown", detroit: "Honolulu blue", royal: "Royal blue", none: "None", on: "On", shaved: "Shaved", "short-fade": "Short fade", "buzz-cut": "Buzz cut", "crew-cut": "Crew cut", "curly-top": "Curly top", "side-part": "Side part", "diamond-left": "Left stud", "diamond-right": "Right stud", "diamond-pair": "Both studs", diamond: "Diamond chain", silver: "Silver", tennis: "Diamond tennis", cuban: "Iced Cuban", "gold-cuban": "Gold Cuban", rope: "Gold rope", "gold-tennis": "Gold tennis", round: "Round diamond", princess: "Princess-cut diamond", hoop: "Diamond hoop", cross: "Cross", false: "Off", true: "On" };
@@ -71,8 +72,10 @@ const CSS = `
 .cc.compact .side .plate-name{font-size:15px}
 .cc.compact .side .plate-sub{font-size:11px;margin:0}
 .cc.compact .side .plate-no{font-size:20px;line-height:1}
-.cc.compact .side .action{padding:7px 4px;font-size:12px;margin-top:auto}
-.cc.compact .side .action+.action{margin-top:0}
+.cc.compact .side .acts{display:flex;gap:5px;margin-top:auto}
+.cc.compact .side .action{padding:7px 4px;font-size:12px;flex:1 1 auto;min-width:0}
+.cc.compact .side .action+.action{flex:0 0 auto;padding:7px 8px}
+.cc.compact:not(.tiny) .side .acts{flex-direction:column}.cc.compact:not(.tiny) .side .action+.action{padding:7px 4px}
 .cc.compact .ctabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:8px 0 0}
 .cc.compact .ctabs button{border:2px solid var(--border);border-radius:0;padding:7px 2px;background:#7eabd2;font-weight:800;color:#182c46;font-size:12px;min-height:34px}
 .cc.compact .ctabs button[aria-current]{background:var(--paper);color:var(--dark);box-shadow:inset 0 -4px #ffbf13}
@@ -107,7 +110,7 @@ const TABS = [["player", "Player"], ["appearance", "Appearance"], ["equipment", 
 // line each, so a tab fits under the preview without scrolling
 const CTABS = [["player", "Player"], ["look", "Look"], ["gear", "Gear"], ["jewellery", "Jewellery"]];
 
-export default function CareerDesigner({ app, setApp, first, setFirst, last, setLast, num, setNum, posKey, setPosKey, wide, compact = false, short = false, footer = null }) {
+export default function CareerDesigner({ app, setApp, first, setFirst, last, setLast, num, setNum, posKey, setPosKey, arch, setArch = () => {}, onRandomize = null, wide, compact = false, short = false, footer = null }) {
   const [tab, setTab] = useState("player");
   const a = appearanceFrom(app);
   const set = (k, v) => setApp((x) => appearanceFrom({ ...x, [k]: v }));
@@ -125,7 +128,11 @@ export default function CareerDesigner({ app, setApp, first, setFirst, last, set
   };
   const F = ({ children }) => <span className="fieldlabel">{children}</span>;
   const pos = CAREER_POS[posKey];
-  const randomize = () => setApp((x) => { const c = { ...x }; for (const k of RANDOM_KEYS) c[k] = pick(values(k)); return appearanceFrom(c); });
+  // Randomize: the look and the build, and (from the career flow) his name, number and style of play too
+  const randomize = () => { setApp((x) => { const c = { ...x }; for (const k of RANDOM_KEYS) c[k] = pick(values(k)); return appearanceFrom(c); }); onRandomize?.(); };
+  // his style of play (the position's archetypes)
+  const archs = ARCHETYPES[posKey] || [], ar = archetypeOf(posKey, arch);
+  const stepArch = (d) => { const i = archs.findIndex((x) => x.id === ar?.id); setArch(archs[(i + d + archs.length) % archs.length].id); };
   const reset = () => setApp(() => appearanceFrom({ ...STARTER }));
   const fullH = wide ? 512 : 256;
   const nameInputs = (
@@ -155,7 +162,7 @@ export default function CareerDesigner({ app, setApp, first, setFirst, last, set
   // hair, chains and earrings show, beside the full body) stays put; the tabs sit under it; only the
   // choices box scrolls, if a tab's choices run past it ----
   if (compact) {
-    const tiny = short === "tiny", ph = tiny ? 100 : short ? 132 : 176; // (the portrait at about 1x, 1.5x or 2x; the body at the same height)
+    const tiny = short === "tiny", ph = tiny ? 100 : short ? 132 : 158; // (the portrait at about 1x, 1.5x or 2x; the body at the same height)
     return (
       <div className={tiny ? "cc compact tiny" : "cc compact"}>
         <style>{CSS}</style>
@@ -166,8 +173,7 @@ export default function CareerDesigner({ app, setApp, first, setFirst, last, set
             <div className="plate-name">{a.name}</div>
             <div className="plate-sub">{pos?.label || posKey} · {label("build", a.build)}</div>
             <div className="plate-no">#{a.number}</div>
-            <button type="button" className="action" onClick={randomize}>Randomize</button>
-            <button type="button" className="action" onClick={reset}>Reset</button>
+            <div className="acts"><button type="button" className="action" onClick={randomize}>Randomize</button><button type="button" className="action" onClick={reset}>Reset</button></div>
           </div>
         </div>
         <nav className="ctabs" aria-label="Customization sections">{CTABS.map(([k, l]) => <button key={k} type="button" aria-current={tab === k ? "page" : undefined} onClick={() => setTab(k)}>{l}</button>)}</nav>
@@ -175,9 +181,11 @@ export default function CareerDesigner({ app, setApp, first, setFirst, last, set
           {tab === "player" && <>
             {nameInputs}
             <div className="posrow" role="radiogroup" aria-label="Position">{CAREER_KEYS.map((k) => <button key={k} type="button" role="radio" aria-checked={k === posKey} aria-pressed={k === posKey} className="choice" title={CAREER_POS[k].label} onClick={() => setPosKey(k)}>{k}</button>)}</div>
+            {ar && <div className="crow"><span className="rl">Style</span>
+              <div className="step" role="group" aria-label="Style of play"><button type="button" aria-label="Previous style" onClick={() => stepArch(-1)}>&lsaquo;</button><button type="button" className="sv" aria-label={`Style: ${ar.name}`} onClick={() => stepArch(1)}>{ar.name}</button><button type="button" aria-label="Next style" onClick={() => stepArch(1)}>&rsaquo;</button></div></div>}
+            {ar && <div className="bnote">{ar.desc}</div>}
             <Row l="Build" k="build" />
-            <div className="bnote">{BUILD_NOTE[a.build]}</div>
-            <div className="crow"><span className="rl">Uniform</span><span className="sl">Jersey</span><Step k="jerseyColor" col /><span className="sl">Pants</span><Step k="pantsColor" col /></div>
+            {!ar && <div className="bnote">{BUILD_NOTE[a.build]}</div>}
           </>}
           {tab === "look" && <>
             <Row l="Complexion" k="skinTone" />
@@ -186,6 +194,7 @@ export default function CareerDesigner({ app, setApp, first, setFirst, last, set
             <Row l="Facial hair" k="facialHair" ck="facialHairColor" />
           </>}
           {tab === "gear" && <>
+            <div className="crow"><span className="rl">Uniform</span><span className="sl">Jersey</span><Step k="jerseyColor" col /><span className="sl">Pants</span><Step k="pantsColor" col /></div>
             <Row l="Headband" k="headband" ck="headbandColor" />
             <Row l="Wristbands" k="wristbands" ck="wristbandColor" />
             <Row l="Gloves" k="gloves" />
@@ -215,7 +224,7 @@ export default function CareerDesigner({ app, setApp, first, setFirst, last, set
           <h2 className="heading">PLAYER PREVIEW</h2>
           <div className="playerplate">
             <div className="portrait-wrap"><PlayerSprite app={a} kind="portrait" height={88} /></div>
-            <div><div className="plate-name">{a.name}</div><div className="plate-sub">{pos?.label || posKey} · {label("build", a.build)} build</div><div className="plate-no">#{a.number}</div></div>
+            <div><div className="plate-name">{a.name}</div><div className="plate-sub">{pos?.label || posKey} · {label("build", a.build)} build{ar ? ` · ${ar.name}` : ""}</div><div className="plate-no">#{a.number}</div></div>
           </div>
           <div className="field"><PlayerSprite app={a} height={fullH} alt={`${a.name}, full body`} /></div>
           <div className="scale-preview"><div className="mini"><PlayerSprite app={a} height={64} /></div><div className="scale-text">Combine-size preview<br /><span style={{ fontWeight: 400 }}>Small-scale sprite rendering</span></div></div>
@@ -229,6 +238,9 @@ export default function CareerDesigner({ app, setApp, first, setFirst, last, set
                 {nameInputs}
                 <F>Position</F>
                 {positions}
+                {ar && <><F>Style of play</F>
+                  <div className="group" role="radiogroup" aria-label="Style of play">{archs.map((x) => <button key={x.id} type="button" role="radio" aria-checked={x.id === ar.id} aria-pressed={x.id === ar.id} className="choice" onClick={() => setArch(x.id)}>{x.name}</button>)}</div>
+                  <div className="note">{ar.desc}</div></>}
                 <F>Build</F><Group k="build" />
                 <div className="note">{BUILD_NOTE[a.build]}</div>
               </section>

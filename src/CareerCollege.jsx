@@ -57,7 +57,7 @@ export function SchoolBadge({ school, size = 40, res = 22, style }) {
 }
 
 // One LED strip you drive: the arrows (or a tap on an item, or a swipe) move it; the item under the gold marker is your pick
-function Picker({ label, items, index, onPick, itemW, render, narrow }) {
+function Picker({ label, items, index, onPick, itemW, render, narrow, tiny }) {
   const wrap = useRef(null), [cw, setCw] = useState(0), drag = useRef(null);
   useLayoutEffect(() => { const f = () => setCw(wrap.current?.clientWidth || 0); f(); window.addEventListener("resize", f); return () => window.removeEventListener("resize", f); }, []);
   const h = narrow ? 50 : 58, go = (d) => onPick(Math.max(0, Math.min(items.length - 1, index + d)));
@@ -67,7 +67,7 @@ function Picker({ label, items, index, onPick, itemW, render, narrow }) {
       <span style={{ width: 0, height: 0, borderTop: "9px solid transparent", borderBottom: "9px solid transparent", [d < 0 ? "borderRight" : "borderLeft"]: "11px solid #1a1000" }} />
     </button>);
   return (
-    <div style={{ marginBottom: narrow ? 10 : 14 }}>
+    <div style={{ marginBottom: tiny ? 5 : narrow ? 10 : 14 }}>
       <div style={{ marginBottom: 5 }}><Pix text={label} px={2} color="#fff" shadow="#0a1f6b" /></div>
       <div style={{ display: "flex", gap: 8, height: h }}>
         {arrow(-1)}
@@ -99,29 +99,36 @@ const levelNote = (s) => {
 export function CollegePick({ posKey, look, name, narrow, short, onSim, onBack }) {
   const [d, setD] = useState(0), [c, setC] = useState(0), [s, setS] = useState(0);
   const div = DIVISIONS[d], confs = Object.keys(div.conferences), conf = confs[Math.min(c, confs.length - 1)], schools = div.conferences[conf], school = schools[Math.min(s, schools.length - 1)];
+  // Random: any school in the country, every one as likely as the next
+  const random = () => {
+    const all = DIVISIONS.flatMap((dv, di) => Object.keys(dv.conferences).flatMap((cf, ci) => dv.conferences[cf].map((_, si) => [di, ci, si])));
+    const [di, ci, si] = all[Math.floor(Math.random() * all.length)]; setD(di); setC(ci); setS(si);
+  };
   const lit = (t, on) => <Pix text={t} px={2} color={on ? "#ffd75e" : "#ffb300"} shadow={on ? "#5a3a00" : "#3a2200"} />;
-  const sprite = <PlayerSprite app={look} colors={collegeColors(school)} height={narrow ? (short ? 118 : 150) : 220} alt={`${name} in ${school.name} colours`} />;
+  const tiny = short === "tiny";
+  const sprite = <PlayerSprite app={look} colors={collegeColors(school)} height={narrow ? (tiny ? 96 : short ? 118 : 150) : 220} alt={`${name} in ${school.name} colours`} />;
   return (
     <div className="ez" style={{ minHeight: "var(--vh, 100vh)", background: BLUE, fontFamily: SANS, padding: narrow ? "calc(12px + env(safe-area-inset-top)) 10px calc(12px + env(safe-area-inset-bottom))" : "26px 24px", display: "flex", justifyContent: "center" }}>
       <div style={{ width: "100%", maxWidth: 760 }}>
-        <div style={{ display: "flex", justifyContent: "center", marginBottom: narrow ? 10 : 16 }}><Pix text="PICK YOUR COLLEGE" px={narrow ? 3 : 4} color="#ffb300" shadow="#3a2200" /></div>
-        <Picker label="DIVISION" items={DIVISIONS} index={d} onPick={(i) => { setD(i); setC(0); setS(0); }} itemW={narrow ? 120 : 150} narrow={narrow} render={(x, on) => lit(x.key === "FBS" ? "D1 FBS" : "D1 FCS", on)} />
-        <Picker label="CONFERENCE" items={confs} index={confs.indexOf(conf)} onPick={(i) => { setC(i); setS(0); }} itemW={narrow ? 108 : 126} narrow={narrow} render={(x, on) => lit(CONF_SHORT[x] || x.toUpperCase(), on)} />
-        <Picker label="SCHOOL" items={schools} index={schools.indexOf(school)} onPick={setS} itemW={narrow ? 66 : 84} narrow={narrow} render={(x) => <SchoolBadge school={x} size={narrow ? 38 : 46} />} />
+        <div style={{ display: "flex", justifyContent: "center", marginBottom: tiny ? 6 : narrow ? 10 : 16 }}><Pix text="PICK YOUR COLLEGE" px={tiny ? 2 : narrow ? 3 : 4} color="#ffb300" shadow="#3a2200" /></div>
+        <Picker label="DIVISION" items={DIVISIONS} index={d} onPick={(i) => { setD(i); setC(0); setS(0); }} itemW={narrow ? 120 : 150} narrow={narrow} tiny={tiny} render={(x, on) => lit(x.key === "FBS" ? "D1 FBS" : "D1 FCS", on)} />
+        <Picker label="CONFERENCE" items={confs} index={confs.indexOf(conf)} onPick={(i) => { setC(i); setS(0); }} itemW={narrow ? 108 : 126} narrow={narrow} tiny={tiny} render={(x, on) => lit(CONF_SHORT[x] || x.toUpperCase(), on)} />
+        <Picker label="SCHOOL" items={schools} index={schools.indexOf(school)} onPick={setS} itemW={narrow ? 66 : 84} narrow={narrow} tiny={tiny} render={(x) => <SchoolBadge school={x} size={narrow ? 38 : 46} />} />
         <div style={{ background: "#fff", boxShadow: "0 0 0 4px #0b2a8f, 8px 8px 0 4px #0a1f6b", padding: narrow ? "10px 12px" : "14px 18px", display: "flex", alignItems: "flex-end", gap: narrow ? 12 : 22, marginTop: narrow ? 6 : 10 }}>
           <div style={{ flex: "none", background: school.clr, boxShadow: "0 0 0 3px #182c46", padding: "8px 6px 0" }}>{sprite}</div>
           <div style={{ flex: 1, minWidth: 0, alignSelf: "center" }}>
-            <SchoolBadge school={school} size={narrow ? 44 : 60} />
-            <div style={{ fontWeight: 900, fontSize: narrow ? 21 : 27, color: INK, marginTop: 6, lineHeight: 1.1 }}>{school.name}</div>
+            {!tiny && <SchoolBadge school={school} size={narrow ? 44 : 60} />}
+            <div style={{ fontWeight: 900, fontSize: narrow ? 21 : 27, color: INK, marginTop: tiny ? 0 : 6, lineHeight: 1.1 }}>{school.name}</div>
             <div style={{ fontWeight: 700, fontSize: narrow ? 13 : 15, color: "#555", marginTop: 2 }}>{conf} · {div.label}</div>
             <div style={{ fontFamily: SERIF, fontSize: narrow ? 14 : 16, color: "#333", marginTop: 8, lineHeight: 1.4 }}>{levelNote(school)}</div>
           </div>
         </div>
-        <div style={{ display: "flex", gap: 10, justifyContent: "center", marginTop: narrow ? 14 : 20 }}>
+        <div style={{ display: "flex", gap: 10, justifyContent: "center", marginTop: tiny ? 8 : narrow ? 14 : 20 }}>
           <Btn kind="dark" onClick={onBack} style={narrow ? { padding: "12px 16px", fontSize: 16 } : undefined}>Back</Btn>
-          <Btn onClick={() => onSim(school)} style={narrow ? { flex: 1, padding: "12px 10px", fontSize: 16 } : undefined}>Simulate college career</Btn>
+          <Btn kind="dark" onClick={random} style={narrow ? { padding: "12px 14px", fontSize: 16 } : undefined}>Random</Btn>
+          <Btn onClick={() => onSim(school)} style={narrow ? { flex: 1, padding: "12px 10px", fontSize: 16 } : undefined}>{narrow ? "Simulate college" : "Simulate college career"}</Btn>
         </div>
-        <div style={{ fontFamily: SERIF, fontSize: 13, color: "#c9d6ff", textAlign: "center", marginTop: 10 }}>{CAREER_POS[posKey].label} · how good you are is up to the dice</div>
+        {!tiny && <div style={{ fontFamily: SERIF, fontSize: 13, color: "#c9d6ff", textAlign: "center", marginTop: 10 }}>{CAREER_POS[posKey].label} · how good you are is up to the dice</div>}
       </div>
     </div>);
 }

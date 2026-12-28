@@ -82,6 +82,7 @@ export class ArcadeGame {
     this.defPick = "LB1"; try { const d = localStorage.getItem("arcade_defpick"); if (d) this.defPick = d; } catch { /* storage unavailable */ }
     // difficulty: ROOKIE / PRO / ALL-PRO (remembered)
     this.diff = "pro"; try { const d = localStorage.getItem("arcade_diff"); if (DIFF_KEYS.includes(d)) this.diff = d; } catch { /* storage unavailable */ }
+    if (this.career) this.diff = "allpro"; // Career Mode is always Hard (and can't be changed)
     // PLAY D: on, you play a defender on their snaps; off, the computer plays your whole defense (remembered)
     this.playD = true; try { this.playD = localStorage.getItem("arcade_playd") !== "0"; } catch { /* storage unavailable */ } if (this.career) this.playD = true;
     this.mirror = this.input === "touch"; try { const d = localStorage.getItem("arcade_dir"); if (d === "rtl" || d === "ltr") this.mirror = d === "rtl"; } catch { /* storage unavailable */ }
@@ -1287,7 +1288,7 @@ export class ArcadeGame {
     let v = (this[which] + d + TEAMS.length) % TEAMS.length; if (v === (which === "userTi" ? this.oppTi : this.userTi)) v = (v + d + TEAMS.length) % TEAMS.length;
     this[which] = v; preload(TEAMS[v]); sfx.select?.();
   }
-  cycleDiff() { this.diff = DIFF_KEYS[(DIFF_KEYS.indexOf(this.diff) + 1) % DIFF_KEYS.length]; try { localStorage.setItem("arcade_diff", this.diff); } catch { /* ignore */ } sfx.select?.(); return this.diff; }
+  cycleDiff() { if (this.career) return this.diff; this.diff = DIFF_KEYS[(DIFF_KEYS.indexOf(this.diff) + 1) % DIFF_KEYS.length]; try { localStorage.setItem("arcade_diff", this.diff); } catch { /* ignore */ } sfx.select?.(); return this.diff; }
   pauseAction(k) { if (k === "diff") { this.cycleDiff(); return; } if (k === "playd") { this.togglePlayD(); return; } if (k === "def") { this.cycleDef(); return; } if (k === "dir") { this.mirror = !this.mirror; try { localStorage.setItem("arcade_dir", this.mirror ? "rtl" : "ltr"); } catch { /* ignore */ } this.fit(); return; } if (k === "sim") { this.paused = false; this.simRest(); return; } if (k === "wx") { this.cycleWx(true); return; } if (k === "fs") { this.fullscreen(this.fsState !== "on"); return; } if (k === "resume") this.paused = false; else if (k === "mute") toggleMute(); else if (k === "quit") { this.paused = false; this.mode = "menu"; this.S = null; this.replay = null; this.pendingReplay = null; if (this.live?.solo) { this.live = null; this.flipped = false; } } }
 
   onDown(e) {

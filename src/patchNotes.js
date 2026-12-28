@@ -3226,4 +3226,17 @@ export const PATCH_NOTES = [
     "Home: last season's line says which ring it was, like Super Bowl champion (his 3rd ring).",
     "Retirement: the last page shows a Legacy rating from 30 to 99 for his position, judged mostly on his career numbers against the Hall of Fame marks for that position, then honors, rings, years and peak, with a verdict like A Hall of Fame WR. It also shows his trophy case, every Super Bowl by year, and a By team table: each club he played for, his years, games and numbers there, and the rings he won with them (Year by year is a tap away).",
   ] },
+  { v: "10.0", date: "2026-12-28", title: "Career Mode plays by the league's rules", notes: [
+    "Career Mode runs on the same rules as Franchise Mode underneath: injuries are on (your player can get hurt, sits out while he heals, and injury news shows on Home), and the salary cap is real for him like anyone else.",
+    "The cap: contract offers come only from clubs with the room to pay you. A club that can only fit part of your ask offers what it has, and if your own club can't afford you it says so, with its cap space. Trades for you need a player at your position going back and have to fit both caps. If you're cut, you land with the club that has a role and the room for you. The fifth-year option is only picked up if the club can afford it.",
+    "Hurt, holding out or suspended means no snaps: your player isn't on the field while he's out.",
+    "Career Mode is always played on Hard, and the difficulty setting is gone from career games.",
+    "The Super Bowl trophy ceremony uses the same Lombardi Trophy art as the rest of the game, as a pixel sprite, in Career Mode and Franchise Mode.",
+    "Team stints: the retirement page lists each run with a club separately, like 2022-23, 2036, so a return to an old club no longer shows as one long span.",
+    "Create your player: Randomize now rolls everything: his look, his build, a first and last name taken from real NFL players of the last fifteen years or so (famous football family names come up now and then), a number that fits his position, and his style of play.",
+    "Styles of play: every position has archetypes to start from, and his starting ratings lean that way. Quarterback: Strong Arm, Field General or Scrambler. Running back: Power, Elusive or Receiving Back. Receiver: Deep Threat, Possession Receiver or Route Technician. Tight end: Blocking, Receiving or Red Zone Target. Linebacker: Run Stopper, Coverage or Edge Blitzer. Defensive end: Speed Rusher, Power Rusher or Run Stuffer. The style shows on the draft card and the Career tab.",
+    "Pick your college has a Random button that picks any school in the country.",
+    "My Hall of Fame: on a retired player's last page, Save to My Hall of Fame keeps his career for good, apart from any save. The main menu gets a My Hall of Fame button that lists everyone you've saved, best legacy first, and opens each one's full retirement page: legacy, trophies, every club and every season.",
+    "Phones: the creator's Player tab fits without scrolling (Randomize and Reset sit side by side on small phones, and the uniform colours moved to the Gear tab), and Pick your college fits on an iPhone SE.",
+  ] },
 ];

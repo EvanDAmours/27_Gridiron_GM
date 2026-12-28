@@ -267,6 +267,7 @@ export function careerRole(roster, pid, key, depthOrder = {}, trust = 50) {
 export const STARTERS = { QB: 1, RB: 1, WR: 3, TE: 1, LB: 3, DE: 4 };
 export function depthSpot(roster = [], pid, key, trust = 50, depthOrder = {}) {
   const cp = CAREER_POS[key]; if (!cp) return null;
+  const me0 = roster.find((p) => p.id === pid); if (!me0 || me0.injured || me0.holdout || me0.suspended) return null; // (out: no snaps)
   const order = careerDepth(roster, pid, key, depthOrder, { trust })[cp.pos] || [], i = order.indexOf(pid);
   if (i < 0) return null;
   const need = DEPTH_STARTERS[cp.pos] || 1, byId = (id) => roster.find((p) => p.id === id);
@@ -407,23 +408,52 @@ export const OPTION_OVR = 74;
 export const careerOptionDue = (c, me, yr) => neverSigned(c, me) && me.draftPk > 0 && me.draftPk <= 32 && rookieDealEnd(me) === yr && (me.ovr || 0) >= OPTION_OVR;
 
 // His deal is up: his club's offer (more years and money the more they trust him; none if they've lost
-// faith) and three others, each with the role he'd walk into.
-export function contractOffers(c, me, teams, myTi, rand = Math.random) {
-  if (!c || !me || !teams?.[myTi]) return [];
+// faith) and up to three others, each with the role he'd walk into. The cap rules like it does for
+// anyone: room(t, own) is a club's cap space for him ($M; his own club's counts his expiring deal as
+// gone), and nobody offers what they can't fit. A club with some room but not his price offers what it
+// can, if that's close; if nobody can, the club with the most room offers him what it has (min: the
+// league minimum), so a career never ends for want of a deal.
+const r2 = (v) => Math.floor(v * 100) / 100;
+export function contractOffers(c, me, teams, myTi, rand = Math.random, { room = () => Infinity, min = 0.8 } = {}) {
+  if (!c || !me) return [];
   const base = marketPay(c.key, me.ovr), maxY = yearsFor(me.age || 25), trust = trustOf(c), out = [];
-  if (trust >= 25) out.push({ ti: myTi, own: true, yrs: Math.max(1, Math.min(maxY, trust >= 65 ? maxY : trust >= 45 ? 2 : 1)), sal: Math.round(Math.max(0.8, base * (0.85 + trust / 400)) * 100) / 100, ...roleAt(teams[myTi], me, c.key) });
-  for (const ti of otherClubs(teams, myTi, 3, rand)) out.push({ ti, own: false, yrs: 1 + Math.floor(rand() * maxY), sal: Math.round(Math.max(0.8, base * (0.9 + rand() * 0.3)) * 100) / 100, ...roleAt(teams[ti], me, c.key) });
+  const own = teams?.[myTi];
+  if (own && trust >= 25) {
+    const want = Math.max(min, base * (0.85 + trust / 400)), have = room(own, true), sal = Math.min(want, have);
+    if (sal >= Math.max(min, want * 0.75)) out.push({ ti: myTi, own: true, yrs: Math.max(1, Math.min(maxY, trust >= 65 ? maxY : trust >= 45 ? 2 : 1)), sal: r2(sal), capped: sal < want, ...roleAt(own, me, c.key) });
+    else out.ownCap = r2(Math.max(0, have));
+  }
+  const clubs = otherClubs(teams, myTi, teams.length, rand), picks = [];
+  for (const ti of clubs) { if (picks.length >= 3) break; const want = Math.max(min, base * (0.9 + rand() * 0.3)), have = room(teams[ti], false); if (have >= want) picks.push({ ti, sal: want, capped: false }); }
+  for (const ti of clubs) { if (picks.length >= 3) break; if (picks.some((x) => x.ti === ti)) continue; const want = Math.max(min, base * 0.9), have = room(teams[ti], false); if (have >= Math.max(min, want * 0.6) && have < want) picks.push({ ti, sal: have, capped: true }); }
+  if (!out.length && !picks.length) { const ti = clubs.slice().sort((a, b) => room(teams[b], false) - room(teams[a], false))[0]; if (ti != null) picks.push({ ti, sal: Math.max(min, Math.min(base, room(teams[ti], false))), capped: true }); }
+  for (const x of picks) out.push({ ti: x.ti, own: false, yrs: 1 + Math.floor(rand() * maxY), sal: r2(x.sal), capped: x.capped, ...roleAt(teams[x.ti], me, c.key) });
   return out;
+}
+// Cut: like any released player he lands where there's a role and the room (the best role he'd walk
+// into, then the most cap space), on a one-year deal at his market price or what the club can fit.
+export function cutLanding(c, me, teams, fromTi, { room = () => Infinity, min = 0.8 } = {}) {
+  if (!c || !me) return null;
+  const base = marketPay(c.key, me.ovr), rank = { starter: 0, rotation: 1, backup: 2 };
+  const ok = teams.map((t, ti) => ({ ti, have: room(t, false) })).filter((x) => x.ti !== fromTi && x.have >= min);
+  if (!ok.length) return null;
+  const best = ok.map((x) => ({ ...x, r: rank[roleAt(teams[x.ti], me, c.key).role] ?? 3 })).sort((a, b) => a.r - b.r || b.have - a.have)[0];
+  return { ti: best.ti, sal: r2(Math.max(min, Math.min(base, best.have))), yrs: 1 };
 }
 // He asks out: three clubs that would trade for him, each sending back the man at his position nearest
 // his rating, and the role he'd have there.
-export function tradeSuitors(c, me, teams, myTi, rand = Math.random) {
+// Like any trade it has to work under the cap on both sides (room(t): a club's cap space, $M): his new
+// club takes on his salary and sends a man back, and his old club takes that man's.
+export function tradeSuitors(c, me, teams, myTi, rand = Math.random, { room = () => Infinity } = {}) {
   if (!c || !me) return [];
-  const pos = me.pos;
-  return otherClubs(teams, myTi, 3, rand).map((ti) => {
-    const back = (teams[ti].roster || []).filter((p) => p.pos === pos && !p.career).sort((a, b) => Math.abs(a.ovr - me.ovr) - Math.abs(b.ovr - me.ovr))[0] || null;
-    return { ti, back: back ? { id: back.id, name: back.name, ovr: back.ovr } : null, ...roleAt(teams[ti], me, c.key) };
-  });
+  const pos = me.pos, mine = me.salary || 0, myRoom = teams[myTi] ? room(teams[myTi]) : Infinity, out = [];
+  for (const ti of otherClubs(teams, myTi, teams.length, rand)) {
+    if (out.length >= 3) break;
+    const pool = (teams[ti].roster || []).filter((p) => p.pos === pos && !p.career && !p.injured && !p.suspended);
+    const back = pool.filter((p) => room(teams[ti]) + (p.salary || 0) >= mine && myRoom + mine >= (p.salary || 0)).sort((a, b) => Math.abs(a.ovr - me.ovr) - Math.abs(b.ovr - me.ovr))[0];
+    if (back) out.push({ ti, back: { id: back.id, name: back.name, ovr: back.ovr, salary: back.salary || 0 }, ...roleAt(teams[ti], me, c.key) });
+  }
+  return out;
 }
 // ---- trades ----
 // The window: the regular season up to the deadline, and the off-season (not the playoffs).
