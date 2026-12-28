@@ -93,21 +93,24 @@ export const BONUS_XP = { mvp: 400, opoy: 250, dpoy: 250, oroy: 150, droy: 150, 
 // levels as a rookie and three or four a year once they cost the most: a 60 out of the draft is in the
 // high 80s by his sixth or seventh season, if he plays like a starter.
 export const xpToNext = (level) => Math.min(450, 100 + 20 * (level - 1));
-export function addXP(c, xp) {
+export function addXP(c, xp, vet = false) {
   let { level = 1, xp: have = 0 } = c;
   have += xp;
   let ups = 0;
-  while (have >= xpToNext(level)) { have -= xpToNext(level); level++; ups++; }
+  while (!vet && have >= xpToNext(level)) { have -= xpToNext(level); level++; ups++; }
   return { ...c, level, xp: have, total: (c.total || 0) + xp, ups };
 }
 // What a level-up does to his rating: a point a level, never past 99
 export const ovrAfter = (ovr, ups) => clamp(ovr + ups, 30, 99);
 
-// The years: from 30 on the body takes something back every offseason, more each year (XP can still
-// outrun it for a while). Returns the OVR change for the birthday.
+// The years: from 30 he stops leveling (no OVR from XP, no new skill points) and the body takes
+// something back every offseason, a little at first and more from 32, until he retires. Returns the
+// OVR change for the birthday.
+export const VET_AGE = 30;
+export const isVet = (age) => (age || 0) >= VET_AGE;
 export function agePenalty(age, rand = Math.random) {
   if (age < 30) return 0;
-  const base = age < 32 ? 1 : age < 34 ? 2 : age < 36 ? 3 : 5;
+  const base = age < 32 ? 1 : age < 34 ? 3 : age < 36 ? 4 : 6;
   return -(base + (rand() < 0.4 ? 1 : 0));
 }
 // How long the body can go: he's asked about retiring past this, and over the top he has to
@@ -278,7 +281,7 @@ const diff = (a = {}, b = {}) => { const o = {}; for (const k of NUM_KEYS(a)) { 
 const copy = (a = {}) => { const o = {}; for (const k of NUM_KEYS(a)) o[k] = a[k]; return o; };
 // the season in progress (his snapshot) into the book, with its honours and their bonus XP: when the
 // year turns, or when he retires in the off-season
-export function closeSeason(c, awards = []) {
+export function closeSeason(c, awards = [], vet = false) {
   let next = c, closed = null;
   const s = c?.snap; if (!s) return { career: c, closed };
   const aw = awards.find((a) => a.yr === s.yr), honors = honorsFor(c.pid, aw), ring = aw?.champ != null && aw.champ === s.ti;
@@ -286,7 +289,7 @@ export function closeSeason(c, awards = []) {
     closed = { yr: s.yr, ti: s.ti, ovr: s.ovr, level: c.level, line: s.ss || {}, po: s.pss || {}, honors, ring };
     const bonus = honors.reduce((a, h) => a + (BONUS_XP[h] || 0), 0) + (ring ? BONUS_XP.ring : 0);
     next = { ...next, seasons: [...(next.seasons || []), closed] };
-    if (bonus) { const r = addXP(next, bonus); next = { ...r, ups: undefined }; closed.bonus = bonus; closed.ups = r.ups; }
+    if (bonus) { const r = addXP(next, bonus, vet); next = { ...r, ups: undefined }; closed.bonus = bonus; closed.ups = r.ups; }
   }
   return { career: { ...next, snap: null }, closed };
 }
@@ -294,7 +297,8 @@ export function careerTick(c, p, team, ti, yr, { awards = [] } = {}) {
   if (!c || !p || !team) return null;
   // a new year: the last season goes into the book
   let next = c, closed = null;
-  if (c.snap && c.snap.yr < yr) ({ career: next, closed } = closeSeason(c, awards));
+  const vet = isVet(p.age);
+  if (c.snap && c.snap.yr < yr) ({ career: next, closed } = closeSeason(c, awards, vet));
   const snap = next.snap && next.snap.yr === yr ? next.snap : { yr, ti, ss: {}, pss: {}, tg: 0, w: 0 };
   const tg = (team.w || 0) + (team.l || 0) + (team.t || 0);
   const dr = diff(p.ss, snap.ss), dp = diff(p.pss, snap.pss), dt = Math.max(0, tg - snap.tg), dw = Math.max(0, (team.w || 0) - snap.w);
@@ -304,7 +308,7 @@ export function careerTick(c, p, team, ti, yr, { awards = [] } = {}) {
   if (dr.gp) xp += gameXP(pos, dr, { played: dr.gp, started: dr.gs || 0, won: Math.min(dw, dr.gp) });
   if (dp.gp) xp += gameXP(pos, dp, { played: dp.gp, started: dp.gs || 0, playoff: true });
   xp += dt * practiceXP(starter);
-  const r = addXP(next, xp), ups = (r.ups || 0) + (closed?.ups || 0);
+  const r = addXP(next, xp, vet), ups = (r.ups || 0) + (closed?.ups || 0);
   const dTrust = trustFromGames(pos, { ...dr }, dr.gp || 0, dt, starter) + trustFromGames(pos, dp, dp.gp || 0, 0, starter) + (next.trustLive || 0);
   r.trust = Math.round(clamp(trustOf(next) + dTrust, 0, 100) * 10) / 10; r.trustLive = 0; r.trustLast = Math.round(dTrust * 10) / 10;
   if (ups) r.points = pointsOf(next) + ups * POINTS_PER_LEVEL;

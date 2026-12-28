@@ -192,3 +192,15 @@ test("his rookie deal runs four seasons (three undrafted), and its end brings of
   assert.equal(careerOptionDue(c, { ...me, draftPk: 10, ovr: 70 }, 2029), false, "a first-rounder who didn't become a starter hits the market");
   assert.equal(careerOptionDue(c, { ...me, draftPk: 10 }, 2028), false);
 });
+
+test("veterans: no levels or skill points from 30, and the decline steepens from 32", async () => {
+  const { careerTick, pointsOf } = await import("../src/career.js");
+  const c0 = { ...newCareer({ key: "WR", pid: "me", name: "Vet", yr: 2026, spot: { round: 1, pick: 5 } }), level: 10, xp: xpToNext(10) - 1, points: 4 };
+  const p = (age) => ({ id: "me", pos: "WR", age, ss: { gp: 1, gs: 1, rec: 9, recYds: 160, recTD: 2 } });
+  const young = careerTick(c0, p(29), { w: 1, l: 0 }, 3, 2026);
+  assert.ok(young.ups >= 1 && pointsOf(young.career) > 4, "a 29-year-old still levels");
+  const old = careerTick(c0, p(30), { w: 1, l: 0 }, 3, 2026);
+  assert.equal(old.ups, 0); assert.equal(old.career.level, 10); assert.equal(pointsOf(old.career), 4, "no new points at 30");
+  assert.ok(old.career.total > c0.total, "the XP still counts in his total");
+  assert.ok(agePenalty(32, () => 0.9) <= -3 && agePenalty(36, () => 0.9) <= -6);
+});

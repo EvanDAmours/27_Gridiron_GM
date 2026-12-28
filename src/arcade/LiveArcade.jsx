@@ -45,6 +45,8 @@ export default function LiveArcade({ g, userSide, watch, moments = false, onCloc
   useEffect(() => { if (game.current) game.current.paused = !!paused; }, [paused]);
   // you won the Super Bowl: the trophy ceremony on the field
   useEffect(() => { if (ceremony && game.current) { game.current.paused = false; game.current.startCeremony(ceremony); } }, [ceremony?.winner]); // eslint-disable-line react-hooks/exhaustive-deps
+  /* the Super Bowl MVP is named once the result is booked (it can land just after the ceremony starts) */
+  useEffect(() => { const g = game.current, m = ceremony?.mvp; if (!g || !m) return; if (g.ceremony) g.ceremony.mvp = m; if (g.cerNext) g.cerNext.mvp = m; }, [ceremony?.mvp]);
   // full screen: the field alone fills the screen (F on a keyboard, or the button in its corner).
   // Where the browser has no full screen for a page (an iPhone), the same button pins the field over
   // the whole screen instead, clear of the notch and the home bar, and the game resizes to fill it.

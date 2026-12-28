@@ -982,7 +982,10 @@ export class ArcadeGame {
     if (m === "play" && P && !this.auto && this.input === "touch" && this.touch && !this.touch.def && this.touch.moved >= 12 && this.runnerMine(P)) this.drawStick(ctx, this.touch);
     if (this.sb && this.sbCardAt != null && m !== "ceremony") { const a = this.time - this.sbCardAt; if (a < 3.6) drawSbCard(ctx, cam, this.sb, teams, a); }
     if (cer && (!this.live || this.live.solo) && this.time - cer.t0 > 9) drawHint(ctx, cam, this.mobile ? "TAP TO CONTINUE" : "CLICK OR ENTER TO CONTINUE", cam.H * 0.72);
-    if (cer) { const t = this.time - cer.t0; drawLowerThird(ctx, cam, `${String(cer.name || "SUPER BOWL").toUpperCase()} CHAMPIONS`, t < 8.2 ? "HERE COMES THE LOMBARDI TROPHY" : `THE ${String(cer.team.name || "").toUpperCase()} ARE WORLD CHAMPIONS`, cer.team.clr, { age: t, accent: "#ffd166", center: true }); }
+    if (cer) { const t = this.time - cer.t0, MVP_AT = 14;
+      /* the trophy, the champions, then (once it's known) the Super Bowl MVP */
+      if (cer.mvp && t >= MVP_AT) drawLowerThird(ctx, cam, `${String(cer.name || "SUPER BOWL").toUpperCase()} MVP`, String(cer.mvp).toUpperCase(), cer.team.clr, { age: t - MVP_AT, accent: "#ffd166", center: true });
+      else drawLowerThird(ctx, cam, `${String(cer.name || "SUPER BOWL").toUpperCase()} CHAMPIONS`, t < 8.2 ? "HERE COMES THE LOMBARDI TROPHY" : `THE ${String(cer.team.name || "").toUpperCase()} ARE WORLD CHAMPIONS`, cer.team.clr, { age: t, accent: "#ffd166", center: true }); }
     drawWeather(ctx, cam, { wx: this.g?.wxE, time: this.time, wind: windNow(this.g) });
     this.fx.draw(ctx, cam.W, cam.H, pixText);
     // the scoreboard, buttons and words: inside the safe box (a phone on its side: clear of the notch)

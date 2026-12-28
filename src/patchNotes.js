@@ -3215,4 +3215,10 @@ export const PATCH_NOTES = [
     "The Gauntlet (receivers and tight ends): six passes from either side at mixed speeds, two bullets, two touch passes and two lobs, in a random order. Press once as the ball reaches your hands. Early is better than late, a pass you never press for is dropped, and each pass takes one press only. Your score is how many you caught and how cleanly.",
     "Catching looks natural now: both arms reach out for the ball, and a caught ball stays in the gloves.",
   ] },
+  { v: "9.8", date: "2026-12-28", title: "Super Bowl MVP, and the years catch up", notes: [
+    "Super Bowl MVP: named at the end of every Super Bowl. It's on the final card when you play the game, on the last banner of the trophy ceremony when you win it, and on the Super Bowl card on Home with his line (tap him for his card).",
+    "Career Mode, aging: from age 30 your player stops leveling up, so XP no longer adds to his rating and no new skill points come in. Points you already banked can still be spent.",
+    "Career Mode, decline: the body takes a little more every offseason from 30, and a lot more from 32. A 99 at 30 is around 93 at 33, 85 at 35 and the mid 70s at 37. Home says when he's a veteran.",
+    "Career tab, Attributes: a new button next to Regular season shows every one of your player's ratings, his speed, acceleration, agility, strength, jumping and stamina, and every skill for his position, with the points you've put in marked.",
+  ] },
 ];

@@ -30,7 +30,7 @@ import { weekRecap } from "./weekRecap.js";
 import { OFF_PLANS, DEF_PLANS } from "./gamePlan.js";
 import { perSeason, OFFENSE as DEV_OFF, DEFENSE as DEV_DEF } from "./development.js";
 import { appearanceFrom, kitColors, spriteURL, teamColors } from "./careerAppearance.js";
-import { CAREER_POS, xpToNext, careerRole, trustOf, hofScore, hofVerdict, careerTotals, HONOR_NAME, TRAITS, traitSlots, nextTraitLevel, skillCost, POINTS_PER_LEVEL, pointsOf } from "./career.js";
+import { CAREER_POS, isVet, xpToNext, careerRole, trustOf, hofScore, hofVerdict, careerTotals, HONOR_NAME, TRAITS, traitSlots, nextTraitLevel, skillCost, POINTS_PER_LEVEL, pointsOf } from "./career.js";
 
 const BASE = import.meta.env?.BASE_URL ?? "/";
 const FONTS = `
@@ -386,7 +386,7 @@ export default function EasyShell({ teams, TEAMS, ui, yr, wk, sp, sched, pb, log
     return (
       <div style={{ marginTop: 10, padding: "8px 10px", background: "#fffdf2", boxShadow: "inset 0 0 0 2px #d6cc9c" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
-          <div style={{ ...SERIF, fontSize: 15 }}><b style={{ color: pts ? "#15803d" : "#111" }}>{pts} skill point{pts === 1 ? "" : "s"}</b>{slots ? <b style={{ color: "#b45309" }}> · trait ready</b> : null}<span style={{ color: "#666", fontSize: 13 }}> ({POINTS_PER_LEVEL} a level)</span></div>
+          <div style={{ ...SERIF, fontSize: 15 }}><b style={{ color: pts ? "#15803d" : "#111" }}>{pts} skill point{pts === 1 ? "" : "s"}</b>{slots ? <b style={{ color: "#b45309" }}> · trait ready</b> : null}<span style={{ color: "#666", fontSize: 13 }}> ({isVet(me.age) ? "banked, no more coming" : `${POINTS_PER_LEVEL} a level`})</span></div>
           {onCareerUp && <Btn kind="blue" onClick={() => setUpOpen((o) => !o)}>{upOpen ? "Close upgrades" : pts ? "Spend points" : "Upgrades"}</Btn>}
         </div>
         {owned.length > 0 && <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 6 }}>{owned.map((t) => <span key={t.id} title={t.desc} style={{ ...PH, fontSize: 12, padding: "3px 7px", background: "#1d4ed8", color: "#fff" }}>{t.name}</span>)}</div>}
@@ -406,7 +406,7 @@ export default function EasyShell({ teams, TEAMS, ui, yr, wk, sp, sched, pb, log
               <button className="ez-btn" aria-label={`Raise ${PA_LABELS[k] || k}`} disabled={!can} onClick={() => onCareerUp({ kind: "skill", attr: k })} style={{ minWidth: 40, height: 36, padding: 0, background: can ? "#ffb300" : "#ddd", color: "#1a1000", fontSize: 13, boxShadow: can ? "0 3px 0 #8a5a00" : "none", opacity: can ? 1 : 0.6 }}>{`+1${cost > 1 ? ` (${cost})` : ""}`}</button>
             </div>);
         })}</div>}
-        {!slots && nxt && <div style={{ ...SERIF, fontSize: 13, color: "#666", marginTop: 4 }}>Next trait at level {nxt}.</div>}
+        {!slots && nxt && !isVet(me.age) && <div style={{ ...SERIF, fontSize: 13, color: "#666", marginTop: 4 }}>Next trait at level {nxt}.</div>}
       </div>
     );
   };
@@ -480,6 +480,20 @@ export default function EasyShell({ teams, TEAMS, ui, yr, wk, sp, sched, pb, log
     const poNow = !R0 && me?.pss?.gp ? me.pss : null;
     const poRows = [...seasons.filter((s) => s.po?.gp).map((s) => ({ yr: s.yr, ab: abOf(s), ovr: s.ovr, line: s.po, ring: s.ring })), ...(poNow ? [{ yr, ab: T.ab, ovr: me.ovr, line: poNow, cur: true }] : [])];
     const po = cStat === "po" && poRows.length > 0, rows = po ? poRows : regRows, shown = rows; // (every season he played)
+    /* his ratings: the body and every skill for his spot (the game uses all of them; nowhere else shows them all) */
+    const att = cStat === "att" && !!me;
+    const PHYS = [["spd", "Speed"], ["acc", "Acceleration"], ["agi", "Agility"], ["str", "Strength"], ["jmp", "Jumping"], ["end", "Stamina"]];
+    const attC = (v) => (v >= 85 ? "#15803d" : v >= 70 ? "#1d4ed8" : v >= 55 ? "#b07a00" : "#b91c1c");
+    const attRow = (k, l, v, plus) => <div key={k} style={{ minWidth: 0 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", gap: 4, ...PH, fontSize: 12, color: "#555" }}><span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{l}</span><span style={{ ...NUM, fontSize: 15, color: attC(v) }}>{v}{plus ? <span style={{ fontSize: 11, color: "#15803d" }}> +{plus}</span> : null}</span></div>
+      <div style={{ height: 8, background: "#e8e3c8", marginTop: 2, boxShadow: "inset 0 0 0 2px #d6cc9c" }}><div style={{ width: `${Math.max(3, Math.min(100, v))}%`, height: "100%", background: attC(v) }} /></div>
+    </div>;
+    const attGrid = { display: "grid", gridTemplateColumns: narrow ? "1fr 1fr" : "repeat(3, minmax(0,1fr))", gap: narrow ? "6px 12px" : "8px 18px" };
+    const attView = att ? <div style={{ display: "flex", flexDirection: "column", gap: narrow ? 10 : 12 }}>
+      <div>{head("Physical")}<div style={attGrid}>{PHYS.filter(([k]) => typeof me[k] === "number").map(([k, l]) => attRow(k, l, me[k]))}</div></div>
+      <div>{head("Position skills")}<div style={attGrid}>{Object.entries(me.posAttrs || {}).filter(([, v]) => typeof v === "number").sort((a, b) => b[1] - a[1]).map(([k, v]) => attRow(k, PA_LABELS[k] || k, v, (career.spent || {})[k]))}</div></div>
+      {(career.spent && Object.keys(career.spent).length > 0) && <div style={{ ...SERIF, fontSize: 12, color: "#777" }}>+N: skill points you've put in.</div>}
+    </div> : null;
     const sum = po ? careerTotals(poRows) : all, nSeasons = regRows.length;
     return (
       <div style={{ display: "grid", gridTemplateColumns: land ? "262px minmax(0,1fr)" : narrow ? "1fr" : `${sw + 40}px minmax(0,1fr)`, gap: land ? 12 : narrow ? 12 : 22 }}>
@@ -520,15 +534,16 @@ export default function EasyShell({ teams, TEAMS, ui, yr, wk, sp, sched, pb, log
             <div>{head("Career")}<div style={{ display: "grid", gridTemplateColumns: `repeat(${cols.length + 1}, minmax(0,1fr))`, gap: 6 }}>{stat(all.gp, "Games")}{cols.map(([k, l]) => stat(all[k], l))}</div></div>
           </div>}
           {/* year by year */}
-          {poRows.length > 0 && <div role="tablist" style={{ display: "flex", gap: 6 }}>{[["reg", `Regular season (${nSeasons})`], ["po", `Playoffs (${poRows.length})`]].map(([k, l]) => { const on = (k === "po") === po; return <button key={k} role="tab" aria-selected={on} className="ez-btn" onClick={() => setCStat(k)} style={{ ...PH, fontSize: 13, padding: "6px 10px", minHeight: 32, border: 0, cursor: "pointer", color: on ? "#fff" : INK, background: on ? "#1d4ed8" : "#eef3ff", boxShadow: on ? "inset 0 -3px 0 #0b2a8f" : "inset 0 0 0 2px #c9d6f5" }}>{l}</button>; })}</div>}
-          {rows.length > 0 && <div style={{ overflowX: "auto" }}><table style={{ borderCollapse: "collapse", width: "100%", minWidth: 300 }}>
+          {(poRows.length > 0 || me) && <div role="tablist" style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>{[["reg", `Regular season (${nSeasons})`], ...(poRows.length ? [["po", `Playoffs (${poRows.length})`]] : []), ...(me ? [["att", "Attributes"]] : [])].map(([k, l]) => { const on = att ? k === "att" : k !== "att" && (k === "po") === po; return <button key={k} role="tab" aria-selected={on} className="ez-btn" onClick={() => setCStat(k)} style={{ ...PH, fontSize: 13, padding: "6px 10px", minHeight: 32, border: 0, cursor: "pointer", color: on ? "#fff" : INK, background: on ? "#1d4ed8" : "#eef3ff", boxShadow: on ? "inset 0 -3px 0 #0b2a8f" : "inset 0 0 0 2px #c9d6f5" }}>{l}</button>; })}</div>}
+          {attView}
+          {!att && rows.length > 0 && <div style={{ overflowX: "auto" }}><table style={{ borderCollapse: "collapse", width: "100%", minWidth: 300 }}>
             <thead><tr>{["Year", "Club", "OVR", "G", ...cols.map((c) => c[1])].map((h, i) => <th key={h + i} style={{ ...PH, fontSize: 12, color: "#555", textAlign: i < 2 ? "left" : "right", padding: narrow ? "3px 4px" : "4px 6px", borderBottom: "2px solid #d6cc9c" }}>{h}</th>)}</tr></thead>
             <tbody>
               {shown.map((s) => <tr key={s.yr} style={s.cur ? { background: "#fffbe6" } : null}><td style={{ ...tdS, textAlign: "left" }}>{s.yr}{s.ring ? " (SB)" : ""}{s.cur ? " *" : ""}</td><td style={{ ...tdS, textAlign: "left" }}>{s.ab}</td><td style={tdS}>{s.ovr}</td><td style={tdS}>{s.line.gp || 0}</td>{cols.map(([k]) => <td key={k} style={tdS}>{(s.line[k] || 0).toLocaleString()}</td>)}</tr>)}
               <tr><td colSpan={3} style={{ ...tdS, textAlign: "left", ...PH, borderBottom: "none" }}>{po ? "Playoffs" : "Career"} ({rows.length} season{rows.length === 1 ? "" : "s"})</td><td style={{ ...tdS, borderBottom: "none" }}>{sum.gp || 0}</td>{cols.map(([k]) => <td key={k} style={{ ...tdS, borderBottom: "none", fontWeight: 800 }}>{(sum[k] || 0).toLocaleString()}</td>)}</tr>
             </tbody>
           </table>{(po ? poNow : now) && <div style={{ ...SERIF, fontSize: 12, color: "#777", marginTop: 3 }}>* this {po ? "postseason" : "season"}, so far</div>}</div>}
-          {!rows.length && <div style={{ ...SERIF, fontSize: 15, color: "#555" }}>His first season starts soon. Every game he plays lands here.</div>}
+          {!att && !rows.length && <div style={{ ...SERIF, fontSize: 15, color: "#555" }}>His first season starts soon. Every game he plays lands here.</div>}
         </div>
       </div>
     );
@@ -590,10 +605,10 @@ export default function EasyShell({ teams, TEAMS, ui, yr, wk, sp, sched, pb, log
           <div style={{ textAlign: "center" }}><div style={{ ...PH, fontSize: 11, color: "#666" }}>OVR</div><div style={{ ...NUM, fontSize: narrow ? 26 : 30, color: "#b07a00" }}>{me.ovr}</div></div>
           <div style={{ textAlign: "center" }}><div style={{ ...PH, fontSize: 11, color: "#666" }}>LEVEL</div><div style={{ ...NUM, fontSize: narrow ? 26 : 30, color: "#1d4ed8" }}>{career.level}</div></div>
         </div>
-        <div style={{ marginTop: 10 }}>
+        {isVet(me.age) ? <div style={{ ...SERIF, fontSize: 14, marginTop: 10, color: "#555", lineHeight: 1.35 }}><b style={{ color: INK }}>Veteran</b>: no more levels or skill points from 30. The years take a little more every offseason now.</div> : <div style={{ marginTop: 10 }}>
           <div style={{ display: "flex", justifyContent: "space-between", ...PH, fontSize: 12, color: "#555" }}><span>XP to level {career.level + 1}</span><span style={NUM}>{career.xp} / {need}</span></div>
           <div role="progressbar" aria-valuemin={0} aria-valuemax={need} aria-valuenow={career.xp} style={{ height: 12, background: "#e8e3c8", marginTop: 3, boxShadow: "inset 0 0 0 2px #d6cc9c" }}><div style={{ width: `${pctXP}%`, height: "100%", background: "#22a447" }} /></div>
-        </div>
+        </div>}
         {!dep && (me.suspended || me.injured || me.holdout) && <div style={{ ...SERIF, fontSize: 15, marginTop: 10, color: "#b91c1c" }}><b>{me.suspended ? "Suspended" : me.injured ? "Injured" : "Holding out"}</b>{me.suspended && me.suspWksLeft ? `: ${me.suspWksLeft} more week${me.suspWksLeft === 1 ? "" : "s"}.` : "."} He's off the depth chart until he's back.</div>}
         {dep && <div style={{ ...SERIF, fontSize: 15, marginTop: 10 }}>{dep.role === "starter" ? <><b>Starter</b>: every snap.{dep.rank > 1 ? ` (#${dep.rank} at ${career.key})` : ""}</> : dep.role === "rotation" ? <><b>Rotation</b>: in for about half the series. </> : <><b>Backup</b>: {career.key === "QB" ? "you play when a game's decided. " : "in for a series here and there. "}</>}{dep.role !== "starter" && dep.ahead ? `${dep.ahead.name} (${dep.ahead.ovr}) is ahead of you.` : ""}</div>}
         <div style={{ marginTop: 8 }}>
@@ -639,11 +654,17 @@ export default function EasyShell({ teams, TEAMS, ui, yr, wk, sp, sched, pb, log
       <Logo ab={TEAMS[i].ab} size={narrow ? 30 : 34} /><span style={{ ...PH, fontSize: 15, minWidth: 0, color: i === ui ? "#1d4ed8" : INK }}>{TEAMS[i].name}</span>
       {s != null && <span style={{ ...NUM, fontSize: 20, opacity: fin.w === i ? 1 : 0.55, marginLeft: right ? 0 : "auto", marginRight: right ? "auto" : 0 }}>{s}</span>}</div>;
     const box = fin && (fin.boxH || fin.boxA) ? () => setGameBox({ ...fin, wk: ROUND_NAMES[4] }) : undefined;
-    const champ = fin && TEAMS[fin.w];
+    const champ = fin && TEAMS[fin.w], mvp = fin ? (awards || []).find((x) => x.yr === yr)?.sbmvp || null : null;
     return <div className={box ? "ez-click" : undefined} onClick={box} style={{ marginTop: 12, padding: "8px 10px", background: "#fff6c2", boxShadow: "inset 0 0 0 2px #f2d16b" }}>
       <div style={{ ...PH, fontSize: 12, color: "#7a5600", textTransform: "uppercase", letterSpacing: 0.5 }}>{title}{fin ? ": final" : ""}</div>
       <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 6 }}>{side(a, fin?.as, false)}<span style={{ ...PH, fontSize: 13, color: "#7a5600" }}>{fin ? "-" : "vs"}</span>{side(h, fin?.hs, true)}</div>
       <div style={{ ...SERIF, fontSize: 14, marginTop: 6, lineHeight: 1.35 }}>{fin ? `${fin.w === ui ? "Your " : "The "}${champ.city} ${champ.name} win ${title}${fin.w === ui ? "!" : "."}${box ? " Tap for the box score." : ""}` : up.includes(ui) ? `Your ${T.name} play for the title.` : `The ${TEAMS[a].name} and the ${TEAMS[h].name} play for the title.`}</div>
+      {mvp && (() => { const mp = teams[mvp.ti]?.roster?.find((q) => String(q.id) === String(mvp.pid)); return (
+        <div className={mp ? "ez-click" : undefined} onClick={mp ? (e) => { e.stopPropagation(); openCard(mp, mvp.ti); } : undefined} style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 8, paddingTop: 8, borderTop: "2px solid #f2d16b" }}>
+          <span style={{ ...PH, fontSize: 11, color: "#7a5600", background: "#ffe08a", padding: "2px 5px", flexShrink: 0 }}>SB MVP</span>
+          {mp ? <Face p={mp} size={narrow ? 32 : 36} ti={mvp.ti} /> : <Logo ab={TEAMS[mvp.ti]?.ab} size={28} />}
+          <span style={{ flex: 1, minWidth: 0 }}><Name size={15} me={mp?.id === career?.pid || mvp.ti === ui}>{mvp.name}</Name><span style={{ ...SERIF, fontSize: 13, color: "#555", display: "block", lineHeight: 1.3 }}>{mvp.pos}, {TEAMS[mvp.ti]?.name}{mvp.stat ? `: ${mvp.stat}` : ""}</span></span>
+        </div>); })()}
     </div>;
   };
   const careerHome = () => {
@@ -1402,7 +1423,7 @@ export default function EasyShell({ teams, TEAMS, ui, yr, wk, sp, sched, pb, log
 // cells, each club's logo on its colour), and the plays on a white page beside it.
 const clockOf = (s) => `${Math.floor((s || 0) / 60)}:${String((s || 0) % 60).padStart(2, "0")}`;
 const ORD = ["", "1st", "2nd", "3rd", "4th"];
-export function EasyLive({ TEAMS, ui, live, log, field, paused, onPause, speed, onSpeed, onFinish, onBack, onDone, callMode = "watch", onCallMode, onSimQuarter, box = null, fullLog = null, career = false }) {
+export function EasyLive({ TEAMS, ui, live, log, field, paused, onPause, speed, onSpeed, onFinish, onBack, onDone, callMode = "watch", onCallMode, onSimQuarter, box = null, fullLog = null, career = false, sbMvp = null }) {
   const [tab, setTab] = useState("plays"), [boxOpen, setBoxOpen] = useState(false);
   const narrow = MOBILE, INK = "#151515";
   // Full screen (a phone): the field's own box grows to cover the screen (the game inside isn't moved or
@@ -1475,7 +1496,8 @@ export function EasyLive({ TEAMS, ui, live, log, field, paused, onPause, speed, 
                 {live.done && <><div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: narrow ? 14 : 36, marginTop: 10 }}>
                   {["h", "a"].map((sd, k) => <React.Fragment key={sd}>{k === 1 && <span style={{ fontFamily: SANS, fontWeight: 800, fontSize: narrow ? 20 : 28, color: "#888" }}>-</span>}<div style={{ display: "flex", flexDirection: k ? "row-reverse" : "row", alignItems: "center", gap: narrow ? 10 : 18 }}><PixelLogo ab={H2[sd]?.ab} size={narrow ? 56 : 96} style={{ filter: "drop-shadow(3px 3px 0 #0002)" }} /><span style={{ fontFamily: SANS, fontWeight: 800, fontSize: narrow ? 40 : 64, color: INK, fontVariantNumeric: "tabular-nums" }}>{sd === "h" ? live.hs : live.as}</span></div></React.Fragment>)}
                 </div>
-                <div style={{ marginTop: 14, fontFamily: 'Georgia, serif', fontSize: narrow ? 17 : 20 }}><span style={{ background: tie ? "#e8ecf5" : won ? "#fff23a" : "#ffd6d6", fontWeight: 700, padding: "2px 8px" }}>{tie ? "A tie." : won ? `The ${TEAMS[ui]?.name} win!` : `The ${TEAMS[ui]?.name} lose.`}</span></div></>}
+                <div style={{ marginTop: 14, fontFamily: 'Georgia, serif', fontSize: narrow ? 17 : 20 }}><span style={{ background: tie ? "#e8ecf5" : won ? "#fff23a" : "#ffd6d6", fontWeight: 700, padding: "2px 8px" }}>{tie ? "A tie." : won ? `The ${TEAMS[ui]?.name} win!` : `The ${TEAMS[ui]?.name} lose.`}</span></div>
+                {sbMvp && <div style={{ marginTop: 12, fontFamily: SANS, fontWeight: 700, fontSize: narrow ? 14 : 16, color: INK, lineHeight: 1.4 }}><span style={{ fontSize: narrow ? 11 : 12, color: "#7a5600", background: "#ffe08a", padding: "2px 6px", marginRight: 6 }}>SUPER BOWL MVP</span>{sbMvp.name}, {sbMvp.pos}, {TEAMS[sbMvp.ti]?.name}{sbMvp.stat ? <div style={{ fontFamily: "Georgia, serif", fontWeight: 400, fontSize: narrow ? 13 : 15, color: "#555" }}>{sbMvp.stat}</div> : null}</div>}</>}
               </div>); })() : <div style={fs ? { position: "fixed", inset: 0, zIndex: 20, background: "#0b0e14", lineHeight: 0 } : { border: "3px solid #111", boxShadow: "6px 6px 0 #0a1f6b", background: "#0b0e14", lineHeight: 0, ...(narrow ? { aspectRatio: "16 / 10", position: "relative" } : {}) }}>
                 {/* full screen: the field's box is the safe area (clear of the Dynamic Island, the notch and the rounded
                     corners); the game runs its grass out under them on its own and keeps its scoreboard inside */}
