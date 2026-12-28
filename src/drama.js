@@ -10,6 +10,7 @@
 //
 // Each story: { id, kind, team, head, text, mine, breaking }.
 import { posTag } from "./dline.js";
+import { characterWeek, earnedCheck } from "./careerCharacter.js";
 
 const pct = (t) => (t.w + 0.5 * (t.t || 0)) / Math.max(1, t.w + t.l + (t.t || 0));
 const rec = (t) => `${t.w}-${t.l}${t.t ? `-${t.t}` : ""}`;
@@ -25,6 +26,7 @@ export function serveSuspensions(teams, played, ui = -1) {
     if (!played.has(ti)) return;
     for (const p of [...(t.roster || []), ...(t.ir || [])]) {
       if (!p.suspended || p.suspWksLeft == null) continue;
+      if (p.career) p.lostPay = Math.round(((p.lostPay || 0) + earnedCheck(p.salary)) * 1000) / 1000; // (a game check he doesn't get: Career Mode's earnings)
       p.suspWksLeft = Math.max(0, p.suspWksLeft - 1);
       if (p.suspWksLeft <= 0) { p.suspended = false; p.suspWksLeft = null; if (ti === ui) back.push(p); }
     }
@@ -168,6 +170,9 @@ export function offFieldWeek({ teams, sched, wk, ui, yr, rand = Math.random }) {
   const played = new Set();
   for (const g of sched || []) if (g.wk === wk && g.played) { played.add(g.h); played.add(g.a); }
   for (const p of serveSuspensions(teams, played, ui)) log.push(`${p.name} has served his suspension and is back.`);
+  // Career Mode: his own trouble, if he's the kind to find it (careerCharacter.js)
+  let career = null;
+  teams.some((t, ti) => { const p = (t.roster || []).find((q) => q.career && q.character); if (!p) return false; const ev = characterWeek(p, t, { yr, wk, rand }); if (ev) { career = { ...ev, pid: p.id, ti }; add({ team: ti, breaking: true, head: ev.head, text: ev.text }); log.push(`${ev.head}.`); } return true; });
   // Off the field: serious trouble, a league suspension (generated players only; see above).
   if (rand() < 0.3) {
     const pool = teams.flatMap((t, ti) => (t.roster || []).filter((p) => isFictional(p) && !p.career && !p.suspended && p.ovr >= 62).map((p) => ({ p, t, ti })));
@@ -186,5 +191,5 @@ export function offFieldWeek({ teams, sched, wk, ui, yr, rand = Math.random }) {
       if (c.ti === ui) log.push(`${c.p.name} (${c.p.pos}) is out ${wks} game${wks > 1 ? "s" : ""}: ${ev.head(c.p.name, wks, c.t)}.`);
     }
   }
-  return { stories: out, log, mine };
+  return { stories: out, log, mine, career };
 }

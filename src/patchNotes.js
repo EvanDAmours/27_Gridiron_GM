@@ -3269,4 +3269,12 @@ export const PATCH_NOTES = [
     "Picks still come about as often as before: a defender who beats the receiver to the ball comes down with it a little more often.",
     "A catch that's fumbled away is a completion for the quarterback and a lost fumble for the receiver, never an interception. A new check makes sure it stays that way.",
   ] },
+  { v: "10.7", date: "2026-12-28", title: "Who he is off the field", notes: [
+    "Career Mode: every new career rolls who your player is off the field. Most are clean, but some come out injury prone, an addict or a felon, and a few are more than one. It's in the news when the career starts and on the Career page.",
+    "Injury prone: he gets hurt more often (with injuries on), earns XP more slowly and tops out at 88.",
+    "Addict (marijuana, codeine cough syrup, cocaine, meth or heroin): a failed test is a suspension without pay, longer each time and longer for harder drugs. Three failed tests (sometimes two on meth or heroin) and his club releases him. The harder drugs can kill him, and an overdose ends the career with an In Memoriam card.",
+    "Felon: an arrest for domestic violence or assault costs a couple of games, more each time, and a third gets him released. A murder charge ends the career: he goes to prison for life, banned from the league and off the Hall of Fame ballot, and his page becomes a booking card.",
+    "The Career page now shows career earnings: a check for every game his club plays, none for a game he's suspended. Careers from before this update start from an estimate.",
+    "Fixed: when your career player was released or traded in the offseason, the game kept showing his old club until he played a game.",
+  ] },
 ];

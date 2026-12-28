@@ -31,6 +31,8 @@ import { weekRecap } from "./weekRecap.js";
 import { OFF_PLANS, DEF_PLANS } from "./gamePlan.js";
 import { perSeason, OFFENSE as DEV_OFF, DEFENSE as DEV_DEF } from "./development.js";
 import { appearanceFrom, kitColors, spriteURL, teamColors } from "./careerAppearance.js";
+import { characterTags, money as cash } from "./careerCharacter.js";
+import { FateCard } from "./CareerFate.jsx";
 import { CAREER_POS, isVet, ringYears, legacyRating, legacyTier, xpToNext, careerRole, trustOf, hofScore, hofVerdict, careerTotals, HONOR_NAME, TRAITS, traitSlots, nextTraitLevel, skillCost, POINTS_PER_LEVEL, pointsOf } from "./career.js";
 import { archetypeOf } from "./careerIdentity.js";
 import { inMyHof, saveToMyHof } from "./myHof.js";
@@ -232,24 +234,26 @@ export function LegacyPage({ career, champs = [], TEAMS, T, footer = null }) {
   const tabs = [["team", `By team (${clubs.length})`], ["year", `Year by year (${seasons.length})`]];
   return (
     <div style={{ background: R.hof ? "linear-gradient(#fff8dc, #f5e6b0)" : "#fffdf2", boxShadow: `inset 0 0 0 4px ${R.hof ? "#d4a017" : "#d6cc9c"}`, padding: narrow ? 14 : 22 }}>
-      <div style={{ textAlign: "center" }}>
-        <div style={{ ...PH, fontSize: narrow ? 13 : 15, letterSpacing: 2, color: R.hof ? "#8a5a00" : "#555" }}>{R.hof ? `PRO FOOTBALL HALL OF FAME · CLASS OF ${R.yr + 5}` : "CAREER COMPLETE"}</div>
+      {R.fate ? <FateCard career={career} T0={T0} narrow={narrow} /> : <div style={{ textAlign: "center" }}>
+        <div style={{ ...PH, fontSize: narrow ? 13 : 15, letterSpacing: 2, color: R.hof ? "#8a5a00" : "#555" }}>{R.hof ? `PRO FOOTBALL HALL OF FAME · CLASS OF ${R.yr + 5}` : R.ended ? "CAREER OVER" : "CAREER COMPLETE"}</div>
         <div style={{ ...CLUB, fontSize: narrow ? 28 : 36, marginTop: 6 }}>{career.name}</div>
         <div style={{ ...SERIF, fontSize: 16, color: "#444" }}>{CAREER_POS[career.key]?.label || career.key} · {career.startYr === R.yr ? R.yr : `${career.startYr} to ${R.yr}`} · {seasons.length} season{seasons.length === 1 ? "" : "s"}{clubs.length > 1 ? ` · ${clubs.length} clubs` : ""}</div>
+          {R.ended && <div style={{ ...SERIF, fontSize: 15, color: "#b91c1c", marginTop: 6 }}>{R.ended}.</div>}
           {Array.isArray(R.presser) && R.presser[0] && <div style={{ ...SERIF, fontStyle: "italic", fontSize: 15, color: "#333", marginTop: 6, lineHeight: 1.4 }}>"{R.presser[0]}"</div>}
-      </div>
+      </div>}
       <div style={{ display: "grid", gridTemplateColumns: narrow ? "auto 1fr" : "auto 1fr", gap: narrow ? 12 : 24, alignItems: "center", marginTop: 12 }}>
         <div style={{ display: "flex", justifyContent: "center" }}>{url && <img src={url} alt={career.name} width={narrow ? 72 : 150} height={narrow ? 144 : 300} style={{ imageRendering: "pixelated" }} />}</div>
         <div style={{ minWidth: 0 }}>
           {/* his legacy at his position */}
           <div style={{ display: "flex", alignItems: "center", gap: narrow ? 10 : 14 }}>
             <div style={{ textAlign: "center", flexShrink: 0, background: "#fff", padding: narrow ? "4px 8px" : "6px 12px", boxShadow: `inset 0 0 0 3px ${lc}, 3px 3px 0 #0a1f6b` }}><div style={{ ...PH, fontSize: 10, color: "#666", letterSpacing: 1 }}>LEGACY</div><div style={{ ...NUM, fontSize: narrow ? 32 : 42, color: lc, lineHeight: 1 }}>{L}</div></div>
-            <div style={{ minWidth: 0 }}><div style={{ ...PH, fontSize: narrow ? 15 : 19, fontWeight: 700, color: lc, lineHeight: 1.2 }}>{tier}</div><div style={{ ...SERIF, fontSize: 13, color: "#555", marginTop: 2 }}>{R.verdict} · Hall of Fame case {R.score} (85 gets in)</div></div>
+            <div style={{ minWidth: 0 }}><div style={{ ...PH, fontSize: narrow ? 15 : 19, fontWeight: 700, color: lc, lineHeight: 1.2 }}>{tier}</div><div style={{ ...SERIF, fontSize: 13, color: "#555", marginTop: 2 }}>{R.verdict}{R.ended ? "" : ` · Hall of Fame case ${R.score} (85 gets in)`}</div></div>
           </div>
           <div style={{ height: 8, background: "#e8e3c8", marginTop: 8, boxShadow: "inset 0 0 0 2px #d6cc9c" }}><div style={{ width: `${L}%`, height: "100%", background: lc }} /></div>
           <div style={{ ...SERIF, fontSize: 14, marginTop: 8, lineHeight: 1.45 }}>
             {rings > 0 && <div><b>{rings === 1 ? "Super Bowl champion" : `${rings}-time Super Bowl champion`}</b> ({ry.join(", ")})</div>}
             <div>Level {career.level}, peak OVR {peak}{owned.length > 0 ? ` · ${owned.map((x) => x.name).join(", ")}` : ""}</div>
+            {career.earned > 0 && <div>Career earnings {cash(career.earned)}</div>}
           </div>
         </div>
       </div>
@@ -586,6 +590,8 @@ export default function EasyShell({ teams, TEAMS, ui, yr, wk, sp, sched, pb, log
               {rings > 0 && <div><div style={{ ...PH, fontSize: 11, color: "#666" }}>RINGS</div><div style={{ ...NUM, fontSize: 26, color: "#b07a00" }}>{rings}</div></div>}
             </div>
             {career.draft && <div style={{ ...SERIF, fontSize: 13, color: "#666", marginTop: 4 }}>{career.draft.undrafted ? `Undrafted${career.college ? ` out of ${career.college.school}` : ""}, ${career.startYr}` : `Drafted ${career.startYr}, round ${career.draft.rd}, pick ${career.draft.num}${career.college ? `, out of ${career.college.school}` : ""}`}</div>}
+            {(career.earned ?? 0) > 0 && <div style={{ ...SERIF, fontSize: 14, color: "#333", marginTop: 4 }}>Career earnings <b style={NUM}>{cash(career.earned)}</b>{me?.salary ? <span style={{ color: "#666" }}>{narrow ? ` · $${me.salary}M/yr` : ` · $${me.salary}M a year now`}</span> : null}</div>}
+            {(() => { const tg = characterTags(career.character); return tg.length ? <div style={{ ...SERIF, fontSize: 13, color: "#b91c1c", marginTop: 4, lineHeight: 1.35 }} title={tg.map((x) => `${x[0]}: ${x[1]}`).join(" ")}><b>{tg.map((x) => x[0]).join(" · ")}</b>{!narrow || land ? <span style={{ color: "#666" }}>{` · ${tg.map((x) => x[1]).join(" ")}`}</span> : null}</div> : career.character ? <div style={{ ...SERIF, fontSize: 13, color: "#15803d", marginTop: 4 }}>Clean record off the field</div> : null; })()}
           </div>
         </div>
         <div style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: narrow ? 12 : 14 }}>
@@ -746,7 +752,7 @@ export default function EasyShell({ teams, TEAMS, ui, yr, wk, sp, sched, pb, log
     );
   };
   const home = () => {
-    if (career?.retired && !career.retired.presser && onCareerPresser) { const T0 = TEAMS.find((x) => x.ab === career.retired.team) || T; return <PressConference career={career} champs={champs} team={T0} num={career.retired.num} onDone={onCareerPresser} />; }
+    if (career?.retired && !career.retired.presser && !career.retired.ended && onCareerPresser) { const T0 = TEAMS.find((x) => x.ab === career.retired.team) || T; return <PressConference career={career} champs={champs} team={T0} num={career.retired.num} onDone={onCareerPresser} />; }
     if (career?.retired) return <LegacyPage career={career} champs={champs} TEAMS={TEAMS} T={T} footer={<div style={{ textAlign: "center", marginTop: 16 }}>
       <SaveToHof career={career} champs={champs} />
       {onNewCareer && <><Btn big onClick={onNewCareer}>Start a new career</Btn><div style={{ ...SERIF, fontSize: 13, color: "#666", marginTop: 6 }}>This career stays in the league's history.</div></>}

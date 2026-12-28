@@ -8,6 +8,7 @@
 // levels, the age curve, a season's summary, milestones and the Hall of Fame case.
 
 import { depthOrderFor, STARTERS as DEPTH_STARTERS } from "./depth.js";
+import { PRONE_XP, earnedCheck } from "./careerCharacter.js";
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
@@ -101,7 +102,7 @@ export function addXP(c, xp, vet = false) {
   return { ...c, level, xp: have, total: (c.total || 0) + xp, ups };
 }
 // What a level-up does to his rating: a point a level, never past 99
-export const ovrAfter = (ovr, ups) => clamp(ovr + ups, 30, 99);
+export const ovrAfter = (ovr, ups, cap = 99) => (ovr >= cap ? ovr : clamp(ovr + ups, 30, cap)); // (injury prone: a lower cap, PRONE_CAP)
 
 // The years: from 30 he stops leveling (no OVR from XP, no new skill points) and the body takes
 // something back every offseason, a little at first and more from 32, until he retires. Returns the
@@ -241,7 +242,7 @@ export const milestoneLabel = (id) => MILESTONES.find((m) => m.id === id)?.label
 
 // ---------- a new career ----------
 export function newCareer({ name, key, pid, yr, spot }) {
-  return { v: 1, msV: 1, key, pid, name, startYr: yr, draft: spot, level: 1, xp: 0, total: 0, seasons: [], milestones: {}, games: {}, log: [], tradeReq: null, retired: null, trust: startTrust(spot), points: START_POINTS, traits: [] };
+  return { v: 1, msV: 1, key, pid, name, startYr: yr, draft: spot, level: 1, xp: 0, total: 0, seasons: [], milestones: {}, games: {}, log: [], tradeReq: null, retired: null, trust: startTrust(spot), points: START_POINTS, traits: [], earned: 0 };
 }
 
 // ---------- coach trust ----------
@@ -339,7 +340,7 @@ export function careerTick(c, p, team, ti, yr, { awards = [] } = {}) {
   let next = c, closed = null;
   const vet = isVet(p.age);
   if (c.snap && c.snap.yr < yr) ({ career: next, closed } = closeSeason(c, awards, vet));
-  const snap = next.snap && next.snap.yr === yr ? next.snap : { yr, ti, ss: {}, pss: {}, tg: 0, w: 0 };
+  const snap = next.snap && next.snap.yr === yr ? next.snap : { yr, ti, ss: {}, pss: {}, tg: 0, w: 0, lost: c.snap?.lost ?? (p.lostPay || 0) }; // (lost: the checks a suspension cost him that are already off his earnings)
   const tg = (team.w || 0) + (team.l || 0) + (team.t || 0);
   const dr = diff(p.ss, snap.ss), dp = diff(p.pss, snap.pss), dt = Math.max(0, tg - snap.tg), dw = Math.max(0, (team.w || 0) - snap.w);
   if (!dr.gp && !dp.gp && !dt && !closed && ti === snap.ti) return null;
@@ -348,11 +349,16 @@ export function careerTick(c, p, team, ti, yr, { awards = [] } = {}) {
   if (dr.gp) xp += gameXP(pos, dr, { played: dr.gp, started: dr.gs || 0, won: Math.min(dw, dr.gp) });
   if (dp.gp) xp += gameXP(pos, dp, { played: dp.gp, started: dp.gs || 0, playoff: true });
   xp += dt * practiceXP(starter);
+  if (p.character?.prone) xp = Math.round(xp * PRONE_XP); // (injury prone: the time in the training room is time he isn't getting better)
   const r = addXP(next, xp, vet), ups = (r.ups || 0) + (closed?.ups || 0);
   const dTrust = trustFromGames(pos, { ...dr }, dr.gp || 0, dt, starter) + trustFromGames(pos, dp, dp.gp || 0, 0, starter) + (next.trustLive || 0);
   r.trust = Math.round(clamp(trustOf(next) + dTrust, 0, 100) * 10) / 10; r.trustLive = 0; r.trustLast = Math.round(dTrust * 10) / 10;
   if (ups) r.points = pointsOf(next) + ups * POINTS_PER_LEVEL;
-  const out = { ...r, ups: undefined, snap: { yr, ti, ss: copy(p.ss), pss: copy(p.pss), tg, w: team.w || 0, ovr: p.ovr } };
+  // his pay: a check for every game his club plays (a save from before this kept no count: his seasons at
+  // today's salary), less the checks a suspension cost him
+  const lost = p.lostPay || 0, earned0 = next.earned ?? ((next.seasons || []).length * (p.salary || 0) + (snap.tg || 0) * earnedCheck(p.salary));
+  r.earned = Math.round((earned0 + dt * earnedCheck(p.salary) - Math.max(0, lost - (snap.lost || 0))) * 1000) / 1000;
+  const out = { ...r, ups: undefined, snap: { yr, ti, ss: copy(p.ss), pss: copy(p.pss), tg, w: team.w || 0, ovr: p.ovr, lost } };
   return { career: out, ups, xp, closed };
 }
 
@@ -517,8 +523,11 @@ export const withNews = (c, items, when) => (items.length ? { ...c, news: [...(c
 // body makes the call for him (forced)
 export const canRetire = (c, sp) => !!c && !c.retired && ["combine", "resign", "freeagency", "draft", "preseason"].includes(sp) && ((c.seasons || []).length > 0 || !!c.snap?.ss?.gp);
 export const mustRetire = (c, age) => !!c && age >= careerEnd(c.key) + 2;
-export function retireCareer(c, me, yr, teamAb, awards = []) {
+export function retireCareer(c, me, yr, teamAb, awards = [], ended = null) {
   const { career: closed } = closeSeason(c, awards), score = hofScore(closed);
+  // (it ended off the field: no Hall of Fame for that, whatever he did on it)
+  // (ended: { text, fate: "died" | "jail", born, home }: how it ended off the field)
+  if (ended) return { ...closed, retired: { yr, age: me?.age ?? null, team: teamAb, ovr: me?.ovr ?? null, num: me?.num ?? null, score, verdict: ended.fate === "died" ? "Gone too soon" : "Banned from the league", hof: false, ended: ended.text, fate: ended.fate, born: ended.born || null, home: ended.home || null } };
   return { ...closed, retired: { yr, age: me?.age ?? null, team: teamAb, ovr: me?.ovr ?? null, num: me?.num ?? null, score, verdict: score >= 45 ? hofVerdict(score) : "Made it to the league", hof: score >= 85 } };
 }
 
