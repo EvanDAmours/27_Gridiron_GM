@@ -140,13 +140,17 @@ export function realPast(p, data) {
 
 export function SeasonTable({ p, yr, teamAb }) {
   const [all, setAll] = useState(false);
+  const [view, setView] = useState("reg"); // the regular season or the playoffs
   const [data, setData] = useState(realSeasons);
   useEffect(() => { if (!data && p?.src === "m27") loadRealSeasons().then(setData).catch(() => {}); }, [data, p?.src]);
   const cols = COLS[p.pos] || [["GS", "gs"]];
   const league = [...(p.sh || []), ...(p.ss?.gp ? [seasonLine(p.ss, yr, teamAb)] : [])];
   const first = league.length ? Math.min(...league.map((r) => r.y)) : yr;
-  const rows = [...realPast(p, data).filter((r) => r.y < first), ...league];
-  if (!rows.length) return null;
+  const regRows = [...realPast(p, data).filter((r) => r.y < first), ...league];
+  /* the playoffs, year by year (league seasons since postseason lines were kept, and this one once it's under way) */
+  const poRows = [...(p.sh || []).filter((r) => r.po?.gp).map((r) => ({ ...r.po, y: r.y, tm: r.tm })), ...(p.pss?.gp ? [seasonLine(p.pss, yr, teamAb)] : [])];
+  const po = view === "po" && poRows.length > 0, rows = po ? poRows : regRows;
+  if (!regRows.length && !poRows.length) return null;
   const tot = {}; for (const r of rows) for (const k of SEASON_KEYS) if (r[k]) tot[k] = (tot[k] || 0) + r[k];
   const shown = all ? rows : rows.slice(-3);
   const td = { padding: "5px 6px", textAlign: "right", fontSize: 13, borderBottom: `1px solid ${C.bd}55`, whiteSpace: "nowrap" };
@@ -155,13 +159,14 @@ export function SeasonTable({ p, yr, teamAb }) {
     <div style={{ background: C.bg, border: "1px solid #ffffff10", borderRadius: 10, padding: "10px 12px", marginBottom: 12, overflowX: "auto" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
         <div style={{ fontSize: 14, fontWeight: 800, color: "#fff", flex: 1 }}>Season by season</div>
+        {poRows.length > 0 && [["reg", "Regular"], ["po", "Playoffs"]].map(([k, l]) => <button key={k} onClick={() => setView(k)} aria-pressed={(k === "po") === po} style={{ background: (k === "po") === po ? "#2563eb" : "transparent", border: "1px solid #ffffff22", color: (k === "po") === po ? "#fff" : C.mt, borderRadius: 6, padding: "2px 8px", fontSize: 11, fontWeight: 700, cursor: "pointer" }}>{l}</button>)}
         {rows.length > 3 && <button onClick={() => setAll(!all)} style={{ background: "transparent", border: "1px solid #ffffff10", color: C.mt, borderRadius: 6, padding: "2px 8px", fontSize: 11, fontWeight: 700, cursor: "pointer" }}>{all ? "Last 3 only ▴" : `All ${rows.length} seasons ▾`}</button>}
       </div>
       <table style={{ width: "100%", borderCollapse: "collapse" }}>
         <thead><tr>{["YEAR", "TM", "GP", ...cols.map(([l]) => l)].map((h, i) => <th key={h} style={{ ...td, textAlign: i < 2 ? "left" : "right", fontSize: 11, color: C.mt, fontWeight: 800 }}>{h}</th>)}</tr></thead>
         <tbody>
           {shown.map((r, i) => <tr key={i} style={r.real ? { color: "#cbd5e1" } : undefined}><td style={{ ...td, textAlign: "left" }} title={r.real ? "Real NFL season, before your league" : undefined}>{r.y}{r.real && <span style={{ color: C.mt, fontSize: 10, marginLeft: 3 }}>NFL</span>}</td><td style={{ ...td, textAlign: "left", color: C.mt }}>{r.tm || ""}</td><td style={td}>{fmt(r.gp)}</td>{cols.map(([l, k]) => <td key={l} style={td}>{fmt(typeof k === "function" ? k(r) : r[k])}</td>)}</tr>)}
-          {rows.length > 1 && <tr style={{ fontWeight: 800 }}><td style={{ ...td, textAlign: "left" }} colSpan={2}>Career</td><td style={td}>{fmt(tot.gp)}</td>{cols.map(([l, k]) => <td key={l} style={td}>{fmt(typeof k === "function" ? k(tot) : tot[k])}</td>)}</tr>}
+          {rows.length > 0 && <tr style={{ fontWeight: 800 }}><td style={{ ...td, textAlign: "left" }} colSpan={2}>{po ? "Playoffs" : "Career"} ({rows.length} season{rows.length === 1 ? "" : "s"})</td><td style={td}>{fmt(tot.gp)}</td>{cols.map(([l, k]) => <td key={l} style={td}>{fmt(typeof k === "function" ? k(tot) : tot[k])}</td>)}</tr>}
         </tbody>
       </table>
       {rows.some((r) => r.real) && <div style={{ fontSize: 10, color: C.mt, marginTop: 4 }}>NFL = real season before your league began</div>}

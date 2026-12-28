@@ -3205,4 +3205,9 @@ export const PATCH_NOTES = [
     "Fixed: winning the AFC or NFC Championship on the field set off the Super Bowl trophy ceremony. The game checked which round the playoffs had reached, and as soon as your conference title game was booked that was already the Super Bowl. It now checks the game you just played: a conference championship ends with the normal final card, and the Lombardi Trophy ceremony comes only when you win the Super Bowl.",
     "Career Mode blocking: a perfectly timed block now reads SUCCESSFUL BLOCK (it said PANCAKE PUNCH), and a good one SOLID BLOCK. Timing callouts drop under your player when he is near the top of the screen, so they never run into the scoreboard, and they stay inside the screen near a sideline.",
   ] },
+  { v: "9.6", date: "2026-12-28", title: "Every season, and the playoffs apart", notes: [
+    "Career Mode: the Career tab lists every season your player has played, not just the last five, and the totals row always says how many seasons that is.",
+    "Playoff stats: the Career tab has Regular season and Playoffs buttons above the table. Playoffs shows each postseason he played in, with its own totals, so you can see how he did when it mattered.",
+    "Player cards (Franchise Mode): Season by season has Regular and Playoffs buttons too, and the career row shows how many seasons he has played. The league now keeps every player's playoff line with his season from here on (seasons played before this update have no playoff line).",
+  ] },
 ];

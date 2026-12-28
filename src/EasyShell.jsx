@@ -195,6 +195,7 @@ export default function EasyShell({ teams, TEAMS, ui, yr, wk, sp, sched, pb, log
   const [devPick, setDevPick] = useState(null); // the development focus side being chosen
   const [walked, setWalked] = useState(() => new Set());
   const [gameBox, setGameBox] = useState(null); // a played game's box score, opened from its row
+  const [cStat, setCStat] = useState("reg"); // Career tab: the regular season or the playoffs, year by year
   const ut = teams[ui], T = TEAMS[ui];
   const narrow = MOBILE;
   // a phone on its side: the screen is short and wide, so the club, the tabs and Save go in a rail down the left
@@ -473,8 +474,13 @@ export default function EasyShell({ teams, TEAMS, ui, yr, wk, sp, sched, pb, log
     const sw = narrow ? (land ? 66 : 84) : 172;
     const head = (s) => <div style={{ ...PH, fontSize: 12, color: "#555", textTransform: "uppercase", letterSpacing: 0.5, margin: "0 0 4px" }}>{s}</div>;
     const tdS = { padding: narrow ? "3px 4px" : "4px 6px", borderBottom: "1px solid #e8e3c8", ...NUM, fontSize: narrow ? 13 : 14, textAlign: "right", whiteSpace: "nowrap" };
-    const rows = [...seasons.map((s) => ({ yr: s.yr, ab: TEAMS[s.ti]?.ab || (typeof s.team === "string" ? s.team : TEAMS[s.team]?.ab) || "", ovr: s.ovr, line: s.line || {}, ring: s.ring })), ...(now ? [{ yr, ab: T.ab, ovr: me.ovr, line: now, cur: true }] : [])];
-    const shown = rows.slice(-(narrow ? 6 : 5)); // (the latest seasons; the career row below adds them all up)
+    const abOf = (s) => TEAMS[s.ti]?.ab || (typeof s.team === "string" ? s.team : TEAMS[s.team]?.ab) || "";
+    const regRows = [...seasons.map((s) => ({ yr: s.yr, ab: abOf(s), ovr: s.ovr, line: s.line || {}, ring: s.ring })), ...(now ? [{ yr, ab: T.ab, ovr: me.ovr, line: now, cur: true }] : [])];
+    /* the playoffs, year by year: the seasons he played in them (his line in each postseason), this one too once it's under way */
+    const poNow = !R0 && me?.pss?.gp ? me.pss : null;
+    const poRows = [...seasons.filter((s) => s.po?.gp).map((s) => ({ yr: s.yr, ab: abOf(s), ovr: s.ovr, line: s.po, ring: s.ring })), ...(poNow ? [{ yr, ab: T.ab, ovr: me.ovr, line: poNow, cur: true }] : [])];
+    const po = cStat === "po" && poRows.length > 0, rows = po ? poRows : regRows, shown = rows; // (every season he played)
+    const sum = po ? careerTotals(poRows) : all, nSeasons = regRows.length;
     return (
       <div style={{ display: "grid", gridTemplateColumns: land ? "262px minmax(0,1fr)" : narrow ? "1fr" : `${sw + 40}px minmax(0,1fr)`, gap: land ? 12 : narrow ? 12 : 22 }}>
         {/* the player, head to toe, on his club's colours */}
@@ -514,13 +520,14 @@ export default function EasyShell({ teams, TEAMS, ui, yr, wk, sp, sched, pb, log
             <div>{head("Career")}<div style={{ display: "grid", gridTemplateColumns: `repeat(${cols.length + 1}, minmax(0,1fr))`, gap: 6 }}>{stat(all.gp, "Games")}{cols.map(([k, l]) => stat(all[k], l))}</div></div>
           </div>}
           {/* year by year */}
+          {poRows.length > 0 && <div role="tablist" style={{ display: "flex", gap: 6 }}>{[["reg", `Regular season (${nSeasons})`], ["po", `Playoffs (${poRows.length})`]].map(([k, l]) => { const on = (k === "po") === po; return <button key={k} role="tab" aria-selected={on} className="ez-btn" onClick={() => setCStat(k)} style={{ ...PH, fontSize: 13, padding: "6px 10px", minHeight: 32, border: 0, cursor: "pointer", color: on ? "#fff" : INK, background: on ? "#1d4ed8" : "#eef3ff", boxShadow: on ? "inset 0 -3px 0 #0b2a8f" : "inset 0 0 0 2px #c9d6f5" }}>{l}</button>; })}</div>}
           {rows.length > 0 && <div style={{ overflowX: "auto" }}><table style={{ borderCollapse: "collapse", width: "100%", minWidth: 300 }}>
             <thead><tr>{["Year", "Club", "OVR", "G", ...cols.map((c) => c[1])].map((h, i) => <th key={h + i} style={{ ...PH, fontSize: 12, color: "#555", textAlign: i < 2 ? "left" : "right", padding: narrow ? "3px 4px" : "4px 6px", borderBottom: "2px solid #d6cc9c" }}>{h}</th>)}</tr></thead>
             <tbody>
               {shown.map((s) => <tr key={s.yr} style={s.cur ? { background: "#fffbe6" } : null}><td style={{ ...tdS, textAlign: "left" }}>{s.yr}{s.ring ? " (SB)" : ""}{s.cur ? " *" : ""}</td><td style={{ ...tdS, textAlign: "left" }}>{s.ab}</td><td style={tdS}>{s.ovr}</td><td style={tdS}>{s.line.gp || 0}</td>{cols.map(([k]) => <td key={k} style={tdS}>{(s.line[k] || 0).toLocaleString()}</td>)}</tr>)}
-              {rows.length > 1 && <tr><td colSpan={3} style={{ ...tdS, textAlign: "left", ...PH, borderBottom: "none" }}>Career{rows.length > shown.length ? ` (${rows.length} seasons)` : ""}</td><td style={{ ...tdS, borderBottom: "none" }}>{all.gp || 0}</td>{cols.map(([k]) => <td key={k} style={{ ...tdS, borderBottom: "none", fontWeight: 800 }}>{(all[k] || 0).toLocaleString()}</td>)}</tr>}
+              <tr><td colSpan={3} style={{ ...tdS, textAlign: "left", ...PH, borderBottom: "none" }}>{po ? "Playoffs" : "Career"} ({rows.length} season{rows.length === 1 ? "" : "s"})</td><td style={{ ...tdS, borderBottom: "none" }}>{sum.gp || 0}</td>{cols.map(([k]) => <td key={k} style={{ ...tdS, borderBottom: "none", fontWeight: 800 }}>{(sum[k] || 0).toLocaleString()}</td>)}</tr>
             </tbody>
-          </table>{now && <div style={{ ...SERIF, fontSize: 12, color: "#777", marginTop: 3 }}>* this season, so far</div>}</div>}
+          </table>{(po ? poNow : now) && <div style={{ ...SERIF, fontSize: 12, color: "#777", marginTop: 3 }}>* this {po ? "postseason" : "season"}, so far</div>}</div>}
           {!rows.length && <div style={{ ...SERIF, fontSize: 15, color: "#555" }}>His first season starts soon. Every game he plays lands here.</div>}
         </div>
       </div>
