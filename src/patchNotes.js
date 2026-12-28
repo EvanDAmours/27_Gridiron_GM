@@ -3295,4 +3295,10 @@ export const PATCH_NOTES = [
     "AI clubs re-sign their good players far more often: most quality starters in their prime are kept or tagged before they reach the market, as in the real NFL. The market gets older players, the middle of the pack and the ones a club can't afford.",
     "Fixed: a career player could be retired automatically when his contract ran out late in his career, or while he sat in free agency.",
   ] },
+  { v: "10.10", date: "2026-12-28", title: "Faces for every rookie", notes: [
+    "Easy and Career Mode: every made-up player, starting with each year's draft class, now has a 16-bit face from the same creator you build your career player in, in his club's uniform. No more blank squares on rookie cards.",
+    "Each face is his for life: the same look and jersey number on every screen, every season and on any club. Skin and hair suit his name, and his build suits his position.",
+    "Jewelry is the exception, not the rule: about half the quarterbacks, running backs, receivers and tight ends wear a chain, one lineman or defender in ten does, and the stars (88 and up) wear the most. A player who becomes a star keeps his face and adds some shine.",
+    "Real players keep their photos.",
+  ] },
 ];

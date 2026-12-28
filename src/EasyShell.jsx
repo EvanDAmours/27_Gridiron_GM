@@ -31,6 +31,7 @@ import { weekRecap } from "./weekRecap.js";
 import { OFF_PLANS, DEF_PLANS } from "./gamePlan.js";
 import { perSeason, OFFENSE as DEV_OFF, DEFENSE as DEV_DEF } from "./development.js";
 import { appearanceFrom, kitColors, spriteURL, teamColors } from "./careerAppearance.js";
+import { spriteLook, spriteNumber, usesSprite } from "./spriteLook.js";
 import { characterTags, money as cash } from "./careerCharacter.js";
 import { FateCard } from "./CareerFate.jsx";
 import { fmt as lfmt } from "./careerLegacy.js";
@@ -89,7 +90,12 @@ function spriteOf(src, res) {
 }
 // a career player you designed: his own portrait from the V4.1 renderer, in his club's colours (careerAppearance.js);
 // anyone else, his photo
-function PixelFace(props) { return props.p?.face?.career ? <CareerFace {...props} /> : <PhotoFace {...props} />; }
+// anyone else without a real photo (every made-up draft class), a face from that same creator, his for life (spriteLook.js)
+function PixelFace(props) { return props.p?.face?.career ? <CareerFace {...props} /> : usesSprite(props.p) ? <SpriteFace {...props} /> : <PhotoFace {...props} />; }
+function SpriteFace({ p, ab, clr, size = 40 }) {
+  const url = spriteURL(appearanceFrom(spriteLook(p), { name: p.name, number: spriteNumber(p), position: p.pos }), clr === "#6b7280" ? { jerseyHex: clr } : teamColors({ ab, clr }), "portrait"); /* (a free agent: plain grey) */
+  return <span style={{ width: size, height: size, flexShrink: 0, display: "inline-flex", alignItems: "flex-end", justifyContent: "center", overflow: "hidden", background: clr || "#1d4ed8", boxShadow: "inset 0 0 0 2px #0002" }}>{url && <img src={url} alt="" draggable="false" width={size} height={size} style={{ width: size, height: size, imageRendering: "pixelated", display: "block" }} />}</span>;
+}
 function CareerFace({ p, clr, size = 40 }) {
   const f = p.face, url = spriteURL(appearanceFrom(f.career, { name: p.name, number: p.num ?? 0 }), kitColors(f.kit), "portrait");
   return <span style={{ width: size, height: size, flexShrink: 0, display: "inline-flex", alignItems: "flex-end", justifyContent: "center", overflow: "hidden", background: clr || "#1d4ed8", boxShadow: "inset 0 0 0 2px #0002" }}>{url && <img src={url} alt="" draggable="false" width={size} height={size} style={{ width: size, height: size, imageRendering: "pixelated", display: "block" }} />}</span>;
