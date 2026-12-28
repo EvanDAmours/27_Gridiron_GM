@@ -3301,4 +3301,10 @@ export const PATCH_NOTES = [
     "Jewelry is the exception, not the rule: about half the quarterbacks, running backs, receivers and tight ends wear a chain, one lineman or defender in ten does, and the stars (88 and up) wear the most. A player who becomes a star keeps his face and adds some shine.",
     "Real players keep their photos.",
   ] },
+  { v: "10.11", date: "2026-12-28", title: "National titles, real draft ratings and the combine on its side", notes: [
+    "Career Mode: a national championship in college goes in the trophy case next to the Heisman, and stays there for the whole career, on the retirement page and in My Hall of Fame too. It lights up on the college career screen in the season you win it.",
+    "Rookie ratings now follow the real draft: a first- or second-round pick starts between 70 and 80 (the top of the class near 80), a mid-rounder in the mid 60s, and the bottom of the class in the 50s. Where you land depends on your college pedigree and stats and on the combine together.",
+    "The combine sets your starting ratings, and the results screen shows them: the forty sets your speed, the shuttle your acceleration, the 3-cone your agility, the bench your strength and the vertical your jumping. The position drill moves the two skills it tests by up to 7 points either way (a quarterback's accuracy and touch, a receiver's hands, a pass rusher's get-off and rush).",
+    "The combine fits a phone held sideways: the drill on the left at full height, its name, how-to and buttons on the right. The intro and the results fit on one screen too, with no scrolling.",
+  ] },
 ];

@@ -8,7 +8,9 @@ import { STARTER, appearanceFrom, legacyLook, teamColors, TO_OLD_BUILD } from ".
 import PlayerSprite from "./PlayerSprite.jsx";
 import PixelLogo from "./PixelLogo.jsx";
 import CareerDesigner from "./CareerDesigner.jsx";
-import { lineFromDrills, classAvg, prospectGrade, startOvr, gradeLabel, projection, draftFromGrade, boardRank } from "./careerCombine.js";
+import { lineFromDrills, classAvg, prospectGrade, startOvr, gradeLabel, projection, draftFromGrade, boardRank, drillBoost } from "./careerCombine.js";
+import { combToPhys } from "./league.js";
+const ATTR_LABEL = { accuracy: "Accuracy", touch: "Touch", elusiveness: "Elusiveness", burst: "Burst", catching: "Catching", catchTraffic: "Catch in traffic", receiving: "Receiving", seaming: "Seam routes", instincts: "Instincts", runFit: "Run fit", getOff: "Get-off", passRush: "Pass rush" };
 import { simCollege, draftGrade } from "./careerCollege.js";
 import { CollegePick, CollegeCareer } from "./CareerCollege.jsx";
 import { ARCHETYPES, archetypeOf, randomName, randomNumber } from "./careerIdentity.js";
@@ -94,32 +96,55 @@ export default function CareerCreate({ TEAMS, onStart, onBack }) {
   // ---- step 4: the scouts' verdict ----
   if (step === "results" && combine) {
     const avg = classAvg(pos), rows = [["40-yard dash", "fortyYd", (v) => `${v.toFixed(2)}s`, true], ["Bench press", "bench", (v) => `${v} rep${v === 1 ? "" : "s"}`], ["Vertical jump", "vert", (v) => `${v}"`], ["Broad jump", "broad", (v) => `${Math.floor(v / 12)}' ${v % 12}"`], ["3-cone drill", "threeCone", (v) => `${v.toFixed(2)}s`, true], ["20-yd shuttle", "shuttle", (v) => `${v.toFixed(2)}s`, true]];
+    // a phone on its side: the workout on the left, what it made him and the verdict on the right (no scrolling)
+    const land = typeof window !== "undefined" && window.innerHeight < 520 && window.innerWidth > window.innerHeight, rp = land ? "3px 2px" : "7px 2px";
+    const header = (
+      <div style={{ display: "flex", alignItems: "center", gap: land ? 10 : 14 }}>
+        <div style={{ background: "#0877b4", boxShadow: "0 0 0 2px #182c46", flex: "none" }}><PlayerSprite app={look} kind="portrait" height={land ? 48 : narrow ? 64 : 88} /></div>
+        <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontWeight: 900, fontSize: land ? 18 : 21, color: INK }}>{name}</div><div style={{ fontFamily: SERIF, fontSize: 15, color: "#555" }}>{CAREER_POS[key].label}</div></div>
+        <div style={{ textAlign: "center" }}><div style={{ fontWeight: 700, fontSize: 11, color: "#666" }}>OVERALL</div><div style={{ ...GOLD, fontSize: land ? 28 : 32 }}>{ovr}</div></div>
+      </div>);
+    const drillRows = (
+      <div style={{ marginTop: land ? 6 : 12 }}>
+        {rows.map(([lbl, k, f, low]) => { const v = combine[k], a = avg[k], better = low ? v < a : v > a; return (
+          <div key={k} style={{ display: "flex", alignItems: "baseline", gap: 10, padding: rp, borderBottom: "2px solid #e4e4dc" }}>
+            <span style={{ flex: 1, fontWeight: 700, fontSize: land ? 14 : 15, color: INK }}>{lbl}</span>
+            <span style={{ fontWeight: 900, fontSize: land ? 15 : 17, color: better ? "#15803d" : "#b91c1c", fontVariantNumeric: "tabular-nums" }}>{f(v)}</span>
+            <span style={{ fontFamily: SERIF, fontSize: 13, color: "#777", width: narrow ? 72 : 90, textAlign: "right" }}>avg {f(a)}</span>
+          </div>); })}
+        <div style={{ display: "flex", alignItems: "baseline", gap: 10, padding: rp }}><span style={{ flex: 1, fontWeight: 700, fontSize: land ? 14 : 15, color: INK }}>Position drill</span><span style={{ fontWeight: 900, fontSize: land ? 15 : 17, color: INK }}>{Math.round((drills.skill ?? 0) * 100)} / 100</span></div>
+      </div>);
+    // what the workout made him: his body's ratings come straight from these numbers, and the drill moves two skills
+    const ratings = (() => { const ph = combToPhys(combine), b = drillBoost(pos, drills.skill); const tone = (v) => (v >= 80 ? "#15803d" : v >= 65 ? INK : "#b91c1c"); return (
+      <div style={{ marginTop: land ? 0 : 10 }}>
+        <div style={{ fontWeight: 900, fontSize: 12, letterSpacing: 1, color: "#0b2a8f", marginBottom: 4 }}>YOUR STARTING RATINGS FROM THE COMBINE</div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(5, minmax(0,1fr))", gap: 4 }}>
+          {[["Speed", ph.spd], ["Accel", ph.acc], ["Agility", ph.agi], ["Strength", ph.str], ["Jump", ph.jmp]].map(([l, v]) => <div key={l} style={{ textAlign: "center", background: "#eef2ff", padding: "5px 2px" }}><div style={{ fontWeight: 900, fontSize: 19, color: tone(v), fontVariantNumeric: "tabular-nums" }}>{v}</div><div style={{ fontWeight: 700, fontSize: 11, color: "#555" }}>{l}</div></div>)}
+        </div>
+        {Object.keys(b).length > 0 && <div style={{ fontFamily: SERIF, fontSize: 14, color: "#444", marginTop: 6 }}>Position drill: {Object.entries(b).map(([k, d]) => `${ATTR_LABEL[k] || k} ${d > 0 ? "+" : ""}${d}`).join(", ")}.</div>}
+      </div>); })();
+    const verdict = (
+      <div style={{ marginTop: land ? 8 : 12, padding: land ? "7px 10px" : "10px 12px", background: "#fffbe6", boxShadow: "inset 0 0 0 3px #f2d16b" }}>
+        <div style={{ fontWeight: 900, fontSize: land ? 16 : 18, color: INK }}>{gradeLabel(grade)}</div>
+        <div style={{ fontFamily: SERIF, fontSize: land ? 14 : 15, color: "#444", marginTop: 2 }}>{projection(grade)}</div>
+        {college && (() => { const moved = boardRank(college.grade) - boardRank(grade); return <div style={{ fontFamily: SERIF, fontSize: land ? 13 : 14, color: "#5a3a00", marginTop: 4 }}>{college.school}'s tape: {gradeLabel(college.grade).toLowerCase()}. {Math.abs(moved) < 4 ? "The combine held you there." : moved > 0 ? `The combine moved you up ${moved} spots on the board.` : `The combine dropped you ${-moved} spots on the board.`}</div>; })()}
+      </div>);
+    const go = () => { setSpot(draftFromGrade(grade)); setTick(0); setSkip(false); setStep("draft"); }, choose = () => { const s = draftFromGrade(grade, () => 0.5); setSpot({ ...s, chosen: true }); setStep("choose"); };
+    if (land) return (
+      <div className="ez" style={{ ...page, height: "var(--vh, 100dvh)", minHeight: 0, padding: "10px max(12px, env(safe-area-inset-right)) 10px max(12px, env(safe-area-inset-left))", alignItems: "center", overflow: "hidden" }}>
+        <div style={{ width: "100%", display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)", gap: 16, alignItems: "center" }}>
+          <div style={{ ...panel, padding: "10px 12px" }}>{header}{drillRows}</div>
+          <div>
+            <div style={{ ...panel, padding: "10px 12px" }}>{ratings}{verdict}</div>
+            <div style={{ display: "flex", gap: 10, marginTop: 12 }}><Btn onClick={go} style={{ flex: 1, padding: "11px 8px", fontSize: 16 }}>Go to the draft</Btn><Btn kind="dark" onClick={choose} style={{ flex: 1, padding: "11px 8px", fontSize: 16 }}>Choose my spot</Btn></div>
+          </div>
+        </div>
+      </div>);
     return (
       <div className="ez" style={page}><div style={{ width: "100%", maxWidth: 620 }}>
         <div style={{ display: "flex", justifyContent: "center", marginBottom: 14 }}><Pix text="COMBINE RESULTS" px={narrow ? 3 : 4} color="#ffb300" shadow="#3a2200" /></div>
-        <div style={panel}>
-          <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-            <div style={{ background: "#0877b4", boxShadow: "0 0 0 2px #182c46", flex: "none" }}><PlayerSprite app={look} kind="portrait" height={narrow ? 64 : 88} /></div>
-            <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontWeight: 900, fontSize: 21, color: INK }}>{name}</div><div style={{ fontFamily: SERIF, fontSize: 15, color: "#555" }}>{CAREER_POS[key].label}</div></div>
-            <div style={{ textAlign: "center" }}><div style={{ fontWeight: 700, fontSize: 11, color: "#666" }}>OVERALL</div><div style={{ ...GOLD, fontSize: 32 }}>{ovr}</div></div>
-          </div>
-          <div style={{ marginTop: 12 }}>
-            {rows.map(([lbl, k, f, low]) => { const v = combine[k], a = avg[k], better = low ? v < a : v > a; return (
-              <div key={k} style={{ display: "flex", alignItems: "baseline", gap: 10, padding: "7px 2px", borderBottom: "2px solid #e4e4dc" }}>
-                <span style={{ flex: 1, fontWeight: 700, fontSize: 15, color: INK }}>{lbl}</span>
-                <span style={{ fontWeight: 900, fontSize: 17, color: better ? "#15803d" : "#b91c1c", fontVariantNumeric: "tabular-nums" }}>{f(v)}</span>
-                <span style={{ fontFamily: SERIF, fontSize: 13, color: "#777", width: narrow ? 72 : 90, textAlign: "right" }}>avg {f(a)}</span>
-              </div>); })}
-            <div style={{ display: "flex", alignItems: "baseline", gap: 10, padding: "7px 2px" }}><span style={{ flex: 1, fontWeight: 700, fontSize: 15, color: INK }}>Position drill</span><span style={{ fontWeight: 900, fontSize: 17, color: INK }}>{Math.round((drills.skill ?? 0) * 100)} / 100</span></div>
-          </div>
-          <div style={{ marginTop: 12, padding: "10px 12px", background: "#fffbe6", boxShadow: "inset 0 0 0 3px #f2d16b" }}>
-            <div style={{ fontWeight: 900, fontSize: 18, color: INK }}>{gradeLabel(grade)}</div>
-            <div style={{ fontFamily: SERIF, fontSize: 15, color: "#444", marginTop: 2 }}>{projection(grade)}</div>
-            {college && (() => { const moved = boardRank(college.grade) - boardRank(grade); return <div style={{ fontFamily: SERIF, fontSize: 14, color: "#5a3a00", marginTop: 4 }}>{college.school}'s tape: {gradeLabel(college.grade).toLowerCase()}. {Math.abs(moved) < 4 ? "The combine held you there." : moved > 0 ? `The combine moved you up ${moved} spots on the board.` : `The combine dropped you ${-moved} spots on the board.`}</div>; })()}
-          </div>
-        </div>
-        {buttons(<Btn key="d" onClick={() => { setSpot(draftFromGrade(grade)); setTick(0); setSkip(false); setStep("draft"); }}>Go to the draft</Btn>,
-          <Btn key="c" kind="dark" onClick={() => { const s = draftFromGrade(grade, () => 0.5); setSpot({ ...s, chosen: true }); setStep("choose"); }}>Choose my spot</Btn>)}
+        <div style={panel}>{header}{drillRows}{ratings}{verdict}</div>
+        {buttons(<Btn key="d" onClick={go}>Go to the draft</Btn>, <Btn key="c" kind="dark" onClick={choose}>Choose my spot</Btn>)}
       </div></div>);
   }
 
@@ -186,7 +211,7 @@ export default function CareerCreate({ TEAMS, onStart, onBack }) {
             {spot.undrafted ? "Nobody's handing you anything. Make the roster, then make plays." : spot.rd <= 2 ? "A high pick: they'll expect you to play early." : spot.rd <= 4 ? "A mid-round pick with a chance to earn snaps." : "A late-round flyer. Earn it."} Make plays to earn XP, level up, and win the job.
           </div>
         </div>}
-        {shown && buttons(<Btn key="s" onClick={() => onStart({ name, key, spot, look, num: jersey, combine, ovr, grade, college, arch: style?.id || null })}>Start my career</Btn>)}
+        {shown && buttons(<Btn key="s" onClick={() => onStart({ name, key, spot, look, num: jersey, combine, ovr, grade, college, arch: style?.id || null, skill: drills?.skill ?? 0.5 })}>Start my career</Btn>)}
       </div></div>);
   }
 

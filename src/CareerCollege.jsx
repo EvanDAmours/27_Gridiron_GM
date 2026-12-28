@@ -10,6 +10,7 @@ import { gradeLabel, projection } from "./careerCombine.js";
 import PlayerSprite from "./PlayerSprite.jsx";
 import PixelTrophy from "./PixelTrophy.jsx";
 import heismanImg from "./assets/heisman.webp";
+import nattyImg from "./assets/natty.svg";
 import { pixText } from "./arcade/pixfont.js";
 import { SANS, SERIF, BLUE, INK, Pix, Btn } from "./careerUI.jsx";
 
@@ -190,10 +191,17 @@ export function CollegeCareer({ college: c, posKey, look, name, narrow, short, o
         </tr>}
       </tbody>
     </table>);
+  // the trophy shelf: the Heisman, and the national championship (an FBS program can win one); each lights as the season that won it is revealed
+  const natty = played.slice(0, shown).filter((s) => s.honors.includes("natty")).length, showNatty = c.div === "FBS" || played.some((s) => s.honors.includes("natty"));
+  const prize = (src, n, name, short) => (
+    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "flex-end", minWidth: 0 }}>
+      <PixelTrophy src={src} res={30} height={narrow ? (showNatty ? 38 : 52) : 84} lit={n > 0} label={n ? name : `${name}, not won`} />
+      <div style={{ fontWeight: 900, fontSize: narrow ? 10 : 12, color: n ? "#ffd75e" : "#9a8a78", marginTop: narrow ? 2 : 4, letterSpacing: 0.5, whiteSpace: "nowrap" }}>{n > 1 ? `${n}x ` : ""}{short}</div>
+    </div>);
   const trophy = (
-    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", background: "#3b2412", backgroundImage: "linear-gradient(#4a2e17, #2c1a0c)", boxShadow: "0 0 0 3px #1a0f06", padding: narrow ? "6px 8px 4px" : "10px 14px 6px", flex: "none" }}>
-      <PixelTrophy src={heismanImg} res={30} height={narrow ? 52 : 84} lit={heis > 0} label={heis ? "Heisman Trophy" : "Heisman Trophy, not won"} />
-      <div style={{ fontWeight: 900, fontSize: narrow ? 10 : 12, color: heis ? "#ffd75e" : "#9a8a78", marginTop: 4, letterSpacing: 0.5 }}>{heis > 1 ? `${heis}x ` : ""}HEISMAN</div>
+    <div style={{ display: "flex", flexDirection: narrow ? "column" : "row", gap: narrow ? 4 : 18, alignItems: narrow ? "center" : "flex-end", background: "#3b2412", backgroundImage: "linear-gradient(#4a2e17, #2c1a0c)", boxShadow: "0 0 0 3px #1a0f06", padding: narrow ? "6px 8px 4px" : "10px 14px 6px", flex: "none" }}>
+      {prize(heismanImg, heis, "Heisman Trophy", "HEISMAN")}
+      {showNatty && prize(nattyImg, natty, "National champion", narrow ? "NATTY" : "NATL CHAMP")}
     </div>);
   const bio = (
     <div style={{ flex: 1, minWidth: 0 }}>

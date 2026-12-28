@@ -24,6 +24,7 @@ import droyArt from "./assets/droy.webp";
 import sbmvpArt from "./assets/sbmvp.webp";
 import jacketArt from "./assets/gold-jacket.webp";
 import heismanArt from "./assets/heisman.webp";
+import nattyArt from "./assets/natty.svg";
 import PixelTrophy from "./PixelTrophy.jsx";
 import { pixText, pixWidth } from "./arcade/pixfont.js";
 import { awardRaces } from "./awards.js";
@@ -199,17 +200,18 @@ const CASE = {
   def: [["mvp", mvpArt, "MVP"], ["dpoy", dpoyArt, "Defensive Player of the Year"], ["droy", droyArt, "Defensive Rookie of the Year"], ["sbmvp", sbmvpArt, "Super Bowl MVP"], ["ring", lombardiArt, "Super Bowl champion"], ["hof", jacketArt, "Hall of Fame"]],
 };
 /* his trophy case: the trophy room's art as 8-bit pixels, the ones he can win at his position, lit (and counted) once he has them */
-const caseFor = (c) => { const heis = c.college?.heisman || 0; return [...((c.college && (c.college.div === "FBS" || heis)) ? [["heisman", heismanArt, "Heisman Trophy"]] : []), ...CASE[["LB", "DE"].includes(c.key) ? "def" : "off"]]; };
-const wonOf = (c, ringN, hof) => { const won = {}; for (const s of c.seasons || []) for (const h of s.honors || []) won[h] = (won[h] || 0) + 1; if (ringN) won.ring = ringN; if (hof) won.hof = 1; const heis = c.college?.heisman || 0; if (heis) won.heisman = heis; return won; };
+const nattyOf = (c) => (c.college?.seasons || []).filter((s) => (s.honors || []).includes("natty")).length;
+const caseFor = (c) => { const heis = c.college?.heisman || 0, nat = nattyOf(c); return [...((c.college && (c.college.div === "FBS" || heis)) ? [["heisman", heismanArt, "Heisman Trophy"]] : []), ...((c.college && (c.college.div === "FBS" || nat)) ? [["natty", nattyArt, "College national champion"]] : []), ...CASE[["LB", "DE"].includes(c.key) ? "def" : "off"]]; };
+const wonOf = (c, ringN, hof) => { const won = {}; for (const s of c.seasons || []) for (const h of s.honors || []) won[h] = (won[h] || 0) + 1; if (ringN) won.ring = ringN; if (hof) won.hof = 1; const heis = c.college?.heisman || 0; if (heis) won.heisman = heis; const nat = nattyOf(c); if (nat) won.natty = nat; return won; };
 const chipsOf = (won) => [["ap1", "ALL-PRO"], ["ap2", "2ND-TEAM ALL-PRO"], ["pb", "PRO BOWL"], ["cpoy", "COMEBACK PLAYER"]].filter(([k]) => won[k]);
 const trophyShelf = (won, caseList, chips) => (
         <div style={{ background: "linear-gradient(180deg, #2a1d12, #1a120b)", boxShadow: "inset 0 0 0 3px #111, 4px 4px 0 #0a1f6b", padding: narrow ? "8px 8px 6px" : "10px 14px 8px" }}>
           <div style={{ ...PH, fontSize: 12, color: "#f2d16b", letterSpacing: 1, marginBottom: 6 }}>TROPHY CASE</div>
-          <div style={{ display: "grid", gridTemplateColumns: `repeat(${caseList.length}, minmax(0,1fr))`, gap: narrow ? 3 : 8 }}>
+          <div style={{ display: "grid", gridTemplateColumns: `repeat(${narrow && caseList.length > 6 ? Math.ceil(caseList.length / 2) : caseList.length}, minmax(0,1fr))`, gap: narrow ? 3 : 8, rowGap: 8 }}>{/* (a phone: more than six trophies go on two shelves, so no name is cut off) */}
             {caseList.map(([k, art, name]) => { const n = won[k] || 0; return (
               <div key={k} title={name} style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "flex-end", gap: 4, minWidth: 0, borderBottom: "4px solid #6b4a2b", paddingBottom: 4 }}>
                 <PixelTrophy src={art} res={k === "hof" ? 26 : 30} height={narrow ? 40 : 76} lit={n > 0} label={name} />
-                <div style={{ ...PH, fontSize: narrow ? 8.5 : 11, color: n ? "#ffd166" : "#8a7a66", textAlign: "center", lineHeight: 1.15, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: "100%" }}>{n > 1 ? `${n}x ` : ""}{{ heisman: "HEISMAN", mvp: "MVP", opoy: "OPOY", dpoy: "DPOY", oroy: "OROY", droy: "DROY", sbmvp: "SB MVP", ring: narrow ? "RING" : "SUPER BOWL", hof: narrow ? "HOF" : "HALL OF FAME" }[k]}</div>
+                <div style={{ ...PH, fontSize: narrow ? 8.5 : 11, color: n ? "#ffd166" : "#8a7a66", textAlign: "center", lineHeight: 1.15, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: "100%" }}>{n > 1 ? `${n}x ` : ""}{{ heisman: "HEISMAN", natty: narrow ? "NATTY" : "NATL CHAMP", mvp: "MVP", opoy: "OPOY", dpoy: "DPOY", oroy: "OROY", droy: "DROY", sbmvp: "SB MVP", ring: narrow ? "RING" : "SUPER BOWL", hof: narrow ? "HOF" : "HALL OF FAME" }[k]}</div>
               </div>); })}
           </div>
           {chips.length > 0 && <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 8 }}>{chips.map(([k, l]) => <span key={k} style={{ ...PH, fontSize: 11, color: "#111", background: "#ffd166", padding: "3px 7px", boxShadow: "inset 0 0 0 2px #8a5a00" }}>{won[k] > 1 ? `${won[k]}x ` : ""}{l}</span>)}</div>}

@@ -74,8 +74,16 @@ export function prospectGrade(pos, c, skill) {
   const a = athleticScore(pos, c), w = ATH_W[pos] ?? 0.55;
   return clamp(Math.min(a * w + clamp(skill, 0, 1) * (1 - w), a + 0.25), 0, 1);
 }
-// his rating coming out: 54 for the bottom of the class, 68 for the top
-export const startOvr = (grade) => Math.round(54 + clamp(grade, 0, 1) * 14);
+// His rating coming out, as the real draft goes: a first- or second-round pick starts at 70 to 80 (the top of
+// the class near 80, the second round near 70), a mid-rounder in the mid 60s, the bottom of the class in the
+// 50s. The grade is the college pedigree and stats and the combine together (draftGrade), so all three count.
+export const startOvr = (grade) => { const g = clamp(grade, 0, 1); return Math.round(g < 0.6 ? 52 + (g / 0.6) * 18 : 70 + ((g - 0.6) / 0.4) * 10); };
+// The combine sets his body (league.js combToPhys: the forty his speed, the shuttle his acceleration, the
+// three-cone his agility, the bench his strength, the vertical his spring), and the position drill moves the
+// two skills it tests: up to 7 points either way from an average drill.
+export const DRILL_SKILLS = { QB: ["accuracy", "touch"], RB: ["elusiveness", "burst"], WR: ["catching", "catchTraffic"], TE: ["receiving", "seaming"], LB: ["instincts", "runFit"], DL: ["getOff", "passRush"] };
+export const drillBoost = (pos, skill) => { const d = Math.round((clamp(skill ?? 0.5, 0, 1) - 0.5) * 14); return d ? Object.fromEntries((DRILL_SKILLS[pos] || []).map((k) => [k, d])) : {}; };
+export const withDrillBoost = (p, pos, skill) => { const b = drillBoost(pos, skill); if (!p?.posAttrs || !Object.keys(b).length) return p; const pa = { ...p.posAttrs }; for (const [k, d] of Object.entries(b)) if (typeof pa[k] === "number") pa[k] = clamp(pa[k] + d, 30, 99); return { ...p, posAttrs: pa }; };
 // Where the grade puts him on the board: a combine class is about 330 players for 257 picks, so about a
 // quarter of it isn't drafted. The league's draft is seven rounds of 32, so: a class of 300 for 224 picks.
 // The top of the class goes first overall.

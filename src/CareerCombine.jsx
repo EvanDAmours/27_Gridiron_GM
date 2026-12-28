@@ -17,6 +17,24 @@ import { createCombineRig, drawCombineAthlete, drawCombineScene, drawBenchAthlet
 const SANS = '"Segoe UI", "Open Sans", system-ui, sans-serif';
 const SERIF = 'Georgia, "Times New Roman", serif';
 const W = 320, H = 168;
+// A phone on its side: the screen goes on the left at the full height, the drill's name, how-to and buttons on
+// the right, so nothing runs off the bottom
+const isLand = () => typeof window !== "undefined" && window.innerHeight < 520 && window.innerWidth > window.innerHeight;
+function useLand() {
+  const [land, setLand] = useState(isLand);
+  useEffect(() => { const f = () => setLand(isLand()); window.addEventListener("resize", f); window.addEventListener("orientationchange", f); return () => { window.removeEventListener("resize", f); window.removeEventListener("orientationchange", f); }; }, []);
+  return land;
+}
+const LAND_CSS = `
+.cmb-l { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 14px; align-items: center; align-content: center; height: 100%; }
+.cmb-l > .cmb-wrap { display: contents; }
+.cmb-l canvas { grid-column: 1; grid-row: 1 / span 6; width: min(64vw, calc((var(--vh, 100dvh) - 24px) * ${W / H})) !important; max-width: none !important; margin: 0 !important; }
+.cmb-l > :not(canvas):not(.cmb-wrap), .cmb-l > .cmb-wrap > :not(canvas) { grid-column: 2; }
+.cmb-l button { margin-top: 8px !important; padding-top: 14px !important; padding-bottom: 14px !important; font-size: 18px !important; }
+.cmb-l > div:not(.cmb-wrap) { margin-top: 8px !important; }
+.cmb-l .cmb-dpad { display: grid !important; grid-template-columns: 1fr 1fr; gap: 8px !important; width: 100%; }
+.cmb-l .cmb-dpad button { margin-top: 0 !important; font-size: 16px !important; width: 100%; }
+`;
 const PS = 3; // the screen is drawn at three device pixels per logical one, so the player you designed shows pixel for pixel
 const KIT = { jerseyHex: "#8b93a1", numberHex: "#ffffff", stripeHex: "#ffffff", pantsHex: "#4b5262" }; // the combine's grey kit, his number on it
 
@@ -87,7 +105,7 @@ function Forty({ pos, build, me, onResult }) {
     sync();
   });
   const canPress = phase === "ready" || phase === "timing";
-  return <div onContextMenu={(e) => e.preventDefault()} style={{ userSelect: "none", WebkitUserSelect: "none", WebkitTouchCallout: "none", touchAction: "manipulation" }}>
+  return <div className="cmb-wrap" onContextMenu={(e) => e.preventDefault()} style={{ userSelect: "none", WebkitUserSelect: "none", WebkitTouchCallout: "none", touchAction: "manipulation" }}>
     <Screen ref={ref} />
     <Pad label={action} onPress={tap} disabled={!canPress} />
   </div>;
@@ -178,7 +196,7 @@ function Cone({ pos, build, me, onResult }) {
     if (S.msg && S.msg.t > 0) label(c, S.msg.txt, W - 8, 8, 2, S.msg.ok === false ? "#ff6b6b" : "#5ee07a", "right");
   });
   const btn = (d, t) => <button key={d} className="ez-btn" disabled={done} onPointerDown={(e) => { e.preventDefault(); hit(d); }} style={{ flex: 1, padding: MOBILE ? "20px 0" : "14px 0", fontFamily: SANS, fontWeight: 900, fontSize: 18, border: 0, background: done ? "#b9c2d9" : "#ffb300", color: "#1a1000", boxShadow: done ? "none" : "0 5px 0 #8a5a00", touchAction: "none" }}>{t}</button>;
-  return <><Screen ref={ref} /><div style={{ display: "flex", gap: 10, maxWidth: 640, margin: "16px auto 0" }}>{btn("left", "LEFT")}{btn("up", "UP")}{btn("down", "DOWN")}{btn("right", "RIGHT")}</div></>;
+  return <><Screen ref={ref} /><div className="cmb-dpad" style={{ display: "flex", gap: 10, maxWidth: 640, margin: "16px auto 0" }}>{btn("left", "LEFT")}{btn("up", "UP")}{btn("down", "DOWN")}{btn("right", "RIGHT")}</div></>;
 }
 
 // ---- 5: the position drill: timing ----
@@ -245,7 +263,7 @@ function Gauntlet({ pos, me, onResult }) {
     drawGauntlet(c, me, game.current.state, W, H, pos);
     sync();
   });
-  return <div onContextMenu={(e) => e.preventDefault()} style={{ userSelect: "none", WebkitUserSelect: "none", WebkitTouchCallout: "none", touchAction: "manipulation" }}>
+  return <div className="cmb-wrap" onContextMenu={(e) => e.preventDefault()} style={{ userSelect: "none", WebkitUserSelect: "none", WebkitTouchCallout: "none", touchAction: "manipulation" }}>
     <Screen ref={ref} />
     <Pad label={action} onPress={tap} disabled={!enabled} />
   </div>;
@@ -264,13 +282,20 @@ export const DRILLS = [
 ];
 
 export default function CareerCombine({ pos, build, app, name, onDone }) {
-  const me = useMe(app);
+  const me = useMe(app), land = useLand();
   const [i, setI] = useState(-1), [res, setRes] = useState({}), [got, setGot] = useState(null);
   const d = DRILLS[i], drill = POS_DRILL[pos] || POS_DRILL.WR;
   const page = { minHeight: "var(--vh, 100vh)", background: "#1d4ed8", fontFamily: SANS, padding: MOBILE ? "calc(16px + env(safe-area-inset-top)) 14px 28px" : "32px 24px" };
   const H2 = { fontFamily: SANS, fontWeight: 900, color: "#ffb300", textShadow: "2px 2px 0 #3a2200", fontSize: MOBILE ? 24 : 30, textAlign: "center" };
   const sub = { fontFamily: SANS, fontWeight: 700, color: "#fff", textShadow: "2px 2px 0 #0a1f6b", fontSize: MOBILE ? 15 : 17, textAlign: "center", lineHeight: 1.4, maxWidth: 560, margin: "6px auto 16px" };
   const big = (t, on) => <button className="ez-btn" onClick={on} style={{ display: "block", margin: "20px auto 0", fontFamily: SANS, fontWeight: 800, fontSize: 18, padding: "14px 30px", border: 0, background: "#ffb300", color: "#1a1000", boxShadow: "0 4px 0 #8a5a00" }}>{t}</button>;
+  if (i < 0 && land) return (
+    <div className="ez" style={{ ...page, height: "var(--vh, 100dvh)", minHeight: 0, padding: "14px max(16px, env(safe-area-inset-right)) 14px max(16px, env(safe-area-inset-left))", display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)", gap: 18, alignItems: "center", overflow: "hidden" }}>
+      <div><div style={H2}>THE NFL COMBINE</div><div style={{ ...sub, fontSize: 14 }}>Indianapolis. Every scout in the league is watching {name}. Five drills: how you do decides your starting rating and where you go in the draft.</div>{big("Start the combine", () => setI(0))}</div>
+      <div style={{ background: "#fff", boxShadow: "0 0 0 4px #0b2a8f, 8px 8px 0 4px #0a1f6b", padding: "6px 12px" }}>
+        {DRILLS.map((x, k) => <div key={x.key} style={{ display: "flex", gap: 10, padding: "6px 2px", borderBottom: k < DRILLS.length - 1 ? "2px solid #e4e4dc" : 0, fontFamily: SANS, fontWeight: 800, fontSize: 15, color: "#151515" }}><span style={{ color: "#1d4ed8", width: 16 }}>{k + 1}</span>{k === 4 ? drill.name : x.name}</div>)}
+      </div>
+    </div>);
   if (i < 0) return (
     <div className="ez" style={page}>
       <div style={H2}>THE NFL COMBINE</div>
@@ -281,6 +306,22 @@ export default function CareerCombine({ pos, build, app, name, onDone }) {
       {big("Start the combine", () => setI(0))}
     </div>);
   const next = () => { const r = { ...res, [d.key]: got }; setRes(r); setGot(null); if (i + 1 >= DRILLS.length) onDone(r); else setI(i + 1); };
+  if (land) return (
+    <div className="ez" style={{ ...page, height: "var(--vh, 100dvh)", minHeight: 0, padding: "12px max(12px, env(safe-area-inset-right)) 12px max(12px, env(safe-area-inset-left))", overflow: "hidden" }}>
+      <style>{LAND_CSS}</style>
+      <div className="cmb-l">
+        <div style={{ textAlign: "center" }}>
+          <div style={{ ...sub, margin: 0, fontSize: 12, opacity: 0.85 }}>DRILL {i + 1} OF {DRILLS.length}</div>
+          <div style={{ ...H2, fontSize: 20 }}>{i === 4 ? drill.name : d.name}</div>
+          <div style={{ ...sub, fontSize: 13, margin: "4px 0 0", lineHeight: 1.3 }}>{i === 4 ? pos === "QB" ? "Throw when the white marker crosses the gold timing zone." : isReceiver(pos) ? "Press once as each pass reaches your hands." : drill.how : d.how}</div>
+        </div>
+        <d.C key={i} pos={pos} build={build} me={me} onResult={setGot} />
+        {got != null && <div style={{ textAlign: "center" }}>
+          <div style={{ fontFamily: SANS, fontWeight: 900, fontSize: 22, color: "#fff", textShadow: "2px 2px 0 #0a1f6b" }}>{d.fmt(got)}</div>
+          <button className="ez-btn" onClick={next} style={{ display: "block", width: "100%", fontFamily: SANS, fontWeight: 800, fontSize: 17, padding: "12px 10px", border: 0, background: "#ffb300", color: "#1a1000", boxShadow: "0 4px 0 #8a5a00" }}>{i + 1 >= DRILLS.length ? "See your results" : "Next drill"}</button>
+        </div>}
+      </div>
+    </div>);
   return (
     <div className="ez" style={page}>
       <div style={{ ...sub, margin: "0 auto 2px", fontSize: 13, opacity: 0.85 }}>DRILL {i + 1} OF {DRILLS.length}</div>

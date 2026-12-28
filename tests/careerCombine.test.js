@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { fortyFor, vertFor, coneFor, combineLine, athleticScore, prospectGrade, startOvr, draftFromGrade, projection } from "../src/careerCombine.js";
+import { fortyFor, vertFor, coneFor, combineLine, athleticScore, prospectGrade, startOvr, draftFromGrade, projection, drillBoost, withDrillBoost, boardRank } from "../src/careerCombine.js";
 import { combToPhys } from "../src/league.js";
 
 const seeded = (s) => () => ((s = (s * 16807) % 2147483647) / 2147483647);
@@ -26,7 +26,7 @@ test("a great workout grades higher, starts higher and goes earlier", () => {
   const good = combineLine("DL", "power", { rate: 9.5, reps: 32, power: 0.95, ms: 330 }), bad = combineLine("DL", "lean", { rate: 4, reps: 12, power: 0.2, ms: 780 });
   assert.ok(athleticScore("DL", good) > 0.75 && athleticScore("DL", bad) < 0.3);
   const gG = prospectGrade("DL", good, 0.9), gB = prospectGrade("DL", bad, 0.2);
-  assert.ok(startOvr(gG) >= 65 && startOvr(gB) <= 58);
+  assert.ok(startOvr(gG) >= 65 && startOvr(gB) <= 62);
   const R = seeded(3); let early = 0, late = 0;
   for (let i = 0; i < 300; i++) { early += draftFromGrade(gG, R).overall; late += draftFromGrade(0.35, R).overall || 256; }
   assert.ok(early / 300 < 40, `a top grade goes early: ${early / 300}`);
@@ -44,4 +44,20 @@ test("the draft reads the workout like real scouts: a slow forty at receiver isn
   assert.ok(avg > slow && fast > avg);
   assert.match(projection(fast), /Round 1/);
   for (let i = 0; i < 100; i++) { const d = draftFromGrade(avg, R); assert.ok(d.rd >= 2 && d.rd <= 5, `average: round ${d.rd}`); }
+});
+
+test("a first- or second-round grade starts at 70 to 80, the top of the class near 80", () => {
+  const firstLast = [0.74, 0.6]; // (about where the first round ends and the second round ends on the board)
+  assert.ok(boardRank(0.74) <= 32 && boardRank(0.6) <= 64);
+  assert.ok(startOvr(1) === 80 && startOvr(firstLast[0]) >= 73 && startOvr(firstLast[1]) === 70);
+  assert.ok(startOvr(0.45) >= 62 && startOvr(0.45) <= 67, "a mid-rounder in the mid 60s");
+  assert.ok(startOvr(0) <= 53);
+});
+
+test("the position drill moves the two skills it tests", () => {
+  assert.deepEqual(drillBoost("QB", 1), { accuracy: 7, touch: 7 });
+  assert.deepEqual(drillBoost("DL", 0), { getOff: -7, passRush: -7 });
+  assert.deepEqual(drillBoost("WR", 0.5), {});
+  const p = withDrillBoost({ posAttrs: { catching: 70, catchTraffic: 98, yac: 70 } }, "WR", 1);
+  assert.deepEqual(p.posAttrs, { catching: 77, catchTraffic: 99, yac: 70 });
 });
