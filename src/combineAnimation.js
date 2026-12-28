@@ -109,13 +109,14 @@ const CUT_KEYS=[
  [.80,21,-26,27,5,-26,45,37,100],
  [1,-19,-8,18,-5,-26,45,32,42]
 ];
+// Explicit upper/lower arm angles eliminate inverse-kinematic elbow flips.
+// Near/far arms remain extended toward the incoming ball at contact.
 const CATCH_KEYS=[
- [0, -.03,.86,  6,-35, 22,-37],
- [.28,.12,.81, 35,-64, 49,-64],
- [.46,.16,.77, 45,-64, 55,-64],
- [.68,.08,.86, 19,-36, 29,-36],
- [1, -.03,.86,  6,-35, 22,-37]
+ [0,.68,.03,76,105,91,112],
+ [.55,.65,.07,109,108,132,115],
+ [1,.70,.03,82,107,100,113]
 ];
+export const CATCH_CONTACT=.55;
 const HIT_KEYS=[
  [0,.30,.78, -25,-12,32,-19, 20,115, -8,105],
  [.30,.51,.71,-39,-14,45,-26, 105,100, 90,99],
@@ -159,8 +160,10 @@ function skeleton(rig,kind,phase,dir,amount=0){
   set('l',d*lt,d*ls,-d*12,d*up,d*lo);set('r',d*rt,d*rs,d*3,d*lu,d*ll);
   
  }else if(kind==='catch'){
-  const [a,w,lx,ly,rx,ry]=sampleKeys(CATCH_KEYS,amount);tilt=d*a;wide=w;hipLine=.84;headTilt=d*.05;
-  set('l',-20,6,-4,0,0);set('r',23,-5,5,0,0);handTargets.l=pt(d*lx,ly);handTargets.r=pt(d*rx,ry);
+  const [w,a,nu,nl,fu,fl]=sampleKeys(CATCH_KEYS,amount);tilt=d*a;wide=w;hipLine=.72;headTilt=d*.03;headWidth=.94;
+  const near=d===1?'l':'r',far=near==='l'?'r':'l';
+  set(near,-d*18,d*4,-d*4,d*nu,d*nl);
+  set(far,d*22,-d*7,d*4,d*fu,d*fl);
  }else if(kind==='hit'){
   const [a,w,lt,ls,rt,rs,lu,ll,ru,rl]=sampleKeys(HIT_KEYS,amount);tilt=d*a;wide=w;hipLine=.77;headTilt=d*.15;headWidth=.87;
   set('l',d*lt,d*ls,0,d*lu,d*ll);set('r',d*rt,d*rs,0,d*ru,d*rl);
@@ -234,6 +237,13 @@ export function drawCombineAthlete(c,me,x,y,kind='stand',phase=0,{dir=1,amount=0
  const result=drawRig(c,rig,skeleton(rig,kind,phase,dir,amount),cx,ground,scale,{dir});
  if(kind==='run'||kind==='cut'){const tick=(phase%1+1)%1;if(tick<.24){c.save();c.globalAlpha=.5*(1-tick/.24);for(let i=0;i<4;i++)rect(c,cx-dir*(13+i*3+tick*18),ground-2-i%2*3,2,1,i%2?'#a3c79a':'#d2e2b9');c.restore();}}
  return result;
+}
+// The true midpoint of both gloves, calculated using the same rig as the draw.
+export function getCombineCatchGrip(me,x,y,{dir=1,amount=CATCH_CONTACT,scale=1/3}={}){
+ const rig=rigFor(me);if(!rig)return null;
+ const pose=skeleton(rig,'catch',0,dir,amount),root=rootAt(pose,x+24,y+88,scale);
+ const a=pose.joints.l.hand,b=pose.joints.r.hand;
+ return {x:root.x+(a.x+b.x)*scale/2,y:root.y+(a.y+b.y)*scale/2};
 }
 // One shared release/ball path for both the live drill and the HTML preview.
 export function drawQuarterbackBall(c,me,x,y,progress=null,target=null,dir=1){
@@ -348,6 +358,10 @@ function buildScene(kind,W,H){
   rect(c,20,80,2,69,'#e6efd8');rect(c,300,75,3,82,'#f6e1a4');
   rect(c,297,74,2,73,'#122c3a');rect(c,306,74,2,73,'#122c3a');rect(c,297,74,11,2,'#cbdce2');
   human(c,15,76,'#d3b464','#c79164');human(c,304,76,'#e4b44f','#a96c43',true);
+ }else if(kind==='forty-long'){
+  // World-space yard lines and staff rendered by fortyTimingView.
+ }else if(kind==='gauntlet'){
+  rect(c,14,77,W-28,1,'#bad0b3');rect(c,14,155,W-28,1,'#a2bd9c');
  }else if(kind==='bench'){
   // Rubber mat, bench rack and a bench spotter - positioned behind the lifter.
   poly(c,[[53,89],[267,89],[293,159],[27,159]],'#24323c');poly(c,[[59,94],[260,94],[280,153],[40,153]],'#3b4850');

@@ -9,6 +9,8 @@ import { PlayerSpriteRenderer as R, appearanceFrom } from "./careerAppearance.js
 import { fortyFor, benchSpec, vertFor, coneFor, POS_DRILL } from "./careerCombine.js";
 import { createFortyTiming, fortyActionLabel } from "./fortyTiming.js";
 import { drawFortyTiming } from "./fortyTimingView.js";
+import { createGauntlet, gauntletActionLabel, gauntletCanPress } from "./gauntlet.js";
+import { drawGauntlet } from "./gauntletView.js";
 import { pixText } from "./arcade/pixfont.js";
 import { createCombineRig, drawCombineAthlete, drawCombineScene, drawBenchAthlete, drawCone, drawFootball, drawQuarterbackBall, drawQBTiming, drawSkillTarget } from "./combineAnimation.js";
 
@@ -219,12 +221,46 @@ function Skill({ pos, me, onResult }) {
   return <><Screen ref={ref} /><Pad label={done ? "DONE" : qb ? "THROW" : pos === "RB" ? "CUT" : defense ? "HIT" : "CATCH"} onPress={tap} disabled={done} /></>;
 }
 
+// Receiver-specific ball-flight timing; other position drills retain their logic.
+function Gauntlet({ pos, me, onResult }) {
+  const ref = useRef(null), game = useRef(null), reported = useRef(false);
+  if (!game.current) game.current = createGauntlet();
+  const [action, setAction] = useState("START GAUNTLET");
+  const [enabled, setEnabled] = useState(true);
+  const sync = () => {
+    const S = game.current.state;
+    setAction(gauntletActionLabel(S)); setEnabled(gauntletCanPress(S));
+    if (S.phase === "done" && !reported.current) {
+      reported.current = true; onResult(S.res);
+    }
+  };
+  const tap = () => { game.current.press(performance.now()); sync(); };
+  useEffect(() => {
+    const reset = () => game.current.resetClock(performance.now());
+    document.addEventListener("visibilitychange", reset);
+    return () => document.removeEventListener("visibilitychange", reset);
+  }, []);
+  useLoop(ref, (c) => {
+    game.current.advance(performance.now());
+    drawGauntlet(c, me, game.current.state, W, H, pos);
+    sync();
+  });
+  return <div onContextMenu={(e) => e.preventDefault()} style={{ userSelect: "none", WebkitUserSelect: "none", WebkitTouchCallout: "none", touchAction: "manipulation" }}>
+    <Screen ref={ref} />
+    <Pad label={action} onPress={tap} disabled={!enabled} />
+  </div>;
+}
+const isReceiver = pos => pos === "WR" || pos === "TE";
+function PositionDrill(props) {
+  return isReceiver(props.pos) ? <Gauntlet {...props} /> : <Skill {...props} />;
+}
+
 export const DRILLS = [
   { key: "forty", name: "40-YARD DASH", how: "Tap once to get set. During each slow-motion checkpoint, press when the white marker crosses gold. Four timed strides.", C: Forty, fmt: (v) => `${v.toFixed(2)} sec` },
   { key: "bench", name: "BENCH PRESS", how: "225 pounds. Press when the marker is in the green. Two misses and you're done.", C: Bench, fmt: (v) => `${v} rep${v === 1 ? "" : "s"}` },
   { key: "vert", name: "VERTICAL JUMP", how: "Hold the button to load up, let go at the top of the meter. Best of two.", C: Vertical, fmt: (v) => `${v} inches` },
   { key: "cone", name: "3-CONE DRILL", how: "Go the way the arrow points, as fast as you can. Six cuts.", C: Cone, fmt: (v) => `${v.cone.toFixed(2)} sec` },
-  { key: "skill", name: "POSITION DRILL", how: "", C: Skill, fmt: (v) => `${Math.round(v * 100)} / 100` },
+  { key: "skill", name: "POSITION DRILL", how: "", C: PositionDrill, fmt: (v) => `${Math.round(v * 100)} / 100` },
 ];
 
 export default function CareerCombine({ pos, build, app, name, onDone }) {
@@ -249,7 +285,7 @@ export default function CareerCombine({ pos, build, app, name, onDone }) {
     <div className="ez" style={page}>
       <div style={{ ...sub, margin: "0 auto 2px", fontSize: 13, opacity: 0.85 }}>DRILL {i + 1} OF {DRILLS.length}</div>
       <div style={H2}>{i === 4 ? drill.name : d.name}</div>
-      <div style={sub}>{i === 4 ? pos === "QB" ? "Throw when the white marker crosses the gold timing zone." : drill.how : d.how}</div>
+      <div style={sub}>{i === 4 ? pos === "QB" ? "Throw when the white marker crosses the gold timing zone." : isReceiver(pos) ? "Watch each pass from either side. Press once as it reaches your hands. Six throws at mixed speeds." : drill.how : d.how}</div>
       <d.C key={i} pos={pos} build={build} me={me} onResult={setGot} />
       {got != null && <div style={{ textAlign: "center", marginTop: 16 }}>
         <div style={{ fontFamily: SANS, fontWeight: 900, fontSize: MOBILE ? 26 : 30, color: "#fff", textShadow: "2px 2px 0 #0a1f6b" }}>{d.fmt(got)}</div>

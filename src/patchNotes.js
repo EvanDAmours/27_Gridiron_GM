@@ -3210,4 +3210,9 @@ export const PATCH_NOTES = [
     "Playoff stats: the Career tab has Regular season and Playoffs buttons above the table. Playoffs shows each postseason he played in, with its own totals, so you can see how he did when it mattered.",
     "Player cards (Franchise Mode): Season by season has Regular and Playoffs buttons too, and the career row shows how many seasons he has played. The league now keeps every player's playoff line with his season from here on (seasons played before this update have no playoff line).",
   ] },
+  { v: "9.7", date: "2026-12-28", title: "Animated Combine V1.5: a longer 40 and a new Gauntlet", notes: [
+    "The 40-yard dash: the field scrolls with you over a longer, wider track, with a smaller runner, so the run looks like a real 40. A strip under the field shows how far along you are. The timing, the four slow-motion checkpoints and the scoring are unchanged.",
+    "The Gauntlet (receivers and tight ends): six passes from either side at mixed speeds, two bullets, two touch passes and two lobs, in a random order. Press once as the ball reaches your hands. Early is better than late, a pass you never press for is dropped, and each pass takes one press only. Your score is how many you caught and how cleanly.",
+    "Catching looks natural now: both arms reach out for the ball, and a caught ball stays in the gloves.",
+  ] },
 ];
