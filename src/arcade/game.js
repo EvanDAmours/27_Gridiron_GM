@@ -82,7 +82,7 @@ export class ArcadeGame {
     this.defPick = "LB1"; try { const d = localStorage.getItem("arcade_defpick"); if (d) this.defPick = d; } catch { /* storage unavailable */ }
     // difficulty: ROOKIE / PRO / ALL-PRO (remembered)
     this.diff = "pro"; try { const d = localStorage.getItem("arcade_diff"); if (DIFF_KEYS.includes(d)) this.diff = d; } catch { /* storage unavailable */ }
-    if (this.career) this.diff = "allpro"; // Career Mode is always Hard (and can't be changed)
+    if (this.career) this.diff = DIFF_KEYS.includes(this.career.diff) ? this.career.diff : "allpro"; // Career Mode: the difficulty chosen when the career began (Hard for one begun before there was a choice); it can't be changed mid-career
     // PLAY D: on, you play a defender on their snaps; off, the computer plays your whole defense (remembered)
     this.playD = true; try { this.playD = localStorage.getItem("arcade_playd") !== "0"; } catch { /* storage unavailable */ } if (this.career) this.playD = true;
     this.mirror = this.input === "touch"; try { const d = localStorage.getItem("arcade_dir"); if (d === "rtl" || d === "ltr") this.mirror = d === "rtl"; } catch { /* storage unavailable */ }

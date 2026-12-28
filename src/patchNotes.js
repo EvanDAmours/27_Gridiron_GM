@@ -3259,4 +3259,9 @@ export const PATCH_NOTES = [
     "Career Mode at quarterback: once you throw it or hand it off, the computer runs with the ball carrier, the same way a career receiver or back never controls the quarterback. You still steer your quarterback when he keeps it or scrambles.",
     "Fixed: after winning the Super Bowl in full screen on a phone, there was no way off the trophy ceremony. Full screen now ends when the ceremony starts, so the Continue and Back to home buttons are there.",
   ] },
+  { v: "10.5", date: "2026-12-28", title: "Choose your career's rules", notes: [
+    "Career Mode now opens with a New Career screen before you build your player: pick the difficulty (Easy, Medium or Hard) and injuries on or off, each on its own ticket. Both stay as chosen for the whole career, so you always know the rules you're playing by.",
+    "Easy opens receivers up, slows the pass rush and makes defenders miss more tackles; Medium is a fair fight; Hard is how careers played until now. With injuries off, nobody in the league gets hurt, you included.",
+    "Careers started before this update keep playing on Hard with injuries on.",
+  ] },
 ];
