@@ -981,6 +981,7 @@ export class ArcadeGame {
     if (m === "play" && P && P.aim && this.touch?.moved > 12 && P.phase === "live") this.drawSling(ctx, this.touch);
     if (m === "play" && P && this.auto?.userD && this.touch?.def && (P.phase !== "presnap" || this.touch.moved >= 12) && P.userDef) this.drawStick(ctx, this.touch);
     if (m === "play" && P && !this.auto && this.input === "touch" && this.touch && !this.touch.def && this.touch.moved >= 12 && this.runnerMine(P)) this.drawStick(ctx, this.touch);
+    if (m === "play" && P && this.careerStick(P) && this.touch && !this.touch.def && (this.touch.moved >= 12 || P.phase !== "presnap")) this.drawStick(ctx, this.touch); // (career: your man, your thumb)
     if (this.sb && this.sbCardAt != null && m !== "ceremony") { const a = this.time - this.sbCardAt; if (a < 3.6) drawSbCard(ctx, cam, this.sb, teams, a); }
     if (cer && (!this.live || this.live.solo) && this.time - cer.t0 > 9) drawHint(ctx, cam, this.mobile ? "TAP TO CONTINUE" : "CLICK OR ENTER TO CONTINUE", cam.H * 0.72);
     if (cer) { const t = this.time - cer.t0, MVP_AT = 14;
@@ -1083,7 +1084,8 @@ export class ArcadeGame {
       } } // (a live game: the app's scoreboard, and the stadium's at the 50; in full screen, this strip) // (a live game: the app's scoreboard, and the stadium's at the 50)
     if (this.g && m !== "final") drawWxChip(ctx, cam, this.g.wxE, windNow(this.g));
     if (m === "play" && P && this.auto?.userD && !(this.touch?.def && (P.phase !== "presnap" || this.touch.moved >= 12)) && this.playD && P.userDef && !P.kind && P.phase !== "done" && (this.mobile || this.input === "touch")) this.drawRestStick(ctx, P);
-    if (m === "play" && P && !this.auto && (this.mobile || this.input === "touch") && this.runnerMine(P) && !(this.touch && !this.touch.def && this.touch.moved >= 12)) this.drawRestStick(ctx, P, "RUN"); // (you've got the ball: a thumb anywhere is the stick)
+    if (m === "play" && P && !this.auto && (this.mobile || this.input === "touch") && this.runnerMine(P) && !(this.touch && !this.touch.def && this.touch.moved >= 12)) this.drawRestStick(ctx, P, "RUN");
+    if (m === "play" && P && this.careerStick(P) && !(this.touch && !this.touch.def && (this.touch.moved >= 12 || P.phase !== "presnap"))) this.drawRestStick(ctx, P, P.ball.holder === this.auto.userC ? "RUN" : "MOVE"); // (career: the stick is always there for your man) // (you've got the ball: a thumb anywhere is the stick)
     const px = uiPx(cam), hintY = cam.H - px * 9, overHint = hintY - (cam.W < 560 ? px * 10 : 0); // (overHint: the buttons over the hint, clear of a two-line one)
     if (m === "play" && P && P.kind && !this.auto) this.drawKick(ctx, P, hintY);
     else if (m === "play" && P && this.auto?.userD) { // their snap, your defense
@@ -1479,6 +1481,9 @@ export class ArcadeGame {
   // where it is, as far out as full speed (the same dead zone and reach defControls steers with)
   // the stick at rest, in the bottom corner, whenever you have a defender: so you can see he's yours to
   // move. A finger anywhere takes it (before the snap too: hold it the way you want him to go).
+  // Career Mode on a touch screen, your club's ball and you're not the quarterback: the stick is on screen from
+  // the snap to the whistle (your route, then the ball in your hands), not only once you have it
+  careerStick(P) { return !!(this.career && this.auto?.userC && !this.auto.userD && !P.kind && P.phase !== "done" && P.ents[this.auto.userC] && (this.mobile || this.input === "touch")); }
   runnerMine(P) { return (!P.kind && P.phase === "carry" && P.ents[P.ball.holder]?.side === "off") || ((P.kind === "punt" || P.kind === "ko") && P.userRet && P.ball.holder === "S0" && !P.retDone); }
   drawRestStick(ctx, P, label = "MOVE") {
     const cam = this.cam, m = Math.min(cam.W, cam.H), px = uiPx(cam), reach = Math.max(9, m * 0.02) + Math.max(30, m * 0.12);

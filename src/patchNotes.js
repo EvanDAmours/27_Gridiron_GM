@@ -3245,4 +3245,9 @@ export const PATCH_NOTES = [
     "Milestone moments: the week your player passes a milestone, a card pops up with him in your club's colours: his debut, his first touchdown, sack or interception, a 1,000-yard or 4,000-yard season, double-digit sacks, 100 tackles, 50 touchdowns, 100 games, his first Pro Bowl and All-Pro, rings, MVP and more. Each is earned once and goes in the news and his career log. A career already under way keeps its old milestones without the cards.",
     "Retirement press conference: when he retires, he steps up to the podium in front of the club's backdrop, cameras flashing, and answers two questions. What will you remember most (the rings, or the one that got away; his clubs; the fans) and what's next. His answer is quoted on his retirement page and in My Hall of Fame.",
   ] },
+  { v: "10.2", date: "2026-12-28", title: "Always a joystick, and a roster that tells you who's hurt", notes: [
+    "Career Mode on a phone: when your club has the ball and you play receiver, running back or tight end, the joystick is on screen from before the snap to the whistle (MOVE on your route, RUN with the ball), not only after the catch. Your thumb anywhere on the field is the stick, as before. On defense it was already always there; at quarterback, a drag still aims your throws and the stick appears when you take off.",
+    "Team roster: a rookie has the gold R after his name, and an injured player has the injury report's tag: Q (questionable, playing hurt), D (doubtful), OUT or IR, with when he's back on hover. Players on injured reserve are listed too, and the line at the top counts your rookies and injured players. Long names wrap instead of being cut off.",
+    "Fixed: your Career Mode player counted as a rookie in his second season (and could be up for Rookie of the Year then, not in his real rookie year).",
+  ] },
 ];

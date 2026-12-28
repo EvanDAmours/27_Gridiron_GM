@@ -35,6 +35,7 @@ const statLine = (p) => {
 // The season a player is a rookie. rkYr is stamped when he joins the league; older saves fall back
 // to the draft year (players drafted in this league were picked the off-season before their first season).
 export function rookieSeason(p) {
+  if (p.career && p.draftYr > 0) return p.draftYr; // (Career Mode's player: drafted and playing the same season)
   if (p.rkYr != null) return p.rkYr;
   if (p.draftPk > 0 && p.draftYr > 0) return p.draftYr + 1;
   return p.draftYr > 0 ? p.draftYr : null;

@@ -34,6 +34,9 @@ import { appearanceFrom, kitColors, spriteURL, teamColors } from "./careerAppear
 import { CAREER_POS, isVet, ringYears, legacyRating, legacyTier, xpToNext, careerRole, trustOf, hofScore, hofVerdict, careerTotals, HONOR_NAME, TRAITS, traitSlots, nextTraitLevel, skillCost, POINTS_PER_LEVEL, pointsOf } from "./career.js";
 import { archetypeOf } from "./careerIdentity.js";
 import { inMyHof, saveToMyHof } from "./myHof.js";
+import { isRookie, RookieDot } from "./PlayerTags.jsx";
+import { InjTag } from "./InjuryTag.jsx";
+import { injStatus } from "./injuries.js";
 import { MilestoneMoment, PressConference } from "./CareerMoments.jsx";
 
 const BASE = import.meta.env?.BASE_URL ?? "/";
@@ -325,11 +328,13 @@ export default function EasyShell({ teams, TEAMS, ui, yr, wk, sp, sched, pb, log
       <span style={{ ...CLUB, fontSize: 15, flex: 1, minWidth: 0, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{TEAMS[x.i].name}</span>
       <span style={{ ...NUM, fontSize: 16 }}>{rec(x.t)}</span>
     </Row>));
-  const playerRow = (p, extra, onClick = () => openCard(p), ti = ui) => (
+  // (tags: small marks after the name, like the roster's rookie and injury tags)
+  const playerRow = (p, extra, onClick = () => openCard(p), ti = ui, tags = null) => (
     <Row key={p.id} onClick={onClick} style={{ gap: 12 }}>
       <span style={{ ...PH, fontSize: 13, width: 36, color: "#555" }}>{p.pos}</span>
       <Face p={p} size={narrow ? 34 : 36} ti={ti} />
-      <span style={{ ...CLUB, fontSize: 16, flex: 1, minWidth: 0, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{p.name}</span>
+      {tags !== null ? <span style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 5 }}><span style={{ ...CLUB, fontSize: 16, minWidth: 0, lineHeight: 1.15 }}>{p.name}</span>{tags}</span>
+        : <span style={{ ...CLUB, fontSize: 16, flex: 1, minWidth: 0, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{p.name}</span>}
       {extra}
     </Row>);
 
@@ -776,16 +781,20 @@ export default function EasyShell({ teams, TEAMS, ui, yr, wk, sp, sched, pb, log
   };
 
   const rosterView = () => {
-    const ps = [...roster].sort((a, b) => posRank(a.pos) - posRank(b.pos) || b.ovr - a.ovr);
+    /* the whole club, injured reserve too: a rookie's R and the injury report's tag (Q, D, OUT, IR) after the name */
+    const irIds = new Set((ut?.ir || []).map((p) => p.id));
+    const ps = [...roster, ...(ut?.ir || [])].sort((a, b) => posRank(a.pos) - posRank(b.pos) || b.ovr - a.ovr);
+    const tagsOf = (p) => { const r = isRookie(p, yr), st = injStatus(p, { ir: irIds.has(p.id), wk }); return r || st ? <span style={{ display: "inline-flex", alignItems: "center", gap: 4, flex: "none" }}>{r && <RookieDot size={narrow ? 15 : 16} />}{st && <InjTag st={st} style={{ marginLeft: 0 }} />}</span> : false; };
+    const nHurt = ps.filter((p) => injStatus(p, { ir: irIds.has(p.id), wk })).length, nRook = ps.filter((p) => isRookie(p, yr)).length;
     return (<>
-      <div style={{ fontSize: 16, lineHeight: 1.5, marginBottom: 10 }}><Mark>Your team:</Mark> <span style={SERIF}>tap a player for his card. Set your starters on the Lineup page.</span></div>
+      <div style={{ fontSize: 16, lineHeight: 1.5, marginBottom: 10 }}><Mark>Your team:</Mark> <span style={SERIF}>tap a player for his card. Set your starters on the Lineup page.{nRook || nHurt ? ` ${[nRook ? `R: rookie (${nRook})` : "", nHurt ? `Q, D, OUT, IR: injured (${nHurt})` : ""].filter(Boolean).join(". ")}.` : ""}</span></div>
       <div style={{ display: "flex", ...PH, fontSize: 12, color: "#666", padding: "0 10px 6px", gap: 12 }}><span style={{ width: 36 }}>Pos</span><span style={{ width: narrow ? 34 : 36 }} /><span style={{ flex: 1 }}>Player</span><span style={{ width: 34, textAlign: "right" }}>Age</span><span style={{ width: 34, textAlign: "right" }}>OVR</span>{!narrow && <span style={{ width: 84 }}>Potential</span>}{!narrow && <span style={{ width: 120, textAlign: "right" }}>Contract</span>}</div>
       {ps.map((p) => playerRow(p, <>
         <span style={{ ...SERIF, fontSize: 15, width: 34, textAlign: "right" }}>{p.age}</span>
         <span style={{ ...NUM, fontSize: 16, width: 34, textAlign: "right" }}>{p.ovr}</span>
         {!narrow && <span style={{ width: 84 }}><Stars v={p.pot} size={14} color="#1d4ed8" /></span>}
         {!narrow && <span style={{ ...SERIF, fontSize: 14, width: 120, textAlign: "right" }}>{p.contract || 0} yr · ${(+p.salary || 0).toFixed(1)}M</span>}
-      </>))}
+      </>, undefined, ui, tagsOf(p)))}
     </>);
   };
 
