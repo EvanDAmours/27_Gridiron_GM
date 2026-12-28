@@ -291,7 +291,7 @@ export default function EasyShell({ teams, TEAMS, ui, yr, wk, sp, sched, pb, log
     </div>);
 
   const cur = draft?.picks?.[draft.idx];
-  const myCall = sp === "draft" && cur && cur.owner === ui && cur.rd <= 3;
+  const myCall = !career && sp === "draft" && cur && cur.owner === ui && cur.rd <= 3; // (Career Mode: the front office makes the club's picks, so the draft never waits on you)
   const draftPanel = () => {
     const f = sub.draft, cls = (draft?.cls || []).filter((b) => f === "All" || grp(b.pos) === f).sort((a, b) => (b.pot * 0.6 + b.ovr * 0.4) - (a.pot * 0.6 + a.ovr * 0.4)).slice(0, 40);
     const mine = (draft?.log || []).filter((d) => d.owner === ui);

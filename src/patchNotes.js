@@ -3187,4 +3187,7 @@ export const PATCH_NOTES = [
     "On the catch bar, tapping while the ticker is in the red, or not tapping at all, is now always a drop when the ball reaches your hands. Before, an open receiver still held on about a third of the time, and a covered one sometimes did. The field shows DROPPED, the play is marked dropped, and it counts as a drop in your stats.",
     "A ball you have to lay out for and can't reach is still just incomplete; it isn't counted as a drop.",
   ] },
+  { v: "9.2", date: "2026-12-28", title: "Career Mode: the draft no longer freezes your career", notes: [
+    "Fixed: when your club was on the clock early in the draft, Career Mode stopped with no button to go on, waiting for a pick you had no way to make. The front office now makes all of the club's picks: Finish the draft is always there, then Start next season. A career stuck on the draft picks up as soon as this update loads.",
+  ] },
 ];
