@@ -8,7 +8,7 @@
 // on him; a player every club rates goes early, so take him now.
 import { aiBestPick } from "./league.js";
 import { prospectRead, csRank, csScore, gemGap, potGrade, onSpec, SCOUT_SLOTS } from "./scouting.js";
-import { teamNeeds, needGroup, needName, NEED_STARTERS } from "./needs.js";
+import { teamNeeds, needGroup, needName, NEED_STARTERS, roomCounts, roomOf, crowdK } from "./needs.js";
 import { posTag } from "./dline.js";
 
 // a number from 0 to 1 that's always the same for the same key (a scout's take, a range's offset)
@@ -51,7 +51,7 @@ export function teamContext(team, capRoom) {
   let ready = 0.3 + (window === "win" ? 0.15 : window === "rebuild" ? -0.12 : 0.03);
   if (capRoom != null && capRoom < 25) ready += 0.1;
   if (aging.length) ready += 0.05;
-  return { needs, score: tn.score, starters, aging, window, ready: Math.max(0.12, Math.min(0.6, ready)), capRoom, record: `${team?.w || 0}-${team?.l || 0}` };
+  return { needs, score: tn.score, have: roomCounts(roster), starters, aging, window, ready: Math.max(0.12, Math.min(0.6, ready)), capRoom, record: `${team?.w || 0}-${team?.l || 0}` };
 }
 
 // Who goes between two picks, played out n times the way the other clubs really pick.
@@ -118,7 +118,8 @@ export function scoutsPicks({ sc, teams, ui, picks, pool, at, now, capRoom, like
     const short = st.length < (NEED_STARTERS[g] || 1);
     const weakest = short ? null : st[st.length - 1];
     const starts = !weakest || cur.v >= (weakest.ovr || 0);
-    const value = (ceil * (1 - ctx.ready) + cur.v * ctx.ready + 7 * need + (starts ? 2 : 0) + (DEV_BONUS[r.dev] || 0)) * (POS_VALUE[g] || 1);
+    // (a full room: one past the usual number has to beat out a teammate just to make the 53)
+    const value = (ceil * (1 - ctx.ready) + cur.v * ctx.ready + 7 * need + (starts ? 2 : 0) + (DEV_BONUS[r.dev] || 0)) * (POS_VALUE[g] || 1) * crowdK(ctx.have[roomOf(p)] || 0, roomOf(p), starts ? 0.9 : 0.8);
     const there = atMine ? atMine.get(p.id) ?? 1 : 1;
     const later = atNext ? atNext.get(p.id) ?? 1 : 0;
     return { p, r, g, cur, ceil, need, short, weakest, starts, value, there, later };

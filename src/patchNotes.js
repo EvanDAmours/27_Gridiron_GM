@@ -3277,4 +3277,12 @@ export const PATCH_NOTES = [
     "The Career page now shows career earnings: a check for every game his club plays, none for a game he's suspended. Careers from before this update start from an estimate.",
     "Fixed: when your career player was released or traded in the offseason, the game kept showing his old club until he played a game.",
   ] },
+  { v: "10.8", date: "2026-12-28", title: "Front offices that build a real 53", notes: [
+    "AI general managers now build rosters the way NFL clubs do: about six receivers, three quarterbacks, four safeties, nine or ten linemen. A club that's already full at a position drafts and signs elsewhere, and the further past a full room a prospect would be, the less he's worth to them.",
+    "In the draft, clubs no longer load up on one position. Kickers and punters go late, a club with a young starting quarterback is less likely to spend a first-round pick on another, and a guard after a tackle counts as a second lineman.",
+    "Cut-down day trims any room past the most a real club carries (seven receivers, three quarterbacks, five safeties...), and the crowded rooms lose players first. A club already carrying thirteen receivers sheds the extras at the next cut-down.",
+    "Your club in Easy Mode and Career Mode drafts with the same logic when the computer picks for it.",
+    "The AI never cuts your Career Mode player to make room. Only his own story (contracts, trades, suspensions) moves him.",
+    "Easy Mode player card, redone: his number on the photo, rookie and injury tags, the Overall and star ratings across the full width so nothing gets cut off, block bars for his speed, strength and best position skills, and his contract, development, draft slot, season and career below. It fits on any phone without scrolling.",
+  ] },
 ];

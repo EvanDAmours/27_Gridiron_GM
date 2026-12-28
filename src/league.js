@@ -16,7 +16,7 @@ import { depthOrderFor } from "./depth.js";
 import { roleGrowth, ROLE_SLOTS, shapeSafety, balanceRoles } from "./roles.js";
 import { playerValue, pickValue as chartPickValue } from "./trade.js";
 import { arrangeDL, dlAsPlayed, naturalDL } from "./dline.js";
-import { teamNeeds, topNeeds, NEED_STARTERS } from "./needs.js";
+import { teamNeeds, topNeeds, NEED_STARTERS, roomCounts, roomOf, crowdK } from "./needs.js";
 import { bestPlan, planEdge } from "./gamePlan.js";
 import { withHeadshot, prospectPhoto } from "./headshots.js";
 import { genIdentity } from "./portraits.js";
@@ -278,18 +278,20 @@ export function aiBestPick(roster,available,gmStyle,ctx={}){return rankPicks(ros
 // Every available prospect scored for this club, best first: [{ p, sc }].
 export function rankPicks(roster,available,gmStyle,ctx={}){
   const base=ctx.score||(p=>aiDraftScore(p,gmStyle));
-  const need=draftNeeds(roster),needW=gmStyle==='rebuilder'?0.08:gmStyle==='win-now'?0.13:0.1,rd=ctx.rd||1;
+  const need=draftNeeds(roster),needW=gmStyle==='rebuilder'?0.1:gmStyle==='win-now'?0.18:0.14,rd=ctx.rd||1;
   // how set a club already is at each position: good players in their prime, under contract or worth keeping
   const set={},drafted={};
   for(const q of roster||[]){const g=groupOf(q);
     // this draft's picks (a draftee this year, or a prospect a mock draft has handed it)
-    if((ctx.yr!=null&&q.draftYr===ctx.yr)||(q.draftYr==null&&q.contract==null&&q.truePot!=null)){drafted[g]=(drafted[g]||0)+1;continue;}
+    if((ctx.yr!=null&&q.draftYr===ctx.yr)||(q.draftYr==null&&q.contract==null&&q.truePot!=null)){drafted[roomOf(q)]=(drafted[roomOf(q)]||0)+1;continue;}
     if((q.ovr||0)>=76&&(q.age||27)<=29)set[g]=(set[g]||0)+1;}
   const qb=(roster||[]).filter(q=>q.pos==="QB").sort((a,b)=>(b.ovr||0)-(a.ovr||0))[0];
   // a real starting quarterback: good, and young enough to be the guy for years
   const qbSet=qb&&(qb.ovr||0)>=80&&(qb.age||27)<=31,qbYoung=qbSet&&(qb.age||27)<=26;
   // roles too: a club whose nickel or slot receiver is a hole looks harder at the ones built for it
   const rNeed=roleNeeds(roster);
+  // how full each room already is (this draft's picks too): a club with six receivers isn't drafting a seventh
+  const have=roomCounts(roster);
   const out=[];
   for(const p of available){
     const g=groupOf(p),n=need[g]??0;
@@ -301,11 +303,17 @@ export function rankPicks(roster,available,gmStyle,ctx={}){
     let fit=1;
     if((set[g]||0)>=starters)fit*=Math.max(0.84,0.93-0.04*((set[g]||0)-starters))+(rd>=4?0.04:0);
     // a second (third...) pick at the same position in one draft: real clubs spread their picks out
-    if(drafted[g])fit*=Math.pow(rd>=5?0.9:starters>=3?0.9:starters===2?0.84:0.74,drafted[g]);
+    // (by room: a guard after a tackle is still a second lineman)
+    {const dn=drafted[roomOf(p)]||0,rs=roomOf(p)==="OL"?5:starters;if(dn)fit*=Math.pow(Math.min(0.92,(rs>=5?0.84:rs>=3?0.78:rs===2?0.76:0.7)+(rd>=5?0.06:0)),dn*(dn>=2?1.5:1));}
     // early on, a position with no need at all has to be a clear best player to be the pick
     if(rd<=2&&n<0.08&&g!=="QB")fit*=0.93;
     // a quarterback behind a good one: only a rare talent early, a developmental backup late
-    if(g==="QB"&&qbSet)fit*=rd>=4?0.96:(p.truePot||0)>=90?(qbYoung?0.86:0.93):qbYoung?0.72:0.8;
+    if(g==="QB"&&qbSet)fit*=rd>=4?0.96:(p.truePot||0)>=90?(qbYoung?0.72:0.88):qbYoung?0.5:0.7;
+    // kickers and punters go late, if at all: early only for a club with nobody there
+    if(g==="K"||g==="P")fit*=(have[g]||0)===0?(rd<=3?0.85:1):rd<=4?0.55:rd<=6?0.8:0.9;
+    // a full room: each one past the usual number is a player who has to beat out someone to make the team
+    // (early on a club still takes the best player, a little; late picks are depth, and depth is where a full room matters most)
+    fit*=crowdK(have[roomOf(p)]||0,roomOf(p),(rd<=2?0.9:rd<=4?0.85:0.8)+(n>=0.3?0.05:0));
     out.push({p,sc:base(p)*val*fit*(1+needW*n+0.05*roleFit(p,rNeed))});
   }
   return out.sort((a,b)=>b.sc-a.sc);

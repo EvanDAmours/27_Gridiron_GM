@@ -10,6 +10,7 @@ import { retireAge } from "./retirement.js";
 import { faceOf, isFaceOf } from "./faceOfFranchise.js";
 import { rolePay } from "./roles.js";
 import { naturalDL } from "./dline.js";
+import { roomOf, roomCounts, ROOM, ROOM_MAX } from "./needs.js";
 
 // A club releases a player into the pool. His remaining signing-bonus proration stays on its cap
 // as dead money, the same rule as your releases (AI cuts used to cost nothing, so by the late 2020s
@@ -30,6 +31,30 @@ import { priorities, teamFit, fitPull } from "./negotiation.js";
 export const keepScore = (p) => (p.ovr || 0) + (p.age <= 24 ? Math.max(0, (p.pot ?? p.ovr) - p.ovr) * 0.5 : 0) + (p.age <= 25 ? 2 : 0) - Math.max(0, (p.age || 0) - (retireAge(p) - 4)) * 1.5;
 export const ROSTER_MIN = { QB: 2, RB: 3, WR: 5, TE: 3, LT: 1, LG: 1, C: 1, RG: 1, RT: 1, DL: 7, LB: 5, CB: 5, S: 4, K: 1, P: 1 };
 export const ROSTER_TARGET = 53;
+// Who goes when a club has to let someone go: the least valuable player once you count how crowded his
+// room is (the seventh receiver goes before the only backup tackle, needs.js ROOM), never below a
+// position's minimum and never the Career Mode player (his own story decides that). not: keep him;
+// healthy: injured players stay; skipPos: not from this position; min: the minimum per position.
+export function cutCandidate(t, { not = null, healthy = false, skipPos = null, min = ROSTER_MIN, pool = null } = {}) {
+  const have = roomCounts(t.roster), n = {};
+  for (const q of t.roster) n[q.pos] = (n[q.pos] || 0) + 1;
+  const score = (q) => { const g = roomOf(q); return keepScore(q) - 6 * Math.max(0, (have[g] || 0) - (ROOM[g] ?? 3)); };
+  const list = (pool || t.roster).filter((q) => q !== not && !q.career && !(healthy && q.injured) && q.pos !== skipPos && (n[q.pos] || 0) > (min[q.pos] ?? 1));
+  return list.sort((a, b) => score(a) - score(b))[0] || null;
+}
+// A room past the most a club ever carries there (ROOM_MAX): the extras go, the least valuable first.
+export function trimRooms(t, pool, from) {
+  const out = [];
+  for (const [g, mx] of Object.entries(ROOM_MAX)) {
+    for (;;) {
+      const at = t.roster.filter((q) => roomOf(q) === g && !q.career);
+      if (t.roster.filter((q) => roomOf(q) === g).length <= mx || !at.length) break;
+      const q = at.sort((a, b) => keepScore(a) - keepScore(b))[0];
+      release(t, q, pool, from); out.push(q);
+    }
+  }
+  return out;
+}
 
 const roll = (rand, a, b) => a + Math.floor(rand() * (b - a + 1));
 
@@ -263,7 +288,7 @@ export function aiSignings(teams, pool, ui, { perTeam = 2, minOvr = 60, capSpace
       for (const pos of needs(t).slice(0, 3)) {
         const have = t.roster.filter((p) => p.pos === pos);
         const bar = Math.max(minOvr, have.length >= ROSTER_MIN[pos] ? Math.min(...have.map((p) => p.ovr)) + 1 : 0);
-        const k = pool.findIndex((p) => p.pos === pos && p.ovr >= bar && !skip(p) && askingPrice(p) <= capSpace(t));
+        const k = pool.findIndex((p) => p.pos === pos && p.ovr >= bar && !skip(p) && askingPrice(p) <= capSpace(t) && (have.length < ROSTER_MIN[pos] || !fullAt(t, pos, p)));
         if (k < 0) continue;
         const [p] = pool.splice(k, 1);
         const y = faYears(p, rand), sal = askingPrice(p);
@@ -310,7 +335,7 @@ export function starterSignings(teams, pool, ui, { minOvr = 72, perTeam = 2, cap
     const t = teams[best];
     t.roster.push(deal);
     if (cut && t.roster.length > ROSTER_TARGET) {
-      const spare = [...t.roster].filter((x) => x !== deal).sort((a, b) => keepScore(a) - keepScore(b)).find((x) => t.roster.filter((q) => q.pos === x.pos).length > ROSTER_MIN[x.pos]);
+      const spare = cutCandidate(t, { not: deal });
       if (spare) release(t, spare, pool, best);
     }
     count[best] = (count[best] || 0) + 1;
@@ -341,10 +366,12 @@ export function fillRosters(teams, pool, ui, { capSpace, cy, rand = Math.random 
         sign(t, i, k); have++;
       }
     }
-    // Cut-down day: AI clubs release their lowest-rated players beyond 53 (never below a minimum),
-    // counting a young player's upside so fresh draft picks aren't the first to go.
+    // Cut-down day: no room past the most a real club carries there (seven receivers, three
+    // quarterbacks...), then down to 53: the least valuable players beyond the minimums, counting how
+    // crowded their rooms are and a young player's upside (so fresh draft picks aren't the first to go).
+    trimRooms(t, pool, i);
     while (t.roster.length > ROSTER_TARGET) {
-      const spare = [...t.roster].sort((a, b) => keepScore(a) - keepScore(b)).find((p) => t.roster.filter((q) => q.pos === p.pos).length > ROSTER_MIN[p.pos]);
+      const spare = cutCandidate(t);
       if (!spare) break;
       release(t, spare, pool, i);
     }
@@ -355,8 +382,10 @@ export function fillRosters(teams, pool, ui, { capSpace, cy, rand = Math.random 
     teams.forEach((t, i) => {
       if (i === ui || t.roster.length >= ROSTER_TARGET || !pool.length) return;
       const want = needs(t);
-      let k = pool.findIndex((p) => want.slice(0, 4).includes(p.pos) && !fullAt(t, p.pos));
-      if (k < 0) k = pool.findIndex((p) => !fullAt(t, p.pos));
+      let k = pool.findIndex((p) => want.slice(0, 4).includes(p.pos) && !fullAt(t, p.pos, p));
+      // (then the best player at a spot with room on a real roster, before a room that's already full)
+      if (k < 0) { const have = roomCounts(t.roster); k = pool.findIndex((p) => !fullAt(t, p.pos, p) && (have[roomOf(p)] || 0) < (ROOM[roomOf(p)] ?? 3)); }
+      if (k < 0) k = pool.findIndex((p) => !fullAt(t, p.pos, p));
       if (k < 0) return;
       sign(t, i, k);
       more = true;
@@ -382,7 +411,7 @@ export const PS_SIZE = 10;
 // Clubs carry one kicker and one punter. Hoarding them left other clubs with nobody to punt (in one
 // 2028 league the Chargers had three punters while four clubs had none).
 const SPECIALIST = { K: 1, P: 1 };
-const fullAt = (t, pos) => SPECIALIST[pos] != null && t.roster.filter((p) => p.pos === pos).length >= SPECIALIST[pos];
+const fullAt = (t, pos, p = null) => (SPECIALIST[pos] != null && t.roster.filter((q) => q.pos === pos).length >= SPECIALIST[pos]) || (!!p && t.roster.filter((q) => roomOf(q) === roomOf(p)).length >= (ROOM_MAX[roomOf(p)] ?? 99)); // (p: a player, so a full room counts too)
 const minDeal = (p, minSal, cy) => ({ ...freshDeal(p), salary: minSal, contract: 1, ...(cy ? { cy } : {}), formerTeam: undefined, onPS: undefined });
 const psDeal = (p, cy) => ({ ...freshDeal(p), salary: 0, contract: 1, ...(cy ? { cy } : {}), formerTeam: undefined });
 const bestAt = (list, pos) => { let k = -1; list.forEach((p, i) => { if (p.pos === pos && (k < 0 || p.ovr > list[k].ovr)) k = i; }); return k; };
@@ -407,7 +436,7 @@ export function fillDepth(teams, pool, { ui, minSal = leagueMin(), cy } = {}) {
       while (t.roster.filter((p) => p.pos === pos).length < min) {
         if (t.roster.length >= ROSTER_TARGET) {
           // Full: release the least valuable player at a position with more than its minimum.
-          const spare = [...t.roster].sort((a, b) => keepScore(a) - keepScore(b)).find((q) => q.pos !== pos && t.roster.filter((x) => x.pos === q.pos).length > (DEPTH_MIN[q.pos] || 1));
+          const spare = cutCandidate(t, { skipPos: pos, min: DEPTH_MIN });
           if (!spare) break;
           release(t, spare, pool, i);
           note(`${spare.name} (${spare.pos} ${spare.ovr}) released to make room for a backup ${pos}.`);
@@ -422,7 +451,7 @@ export function fillDepth(teams, pool, { ui, minSal = leagueMin(), cy } = {}) {
     // 2. The rest of the 53 on minimum deals: the best players left, favouring thin positions.
     while (t.roster.length < ROSTER_TARGET && pool.length) {
       const thin = (pos) => t.roster.filter((p) => p.pos === pos).length - (DEPTH_MIN[pos] || 1);
-      const k = pool.reduce((b, p, j) => (fullAt(t, p.pos) ? b : b < 0 || p.ovr - thin(p.pos) * 3 > pool[b].ovr - thin(pool[b].pos) * 3 ? j : b), -1);
+      const k = pool.reduce((b, p, j) => (fullAt(t, p.pos, p) ? b : b < 0 || p.ovr - thin(p.pos) * 3 > pool[b].ovr - thin(pool[b].pos) * 3 ? j : b), -1);
       if (k < 0) break;
       const [p] = pool.splice(k, 1); t.roster.push(minDeal(p, minSal, cy)); note(`${p.name} (${p.pos} ${p.ovr}) signed to a minimum deal to fill the 53.`);
     }
@@ -454,7 +483,7 @@ export function keepBackups(teams, fa, { ui, minSal = leagueMin() } = {}) {
       const f = bestAt(fa, pos);
       if (f < 0) continue;
       if (t.roster.length >= ROSTER_TARGET) {
-        const cut = [...t.roster].filter((q) => !q.injured && !SPECIALIST[q.pos] && t.roster.filter((x) => x.pos === q.pos).length > (DEPTH_MIN[q.pos] || 1)).sort((a, b) => keepScore(a) - keepScore(b))[0];
+        const cut = cutCandidate(t, { healthy: true, min: DEPTH_MIN, pool: t.roster.filter((q) => !SPECIALIST[q.pos]) });
         if (!cut) continue;
         release(t, cut, fa, i);
       }
@@ -470,7 +499,7 @@ export function keepBackups(teams, fa, { ui, minSal = leagueMin() } = {}) {
       // A full 53 needs a spot first: the least valuable player at the deepest position goes.
       let cut = null;
       if (t.roster.length >= ROSTER_TARGET) {
-        cut = [...t.roster].filter((q) => q.pos !== pos && !q.injured && t.roster.filter((x) => x.pos === q.pos).length > (DEPTH_MIN[q.pos] || 1)).sort((a, b) => keepScore(a) - keepScore(b))[0];
+        cut = cutCandidate(t, { healthy: true, skipPos: pos, min: DEPTH_MIN });
         if (!cut) continue;
         release(t, cut, fa, i);
       }

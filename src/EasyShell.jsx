@@ -124,6 +124,7 @@ const Stars = ({ v, size = 14, color = "#e6a100" }) => { const n = starsOf(v); r
 const OL = new Set(["LT", "LG", "C", "RG", "RT", "OL", "OT", "OG", "G", "T"]);
 const grp = (pos) => (OL.has(pos) ? "OL" : pos);
 // stat lines a fan reads, by position
+const SPECIALIST_POS = new Set(["K", "P"]);
 const statBits = (p) => { const s = p.ss || {}; const b = [];
   if (s.att) b.push(`${s.comp || 0}/${s.att} for ${s.passYds || 0} yds, ${s.passTD || 0} TD, ${s.passInt || 0} INT`);
   if (s.rushAtt && (p.pos !== "QB" || s.rushYds > 150)) b.push(`${s.rushAtt} rush, ${s.rushYds || 0} yds, ${s.rushTD || 0} TD`);
@@ -873,30 +874,61 @@ export default function EasyShell({ teams, TEAMS, ui, yr, wk, sp, sched, pb, log
     const career = (() => { const cs = { ...(p.cs || {}) }; for (const [k, v] of Object.entries(p.ss || {})) if (typeof v === "number") cs[k] = (cs[k] || 0) + v; return statBits({ ...p, ss: cs }); })();
     const won = (awards || []).flatMap((a) => AWARD.filter(([k]) => a[k]?.pid === p.id).map(([, l]) => `${a.yr} ${l}`));
     const row = (l, v) => <div style={{ display: "flex", justifyContent: "space-between", gap: 12, padding: "6px 0", borderBottom: "2px solid #e4e4dc" }}><span style={{ ...PH, fontSize: 14, color: "#555" }}>{l}</span><span style={{ ...SERIF, fontSize: 15, textAlign: "right" }}>{v}</span></div>;
+    // The full game's card, retro: his number on the photo, his tags, the Overall and the stars across the
+    // whole width (nothing squeezed off the edge), then his ratings as chunky block bars (the athletic ones
+    // and his best position skills), then the facts in two columns.
+    const ir = (ut?.ir || []).some((x) => x.id === p.id), st = injStatus(p, { ir, wk }), rook = isRookie(p, yr);
+    const phys = [["Speed", p.spd], ["Accel", p.acc], ["Agility", p.agi], ["Strength", p.str]].filter(([, v]) => v != null);
+    const skills = Object.entries(p.posAttrs || {}).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, v]) => [PA_LABELS[k] || k, v]);
+    const bars = SPECIALIST_POS.has(p.pos) ? skills : [...phys, ...skills].slice(0, 8);
+    const tone = (v) => (v >= 85 ? "#1f9d3a" : v >= 75 ? "#6aa312" : v >= 65 ? "#e6a100" : "#d9480f");
+    const bar = ([l, v]) => (
+      <div key={l} style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>
+        <span style={{ ...PH, fontSize: narrow ? 12 : 13, color: "#555", width: narrow ? 62 : 74, flex: "none", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{l}</span>
+        <span style={{ flex: 1, display: "flex", gap: 2, minWidth: 0 }}>{Array.from({ length: 10 }, (_, i) => <span key={i} style={{ flex: 1, height: 10, background: i < Math.round(((v || 0) - 40) / 6) ? tone(v) : "#e4e4dc" }} />)}</span>
+        <span style={{ ...NUM, fontSize: 14, width: 22, textAlign: "right", color: tone(v) }}>{v}</span>
+      </div>);
+    const facts = [
+      ["Contract", p.contract ? `${p.contract} yr${p.contract === 1 ? "" : "s"} · $${(+p.salary || 0).toFixed(1)}M` : "No contract"],
+      p.dev && ["Development", String(p.dev).replace(/^\w/, (c) => c.toUpperCase())],
+      p.college && ["College", p.college],
+      p.draftYr && p.draftPk > 0 && ["Drafted", `${p.draftYr}, round ${Math.ceil(p.draftPk / 32)}, pick ${p.draftPk}`],
+    ].filter(Boolean);
+    const line = (l, v) => <div style={{ display: "flex", gap: 10, padding: "5px 0", borderTop: "2px solid #e4e4dc" }}><span style={{ ...PH, fontSize: 13, color: "#555", flex: "none", width: narrow ? 92 : 104 }}>{l}</span><span style={{ ...SERIF, fontSize: 14, minWidth: 0 }}>{v}</span></div>;
+    const stat = (big, label) => <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "flex-end", gap: 3, minWidth: 0 }}>{big}<span style={{ ...H, fontSize: 11, letterSpacing: 1, textShadow: "none", color: "#dbe6ff" }}>{label}</span></div>;
     return (
-      <div onClick={() => setCard(null)} style={{ position: "absolute", inset: 0, zIndex: 10, background: "#0a1f6bb3", display: "flex", alignItems: "center", justifyContent: "center", padding: 12 }}>
-        <div onClick={(e) => e.stopPropagation()} style={{ width: "min(560px, 100%)", maxHeight: "100%", overflowY: "auto", background: "#fbfbf8", border: "4px solid #111", boxShadow: "8px 8px 0 #0a1f6b" }}>
-          <div style={{ display: "flex", gap: 16, alignItems: "center", padding: 16, background: `linear-gradient(135deg, ${Tc.clr}, #0b2a8f)` }}>
-            <span style={{ border: "4px solid #fff", lineHeight: 0 }}><Face p={p} size={narrow ? 96 : 120} res={40} ti={cti} /></span>
-            <div style={{ minWidth: 0, flex: 1 }}>
-              <div style={{ ...H, fontSize: narrow ? 21 : 26, lineHeight: 1.1 }}>{p.name}</div>
-              <div style={{ ...H, fontSize: 15, fontWeight: 600, marginTop: 4, textShadow: "none", color: "#dbe6ff" }}>{p.pos} · age {p.age}{p.num != null ? ` · #${p.num}` : ""} · {Tc.name}</div>
-              <div style={{ display: "flex", gap: 16, marginTop: 10, alignItems: "flex-end" }}>
-                <div><div style={{ ...GOLD, fontSize: narrow ? 30 : 36, lineHeight: 1 }}>{p.ovr}</div><div style={{ ...H, fontSize: 12, textShadow: "none" }}>Overall</div></div>
-                <div><Stars v={p.ovr} size={16} color="#ffb300" /><div style={{ ...H, fontSize: 12, textShadow: "none", marginTop: 4 }}>Now</div></div>
-                <div><Stars v={p.pot} size={16} color="#7fb2ff" /><div style={{ ...H, fontSize: 12, textShadow: "none", marginTop: 4 }}>Potential</div></div>
+      <div onClick={() => setCard(null)} style={{ position: "absolute", inset: 0, zIndex: 10, background: "#0a1f6bb3", display: "flex", alignItems: "center", justifyContent: "center", padding: narrow ? 10 : 16 }}>
+        <div onClick={(e) => e.stopPropagation()} style={{ width: "min(560px, 100%)", maxHeight: "100%", overflowY: "auto", background: "#fbfbf8", border: "4px solid #111", boxShadow: "6px 6px 0 #061a5c", boxSizing: "border-box" }}>
+          <div style={{ background: `linear-gradient(135deg, ${Tc.clr}, #0b2a8f)`, borderBottom: "4px solid #111" }}>
+            <div style={{ height: 6, background: Tc.ac || "#ffb300" }} />
+            <div style={{ display: "flex", gap: 14, alignItems: "center", padding: narrow ? "12px 12px 10px" : "14px 16px 12px" }}>
+              <span style={{ position: "relative", flex: "none", border: "4px solid #fff", lineHeight: 0, background: "#000" }}>
+                <Face p={p} size={narrow ? 84 : 104} res={40} ti={cti} />
+                {p.num != null && <span style={{ position: "absolute", right: -8, bottom: -8, background: "#fff", color: "#111", border: "3px solid #111", ...NUM, fontSize: 14, lineHeight: 1, padding: "3px 5px" }}>#{p.num}</span>}
+              </span>
+              <div style={{ minWidth: 0, flex: 1 }}>
+                <div style={{ ...H, fontSize: 11, letterSpacing: 1.5, textShadow: "none", color: "#ffffffc0" }}>{(cti >= 0 ? `${Tc.city ? Tc.city + " " : ""}${Tc.name}` : "FREE AGENT").toUpperCase()}</div>
+                <div style={{ ...H, fontSize: narrow ? 22 : 27, lineHeight: 1.08, overflowWrap: "anywhere" }}>{p.name}</div>
+                <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", marginTop: 5 }}>
+                  <span style={{ ...NUM, fontSize: 13, background: "#fff", color: "#111", padding: "2px 6px" }}>{p.pos}</span>
+                  <span style={{ ...H, fontSize: 14, fontWeight: 600, textShadow: "none", color: "#dbe6ff" }}>Age {p.age}</span>
+                  {rook && <RookieDot size={16} />}{st && <InjTag st={st} style={{ marginLeft: 0 }} />}
+                </div>
               </div>
             </div>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", alignItems: "end", background: "#00000033", padding: "8px 6px 7px" }}>
+              {stat(<span style={{ ...GOLD, fontSize: narrow ? 30 : 34, lineHeight: 1 }}>{p.ovr}</span>, "OVERALL")}
+              {stat(<Stars v={p.ovr} size={narrow ? 15 : 18} color="#ffb300" />, "NOW")}
+              {stat(<Stars v={p.pot} size={narrow ? 15 : 18} color="#7fb2ff" />, "POTENTIAL")}
+            </div>
           </div>
-          <div style={{ padding: "8px 16px 16px" }}>
-            {row("Contract", `${p.contract || 0} yr${(p.contract || 0) === 1 ? "" : "s"} left · $${(+p.salary || 0).toFixed(1)}M a year`)}
-            {p.dev && row("Development", String(p.dev).replace(/^\w/, (c) => c.toUpperCase()))}
-            {row(`${yr} season`, bits.length ? bits.join(" · ") : (p.ss?.gp ? `${p.ss.gp} games` : "Hasn't played yet"))}
-            {p.ss?.gp ? row("Games", `${p.ss.gp} played, ${p.ss.gs || 0} started`) : null}
-            {p.cs && Object.keys(p.cs).length > 0 && career.length > 0 && row("Career", career.join(" · "))}
-            {row("Awards", won.length ? won.join(", ") : "None yet")}
-            {p.college && row("College", p.college)}
-            <div style={{ marginTop: 14, textAlign: "right" }}><Btn kind="blue" onClick={() => setCard(null)}>Close</Btn></div>
+          <div style={{ padding: narrow ? "10px 12px 12px" : "12px 16px 16px" }}>
+            {bars.length > 0 && <div style={{ display: "grid", gridTemplateColumns: narrow ? "1fr" : "1fr 1fr", columnGap: 18, rowGap: 6, marginBottom: 10 }}>{bars.map(bar)}</div>}
+            <div style={{ display: "grid", gridTemplateColumns: narrow ? "1fr" : "1fr 1fr", columnGap: 18 }}>{facts.map(([l, v]) => <React.Fragment key={l}>{line(l, v)}</React.Fragment>)}</div>
+            {line(`${yr}`, bits.length ? bits.join(" · ") : (p.ss?.gp ? `${p.ss.gp} games, ${p.ss.gs || 0} started` : "Hasn't played yet"))}
+            {p.cs && Object.keys(p.cs).length > 0 && career.length > 0 && line("Career", career.join(" · "))}
+            {won.length > 0 && line("Awards", won.join(", "))}
+            <Btn kind="blue" onClick={() => setCard(null)} style={{ display: "block", width: "100%", marginTop: 10, fontSize: 16 }}>Close</Btn>
           </div>
         </div>
       </div>); };

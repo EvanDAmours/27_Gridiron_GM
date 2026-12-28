@@ -17,6 +17,17 @@ const DECLINE = { QB: 35, RB: 29, WR: 31, TE: 31, LT: 33, LG: 33, C: 33, RG: 33,
 const BENCH = { QB: 1, RB: 1, WR: 1, TE: 1, LT: 1, EDGE: 1, DT: 1, LB: 1, CB: 1, S: 1 };
 const NAME = { QB: "quarterback", RB: "running back", WR: "receiver", TE: "tight end", LT: "left tackle", LG: "left guard", C: "center", RG: "right guard", RT: "right tackle", EDGE: "edge rusher", DT: "defensive tackle", LB: "linebacker", CB: "cornerback", S: "safety", K: "kicker", P: "punter" };
 export const needName = (g) => NAME[g] || g;
+// How many a club carries in each room on its 53, the way real NFL rosters are built (53 in all; the
+// line is one room, since linemen move between spots), and the most it ever keeps: past the usual
+// number, one more is a player who won't make the team.
+export const ROOM = { QB: 3, RB: 4, WR: 6, TE: 3, OL: 9, EDGE: 5, DT: 5, LB: 6, CB: 6, S: 4, K: 1, P: 1 };
+export const ROOM_MAX = { QB: 3, RB: 5, WR: 7, TE: 4, OL: 10, EDGE: 6, DT: 6, LB: 7, CB: 7, S: 5, K: 1, P: 1 };
+const OL_POS = new Set(["LT", "LG", "C", "RG", "RT", "OL", "G", "T"]);
+export const roomOf = (p) => (OL_POS.has(p?.pos) ? "OL" : needGroup(p));
+export const roomCounts = (roster) => { const c = {}; for (const p of roster || []) { const g = roomOf(p); c[g] = (c[g] || 0) + 1; } return c; };
+// How much a club wants one more in room g when it already has `have` there: fully until the room is
+// full, then less for each extra (per: how fast; a player who'd start right away keeps more of his appeal).
+export const crowdK = (have, g, per = 0.82) => { const r = ROOM[g] ?? 3; return have < r ? 1 : Math.pow(per, have + 1 - r); };
 const clamp = (v) => Math.max(0, Math.min(1, v));
 const PAR = 82, SPAN = 16;
 
