@@ -43,3 +43,17 @@ test("a field goal the field saw go through is good; one it saw miss is no good"
     const g2 = fresh(i, 70); g2.down = 4; assert.equal(resolvePlay(g2, "fg", { types: ["fg_miss"], force: true }).ev.type, "fg_miss");
   }
 });
+
+test("a catch fumbled away is a lost fumble on the receiver, never an interception on the passer", () => {
+  for (let i = 0; i < 40; i++) {
+    const g = fresh(i), o = g.sides.h, tgt = o.receivers[0][0], qb = o.qb;
+    if (i % 2) { const qb2 = (o.team?.roster || []).find((p) => p.pos === "QB" && p.id !== qb.id); assert.ok(qb2, "a backup to put in"); if (qb2) Object.defineProperty(g, "fieldQb", { value: qb2, writable: true, configurable: true, enumerable: false }); }
+    const passer = g.fieldQb || qb;
+    const r = resolvePlay(g, "pass_medium", { types: ["pass"], force: true }, { fumble: true, fumYards: 6 + (i % 9), target: tgt.id, open: true, inBounds: true });
+    assert.equal(r.ev.type, "fumble", `#${i}: booked ${r.ev.type} (${r.ev.text})`);
+    assert.equal(g.box.h[passer.id]?.passInt || 0, 0, `#${i}: no interception on ${passer.name}`);
+    assert.equal(g.box.h[passer.id]?.comp, 1, `#${i}: the catch is his completion`);
+    assert.equal(g.box.h[tgt.id]?.fum, 1, `#${i}: the fumble is the receiver's`);
+    assert.ok(!Object.values(g.box.a).some((l) => l.ints), `#${i}: no defender credited with a pick`);
+  }
+});

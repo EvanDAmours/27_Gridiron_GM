@@ -1273,8 +1273,12 @@ function arrive(S) {
     // engine agrees, a pass broken up if not
     const ballSk = K.ballSkills(d.p);
     // a lofted ball hangs for him; one he beat the receiver to is his to lose
-    const pInt = clamp(0.03 + (ballSk - 70) * 0.006 + (f.bullet ? 0 : 0.07) + (deepLob ? 0.07 : 0) + (f.tipped ? 0.08 : 0) + (dD < dR ? 0.07 : 0) - (dD > 1 ? 0.04 : 0) - longK * 0.07 - dOff(S, "catch") * 0.4 - (tgt ? catchDuel(tgt, d, f, longK).size * 0.5 + catchDuel(tgt, d, f, longK).skill * 0.25 : 0), 0.02, 0.6);
-    want = { types: f.userPick && d.key === S.userDef ? ["int"] : f.userTip && d.key === S.userDef ? ["inc"] : dD < 1.4 && rnd(S) < pInt ? ["int"] : ["inc"], force: true }; S.pick.open = false;
+    const pInt = clamp(0.03 + (ballSk - 70) * 0.006 + (f.bullet ? 0 : 0.07) + (deepLob ? 0.07 : 0) + (f.tipped ? 0.08 : 0) + (dD < dR ? 0.13 : 0) - (dD > 1 ? 0.04 : 0) - longK * 0.07 - dOff(S, "catch") * 0.4 - (tgt ? catchDuel(tgt, d, f, longK).size * 0.5 + catchDuel(tgt, d, f, longK).skill * 0.25 : 0), 0.02, 0.6);
+    // (a ball that got to the receiver first, on his hands, is his or nobody's: the man on him can knock it
+    // away, never come out of a catch with it. A pick there looked like a catch, a fumble and a recovery,
+    // and went down as an interception)
+    const hisFirst = onHands && tgt && dR < dD - 0.35 && dD > 0.75;
+    want = { types: f.userPick && d.key === S.userDef ? ["int"] : f.userTip && d.key === S.userDef ? ["inc"] : dD < 1.4 && !hisFirst && rnd(S) < pInt ? ["int"] : ["inc"], force: true }; S.pick.open = false;
     const r = resolvePlay(S.g, S.call, want, { target: S.pick.target, open: false, defBy: d.p?.id ?? null, drop: false, intAt: Math.round(clamp(d.x, 1, 99)) }); // (the pick, or the breakup, to the man who made it; a pick where he caught it)
     S.ev = r.ev; S.mismatch = r.ev && !["int", "inc", "penalty"].includes(r.ev.type);
     if (r.ev?.type === "int") {

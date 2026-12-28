@@ -3264,4 +3264,9 @@ export const PATCH_NOTES = [
     "Easy opens receivers up, slows the pass rush and makes defenders miss more tackles; Medium is a fair fight; Hard is how careers played until now. With injuries off, nobody in the league gets hurt, you included.",
     "Careers started before this update keep playing on Hard with injuries on.",
   ] },
+  { v: "10.6", date: "2026-12-28", title: "Interceptions are interceptions", notes: [
+    "Fixed: a pass that reached your receiver first, right on his hands, could end up with the defender beside him, looking like a catch, a fumble and a recovery, and go down as an interception on the quarterback. The man on him can still knock it away, but a pick now only comes on a ball the defender gets to first.",
+    "Picks still come about as often as before: a defender who beats the receiver to the ball comes down with it a little more often.",
+    "A catch that's fumbled away is a completion for the quarterback and a lost fumble for the receiver, never an interception. A new check makes sure it stays that way.",
+  ] },
 ];
