@@ -204,3 +204,16 @@ test("veterans: no levels or skill points from 30, and the decline steepens from
   assert.ok(old.career.total > c0.total, "the XP still counts in his total");
   assert.ok(agePenalty(32, () => 0.9) <= -3 && agePenalty(36, () => 0.9) <= -6);
 });
+
+test("rings and legacy: rings from the league's champions too, and production drives the legacy", async () => {
+  const { ringYears, legacyRating, legacyTier } = await import("../src/career.js");
+  const c = { key: "WR", seasons: [{ yr: 2026, ti: 3, ring: true }, { yr: 2027, ti: 3 }, { yr: 2028, ti: 9 }] };
+  assert.deepEqual(ringYears(c, [{ yr: 2028, ti: 9 }, { yr: 2027, ti: 5 }]), [2026, 2028]);
+  assert.deepEqual(ringYears(c, [], 2029), [2026, 2029], "this season, once won");
+  const yrs = (n, line, extra = {}) => Array.from({ length: n }, (_, i) => ({ yr: 2026 + i, ti: 1, ovr: 80 + Math.min(i, 15), line, ...extra }));
+  const hof = legacyRating({ key: "WR", seasons: yrs(12, { gp: 17, recYds: 1000, recTD: 7.5 }, { honors: ["pb"] }) });
+  const tiny = legacyRating({ key: "WR", seasons: yrs(3, { gp: 4, recYds: 60, recTD: 0 }, { honors: ["mvp", "ap1"] }) });
+  assert.ok(hof >= 78 && hof <= 90, `a 12,000-yard WR is near Hall of Fame (${hof})`);
+  assert.ok(tiny < 55, `honors alone don't make a legacy (${tiny})`);
+  assert.match(legacyTier(96, "QB"), /greatest QBs/);
+});

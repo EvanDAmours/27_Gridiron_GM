@@ -158,15 +158,39 @@ const HOF_LINE = {
   LB: [["tkl", 1300], ["sacks", 40], ["ints", 20]],
   DL: [["sacks", 120], ["tkl", 600]],
 };
-export function hofScore(c) {
+export function hofScore(c, ringN = null) {
   const seasons = c.seasons || [], tot = careerTotals(seasons), pos = CAREER_POS[c.key]?.pos || "QB";
   let honors = 0;
   for (const s of seasons) for (const h of s.honors || []) honors += HOF_HONOR[h] || 0;
-  for (const s of seasons) if (s.ring) honors += HOF_HONOR.ring;
+  honors += (ringN ?? seasons.filter((s) => s.ring).length) * HOF_HONOR.ring;
   const marks = HOF_LINE[pos] || [];
   const prod = marks.length ? (marks.reduce((a, [k, v]) => a + Math.min(1.3, (tot[k] || 0) / v), 0) / marks.length) * 45 : 0;
   const years = Math.min(15, seasons.length) * 1.2;
   return Math.round(honors + prod + years);
+}
+// His Super Bowl wins, by year: the seasons booked with a ring, any season his club is on the league's
+// list of champions (champs: [{ yr, ti }]), and this one (nowYr) once it's won and not yet booked
+export function ringYears(c, champs = [], nowYr = null) {
+  const ys = new Set();
+  for (const s of c?.seasons || []) if (s.ring || (champs || []).some((x) => x && typeof x === "object" && x.yr === s.yr && x.ti === s.ti)) ys.add(s.yr);
+  if (nowYr != null && !c?.retired) ys.add(nowYr);
+  return [...ys].sort((a, b) => a - b);
+}
+// His legacy at his position, 30 to 99. Production counts most: his career totals against the Hall of
+// Fame marks for his position (up to about 55); then honors and rings (up to 28), his years (up to 12)
+// and his peak (up to 10). A Hall of Fame career at any position lands in the low 80s.
+export function legacyRating(c, ringN = null) {
+  const seasons = c?.seasons || [], tot = careerTotals(seasons), marks = HOF_LINE[CAREER_POS[c?.key]?.pos || "QB"] || [];
+  const prod = marks.length ? marks.reduce((a, [k, v]) => a + Math.min(1.3, (tot[k] || 0) / v), 0) / marks.length : 0;
+  let honors = (ringN ?? seasons.filter((s) => s.ring).length) * HOF_HONOR.ring;
+  for (const s of seasons) for (const h of s.honors || []) honors += HOF_HONOR[h] || 0;
+  const peak = Math.max(c?.retired?.ovr || 0, ...seasons.map((s) => s.ovr || 0));
+  const pts = 10 + prod * 42 + Math.min(28, honors * 0.25) + Math.min(15, seasons.length) * 0.8 + clamp((peak - 60) / 39, 0, 1) * 10;
+  return clamp(Math.round(pts), 30, 99);
+}
+export function legacyTier(r, key) {
+  const g = `${key}s`;
+  return r >= 95 ? `One of the greatest ${g} ever` : r >= 88 ? `A first-ballot Hall of Fame ${key}` : r >= 80 ? `A Hall of Fame ${key}` : r >= 70 ? `One of the best ${g} of his time` : r >= 55 ? `A productive starting ${key}` : r >= 40 ? "A solid pro" : "A journeyman";
 }
 export const hofVerdict = (score) => (score >= 100 ? "First-ballot Hall of Famer" : score >= 85 ? "Hall of Famer" : score >= 70 ? "On the ballot" : score >= 45 ? "A fine career" : "Still building");
 

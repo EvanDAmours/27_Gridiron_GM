@@ -3221,4 +3221,9 @@ export const PATCH_NOTES = [
     "Career Mode, decline: the body takes a little more every offseason from 30, and a lot more from 32. A 99 at 30 is around 93 at 33, 85 at 35 and the mid 70s at 37. Home says when he's a veteran.",
     "Career tab, Attributes: a new button next to Regular season shows every one of your player's ratings, his speed, acceleration, agility, strength, jumping and stamina, and every skill for his position, with the points you've put in marked.",
   ] },
+  { v: "9.9", date: "2026-12-28", title: "Rings counted, and a career's last page", notes: [
+    "Super Bowls: the Career tab says how many you've won (RINGS next to Seasons), the trophy reads 3x Super Bowl (3x Ring on a phone), and this season's counts as soon as you win it. A win the career book missed is picked up from the league's list of champions.",
+    "Home: last season's line says which ring it was, like Super Bowl champion (his 3rd ring).",
+    "Retirement: the last page shows a Legacy rating from 30 to 99 for his position, judged mostly on his career numbers against the Hall of Fame marks for that position, then honors, rings, years and peak, with a verdict like A Hall of Fame WR. It also shows his trophy case, every Super Bowl by year, and a By team table: each club he played for, his years, games and numbers there, and the rings he won with them (Year by year is a tap away).",
+  ] },
 ];

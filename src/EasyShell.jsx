@@ -30,7 +30,7 @@ import { weekRecap } from "./weekRecap.js";
 import { OFF_PLANS, DEF_PLANS } from "./gamePlan.js";
 import { perSeason, OFFENSE as DEV_OFF, DEFENSE as DEV_DEF } from "./development.js";
 import { appearanceFrom, kitColors, spriteURL, teamColors } from "./careerAppearance.js";
-import { CAREER_POS, isVet, xpToNext, careerRole, trustOf, hofScore, hofVerdict, careerTotals, HONOR_NAME, TRAITS, traitSlots, nextTraitLevel, skillCost, POINTS_PER_LEVEL, pointsOf } from "./career.js";
+import { CAREER_POS, isVet, ringYears, legacyRating, legacyTier, xpToNext, careerRole, trustOf, hofScore, hofVerdict, careerTotals, HONOR_NAME, TRAITS, traitSlots, nextTraitLevel, skillCost, POINTS_PER_LEVEL, pointsOf } from "./career.js";
 
 const BASE = import.meta.env?.BASE_URL ?? "/";
 const FONTS = `
@@ -195,7 +195,8 @@ export default function EasyShell({ teams, TEAMS, ui, yr, wk, sp, sched, pb, log
   const [devPick, setDevPick] = useState(null); // the development focus side being chosen
   const [walked, setWalked] = useState(() => new Set());
   const [gameBox, setGameBox] = useState(null); // a played game's box score, opened from its row
-  const [cStat, setCStat] = useState("reg"); // Career tab: the regular season or the playoffs, year by year
+  const [cStat, setCStat] = useState("reg");
+  const [hView, setHView] = useState("team"); // the retirement page: his clubs, or year by year // Career tab: the regular season or the playoffs, year by year
   const ut = teams[ui], T = TEAMS[ui];
   const narrow = MOBILE;
   // a phone on its side: the screen is short and wide, so the club, the tabs and Save go in a rail down the left
@@ -459,6 +460,24 @@ export default function EasyShell({ teams, TEAMS, ui, yr, wk, sp, sched, pb, log
     off: [["mvp", mvpArt, "MVP"], ["opoy", opoyArt, "Offensive Player of the Year"], ["oroy", oroyArt, "Offensive Rookie of the Year"], ["sbmvp", sbmvpArt, "Super Bowl MVP"], ["ring", lombardiArt, "Super Bowl champion"], ["hof", jacketArt, "Hall of Fame"]],
     def: [["mvp", mvpArt, "MVP"], ["dpoy", dpoyArt, "Defensive Player of the Year"], ["droy", droyArt, "Defensive Rookie of the Year"], ["sbmvp", sbmvpArt, "Super Bowl MVP"], ["ring", lombardiArt, "Super Bowl champion"], ["hof", jacketArt, "Hall of Fame"]],
   };
+  /* his trophy case: the trophy room's art as 8-bit pixels, the ones he can win at his position, lit (and counted) once he has them */
+  const caseFor = (c) => { const heis = c.college?.heisman || 0; return [...((c.college && (c.college.div === "FBS" || heis)) ? [["heisman", heismanArt, "Heisman Trophy"]] : []), ...CASE[["LB", "DE"].includes(c.key) ? "def" : "off"]]; };
+  const wonOf = (c, ringN, hof) => { const won = {}; for (const s of c.seasons || []) for (const h of s.honors || []) won[h] = (won[h] || 0) + 1; if (ringN) won.ring = ringN; if (hof) won.hof = 1; const heis = c.college?.heisman || 0; if (heis) won.heisman = heis; return won; };
+  const chipsOf = (won) => [["ap1", "ALL-PRO"], ["ap2", "2ND-TEAM ALL-PRO"], ["pb", "PRO BOWL"], ["cpoy", "COMEBACK PLAYER"]].filter(([k]) => won[k]);
+  const trophyShelf = (won, caseList, chips) => (
+          <div style={{ background: "linear-gradient(180deg, #2a1d12, #1a120b)", boxShadow: "inset 0 0 0 3px #111, 4px 4px 0 #0a1f6b", padding: narrow ? "8px 8px 6px" : "10px 14px 8px" }}>
+            <div style={{ ...PH, fontSize: 12, color: "#f2d16b", letterSpacing: 1, marginBottom: 6 }}>TROPHY CASE</div>
+            <div style={{ display: "grid", gridTemplateColumns: `repeat(${caseList.length}, minmax(0,1fr))`, gap: narrow ? 3 : 8 }}>
+              {caseList.map(([k, art, name]) => { const n = won[k] || 0; return (
+                <div key={k} title={name} style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "flex-end", gap: 4, minWidth: 0, borderBottom: "4px solid #6b4a2b", paddingBottom: 4 }}>
+                  <PixelTrophy src={art} res={k === "hof" ? 26 : 30} height={narrow ? 40 : 76} lit={n > 0} label={name} />
+                  <div style={{ ...PH, fontSize: narrow ? 8.5 : 11, color: n ? "#ffd166" : "#8a7a66", textAlign: "center", lineHeight: 1.15, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: "100%" }}>{n > 1 ? `${n}x ` : ""}{{ heisman: "HEISMAN", mvp: "MVP", opoy: "OPOY", dpoy: "DPOY", oroy: "OROY", droy: "DROY", sbmvp: "SB MVP", ring: narrow ? "RING" : "SUPER BOWL", hof: narrow ? "HOF" : "HALL OF FAME" }[k]}</div>
+                </div>); })}
+            </div>
+            {chips.length > 0 && <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 8 }}>{chips.map(([k, l]) => <span key={k} style={{ ...PH, fontSize: 11, color: "#111", background: "#ffd166", padding: "3px 7px", boxShadow: "inset 0 0 0 2px #8a5a00" }}>{won[k] > 1 ? `${won[k]}x ` : ""}{l}</span>)}</div>}
+          </div>
+  );
+  const ordn = (n) => { const s = ["th", "st", "nd", "rd"], v = n % 100; return `${n}${s[(v - 20) % 10] || s[v] || s[0]}`; };
   const careerTab = () => {
     if (!career) return null;
     const me = roster.find((p) => p.id === career.pid) || (ut?.ir || []).find((p) => p.id === career.pid) || (ut?.ps || []).find((p) => p.id === career.pid);
@@ -466,11 +485,9 @@ export default function EasyShell({ teams, TEAMS, ui, yr, wk, sp, sched, pb, log
     const seasons = career.seasons || [], cols = CAREER_LINE[pos] || [], now = !R0 && me?.ss?.gp ? me.ss : null;
     const all = careerTotals([...seasons, ...(now ? [{ line: now }] : [])]);
     const url = spriteURL(appearanceFrom(career.look, { name: career.name, number: me?.num ?? R0?.num ?? 0, position: career.key }), teamColors(T0), "full", 1);
-    const won = {}; for (const s of seasons) { for (const h of s.honors || []) won[h] = (won[h] || 0) + 1; if (s.ring) won.ring = (won.ring || 0) + 1; }
-    if (R0?.hof) won.hof = 1;
-    const heis = career.college?.heisman || 0; if (heis) won.heisman = heis;
-    const caseList = [...((career.college && (career.college.div === "FBS" || heis)) ? [["heisman", heismanArt, "Heisman Trophy"]] : []), ...CASE[["LB", "DE"].includes(career.key) ? "def" : "off"]];
-    const chips = [["ap1", "ALL-PRO"], ["ap2", "2ND-TEAM ALL-PRO"], ["pb", "PRO BOWL"], ["cpoy", "COMEBACK PLAYER"]].filter(([k]) => won[k]);
+    /* his Super Bowls: every one, this season's too once it's won */
+    const rings = ringYears(career, champs, !R0 && sp === "playoffs" && pb?.ch != null && pb.ch === ui ? yr : null).length;
+    const won = wonOf(career, rings, R0?.hof), caseList = caseFor(career), chips = chipsOf(won);
     const sw = narrow ? (land ? 66 : 84) : 172;
     const head = (s) => <div style={{ ...PH, fontSize: 12, color: "#555", textTransform: "uppercase", letterSpacing: 0.5, margin: "0 0 4px" }}>{s}</div>;
     const tdS = { padding: narrow ? "3px 4px" : "4px 6px", borderBottom: "1px solid #e8e3c8", ...NUM, fontSize: narrow ? 13 : 14, textAlign: "right", whiteSpace: "nowrap" };
@@ -511,23 +528,13 @@ export default function EasyShell({ teams, TEAMS, ui, yr, wk, sp, sched, pb, log
               <div><div style={{ ...PH, fontSize: 11, color: "#666" }}>OVR</div><div style={{ ...NUM, fontSize: 26, color: "#b07a00" }}>{me?.ovr ?? R0?.ovr ?? "-"}</div></div>
               <div><div style={{ ...PH, fontSize: 11, color: "#666" }}>LEVEL</div><div style={{ ...NUM, fontSize: 26, color: "#1d4ed8" }}>{career.level}</div></div>
               <div><div style={{ ...PH, fontSize: 11, color: "#666" }}>SEASONS</div><div style={{ ...NUM, fontSize: 26 }}>{seasons.length + (now ? 1 : 0)}</div></div>
+              {rings > 0 && <div><div style={{ ...PH, fontSize: 11, color: "#666" }}>RINGS</div><div style={{ ...NUM, fontSize: 26, color: "#b07a00" }}>{rings}</div></div>}
             </div>
             {career.draft && <div style={{ ...SERIF, fontSize: 13, color: "#666", marginTop: 4 }}>{career.draft.undrafted ? `Undrafted${career.college ? ` out of ${career.college.school}` : ""}, ${career.startYr}` : `Drafted ${career.startYr}, round ${career.draft.rd}, pick ${career.draft.num}${career.college ? `, out of ${career.college.school}` : ""}`}</div>}
           </div>
         </div>
         <div style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: narrow ? 12 : 14 }}>
-          {/* the trophy case */}
-          <div style={{ background: "linear-gradient(180deg, #2a1d12, #1a120b)", boxShadow: "inset 0 0 0 3px #111, 4px 4px 0 #0a1f6b", padding: narrow ? "8px 8px 6px" : "10px 14px 8px" }}>
-            <div style={{ ...PH, fontSize: 12, color: "#f2d16b", letterSpacing: 1, marginBottom: 6 }}>TROPHY CASE</div>
-            <div style={{ display: "grid", gridTemplateColumns: `repeat(${caseList.length}, minmax(0,1fr))`, gap: narrow ? 3 : 8 }}>
-              {caseList.map(([k, art, name]) => { const n = won[k] || 0; return (
-                <div key={k} title={name} style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "flex-end", gap: 4, minWidth: 0, borderBottom: "4px solid #6b4a2b", paddingBottom: 4 }}>
-                  <PixelTrophy src={art} res={k === "hof" ? 26 : 30} height={narrow ? 40 : 76} lit={n > 0} label={name} />
-                  <div style={{ ...PH, fontSize: narrow ? 8.5 : 11, color: n ? "#ffd166" : "#8a7a66", textAlign: "center", lineHeight: 1.15, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: "100%" }}>{n > 1 ? `${n}x ` : ""}{{ heisman: "HEISMAN", mvp: "MVP", opoy: "OPOY", dpoy: "DPOY", oroy: "OROY", droy: "DROY", sbmvp: "SB MVP", ring: narrow ? "RING" : "CHAMPION", hof: narrow ? "HOF" : "HALL OF FAME" }[k]}</div>
-                </div>); })}
-            </div>
-            {chips.length > 0 && <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 8 }}>{chips.map(([k, l]) => <span key={k} style={{ ...PH, fontSize: 11, color: "#111", background: "#ffd166", padding: "3px 7px", boxShadow: "inset 0 0 0 2px #8a5a00" }}>{won[k] > 1 ? `${won[k]}x ` : ""}{l}</span>)}</div>}
-          </div>
+          {trophyShelf(won, caseList, chips)}
           {/* this season and the career (a phone: the table below has both, once there is one) */}
           {(!narrow || !rows.length) && <div style={{ display: "grid", gridTemplateColumns: narrow ? "1fr" : "1fr 1fr", gap: narrow ? 10 : 16 }}>
             <div>{head(R0 ? "Last season" : `${yr} season`)}<div style={{ display: "grid", gridTemplateColumns: `repeat(${cols.length + 1}, minmax(0,1fr))`, gap: 6 }}>{(() => { const L = R0 ? seasons.slice(-1)[0]?.line || {} : me?.ss || {}; return <>{stat(L.gp, "Games")}{cols.map(([k, l]) => stat(L[k], l))}</>; })()}</div></div>
@@ -551,36 +558,57 @@ export default function EasyShell({ teams, TEAMS, ui, yr, wk, sp, sched, pb, log
   // his career's over: the induction (or the farewell), the full-body sprite in his last club's colours
   const hallOfFame = () => {
     const R = career.retired, T0 = TEAMS.find((x) => x.ab === R.team) || T, pos = CAREER_POS[career.key]?.pos || career.key;
-    const tot = careerTotals(career.seasons), cols = CAREER_LINE[pos] || [], seasons = career.seasons || [];
+    const seasons = career.seasons || [], tot = careerTotals(seasons), cols = CAREER_LINE[pos] || [];
     const url = spriteURL(appearanceFrom(career.look, { name: career.name, number: R.num ?? 0, position: career.key }), teamColors(T0), "full", 1);
-    const honors = {}; for (const s of seasons) for (const h of s.honors || []) honors[h] = (honors[h] || 0) + 1;
-    const rings = seasons.filter((s) => s.ring).length, owned = (TRAITS[career.key] || []).filter((x) => (career.traits || []).includes(x.id));
-    const tdS = { padding: "4px 6px", borderBottom: "1px solid #e8e3c8", ...NUM, fontSize: 14, textAlign: "right" };
+    const ry = ringYears(career, champs), rings = ry.length, won = wonOf(career, rings, R.hof), owned = (TRAITS[career.key] || []).filter((x) => (career.traits || []).includes(x.id));
+    const L = legacyRating(career, rings), tier = legacyTier(L, career.key), peak = Math.max(R.ovr || 0, ...seasons.map((s) => s.ovr || 0));
+    const lc = L >= 88 ? "#b07a00" : L >= 74 ? "#15803d" : L >= 62 ? "#1d4ed8" : "#555";
+    const abOf = (s) => TEAMS[s.ti]?.ab || (typeof s.team === "string" ? s.team : TEAMS[s.team]?.ab) || "";
+    /* every club he played for, in the order he got there: his years, games and numbers there, and the rings he won with them */
+    const clubs = []; for (const s of seasons) { const ab = abOf(s); let g = clubs.find((x) => x.ab === ab); if (!g) clubs.push((g = { ab, ti: s.ti, ys: [], ss: [] })); g.ys.push(s.yr); g.ss.push(s); }
+    const span = (ys) => { const lo = Math.min(...ys), hi = Math.max(...ys); return lo === hi ? `${lo}` : `${lo}-${String(hi).slice(-2)}`; };
+    const tdS = { padding: narrow ? "3px 4px" : "4px 6px", borderBottom: "1px solid #e8e3c8", ...NUM, fontSize: narrow ? 13 : 14, textAlign: "right", whiteSpace: "nowrap" };
+    const th = (h, i, left) => <th key={h + i} style={{ ...PH, fontSize: 12, color: "#555", textAlign: left ? "left" : "right", padding: narrow ? "3px 4px" : "4px 6px", borderBottom: "2px solid #d6cc9c" }}>{h}</th>;
+    const tabs = [["team", `By team (${clubs.length})`], ["year", `Year by year (${seasons.length})`]];
     return (
       <div style={{ background: R.hof ? "linear-gradient(#fff8dc, #f5e6b0)" : "#fffdf2", boxShadow: `inset 0 0 0 4px ${R.hof ? "#d4a017" : "#d6cc9c"}`, padding: narrow ? 14 : 22 }}>
         <div style={{ textAlign: "center" }}>
           <div style={{ ...PH, fontSize: narrow ? 13 : 15, letterSpacing: 2, color: R.hof ? "#8a5a00" : "#555" }}>{R.hof ? `PRO FOOTBALL HALL OF FAME · CLASS OF ${R.yr + 5}` : "CAREER COMPLETE"}</div>
           <div style={{ ...CLUB, fontSize: narrow ? 28 : 36, marginTop: 6 }}>{career.name}</div>
-          <div style={{ ...SERIF, fontSize: 16, color: "#444" }}>{CAREER_POS[career.key]?.label || career.key} · {career.startYr === R.yr ? R.yr : `${career.startYr} to ${R.yr}`} · {seasons.length} season{seasons.length === 1 ? "" : "s"}</div>
+          <div style={{ ...SERIF, fontSize: 16, color: "#444" }}>{CAREER_POS[career.key]?.label || career.key} · {career.startYr === R.yr ? R.yr : `${career.startYr} to ${R.yr}`} · {seasons.length} season{seasons.length === 1 ? "" : "s"}{clubs.length > 1 ? ` · ${clubs.length} clubs` : ""}</div>
         </div>
-        <div style={{ display: "grid", gridTemplateColumns: narrow ? "1fr" : "auto 1fr", gap: narrow ? 10 : 24, alignItems: "center", marginTop: 12 }}>
-          <div style={{ display: "flex", justifyContent: "center" }}>{url && <img src={url} alt={career.name} width={narrow ? 128 : 160} height={narrow ? 256 : 320} style={{ imageRendering: "pixelated" }} />}</div>
-          <div>
-            <div style={{ ...PH, fontSize: 20, fontWeight: 700, color: R.hof ? "#8a5a00" : "#1d4ed8" }}>{R.verdict}</div>
-            <div style={{ ...SERIF, fontSize: 14, color: "#555" }}>Hall of Fame case: {R.score} (85 gets in)</div>
-            <div style={{ display: "grid", gridTemplateColumns: `repeat(${cols.length + 1}, minmax(0,1fr))`, gap: 6, marginTop: 10 }}>{stat(seasons.reduce((a, s) => a + (s.line?.gp || 0), 0), "Games")}{cols.map(([k, l]) => stat(tot[k], l))}</div>
-            <div style={{ ...SERIF, fontSize: 15, marginTop: 10, lineHeight: 1.5 }}>
-              {rings > 0 && <div><b>{rings}x Super Bowl champion</b></div>}
-              {Object.entries(honors).map(([h, n]) => <div key={h}>{n > 1 ? `${n}x ` : ""}{HONOR_NAME[h] || h}</div>)}
-              <div>Level {career.level}, peak OVR {Math.max(R.ovr || 0, ...seasons.map((s) => s.ovr || 0))}</div>
-              {owned.length > 0 && <div>Traits: {owned.map((x) => x.name).join(", ")}</div>}
+        <div style={{ display: "grid", gridTemplateColumns: narrow ? "auto 1fr" : "auto 1fr", gap: narrow ? 12 : 24, alignItems: "center", marginTop: 12 }}>
+          <div style={{ display: "flex", justifyContent: "center" }}>{url && <img src={url} alt={career.name} width={narrow ? 72 : 150} height={narrow ? 144 : 300} style={{ imageRendering: "pixelated" }} />}</div>
+          <div style={{ minWidth: 0 }}>
+            {/* his legacy at his position */}
+            <div style={{ display: "flex", alignItems: "center", gap: narrow ? 10 : 14 }}>
+              <div style={{ textAlign: "center", flexShrink: 0, background: "#fff", padding: narrow ? "4px 8px" : "6px 12px", boxShadow: `inset 0 0 0 3px ${lc}, 3px 3px 0 #0a1f6b` }}><div style={{ ...PH, fontSize: 10, color: "#666", letterSpacing: 1 }}>LEGACY</div><div style={{ ...NUM, fontSize: narrow ? 32 : 42, color: lc, lineHeight: 1 }}>{L}</div></div>
+              <div style={{ minWidth: 0 }}><div style={{ ...PH, fontSize: narrow ? 15 : 19, fontWeight: 700, color: lc, lineHeight: 1.2 }}>{tier}</div><div style={{ ...SERIF, fontSize: 13, color: "#555", marginTop: 2 }}>{R.verdict} · Hall of Fame case {R.score} (85 gets in)</div></div>
+            </div>
+            <div style={{ height: 8, background: "#e8e3c8", marginTop: 8, boxShadow: "inset 0 0 0 2px #d6cc9c" }}><div style={{ width: `${L}%`, height: "100%", background: lc }} /></div>
+            <div style={{ ...SERIF, fontSize: 14, marginTop: 8, lineHeight: 1.45 }}>
+              {rings > 0 && <div><b>{rings === 1 ? "Super Bowl champion" : `${rings}-time Super Bowl champion`}</b> ({ry.join(", ")})</div>}
+              <div>Level {career.level}, peak OVR {peak}{owned.length > 0 ? ` · ${owned.map((x) => x.name).join(", ")}` : ""}</div>
             </div>
           </div>
         </div>
-        {seasons.length > 0 && <div style={{ overflowX: "auto", marginTop: 14 }}><table style={{ borderCollapse: "collapse", width: "100%", minWidth: 300 }}>
-          <thead><tr>{["Year", "Club", "OVR", ...cols.map((c) => c[1])].map((h, i) => <th key={h + i} style={{ ...PH, fontSize: 12, color: "#555", textAlign: i < 2 ? "left" : "right", padding: "4px 6px", borderBottom: "2px solid #d6cc9c" }}>{h}</th>)}</tr></thead>
-          <tbody>{seasons.map((s) => <tr key={s.yr}><td style={{ ...tdS, textAlign: "left" }}>{s.yr}{s.ring ? " (SB)" : ""}</td><td style={{ ...tdS, textAlign: "left" }}>{TEAMS[s.ti]?.ab || ""}</td><td style={tdS}>{s.ovr}</td>{cols.map(([k]) => <td key={k} style={tdS}>{(s.line?.[k] || 0).toLocaleString()}</td>)}</tr>)}</tbody>
-        </table></div>}
+        <div style={{ display: "grid", gridTemplateColumns: `repeat(${cols.length + 1}, minmax(0,1fr))`, gap: 6, marginTop: 12 }}>{stat(seasons.reduce((a, s) => a + (s.line?.gp || 0), 0), "Games")}{cols.map(([k, l]) => stat(tot[k], l))}</div>
+        <div style={{ marginTop: 12 }}>{trophyShelf(won, caseFor(career), chipsOf(won))}</div>
+        {seasons.length > 0 && <>
+          <div role="tablist" style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 14 }}>{tabs.map(([k, l]) => { const on = hView === k; return <button key={k} role="tab" aria-selected={on} className="ez-btn" onClick={() => setHView(k)} style={{ ...PH, fontSize: 13, padding: "6px 10px", minHeight: 32, border: 0, cursor: "pointer", color: on ? "#fff" : INK, background: on ? "#1d4ed8" : "#eef3ff", boxShadow: on ? "inset 0 -3px 0 #0b2a8f" : "inset 0 0 0 2px #c9d6f5" }}>{l}</button>; })}</div>
+          <div style={{ overflowX: "auto", marginTop: 6 }}><table style={{ borderCollapse: "collapse", width: "100%", minWidth: 300 }}>
+            {hView === "team" ? <>
+              <thead><tr>{["Club", "Years", "Yrs", "G", ...cols.map((c) => c[1]), "SB"].map((h, i) => th(h, i, i < 2))}</tr></thead>
+              <tbody>{clubs.map((g) => { const L2 = careerTotals(g.ss), rg = ry.filter((y) => g.ys.includes(y)).length; return <tr key={g.ab}>
+                <td style={{ ...tdS, textAlign: "left" }}><span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><Logo ab={g.ab} size={narrow ? 20 : 24} />{narrow ? g.ab : TEAMS.find((x) => x.ab === g.ab)?.name || g.ab}</span></td>
+                <td style={{ ...tdS, textAlign: "left" }}>{span(g.ys)}</td><td style={tdS}>{g.ys.length}</td><td style={tdS}>{L2.gp || 0}</td>
+                {cols.map(([k]) => <td key={k} style={tdS}>{(L2[k] || 0).toLocaleString()}</td>)}<td style={{ ...tdS, color: rg ? "#b07a00" : "#999", fontWeight: rg ? 800 : 400 }}>{rg || "-"}</td></tr>; })}</tbody>
+            </> : <>
+              <thead><tr>{["Year", "Club", "OVR", "G", ...cols.map((c) => c[1])].map((h, i) => th(h, i, i < 2))}</tr></thead>
+              <tbody>{seasons.map((s) => <tr key={s.yr}><td style={{ ...tdS, textAlign: "left" }}>{s.yr}{ry.includes(s.yr) ? " (SB)" : ""}</td><td style={{ ...tdS, textAlign: "left" }}>{abOf(s)}</td><td style={tdS}>{s.ovr}</td><td style={tdS}>{s.line?.gp || 0}</td>{cols.map(([k]) => <td key={k} style={tdS}>{(s.line?.[k] || 0).toLocaleString()}</td>)}</tr>)}</tbody>
+            </>}
+          </table></div>
+        </>}
         {(career.log || []).length > 0 && <div style={{ ...SERIF, fontSize: 13, color: "#555", marginTop: 10 }}>{career.log.map((x, i) => <div key={i}>{x.yr}: {x.text}</div>)}</div>}
         {onNewCareer && <div style={{ textAlign: "center", marginTop: 16 }}><Btn big onClick={onNewCareer}>Start a new career</Btn><div style={{ ...SERIF, fontSize: 13, color: "#666", marginTop: 6 }}>This career stays in the league's history.</div></div>}
       </div>
@@ -624,7 +652,7 @@ export default function EasyShell({ teams, TEAMS, ui, yr, wk, sp, sched, pb, log
           <div style={{ ...PH, fontSize: 12, color: "#555", textTransform: "uppercase", letterSpacing: 0.5, margin: "10px 0 4px" }}>Career</div>
           <div style={{ display: "grid", gridTemplateColumns: `repeat(${cols.length + 1}, minmax(0,1fr))`, gap: 6 }}>{stat(tot.gp, "Games")}{cols.map(([k, l]) => stat(tot[k], l))}</div>
         </>}
-        {lastSeason && (lastSeason.honors?.length > 0 || lastSeason.ring) && <div style={{ ...SERIF, fontSize: 14, marginTop: 8 }}>Last season: {[...(lastSeason.ring ? ["Super Bowl champion"] : []), ...(lastSeason.honors || []).map((h) => HONOR_NAME[h])].join(", ")}.</div>}
+        {lastSeason && (lastSeason.honors?.length > 0 || lastSeason.ring) && <div style={{ ...SERIF, fontSize: 14, marginTop: 8 }}>Last season: {[...(lastSeason.ring ? [(() => { const k = ringYears(career, champs).indexOf(lastSeason.yr) + 1; return k > 1 ? `Super Bowl champion (his ${ordn(k)} ring)` : "Super Bowl champion"; })()] : []), ...(lastSeason.honors || []).map((h) => HONOR_NAME[h])].join(", ")}.</div>}
         <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 10 }}>
           <span style={{ ...PH, fontSize: 12, color: "#555", whiteSpace: "nowrap" }}>HALL OF FAME</span>
           <div style={{ flex: 1, height: 10, background: "#e8e3c8", boxShadow: "inset 0 0 0 2px #d6cc9c" }}><div style={{ width: `${Math.min(100, hof)}%`, height: "100%", background: hof >= 85 ? "#ffb300" : "#9aa7c7" }} /></div>
