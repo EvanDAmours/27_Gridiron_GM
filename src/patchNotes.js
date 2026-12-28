@@ -3307,4 +3307,8 @@ export const PATCH_NOTES = [
     "The combine sets your starting ratings, and the results screen shows them: the forty sets your speed, the shuttle your acceleration, the 3-cone your agility, the bench your strength and the vertical your jumping. The position drill moves the two skills it tests by up to 7 points either way (a quarterback's accuracy and touch, a receiver's hands, a pass rusher's get-off and rush).",
     "The combine fits a phone held sideways: the drill on the left at full height, its name, how-to and buttons on the right. The intro and the results fit on one screen too, with no scrolling.",
   ] },
+  { v: "10.12", date: "2026-12-28", title: "The real national championship trophy", notes: [
+    "Career Mode: the national championship trophy in the trophy case and on the college career screen is now the real College Football Playoff trophy, run through the same 8-bit filter as the Heisman.",
+    "National championship trophy image: adapted from a photo by Legoktm (Wikimedia Commons, CC BY-SA 4.0).",
+  ] },
 ];

@@ -24,7 +24,7 @@ import droyArt from "./assets/droy.webp";
 import sbmvpArt from "./assets/sbmvp.webp";
 import jacketArt from "./assets/gold-jacket.webp";
 import heismanArt from "./assets/heisman.webp";
-import nattyArt from "./assets/natty.svg";
+import nattyArt from "./assets/natty.webp";
 import PixelTrophy from "./PixelTrophy.jsx";
 import { pixText, pixWidth } from "./arcade/pixfont.js";
 import { awardRaces } from "./awards.js";

@@ -10,7 +10,7 @@ import { gradeLabel, projection } from "./careerCombine.js";
 import PlayerSprite from "./PlayerSprite.jsx";
 import PixelTrophy from "./PixelTrophy.jsx";
 import heismanImg from "./assets/heisman.webp";
-import nattyImg from "./assets/natty.svg";
+import nattyImg from "./assets/natty.webp";
 import { pixText } from "./arcade/pixfont.js";
 import { SANS, SERIF, BLUE, INK, Pix, Btn } from "./careerUI.jsx";
 
