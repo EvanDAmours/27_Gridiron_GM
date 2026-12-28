@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { presserLines } from "../src/career.js";
 import { draftSpot, careerize, gameXP, addXP, xpToNext, ovrAfter, agePenalty, honorsFor, hofScore, hofVerdict, newMilestones, newCareer, depthSpot, careerTotals, CAREER_POS, careerKey, rookieSalary } from "../src/career.js";
 
 const seeded = (s) => () => ((s = (s * 16807) % 2147483647) / 2147483647);
@@ -61,6 +62,29 @@ test("milestones are earned once", () => {
   assert.ok(!got.includes("rush10k"));
   const again = newMilestones({ ...c, milestones: Object.fromEntries(got.map((id) => [id, 2030])) }, { ovr: 82 });
   assert.deepEqual(again, []);
+});
+
+test("milestone moments: firsts, big seasons, and this season counts as it goes", () => {
+  const c = { ...newCareer({ name: "A", key: "WR", pid: "me", yr: 2026 }), seasons: [{ yr: 2026, line: { gp: 17, rec: 60, recYds: 820, recTD: 4 } }] };
+  const got = newMilestones(c, { ovr: 70 });
+  assert.ok(got.includes("td1") && !got.includes("rec1k") && !got.includes("sack1"));
+  // a 1,000-yard season: one season's line, not two added up
+  const two = { ...c, seasons: [...c.seasons, { yr: 2027, line: { gp: 17, recYds: 900 } }] };
+  assert.ok(!newMilestones(two, {}).includes("rec1k"));
+  assert.ok(newMilestones(two, {}, { gp: 12, recYds: 1004 }).includes("rec1k"), "this season's line, as it goes");
+  assert.ok(newCareer({ name: "B", key: "QB", pid: "x", yr: 2026 }).msV === 1, "a new career's moments show");
+});
+
+test("the farewell press conference: answers from how his career went", () => {
+  const base = { ...newCareer({ name: "A", key: "RB", pid: "me", yr: 2026 }), retired: { yr: 2030, score: 50 } };
+  const champ = presserLines({ ...base, seasons: [{ yr: 2026, ti: 3, ring: true }, { yr: 2027, ti: 3, ring: true }, { yr: 2028, ti: 9 }] });
+  assert.match(champ.a[0][0], /2 rings/);
+  assert.match(champ.a[0][1], /2 clubs/);
+  const none = presserLines({ ...base, seasons: [{ yr: 2026, ti: 3 }] });
+  assert.match(none.a[0][0], /got away/);
+  assert.match(none.a[0][1], /one uniform/);
+  assert.equal(none.q.length, 2);
+  assert.equal(none.a[1].length, 3);
 });
 
 test("the depth chart: where he stands at his spot", () => {

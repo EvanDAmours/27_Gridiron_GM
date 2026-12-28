@@ -196,8 +196,21 @@ export const hofVerdict = (score) => (score >= 100 ? "First-ballot Hall of Famer
 
 // ---------- milestones ----------
 // The career's milestones, each earned once: { id: yr }. Returns the new ones for this check.
+// test(t, c, p, best): t his career totals, c the career, p the player, best(k) his best single season at k.
 export const MILESTONES = [
   { id: "debut", label: "Made his NFL debut", test: (t) => (t.gp || 0) >= 1 },
+  { id: "td1", label: "First NFL touchdown", test: (t) => (t.passTD || 0) + (t.rushTD || 0) + (t.recTD || 0) >= 1 },
+  { id: "sack1", label: "First NFL sack", test: (t) => (t.sacks || 0) >= 1 },
+  { id: "int1", label: "First NFL interception", test: (t, c) => ["LB", "DE"].includes(c.key) && (t.ints || 0) >= 1 },
+  { id: "pass4k", label: "A 4,000-yard passing season", test: (t, c, p, best) => best("passYds") >= 4000 },
+  { id: "rush1k", label: "A 1,000-yard rushing season", test: (t, c, p, best) => best("rushYds") >= 1000 },
+  { id: "rec1k", label: "A 1,000-yard receiving season", test: (t, c, p, best) => best("recYds") >= 1000 },
+  { id: "sacks10", label: "A double-digit sack season", test: (t, c, p, best) => best("sacks") >= 10 },
+  { id: "tkl100", label: "A 100-tackle season", test: (t, c, p, best) => best("tkl") >= 100 },
+  { id: "td50", label: "50 career touchdowns", test: (t) => (t.passTD || 0) + (t.rushTD || 0) + (t.recTD || 0) >= 50 },
+  { id: "gp100", label: "100 career games", test: (t) => (t.gp || 0) >= 100 },
+  { id: "pb", label: "First Pro Bowl", test: (t, c) => (c.seasons || []).some((s) => (s.honors || []).includes("pb")) },
+  { id: "ap1", label: "First-team All-Pro", test: (t, c) => (c.seasons || []).some((s) => (s.honors || []).includes("ap1")) },
   { id: "starter", label: "Named the starter", test: (t, c) => (t.gs || 0) >= 1 || c.starter },
   { id: "lvl10", label: "Reached level 10", test: (t, c) => c.level >= 10 },
   { id: "lvl25", label: "Reached level 25", test: (t, c) => c.level >= 25 },
@@ -220,13 +233,15 @@ export const MILESTONES = [
   { id: "hof", label: "A Hall of Fame career", test: (t, c) => hofScore(c) >= 85 },
 ];
 export function newMilestones(c, p, live = {}) {
-  const t = careerTotals([...(c.seasons || []), ...(live && Object.keys(live).length ? [{ line: live }] : [])]), had = c.milestones || {};
-  return MILESTONES.filter((m) => !had[m.id] && m.test(t, c, p)).map((m) => m.id);
+  const lines = [...(c.seasons || []).map((s) => s.line || {}), ...(live && Object.keys(live).length ? [live] : [])];
+  const t = careerTotals(lines.map((line) => ({ line }))), had = c.milestones || {}, best = (k) => Math.max(0, ...lines.map((l) => l[k] || 0));
+  return MILESTONES.filter((m) => !had[m.id] && m.test(t, c, p, best)).map((m) => m.id);
 }
+export const milestoneLabel = (id) => MILESTONES.find((m) => m.id === id)?.label || id;
 
 // ---------- a new career ----------
 export function newCareer({ name, key, pid, yr, spot }) {
-  return { v: 1, key, pid, name, startYr: yr, draft: spot, level: 1, xp: 0, total: 0, seasons: [], milestones: {}, games: {}, log: [], tradeReq: null, retired: null, trust: startTrust(spot), points: START_POINTS, traits: [] };
+  return { v: 1, msV: 1, key, pid, name, startYr: yr, draft: spot, level: 1, xp: 0, total: 0, seasons: [], milestones: {}, games: {}, log: [], tradeReq: null, retired: null, trust: startTrust(spot), points: START_POINTS, traits: [] };
 }
 
 // ---------- coach trust ----------
@@ -505,4 +520,18 @@ export const mustRetire = (c, age) => !!c && age >= careerEnd(c.key) + 2;
 export function retireCareer(c, me, yr, teamAb, awards = []) {
   const { career: closed } = closeSeason(c, awards), score = hofScore(closed);
   return { ...closed, retired: { yr, age: me?.age ?? null, team: teamAb, ovr: me?.ovr ?? null, num: me?.num ?? null, score, verdict: score >= 45 ? hofVerdict(score) : "Made it to the league", hof: score >= 85 } };
+}
+
+// ---------- the farewell press conference ----------
+// What he can say, from how his career went: the rings (or the one that got away), his clubs, and the people.
+export function presserLines(career, champs = []) {
+  const ss = career.seasons || [], n = ss.length, rings = ringYears(career, champs).length, R = career.retired || {};
+  const clubs = []; for (const s of ss) { const k = s.ti ?? s.team; if (k != null && !clubs.includes(k)) clubs.push(k); }
+  const first = [
+    rings >= 2 ? `Every one of those ${rings} rings. We built something that lasts.` : rings === 1 ? "Holding up that trophy. Nothing in this game beats it." : "I'd trade every stat for one ring. That's the one that got away.",
+    clubs.length > 1 ? `Every locker room I was part of. ${clubs.length} clubs, and brothers in every one.` : `${n} year${n === 1 ? "" : "s"} in one uniform. I never wanted to wear another.`,
+    "The fans. Every Sunday, every road game, every time you chanted my name. Thank you.",
+  ];
+  const second = ["Family first. I've missed a lot of birthdays on Sundays.", "Coaching, some day. I want to give back to this game.", R.hof || (R.score || 0) >= 85 ? "Waiting by the phone for a call from Canton." : "Golf. A lot of golf."];
+  return { q: [`${n} season${n === 1 ? "" : "s"}. What will you remember most?`, "What's next for you?"], a: [first, second] };
 }

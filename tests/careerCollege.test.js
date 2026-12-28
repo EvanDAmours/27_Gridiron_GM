@@ -43,7 +43,7 @@ test("a college career: three to five years, an age to match, honest seasons", (
 test("the Heisman: rare, mostly quarterbacks and backs at big schools, never in FCS", () => {
   const R = seeded(11), rate = (key, n, N = 1500) => { let h = 0; for (let i = 0; i < N; i++) h += simCollege({ key, school: findSchool(n), R }).heisman ? 1 : 0; return h / N; };
   const qb = rate("QB", "Alabama"), wr = rate("WR", "Alabama"), te = rate("TE", "Alabama");
-  assert.ok(qb > 0.02 && qb < 0.15, `QB ${qb}`);
+  assert.ok(qb > 0.05 && qb < 0.3, `QB ${qb}`); // (rare, but a star quarterback at a power has a real shot)
   assert.ok(wr < qb, `WR ${wr}`);
   assert.ok(te < 0.01, `TE ${te}`);
   assert.equal(rate("QB", "North Dakota State", 400), 0);

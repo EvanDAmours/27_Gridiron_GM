@@ -54,7 +54,7 @@ function seasonLine(key, t, share, gp, level, mobile, R) {
 // build: "lean"/"balanced"/"power" (a lean quarterback runs more). Talent can be passed in (tests).
 export function simCollege({ key, school, draftYr = 2026, build = "balanced", talent = null, R = Math.random }) {
   const level = levelOf(school), fbs = school.div === "FBS", mobile = key === "QB" ? (build === "lean" ? 1.5 : build === "power" ? 0.6 : 1) : 1;
-  let t = talent ?? clamp(0.34 + gauss(R) * 0.17, 0.03, 0.9); // (how good he really is: you get what you get)
+  let t = talent ?? clamp(0.56 + gauss(R) * 0.14, 0.15, 0.93); // (how good he really is: you get what you get, and he's usually a good one)
   const t0 = t, raw = [];
   let year = 0, played = 0, redshirt = false, declared = false;
   while (!declared) {

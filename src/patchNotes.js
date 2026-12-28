@@ -3239,4 +3239,10 @@ export const PATCH_NOTES = [
     "My Hall of Fame: on a retired player's last page, Save to My Hall of Fame keeps his career for good, apart from any save. The main menu gets a My Hall of Fame button that lists everyone you've saved, best legacy first, and opens each one's full retirement page: legacy, trophies, every club and every season.",
     "Phones: the creator's Player tab fits without scrolling (Randomize and Reset sit side by side on small phones, and the uniform colours moved to the Gear tab), and Pick your college fits on an iPhone SE.",
   ] },
+  { v: "10.1", date: "2026-12-28", title: "Better prospects, milestone moments and a farewell", notes: [
+    "College: your player is usually a good one now. All-American seasons are about four times as common, and a star quarterback at a big program has a real shot at the Heisman.",
+    "The draft: a good college career and an average combine now put you in the first two rounds about 40% of the time (about 70% from the SEC or Big Ten), and a strong combine makes it most likely. Going undrafted is rare.",
+    "Milestone moments: the week your player passes a milestone, a card pops up with him in your club's colours: his debut, his first touchdown, sack or interception, a 1,000-yard or 4,000-yard season, double-digit sacks, 100 tackles, 50 touchdowns, 100 games, his first Pro Bowl and All-Pro, rings, MVP and more. Each is earned once and goes in the news and his career log. A career already under way keeps its old milestones without the cards.",
+    "Retirement press conference: when he retires, he steps up to the podium in front of the club's backdrop, cameras flashing, and answers two questions. What will you remember most (the rings, or the one that got away; his clubs; the fans) and what's next. His answer is quoted on his retirement page and in My Hall of Fame.",
+  ] },
 ];

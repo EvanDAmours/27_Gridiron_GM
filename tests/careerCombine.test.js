@@ -39,9 +39,9 @@ test("the draft reads the workout like real scouts: a slow forty at receiver isn
   const line = (f, b, v, t) => ({ fortyYd: f, bench: b, vert: v, broad: 120, threeCone: t, shuttle: 4.2 });
   const slow = prospectGrade("WR", line(5.0, 10, 34, 7.0), 1); // (a five-second forty, perfect hands)
   const R = seeded(11);
-  for (let i = 0; i < 200; i++) { const d = draftFromGrade(slow, R); assert.ok(d.undrafted || d.rd === 7, `round ${d.rd}`); }
+  for (let i = 0; i < 200; i++) { const d = draftFromGrade(slow, R); assert.ok(d.undrafted || d.rd >= 5, `round ${d.rd}`); }
   const avg = prospectGrade("WR", line(4.49, 14, 35.5, 6.96), 0.5), fast = prospectGrade("WR", line(4.32, 16, 39, 6.8), 0.9);
   assert.ok(avg > slow && fast > avg);
   assert.match(projection(fast), /Round 1/);
-  for (let i = 0; i < 100; i++) { const d = draftFromGrade(avg, R); assert.ok(d.rd >= 4 && d.rd <= 6, `average: round ${d.rd}`); }
+  for (let i = 0; i < 100; i++) { const d = draftFromGrade(avg, R); assert.ok(d.rd >= 2 && d.rd <= 5, `average: round ${d.rd}`); }
 });

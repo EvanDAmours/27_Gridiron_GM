@@ -80,7 +80,7 @@ export const startOvr = (grade) => Math.round(54 + clamp(grade, 0, 1) * 14);
 // quarter of it isn't drafted. The league's draft is seven rounds of 32, so: a class of 300 for 224 picks.
 // The top of the class goes first overall.
 const CLASS = 300, PICKS = 224;
-const boardSpot = (g) => 1 + (1 - clamp(g, 0, 1)) * (CLASS - 1);
+const boardSpot = (g) => 1 + Math.pow(1 - clamp(g, 0, 1), 1.7) * (CLASS - 1); // (a good grade climbs the board fast: the top rounds are within reach)
 const roundOf = (spot) => Math.ceil(spot / 32);
 // his place on the board (1 is the top of the class)
 export const boardRank = (g) => Math.round(boardSpot(g));
