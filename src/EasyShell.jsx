@@ -12,7 +12,7 @@ import { depthOrderFor } from "./depth.js";
 import { capSpace } from "./league.js";
 import { yearlyAsk, maxYears } from "./negotiation.js";
 import { FA_DAYS, MARKET_MIN, OVERPAY, bidsFor, committed, decideDay, standing } from "./faMarket.js";
-import { nflSeeds, makeBracket, ROUND_NAMES } from "./playoffs.js";
+import { nflSeeds, makeBracket, ROUND_NAMES, seedLabel } from "./playoffs.js";
 import { sbName, sbNumber } from "./data/superbowls.js";
 import lombardiArt from "./assets/lombardi.webp";
 import mvpArt from "./assets/mvp.webp";
@@ -203,7 +203,12 @@ export default function EasyShell({ teams, TEAMS, ui, yr, wk, sp, sched, pb, log
   const [land, setLand] = useState(landNow);
   useEffect(() => { const f = () => setLand(landNow()); window.addEventListener("resize", f); window.addEventListener("orientationchange", f); return () => { window.removeEventListener("resize", f); window.removeEventListener("orientationchange", f); }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const games = (sched || []).filter((g) => g.played && (g.h === ui || g.a === ui)).sort((a, b) => (+b.wk || 0) - (+a.wk || 0));
-  const next = sp === "regular" ? (sched || []).find((g) => g.wk === wk + 1 && !g.played && (g.h === ui || g.a === ui)) : null;
+  const poM = sp === "playoffs" && pb && pb.ch == null ? (pb.m || []).find(([h, a]) => h === ui || a === ui) : null;
+  const next = sp === "regular" ? (sched || []).find((g) => g.wk === wk + 1 && !g.played && (g.h === ui || g.a === ui)) : poM ? { h: poM[0], a: poM[1], po: true } : null;
+  /* who you play, in a line: the playoffs name the round and their seed; the Super Bowl is neutral ground */
+  const nextLine = (opp) => { if (!opp) return ""; const oi = next.h === ui ? next.a : next.h, sl = next.po ? seedLabel(pb, oi) : "";
+    if (next.po && (pb.seeds ? pb.rd === 4 : (pb.m || []).length === 1)) return `${yr ? sbName(sbNumber(yr)) : "The Super Bowl"} against the ${opp.city} ${opp.name}${sl ? ` (${sl})` : ""}.`;
+    return `${next.h === ui ? "Home against" : "On the road at"} the ${opp.city} ${opp.name}${sl ? ` (${sl})` : ""}.`; };
   const res = (g) => { const home = g.h === ui, us = home ? g.hs : g.as, them = home ? g.as : g.hs; return { opp: home ? g.a : g.h, home, us, them, win: us > them, tie: us === them }; };
   const tabs = [["home", "Home"], ...(career ? [["career", "Career"]] : []), ["team", "Team"], ["schedule", "Schedule"], ["league", "League"], ["playoffs", "Playoffs"], ...(career ? [] : [["moves", "Moves"]])]; // (Career Mode: you play, you don't trade or sign: no Moves tab)
   const openCard = (p, ti = ui) => setCard({ id: p.id, ti, p });
@@ -617,6 +622,23 @@ export default function EasyShell({ teams, TEAMS, ui, yr, wk, sp, sched, pb, log
   </div>;
   // ---- Career Mode's home on a computer: one screen, no scrolling. Left, his card; right, this week (the club,
   // the game and its buttons) on top, his points and his deal, then the news. His recent games sit under his card ----
+  const sbCard = () => {
+    if (!pb || !(sp === "playoffs" || sp === "combine")) return null;
+    const fin = pb.ch != null ? [...(pb.res || [])].reverse().find((g) => g.hs != null && (g.w === pb.ch)) : null;
+    const up = pb.ch == null && (pb.seeds ? pb.rd === 4 : (pb.m || []).length === 1) ? pb.m?.[0] : null;
+    if (!fin && !up) return null;
+    const title = yr ? sbName(sbNumber(yr)) : "Super Bowl", h = fin ? fin.h : up[0], a = fin ? fin.a : up[1];
+    const side = (i, s, right) => <div style={{ display: "flex", alignItems: "center", gap: 8, flex: 1, minWidth: 0, flexDirection: right ? "row-reverse" : "row" }}>
+      <Logo ab={TEAMS[i].ab} size={narrow ? 30 : 34} /><span style={{ ...PH, fontSize: 15, minWidth: 0, color: i === ui ? "#1d4ed8" : INK }}>{TEAMS[i].name}</span>
+      {s != null && <span style={{ ...NUM, fontSize: 20, opacity: fin.w === i ? 1 : 0.55, marginLeft: right ? 0 : "auto", marginRight: right ? "auto" : 0 }}>{s}</span>}</div>;
+    const box = fin && (fin.boxH || fin.boxA) ? () => setGameBox({ ...fin, wk: ROUND_NAMES[4] }) : undefined;
+    const champ = fin && TEAMS[fin.w];
+    return <div className={box ? "ez-click" : undefined} onClick={box} style={{ marginTop: 12, padding: "8px 10px", background: "#fff6c2", boxShadow: "inset 0 0 0 2px #f2d16b" }}>
+      <div style={{ ...PH, fontSize: 12, color: "#7a5600", textTransform: "uppercase", letterSpacing: 0.5 }}>{title}{fin ? ": final" : ""}</div>
+      <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 6 }}>{side(a, fin?.as, false)}<span style={{ ...PH, fontSize: 13, color: "#7a5600" }}>{fin ? "-" : "vs"}</span>{side(h, fin?.hs, true)}</div>
+      <div style={{ ...SERIF, fontSize: 14, marginTop: 6, lineHeight: 1.35 }}>{fin ? `${fin.w === ui ? "Your " : "The "}${champ.city} ${champ.name} win ${title}${fin.w === ui ? "!" : "."}${box ? " Tap for the box score." : ""}` : up.includes(ui) ? `Your ${T.name} play for the title.` : `The ${TEAMS[a].name} and the ${TEAMS[h].name} play for the title.`}</div>
+    </div>;
+  };
   const careerHome = () => {
     const me = roster.find((p) => p.id === career.pid) || (ut?.ir || []).find((p) => p.id === career.pid) || (ut?.ps || []).find((p) => p.id === career.pid);
     const opp = next ? TEAMS[next.h === ui ? next.a : next.h] : null, oppT = next ? teams[next.h === ui ? next.a : next.h] : null;
@@ -635,9 +657,10 @@ export default function EasyShell({ teams, TEAMS, ui, yr, wk, sp, sched, pb, log
               <span style={{ ...PH, fontSize: 15 }}>{next.h === ui ? "vs" : "at"}</span><Logo ab={opp.ab} size={30} /><span style={{ ...NUM, fontSize: 15 }}>{oppT ? rec(oppT) : ""}</span>
             </div>}
           </div>
-          <div style={{ marginTop: 8, fontSize: 17, lineHeight: 1.45 }}><Mark>{phaseLabel}:</Mark> <span style={SERIF}>{step?.note || (opp ? `${next.h === ui ? "Home against" : "On the road at"} the ${opp.city} ${opp.name}.` : "")}</span></div>
+          <div style={{ marginTop: 8, fontSize: 17, lineHeight: 1.45 }}><Mark>{phaseLabel}:</Mark> <span style={SERIF}>{step?.note || nextLine(opp)}</span></div>
           {stepButtons()}
           {msg && <div style={{ ...SERIF, fontSize: 15, marginTop: 8, fontStyle: "italic" }}>{msg}</div>}
+          {sbCard()}
           {me && upgrades(me)}
           {business()}
           <div style={{ marginTop: 14, marginBottom: 4, fontSize: 16 }}><Mark>News</Mark></div>
@@ -659,7 +682,7 @@ export default function EasyShell({ teams, TEAMS, ui, yr, wk, sp, sched, pb, log
             <Logo ab={T.ab} size={narrow ? 34 : 40} />
             <div style={{ ...CLUB, fontSize: narrow ? 21 : 26, lineHeight: 1.1 }}>{T.city} {T.name}: <span style={{ color: INK }}>{rec(ut)}</span></div>
           </div>
-          <div style={{ marginTop: 12, fontSize: narrow ? 16 : 18, lineHeight: 1.5 }}><Mark>{phaseLabel}:</Mark> <span style={SERIF}>{step?.note || (opp ? `${next.h === ui ? "Home against" : "On the road at"} the ${opp.city} ${opp.name}.` : "")}</span></div>
+          <div style={{ marginTop: 12, fontSize: narrow ? 16 : 18, lineHeight: 1.5 }}><Mark>{phaseLabel}:</Mark> <span style={SERIF}>{step?.note || nextLine(opp)}</span></div>
           {opp && (
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-around", gap: 10, marginTop: 14, padding: narrow ? "10px 4px" : "12px 18px", background: "#eef3ff", boxShadow: "inset 0 0 0 3px #c9d6f5" }}>
               <div style={{ textAlign: "center" }}><Logo ab={T.ab} size={narrow ? 52 : 62} /><div style={{ ...NUM, fontSize: 16, marginTop: 4 }}>{rec(ut)}</div></div>
@@ -669,6 +692,7 @@ export default function EasyShell({ teams, TEAMS, ui, yr, wk, sp, sched, pb, log
           )}
           {stepButtons()}
           {msg && <div style={{ ...SERIF, fontSize: 16, marginTop: 12, fontStyle: "italic" }}>{msg}</div>}
+          {sbCard()}
           {(() => { // the playoff picture, in a line
             if (sp !== "regular" || !playedAny) return null;
             const seeds = seedsOf(ut.c), at = seeds.indexOf(ui), s7 = teams[seeds[6]];

@@ -3196,4 +3196,9 @@ export const PATCH_NOTES = [
     "A career that already got the free extension is put right when it loads: the extra years are taken off, and if your rookie deal is already over, Your contract is up shows on the Home screen, even in the middle of free agency or the draft.",
     "The contract line now shows the right final season during free agency and the draft (it read a year short).",
   ] },
+  { v: "9.4", date: "2026-12-28", title: "Career Mode: choose your draft spot; the playoffs on Home", notes: [
+    "Choose my spot: after the combine you can still go to the draft and let the board decide, or pick it yourself: the round (or undrafted), the pick and the club. Draft day then plays out on your choice. Your rating comes from the combine either way; the spot sets your rookie pay, and a first-rounder's deal comes with a fifth-year option.",
+    "The playoffs on Home: when your club is still alive, Home shows who you play in each round, home or away, with their seed and record, as it does in the regular season.",
+    "The Super Bowl on Home: once the two clubs are set, a gold card shows the matchup, whether you are in it or not. After the game it shows the final score and the champion (tap it for the box score), and it stays up through the combine. This works in Franchise Mode too.",
+  ] },
 ];

@@ -112,7 +112,39 @@ export default function CareerCreate({ TEAMS, onStart, onBack }) {
             {college && (() => { const moved = boardRank(college.grade) - boardRank(grade); return <div style={{ fontFamily: SERIF, fontSize: 14, color: "#5a3a00", marginTop: 4 }}>{college.school}'s tape: {gradeLabel(college.grade).toLowerCase()}. {Math.abs(moved) < 4 ? "The combine held you there." : moved > 0 ? `The combine moved you up ${moved} spots on the board.` : `The combine dropped you ${-moved} spots on the board.`}</div>; })()}
           </div>
         </div>
-        {buttons(<Btn key="d" onClick={() => { setSpot(draftFromGrade(grade)); setTick(0); setSkip(false); setStep("draft"); }}>Go to the draft</Btn>)}
+        {buttons(<Btn key="d" onClick={() => { setSpot(draftFromGrade(grade)); setTick(0); setSkip(false); setStep("draft"); }}>Go to the draft</Btn>,
+          <Btn key="c" kind="dark" onClick={() => { const s = draftFromGrade(grade, () => 0.5); setSpot({ ...s, chosen: true }); setStep("choose"); }}>Choose my spot</Btn>)}
+      </div></div>);
+  }
+
+  // ---- step 4b: choose where you go (the round, the pick, the club) instead of leaving it to the board ----
+  if (step === "choose" && spot) {
+    const und = !!spot.undrafted, ROUNDS = ["1", "2", "3", "4", "5", "6", "7", "UDFA"], ri = und ? 7 : spot.rd - 1;
+    const setRound = (i) => { if (i >= 7) setSpot({ ...spot, rd: 0, num: 0, overall: 0, undrafted: true }); else { const num = spot.num || 1; setSpot({ ...spot, rd: i + 1, num, overall: i * 32 + num, undrafted: false }); } };
+    const setPick = (n) => setSpot({ ...spot, num: n, overall: (spot.rd - 1) * 32 + n });
+    const sq = { minWidth: 46, padding: "8px 0", fontSize: 22, lineHeight: 1 };
+    const stepper = (label, val, dec, inc, decOk, incOk) => (
+      <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "6px 2px", borderBottom: "2px solid #e4e4dc" }}>
+        <span style={{ flex: 1, fontWeight: 800, fontSize: 15, color: INK }}>{label}</span>
+        <Btn kind="dark" onClick={dec} disabled={!decOk} style={sq}>-</Btn>
+        <span style={{ ...GOLD, fontSize: 26, width: narrow ? 74 : 84, textAlign: "center" }}>{val}</span>
+        <Btn kind="dark" onClick={inc} disabled={!incOk} style={sq}>+</Btn>
+      </div>);
+    const team = TEAMS[spot.team], cell = narrow ? 40 : 48;
+    return (
+      <div className="ez" style={page}><div style={{ width: "100%", maxWidth: 620 }}>
+        <div style={{ display: "flex", justifyContent: "center", marginBottom: narrow ? 12 : 16 }}><Pix text="YOUR DRAFT" px={narrow ? 4 : 5} color="#ffb300" shadow="#3a2200" /></div>
+        <div style={panel}>
+          {stepper("Round", ROUNDS[ri], () => setRound(ri - 1), () => setRound(ri + 1), ri > 0, ri < 7)}
+          {!und && stepper("Pick", spot.num, () => setPick(spot.num - 1), () => setPick(spot.num + 1), spot.num > 1, spot.num < 32)}
+          <div style={{ fontWeight: 800, fontSize: 15, color: INK, margin: "10px 2px 6px" }}>{und ? "Signed by" : "Drafted by"}: <span style={{ color: DEEP }}>{team.city} {team.name}</span></div>
+          <div style={{ display: "grid", gridTemplateColumns: `repeat(8, ${cell}px)`, gap: 4, justifyContent: "center" }}>
+            {TEAMS.map((x, i) => <button key={x.ab} className="ez-btn" aria-label={`${x.city} ${x.name}`} onClick={() => setSpot({ ...spot, team: i })} style={{ width: cell, height: cell, minHeight: cell, padding: 0, border: 0, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center",
+              background: i === spot.team ? "#ffe08a" : "#f1f1ea", boxShadow: i === spot.team ? "inset 0 0 0 3px #ffb300" : "inset 0 0 0 2px #dcdcd2" }}><PixelLogo ab={x.ab} size={cell - 12} style={{ filter: "none" }} /></button>)}
+          </div>
+          <div style={{ fontFamily: SERIF, fontSize: 14, color: "#555", marginTop: 10, lineHeight: 1.4 }}>{und ? "No draft: you sign as a free agent. A three-year deal at the minimum." : `The ${nth(spot.overall)} pick overall. ${spot.rd === 1 ? "A first-rounder's deal comes with a fifth-year option." : spot.rd <= 3 ? "An early pick's deal pays more." : "A late pick's deal pays less: earn the next one."}`} Your rating comes from the combine, wherever you go.</div>
+        </div>
+        {buttons(<Btn key="d" onClick={() => { setTick(0); setSkip(false); setStep("draft"); }}>Go to the draft</Btn>, <Btn key="b" kind="dark" onClick={() => setStep("results")}>Back</Btn>)}
       </div></div>);
   }
 
