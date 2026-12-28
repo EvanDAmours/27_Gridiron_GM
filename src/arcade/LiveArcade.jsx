@@ -52,6 +52,8 @@ export default function LiveArcade({ g, userSide, watch, moments = false, onCloc
   // the whole screen instead, clear of the notch and the home bar, and the game resizes to fill it.
   const canFs = typeof document !== "undefined" && !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
   const [natFs, setFs] = useState(false), [pinned, setPinned] = useState(false), fs = natFs || pinned;
+  /* (out of full screen for it: the page's Continue button sits under the field, and a pinned field covers it) */
+  useEffect(() => { if (!ceremony) return; setPinned(false); if (natFs) game.current?.fullscreen(false); }, [ceremony?.winner, natFs]); // eslint-disable-line react-hooks/exhaustive-deps
   // the sim button asks once more before it ends the game (a stray tap shouldn't); the ask lapses after a few seconds
   const [simArm, setSimArm] = useState(false), [defCall, setDefCall] = useState("balanced"), [sound, setSound] = useState(() => !isMuted());
   const [menu, setMenu] = useState(null); // the menu open under the MENU chip: the chip's box on the canvas

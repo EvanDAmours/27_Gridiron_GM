@@ -3254,4 +3254,9 @@ export const PATCH_NOTES = [
     "Career Mode on a phone held upright: the home screen is laid out like the sideways one. Your card (rating, level, role, coach trust, this season and your career, the Hall of Fame bar), then your club, this week's opponent and the Play and Sim buttons, then your skill points, your contract, your recent games and the news. On a smaller phone like the SE, this week and its buttons come first so Play is on screen without scrolling.",
     "Career Mode on defense: before the snap, the SIM DRIVE and TIMEOUT tiles sit on the right so they no longer cover your joystick, and the PLAY D tile is gone (you always play your man in a career). Every non-quarterback position now has the joystick on screen from before the snap to the whistle.",
   ] },
+  { v: "10.4", date: "2026-12-28", title: "Career quarterbacks throw their own passes", notes: [
+    "Career Mode at quarterback: when you come in for a series behind the starter, your throws are yours in the play-by-play, the box score and your stats. They were going to the starter (a rookie behind Patrick Mahomes saw Mahomes credited with his completions).",
+    "Career Mode at quarterback: once you throw it or hand it off, the computer runs with the ball carrier, the same way a career receiver or back never controls the quarterback. You still steer your quarterback when he keeps it or scrambles.",
+    "Fixed: after winning the Super Bowl in full screen on a phone, there was no way off the trophy ceremony. Full screen now ends when the ceremony starts, so the Continue and Back to home buttons are there.",
+  ] },
 ];

@@ -101,6 +101,13 @@ export function restore(g, snap) { for (const k of Object.keys(g)) if (!KEEP.inc
 // `want.yards`. Rolls up to `tries` times, steering the yardage bonus toward the mark, and keeps
 // the closest; a penalty is always accepted (the field shows the flag). Returns { ev, tries, exact }.
 export function resolvePlay(g, call, want, pick = null, tries = 12) {
+  // Career Mode: the quarterback on the field (g.fieldQb, your man in for his series) throws it in the
+  // book too, not the depth chart's starter
+  const o = g.sides?.[g.poss], q = g.fieldQb;
+  if (q && o && o.qb && o.qb !== q) { const was = o.qb; o.qb = q; try { return resolvePlay0(g, call, want, pick, tries); } finally { o.qb = was; } }
+  return resolvePlay0(g, call, want, pick, tries);
+}
+function resolvePlay0(g, call, want, pick, tries) {
   // the field has the final say (want.force): one engine play, booked as exactly what happened on the
   // field (the first of want.types, at want.yards): no rolls, no flag the field didn't throw
   if (want.force) { const ev = step(g, call, 1, { ...(pick || {}), force: want.types[0], ...(Number.isFinite(want.yards) ? { yards: want.yards } : {}) }); return { ev, tries: 1, exact: true }; }
