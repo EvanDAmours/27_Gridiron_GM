@@ -1471,20 +1471,19 @@ function wrapLines(text, px, room) {
   return out;
 }
 // Career Mode's catch bar, over your receiver: a red bar with the green in the middle (wider for a better
-// receiver), the brighter middle of the green for a perfect catch, and the white ticker sliding across
-export function drawCatchBar(ctx, cam, S, touch) {
+// receiver), the brighter middle of the green for a perfect catch, and the white ticker sliding across. No words:
+// the bar says it all (the ticker turns green for a catch, red for a miss)
+export function drawCatchBar(ctx, cam, S) {
   const v = S.cBarView, e = v && S.ents[v.key]; if (!e) return;
   const px = Math.max(2, Math.round(hudPx(cam) * 0.8)), bw = Math.round(Math.max(150, Math.min(cam.W * 0.46, 280))), bh = px * 4;
   const [sx, sy] = cam.toScreen(e.x, e.y), x0 = Math.round(Math.max(8, Math.min(cam.W - bw - 8, sx - bw / 2)));
   // over his head; under his feet when that would run into the scoreboard along the top
-  const hudLow = Math.max(cam.H * 0.2, hudPx(cam) * 26) + px * 11, over = sy - cam.s * 5.2 - bh, under = sy + cam.s * 1.6 + px * 11;
+  const hudLow = Math.max(cam.H * 0.2, hudPx(cam) * 26) + px * 4, over = sy - cam.s * 5.2 - bh, under = sy + cam.s * 1.6 + px * 4;
   const top = Math.round(Math.min(cam.H - bh - px * 4, over >= hudLow ? over : under));
   const g = v.grade, ok = g === "perfect" || g === "good";
   ctx.save();
-  ctx.fillStyle = "#07090c"; ctx.fillRect(x0 - px * 2, top - px * 11, bw + px * 4, bh + px * 14);
-  ctx.fillStyle = "#2b313b"; ctx.fillRect(x0 - px * 2, top - px * 11, bw + px * 4, px); ctx.fillRect(x0 - px * 2, top + bh + px * 2, bw + px * 4, px);
-  const label = g ? { perfect: "PERFECT", good: "GOOD", early: "TOO EARLY", late: "TOO LATE" }[g] : v.ready ? "GET READY" : touch ? "TAP IN THE GREEN" : "SPACE IN THE GREEN";
-  pixShadow(ctx, label, x0 + bw / 2, top - px * 9, px, g ? (ok ? "#7dff9a" : "#ff7a7a") : "#ffffff", "center");
+  ctx.fillStyle = "#07090c"; ctx.fillRect(x0 - px * 2, top - px * 3, bw + px * 4, bh + px * 6);
+  ctx.fillStyle = "#2b313b"; ctx.fillRect(x0 - px * 2, top - px * 3, bw + px * 4, px); ctx.fillRect(x0 - px * 2, top + bh + px * 2, bw + px * 4, px);
   // the bar: red, the green, and the perfect middle
   ctx.fillStyle = "#8a2222"; ctx.fillRect(x0, top, bw, bh);
   ctx.fillStyle = "#5c1414"; for (let i = 0; i < bw; i += px * 3) ctx.fillRect(x0 + i, top + bh - px, px, px);

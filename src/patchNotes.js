@@ -3319,4 +3319,7 @@ export const PATCH_NOTES = [
   { v: "10.14", date: "2026-12-29", title: "Smaller sparkles", notes: [
     "The twinkles on a player's diamonds are a little smaller, so they glint instead of flare.",
   ] },
+  { v: "10.15", date: "2026-12-29", title: "Just the bar", notes: [
+    "Career Mode: the catch bar over your receiver no longer has words above it (no more TAP IN THE GREEN, GET READY or PERFECT). Just the bar: tap with the ticker in the green, and it turns green for a catch or red for a miss.",
+  ] },
 ];

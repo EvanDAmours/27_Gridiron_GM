@@ -977,7 +977,7 @@ export class ArcadeGame {
     drawRetro(ctx, cam, cer ? null : PP, fr ? rp.teams : cer ? teams : PP?.view || teams, this.g, { dpr: cv.width / cam.W, bench: this.benchTeams(), boardTeams: fr ? rp.teams : teams, noBoard: (!this.live || full) && !cer, sb: this.sb, board: fr ? rp.board : this.board, ring: true, time: fr ? fr.time : this.time, hype: this.hype, passKind: this.passKind, wx: this.g?.wxE, night: !!this.live?.night });
     if (cer) drawCeremony(ctx, cam, cer.team, cer.away, this.time - cer.t0, { sb: cer.name });
     if (PP && !fr && this.tags?.length) drawTags(ctx, cam, PP, this.tags, performance.now());
-    if (PP && !fr && PP.cBarView) drawCatchBar(ctx, cam, PP, this.input === "touch");
+    if (PP && !fr && PP.cBarView) drawCatchBar(ctx, cam, PP);
     if (this.career && this.callCard && !fr && this.time < this.callCard.until + 0.45) drawCallCard(ctx, cam, this.callCard, clamp((this.callCard.until + 0.45 - this.time) / 0.45, 0, 1));
     ctx.restore();
     if (m === "play" && P && P.aim && this.touch?.moved > 12 && P.phase === "live") this.drawSling(ctx, this.touch);
