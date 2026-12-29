@@ -3316,4 +3316,7 @@ export const PATCH_NOTES = [
     "The Heisman: a star at a big program now has a real shot. A quarterback or running back at a top school wins it about a third of the time, a receiver about one in five, and a tight end or defender about one in ten. Winning it twice is still rare, and it still takes an FBS school.",
     "Diamonds sparkle: the stones in chains, pendants, earrings and grills are brighter, with little glints, and on the bigger pictures of a player (his card, your home screen, the Career tab, the creator) they twinkle one after another.",
   ] },
+  { v: "10.14", date: "2026-12-29", title: "Smaller sparkles", notes: [
+    "The twinkles on a player's diamonds are a little smaller, so they glint instead of flare.",
+  ] },
 ];

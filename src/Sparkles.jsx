@@ -17,7 +17,7 @@ const CSS = `@keyframes ggmGlint {
 // gems: [fx, fy] fractions of the image; px: the size of one art pixel on screen
 export default function Sparkles({ gems, px = 1 }) {
   if (!gems?.length) return null;
-  const s = Math.max(10, Math.round(11 * px));
+  const s = Math.max(7, Math.round(8 * px));
   return (
     <>
       <style>{CSS}</style>
