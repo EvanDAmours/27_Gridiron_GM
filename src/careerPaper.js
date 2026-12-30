@@ -15,10 +15,10 @@ export function paperArticle(paper, who) {
     const when = rd ? `the ${ROUNDS[rd]}` : `week ${paper.wk || "?"}`;
     const backAt = rd ? (n <= left ? `For the ${ROUNDS[rd + n]}` : "Next season") : back > 18 ? "Next season" : `Around week ${back}`;
     return {
-      head: paper.ir ? `${last} TO INJURED RESERVE` : n >= 8 ? `${last} LOST FOR MONTHS` : `${last} OUT ${n} WEEK${n === 1 ? "" : "S"}`,
+      head: paper.ending ? `${last}'S CAREER OVER` : paper.ir ? `${last} TO INJURED RESERVE` : n >= 8 ? `${last} LOST FOR MONTHS` : `${last} OUT ${n} WEEK${n === 1 ? "" : "S"}`,
       dek: `${who.name} went down in ${when} with ${an(type)} ${type}.`,
-      body: `The ${who.club} ${who.pos} was helped off the field, and the team doctors have their verdict: ${an(type)} ${type}, and ${W(n)} on the sideline. ${n >= 8 ? "It's a long road back, and the club will have to find a way without him." : n >= 3 ? "The club will have to find a way without him for a while." : "He should be back soon."}`,
-      facts: [["Injury", paper.type || "Injury"], ["Out", W(n)], ["Back", backAt], ...(paper.ir ? [["Status", "Injured reserve"]] : [])],
+      body: `The ${who.club} ${who.pos} was helped off the field, and the team doctors have their verdict: ${an(type)} ${type}, and ${W(n)} on the sideline. ${paper.ending ? `At ${paper.age || "his age"}, there's no coming back from this one: he'll finish the season with the club, then retire.` : n >= 8 ? "It's a long road back, and the club will have to find a way without him." : n >= 3 ? "The club will have to find a way without him for a while." : "He should be back soon."}${!paper.ending && paper.toll <= -6 ? ` At ${paper.age || "his age"}, the doctors warn he may never be quite the same player.` : ""}`,
+      facts: [["Injury", paper.type || "Injury"], ["Out", W(n)], ["Back", paper.ending ? "Retiring after the season" : backAt], ...(paper.toll < 0 ? [["Lasting", `${paper.toll} OVR`]] : []), ...(paper.ir ? [["Status", "Injured reserve"]] : [])],
     };
   }
   const n = paper.wks || 1, lost = who.salary ? (who.salary / 17) * n : 0;

@@ -3343,4 +3343,10 @@ export const PATCH_NOTES = [
     "Your career player no longer holds out by chance. A holdout should be your call, never something that just happens to you.",
     "A torn ACL in the paper now reads as a torn ACL, not a torn acl.",
   ] },
+  { v: "10.19", date: "2026-12-30", title: "Injuries that last", notes: [
+    "Career Mode: a serious injury (four weeks or more) now leaves a lasting mark, and the older he is the bigger it gets. A torn ACL at 24 heals almost clean. At 34 it takes ten or more OVR, and it can end the career: he finishes the season, then retires. The paper tells you which.",
+    "Clubs remember. Serious injuries in the last three seasons take money off your next contract, and a long one shortens the deal.",
+    "When your contract is up, your agent now tells you why the offers are what they are: the market price for your rating, your injuries, your age and your club's trust.",
+    "The paper's dateline names the playoff round too, not week 18.",
+  ] },
 ];

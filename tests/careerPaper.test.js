@@ -19,3 +19,13 @@ test("a regular-season injury keeps its week, and an ACL stays in capitals", () 
   assert.match(a.dek, /went down in week 7 with a torn ACL\./);
   assert.equal(back(a), "Around week 11");
 });
+
+test("a career-ending injury says so, and a lasting toll shows in the facts", () => {
+  const a = paperArticle({ kind: "injury", wk: 9, wks: 30, type: "Torn ACL", age: 34, toll: -12, ending: true }, who);
+  assert.match(a.head, /CAREER OVER/);
+  assert.equal(back(a), "Retiring after the season");
+  assert.equal(a.facts.find(([k]) => k === "Lasting")[1], "-12 OVR");
+  const b = paperArticle({ kind: "injury", wk: 9, wks: 30, type: "Torn ACL", age: 31, toll: -7 }, who);
+  assert.match(b.body, /never be quite the same/);
+  assert.equal(paperArticle({ kind: "injury", wk: 2, wks: 2, type: "Ankle sprain" }, who).facts.some(([k]) => k === "Lasting"), false);
+});

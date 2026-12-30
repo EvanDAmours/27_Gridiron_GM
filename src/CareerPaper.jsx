@@ -20,7 +20,7 @@ export function CareerPaper({ paper, career, team, who, more = 0, onClose }) {
         {/* the masthead, in the game's pixel font */}
         <div style={{ display: "flex", justifyContent: "center", paddingBottom: 6 }}><Pix text={`THE ${String(who.city || "").toUpperCase()} GAZETTE`} px={narrow ? 3 : 4} color={ink} shadow={null} /></div>
         <div style={{ borderTop: `4px solid ${ink}`, borderBottom: `2px solid ${ink}`, padding: "3px 0", display: "flex", justifyContent: "space-between", gap: 8, fontFamily: SANS, fontWeight: 800, fontSize: 10, letterSpacing: 1.2 }}>
-          <span>{paper.yr} · WEEK {paper.wk ?? "-"}</span><span>{bad ? "BREAKING NEWS" : "INJURY REPORT"}</span><span>5 CENTS</span>
+          <span>{paper.yr} · {paper.rd >= 1 && paper.rd <= 4 ? ["", "WILD CARD", "DIVISIONAL", "CONF. TITLE", "SUPER BOWL"][paper.rd] : `WEEK ${paper.wk ?? "-"}`}</span><span>{bad ? "BREAKING NEWS" : "INJURY REPORT"}</span><span>5 CENTS</span>
         </div>
         <div style={{ fontFamily: SANS, fontWeight: 900, fontSize: narrow ? 25 : 30, lineHeight: 1.04, margin: "10px 0 6px", textTransform: "uppercase", color: bad ? "#7a1010" : ink, overflowWrap: "anywhere" }}>{a.head}</div>
         {a.dek && <div style={{ fontFamily: SERIF, fontStyle: "italic", fontSize: narrow ? 15 : 16, lineHeight: 1.3, marginBottom: 8 }}>{a.dek}</div>}

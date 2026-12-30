@@ -542,7 +542,10 @@ export default function EasyShell({ onCareerPaper = null, legacy = null, draftCl
         {B.dealDue && <>
           {head("Your contract is up", "#b45309")}
           {!offers ? <div style={{ marginTop: 6 }}><Btn onClick={() => onCareerBiz({ kind: "offers" })}>Hear the offers</Btn></div>
-            : offers.map((o, i) => club(o.ti, <Btn kind={o.own ? "gold" : "blue"} onClick={() => onCareerBiz({ kind: "sign", i })}>{o.own ? "Re-sign" : "Sign"}</Btn>, `${o.yrs} yr${o.yrs > 1 ? "s" : ""}, $${o.sal}M a year. ${ROLE[o.role]}${o.role !== "starter" && o.ahead ? ` behind ${o.ahead}` : ""}.${o.capped ? " All the cap room they have." : ""}`))}
+            : <>{/* why the price is what it is: his rating's market, his injuries, his age, his club's trust */}
+              {(career.offers?.why || []).length > 0 && <div style={{ ...SERIF, fontSize: 13, color: "#555", marginTop: 4 }}><b style={{ color: INK }}>Your agent: </b>{career.offers.why.join(" ")}</div>}
+              </>}
+          {offers && offers.map((o, i) => club(o.ti, <Btn kind={o.own ? "gold" : "blue"} onClick={() => onCareerBiz({ kind: "sign", i })}>{o.own ? "Re-sign" : "Sign"}</Btn>, `${o.yrs} yr${o.yrs > 1 ? "s" : ""}, $${o.sal}M a year. ${ROLE[o.role]}${o.role !== "starter" && o.ahead ? ` behind ${o.ahead}` : ""}.${o.capped ? " All the cap room they have." : ""}`))}
           {offers && !offers.some((o) => o.own) && <div style={{ ...SERIF, fontSize: 13, color: "#b91c1c", marginTop: 4 }}>{career.offers?.ownCap != null ? `Your club didn't make an offer: they have $${career.offers.ownCap}M in cap space, not enough for you.` : "Your club didn't make an offer: the staff lost faith."}</div>}
         </>}
         {suitors && <>

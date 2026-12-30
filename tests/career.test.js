@@ -260,3 +260,25 @@ test("the cap rules for him like anyone: offers, trades and a cut", async () => 
   const land = cutLanding(c, me, teams, 0, { room: (t) => room(t) });
   assert.ok(land && land.ti !== 0 && land.sal <= room(teams[land.ti]));
 });
+
+test("injuries that last: worse with age, a long one late can end it, and clubs pay less for a history", async () => {
+  const { injuryToll, injuryDiscount, contractOffers } = await import("../src/career.js");
+  const avg = (age, wks) => { const R = seeded(11); let s = 0, end = 0; for (let i = 0; i < 400; i++) { const x = injuryToll(age, wks, R); s += x.ovr; end += x.ending ? 1 : 0; } return { ovr: s / 400, end: end / 400 }; };
+  assert.equal(injuryToll(34, 3).ovr, 0, "a short one heals clean at any age");
+  const young = avg(24, 30), old = avg(34, 30);
+  assert.ok(young.ovr >= -2 && young.end === 0, `a torn ACL at 24: ${young.ovr}`);
+  assert.ok(old.ovr <= -10, `a torn ACL at 34 takes ten-plus: ${old.ovr}`);
+  assert.ok(old.end > 0.3 && old.end < 0.7, `and often ends it: ${old.end}`);
+  assert.equal(avg(31, 30).end, 0, "not before 33");
+  assert.equal(injuryDiscount({ injHist: [{ yr: 2026, type: "Torn ACL", wks: 30 }] }, 2030).off, 0, "an old injury is forgotten");
+  const d = injuryDiscount({ injHist: [{ yr: 2029, type: "Torn ACL", wks: 30 }, { yr: 2030, type: "High ankle sprain", wks: 5 }] }, 2030);
+  assert.ok(Math.abs(d.off - 0.17) < 1e-9 && d.yrsOff === 1);
+  const mk = (id, ovr) => ({ id, name: `P${id}`, pos: "WR", ovr, age: 27 });
+  const teams = [{ roster: [mk("me", 85)] }, { roster: [] }, { roster: [] }, { roster: [] }];
+  const c = { key: "WR", pid: "me", trust: 50, seasons: [] }, me = teams[0].roster[0];
+  const clean = contractOffers(c, me, teams, 0, seeded(5), { yr: 2030 }), hurt = contractOffers({ ...c, injHist: [{ yr: 2029, type: "Torn ACL", wks: 30 }] }, me, teams, 0, seeded(5), { yr: 2030 });
+  assert.ok(hurt[0].sal < clean[0].sal * 0.9, "his own club pays less after a torn ACL");
+  assert.ok(hurt.every((o) => o.yrs <= 3), "and nobody goes past three years");
+  assert.match(clean.why[0], /Market price for an 85 OVR WR/);
+  assert.ok(hurt.why.some((l) => /torn ACL in 2029.*12% off and keep the deal short/.test(l)), hurt.why.join(" | "));
+});

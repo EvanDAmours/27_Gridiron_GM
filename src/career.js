@@ -114,6 +114,27 @@ export function agePenalty(age, rand = Math.random) {
   const base = age < 32 ? 1 : age < 34 ? 3 : age < 36 ? 4 : 6;
   return -(base + (rand() < 0.4 ? 1 : 0));
 }
+// ---------- injuries that last ----------
+// A serious injury (four weeks or more) takes something for good, and more the older he is: a sprain at 24
+// heals clean, a torn ACL at 34 takes ten-plus OVR and can end it (he plays out the season, then he's done).
+// wks: the weeks out. Returns { ovr: the OVR lost for good (0 or below), ending }.
+export function injuryToll(age, wks, rand = Math.random) {
+  if (!(wks >= 4)) return { ovr: 0, ending: false };
+  const sev = wks >= 10 ? 3 : wks >= 6 ? 2 : 1;
+  const ageK = age < 27 ? 0.4 : age < 30 ? 1 : age < 32 ? 1.8 : age < 34 ? 2.8 : 4;
+  const ovr = -Math.round(sev * ageK * (0.75 + rand() * 0.5));
+  const ending = sev === 3 && age >= 33 && rand() < (age >= 35 ? 0.7 : 0.45);
+  return { ovr, ending };
+}
+// His injury history as clubs read it when his deal is up: the serious injuries (four weeks or more) of the
+// last three seasons. Each takes money off (a long one more), and a long one or two shorter ones shorten
+// the deal. hist: career.injHist ([{ yr, type, wks }]).
+export function injuryDiscount(c, yr) {
+  const all = c?.injHist || [], recent = all.filter((h) => (h.wks || 0) >= 4 && (h.yr || 0) >= yr - 2);
+  const major = recent.filter((h) => h.wks >= 10).length, mid = recent.length - major;
+  const off = Math.min(0.35, major * 0.12 + mid * 0.05 + (all.length >= 5 ? 0.05 : 0));
+  return { off, yrsOff: major >= 2 ? 2 : major || mid >= 2 ? 1 : 0, recent, many: all.length >= 5 };
+}
 // How long the body can go: he's asked about retiring past this, and over the top he has to
 export const careerEnd = (key) => ({ QB: 40, RB: 33, WR: 36, TE: 36, LB: 35, DE: 36 }[key] || 36);
 
@@ -435,9 +456,12 @@ export const careerOptionDue = (c, me, yr) => neverSigned(c, me) && me.draftPk >
 // can, if that's close; if nobody can, the club with the most room offers him what it has (min: the
 // league minimum), so a career never ends for want of a deal.
 const r2 = (v) => Math.floor(v * 100) / 100;
-export function contractOffers(c, me, teams, myTi, rand = Math.random, { room = () => Infinity, min = 0.8 } = {}) {
+export function contractOffers(c, me, teams, myTi, rand = Math.random, { room = () => Infinity, min = 0.8, yr = 0 } = {}) {
   if (!c || !me) return [];
-  const base = marketPay(c.key, me.ovr), maxY = yearsFor(me.age || 25), trust = trustOf(c), out = [];
+  // (the price, and why: his rating, his age, his injuries; shown with the offers)
+  const inj = injuryDiscount(c, yr), mkt = marketPay(c.key, me.ovr);
+  const base = mkt * (1 - inj.off), maxY = Math.max(1, yearsFor(me.age || 25) - inj.yrsOff), trust = trustOf(c), out = [];
+  out.why = offerWhy(c, me, mkt, maxY, inj, trust);
   const own = teams?.[myTi];
   if (own && trust >= 25) {
     const want = Math.max(min, base * (0.85 + trust / 400)), have = room(own, true), sal = Math.min(want, have);
@@ -450,6 +474,20 @@ export function contractOffers(c, me, teams, myTi, rand = Math.random, { room = 
   if (!out.length && !picks.length) { const ti = clubs.slice().sort((a, b) => room(teams[b], false) - room(teams[a], false))[0]; if (ti != null) picks.push({ ti, sal: Math.max(min, Math.min(base, room(teams[ti], false))), capped: true }); }
   for (const x of picks) out.push({ ti: x.ti, own: false, yrs: 1 + Math.floor(rand() * maxY), sal: r2(x.sal), capped: x.capped, ...roleAt(teams[x.ti], me, c.key) });
   return out;
+}
+// The reasons behind the price, in a line each: the market for his rating, his injuries, his age, and his
+// own club's trust.
+function offerWhy(c, me, mkt, maxY, inj, trust) {
+  const why = [`Market price for ${/^8/.test(String(me.ovr)) ? "an" : "a"} ${me.ovr} OVR ${c.key}: about $${Math.round(mkt * 10) / 10}M a year.`];
+  if (inj.off > 0) {
+    const what = inj.recent.slice(-3).map((h) => `${String(h.type || "injury").replace(/ \(.*\)$/, "").split(" ").map((w) => (/^[A-Z]{2,}$/.test(w) ? w : w.toLowerCase())).join(" ")} in ${h.yr}`);
+    why.push(`${what.length ? `Injuries (${what.join(", ")})` : "A long injury history"}${inj.many && what.length ? ", and a long history" : ""}: clubs take about ${Math.round(inj.off * 100)}% off${inj.yrsOff ? " and keep the deal short" : ""}.`);
+  }
+  if ((me.age || 0) >= 30) why.push(`At ${me.age}, nobody offers more than ${maxY} year${maxY === 1 ? "" : "s"}.`);
+  else if (inj.yrsOff) why.push(`Nobody offers more than ${maxY} year${maxY === 1 ? "" : "s"}.`);
+  if (trust >= 65) why.push("Your club trusts you: its offer is over the market.");
+  else if (trust < 45) why.push("Your club's trust is low: its offer is short, if it makes one.");
+  return why;
 }
 // Cut: like any released player he lands where there's a role and the room (the best role he'd walk
 // into, then the most cap space), on a one-year deal at his market price or what the club can fit.
