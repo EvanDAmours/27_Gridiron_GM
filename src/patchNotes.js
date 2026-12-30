@@ -3363,4 +3363,9 @@ export const PATCH_NOTES = [
     "Career Mode: your player's place in the books now shows in his trophy case, next to the Pro Bowls: club records and top-10 spots for every club he played for (like \"8th all time, Kansas City Chiefs receiving yards\"), and NFL records and top-25 spots in red. The Records view on the Career tab lists them all.",
     "The retirement page has a Records view too, next to By team and Year by year.",
   ] },
+  { v: "10.23", date: "2026-12-30", title: "A cleaner Team and League", notes: [
+    "The Team and League tabs are tidied up in the Playoffs tab's style. Each page's views sit on one slim strip in place of two rows of buttons, and so does the stat picker (Passing, Rushing and the rest). Leaders puts the year and Whole league or your team on one line.",
+    "Section titles are now small ruled headings instead of yellow highlighter, and the long help paragraphs are cut to one quiet line.",
+    "The number tiles on Stats, Contracts and History are slimmer, with your league rank beside each number. On a phone they fit three across.",
+  ] },
 ];
