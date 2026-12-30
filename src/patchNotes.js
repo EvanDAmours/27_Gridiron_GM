@@ -3379,4 +3379,10 @@ export const PATCH_NOTES = [
     "Young players gain the most. A 22-year-old can come back two or three points better, a player in his prime a point or two, and a veteran mostly slows the decline. If you skip the choice, the staff picks for you.",
     "When the new season starts, a camp report shows his rating before and after, and the skills that grew.",
   ] },
+  { v: "10.26", date: "2026-12-30", title: "The veteran", notes: [
+    "Career Mode: in his first three seasons, if his club has a veteran at his position (29 or older and still good), the veteran can offer to mentor him in camp. You can learn from him or go your own way.",
+    "Some veterans mean it. Others see the kid who's after their job, and the closer he is to taking it, the colder they are. If they share a last name, it gets personal one way or the other.",
+    "Around week 7 there's a moment. A warm mentor stays late to work with him. A cold one freezes him out, and you choose whether to keep your head down or have it out. Having it out can win the veteran over, or start a fight that ends up in the papers and costs coaches' trust.",
+    "What he learned shows in the off-season, in the camp report: a point or two of rating and better reads and technique, more if he won over a cold one. If he's still young and the same veteran is around, the offer comes again.",
+  ] },
 ];

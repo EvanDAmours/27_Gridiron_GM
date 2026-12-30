@@ -45,7 +45,7 @@ import { inMyHof, saveToMyHof } from "./myHof.js";
 import { isRookie, RookieDot } from "./PlayerTags.jsx";
 import { InjTag } from "./InjuryTag.jsx";
 import { injStatus } from "./injuries.js";
-import { MilestoneMoment, PressConference, GmOffice, AgentCall, OffseasonPlan, CampReport } from "./CareerMoments.jsx";
+import { MilestoneMoment, PressConference, GmOffice, AgentCall, OffseasonPlan, CampReport, MentorCard } from "./CareerMoments.jsx";
 import { CareerPaper } from "./CareerPaper.jsx";
 
 const BASE = import.meta.env?.BASE_URL ?? "/";
@@ -315,7 +315,7 @@ export function LegacyPage({ career, champs = [], TEAMS, T, footer = null }) {
   );
 }
 
-export default function EasyShell({ onCareerPaper = null, legacy = null, draftClass = null, retired = [], teams, TEAMS, ui, yr, wk, sp, sched, pb, log, msg, step, busy, onFull, onSave, onExport = null, onMenu, phaseLabel, depthOrder, ezPicks = {}, setEzPicks, awards, onResign, draft, onPick, trades, champs = [], seasonHistory = [], fa = [], faOpen = false, onSignFA, faMarket = null, onOffer = null, shop = null, canExt = null, extRoomFor = null, onExtend = null, devFocus = null, onDevFocus, powerRankings = [], ownerGoal = null, plan = null, career = null, onCareerUp = null, onCareerMoment = null, onCareerPresser = null, careerBiz = null, onCareerBiz = null, onNewCareer = null, onCareerLook = null, campDue = false, onCareerCamp = null, onCampSeen = null }) {
+export default function EasyShell({ onCareerPaper = null, legacy = null, draftClass = null, retired = [], teams, TEAMS, ui, yr, wk, sp, sched, pb, log, msg, step, busy, onFull, onSave, onExport = null, onMenu, phaseLabel, depthOrder, ezPicks = {}, setEzPicks, awards, onResign, draft, onPick, trades, champs = [], seasonHistory = [], fa = [], faOpen = false, onSignFA, faMarket = null, onOffer = null, shop = null, canExt = null, extRoomFor = null, onExtend = null, devFocus = null, onDevFocus, powerRankings = [], ownerGoal = null, plan = null, career = null, onCareerUp = null, onCareerMoment = null, onCareerPresser = null, careerBiz = null, onCareerBiz = null, onNewCareer = null, onCareerLook = null, campDue = false, onCareerCamp = null, onCampSeen = null, mentorBeatDue = false }) {
   const [view, setView] = useState("home");
   const [sub, setSub] = useState(() => ({ team: "roster", stats: "pass", lineup: "offense", draft: "All", league: "leaders", lead: "pass", scope: "league", conf: teams[ui]?.c || "AFC", moves: sp === "draft" ? "draft" : sp === "freeagency" ? "fa" : "trade", fa: "All", scoreWk: null, board: "All" }));
   const [card, setCard] = useState(null);       // the player card open: { id, ti, p }
@@ -1666,6 +1666,8 @@ export default function EasyShell({ onCareerPaper = null, legacy = null, draftCl
   const overlays = <>
     {lookEd && career && !career.retired && lookView()}
     {/* his off-season program (when his season ends), and the camp report when the next one starts */}
+    {/* the veteran: his offer in camp (after the agent's call), the moment mid-season, and the reply */}
+    {careerQuiet && onCareerBiz && career.mentor?.yr === yr && (career.mentor.status === "offered" || career.mentor.reply || mentorBeatDue) && !(career.agentCall?.yr === yr && !career.agentCall.done) && (() => { const m = career.mentor, vet = [...roster, ...(ut?.ir || [])].find((p) => p.id === m.pid); return <MentorCard career={career} m={m} beat={mentorBeatDue && !m.reply} team={T} num={meNow?.num} vetPic={vet ? <PixelFace p={vet} size={narrow ? 56 : 64} /> : null} onAct={(act) => onCareerBiz({ kind: "mentor", act })} />; })()}
     {careerQuiet && campDue && onCareerCamp && meNow && <OffseasonPlan career={career} team={T} num={meNow.num} age={meNow.age} onPick={onCareerCamp} />}
     {careerQuiet && !campDue && career.campRep && career.campRep.yr === yr && !career.campRep.seen && onCampSeen && <CampReport career={career} rep={career.campRep} team={T} num={meNow?.num} onClose={onCampSeen} />}
     {/* a milestone moment, the week he passes it */}

@@ -5,6 +5,7 @@ import React, { useState } from "react";
 import { MOBILE } from "./mobile.js";
 import { milestoneLabel, presserLines } from "./career.js";
 import { CAMPS, campOf, campScale, staffCamp } from "./careerCamp.js";
+import { offerText } from "./careerMentor.js";
 import { PA_LABELS } from "./ui.jsx";
 import { appearanceFrom, spriteURL, teamColors } from "./careerAppearance.js";
 import PixelLogo from "./PixelLogo.jsx";
@@ -226,11 +227,49 @@ export function CampReport({ career, rep, team, num, onClose }) {
           </div>
         </div>
         <div style={{ padding: narrow ? "12px 14px 14px" : "16px 20px 18px" }}>
-          <div style={{ fontFamily: SERIF, fontSize: narrow ? 15 : 16, color: "#222", lineHeight: 1.45 }}>{verdict}{rep.heal ? " The injury healed better than anyone hoped." : ""}{rep.trust ? " The coaches noticed the hours in the film room." : ""}</div>
+          <div style={{ fontFamily: SERIF, fontSize: narrow ? 15 : 16, color: "#222", lineHeight: 1.45 }}>{verdict}{rep.heal ? " The injury healed better than anyone hoped." : ""}{rep.trust ? " The coaches noticed the hours in the film room." : ""}{rep.mentor ? ` A season with ${rep.mentor} shows in his reads.` : ""}</div>
           {rep.gains?.length > 0 && <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "4px 14px", marginTop: 10 }}>
             {rep.gains.map(([k, v]) => <div key={k} style={{ display: "flex", justifyContent: "space-between", fontSize: 14, fontWeight: 700, borderBottom: "2px solid #e8e3c8", padding: "2px 0" }}><span>{lab(k)}</span><span style={{ color: "#15803d" }}>+{v}</span></div>)}
           </div>}
           <div style={{ marginTop: 14 }}><Btn onClick={onClose} style={{ width: "100%" }}>Continue</Btn></div>
+        </div>
+      </div>
+    </div>);
+}
+
+// ---- the veteran (careerMentor.js): his offer in camp, the moment mid-season, and what came of it ----
+export function MentorCard({ career, m, beat = false, team, num, me, vetPic = null, onAct }) {
+  const narrow = MOBILE || (typeof window !== "undefined" && window.innerWidth < 760);
+  const url = spriteURL(appearanceFrom(career.look, { name: career.name, number: num ?? 0, position: career.key }), teamColors(team), "full", 1);
+  const vf = String(m.name).split(" ")[0], mf = String(career.name || "").split(" ")[0];
+  const mode = m.reply ? "reply" : beat ? "beat" : "offer";
+  const title = mode === "offer" ? "THE VETERAN" : mode === "beat" ? (m.mood === "warm" ? "AFTER PRACTICE" : "THE COLD SHOULDER") : m.status === "feud" ? "LOCKER ROOM FIGHT" : m.status === "turned" ? "RESPECT" : "THE VETERAN";
+  const body = mode === "reply" ? m.reply
+    : mode === "offer" ? offerText({ name: m.name }, { name: career.name }, m.mood, m.again)
+    : m.mood === "warm" ? `${vf} has kept his word all season. Six a.m. film, extra reps after practice, and a few things the coaches never told ${mf}.`
+    : `${vf} hasn't said a word to ${mf} since camp. He breaks the huddle before ${mf} gets there, and the other veterans have noticed.`;
+  const sub = `${m.name} · ${m.vetAge ? `${m.vetAge}, ` : ""}${m.vetOvr} OVR`;
+  return (
+    <div role="dialog" aria-label="The veteran" style={{ position: "fixed", inset: 0, zIndex: 80, background: "#000c", display: "flex", alignItems: "center", justifyContent: "center", padding: 14 }}>
+      <style>{CSS}</style>
+      <div style={{ width: "100%", maxWidth: 440, background: "#fff", boxShadow: "0 0 0 4px #111, 8px 8px 0 4px #0a1f6b", animation: "ggmPop .25s steps(4) both", fontFamily: SANS }}>
+        <div style={{ background: m.status === "feud" ? "#7f1d1d" : "#1f2937", padding: narrow ? "10px 12px 0" : "14px 16px 0", display: "flex", flexDirection: "column", alignItems: "center", gap: 6, boxShadow: "inset 0 -4px 0 #111" }}>
+          <Pix text={title} px={narrow ? 3 : 4} color="#ffd166" shadow="#000" />
+          <div style={{ display: "flex", alignItems: "flex-end", gap: 16 }}>
+            {url && <img src={url} alt={career.name} width={narrow ? 48 : 56} height={narrow ? 96 : 112} style={{ imageRendering: "pixelated" }} />}
+            {vetPic && <div style={{ marginBottom: 8, boxShadow: "0 0 0 3px #111" }}>{vetPic}</div>}
+          </div>
+        </div>
+        <div style={{ padding: narrow ? "12px 14px 14px" : "16px 20px 18px" }}>
+          <div style={{ fontWeight: 700, fontSize: 13, color: "#666" }}>{sub}{m.mood && mode !== "offer" ? (m.status === "feud" ? " · a feud" : m.status === "turned" || m.mood === "warm" ? " · in his corner" : " · cold") : ""}</div>
+          <div style={{ fontFamily: SERIF, fontSize: narrow ? 15 : 16, color: "#222", lineHeight: 1.45, marginTop: 6 }}>{body}</div>
+          {mode === "offer" && <div style={{ fontSize: 13, color: "#555", marginTop: 6 }}>A season learning from him helps his reads and technique when the off-season comes.</div>}
+          <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 14 }}>
+            {mode === "reply" ? <Btn onClick={() => onAct("close")} style={{ flex: "1 1 160px" }}>Continue</Btn>
+              : mode === "offer" ? <><Btn onClick={() => onAct("accept")} style={{ flex: "1 1 160px" }}>Learn from him</Btn><Btn kind="dark" onClick={() => onAct("decline")} style={{ flex: "1 1 160px" }}>Go my own way</Btn></>
+              : m.mood === "warm" ? <Btn onClick={() => onAct("ack")} style={{ flex: "1 1 160px" }}>Continue</Btn>
+              : <><Btn onClick={() => onAct("confront")} style={{ flex: "1 1 160px" }}>Have it out</Btn><Btn kind="dark" onClick={() => onAct("head")} style={{ flex: "1 1 160px" }}>Keep my head down</Btn></>}
+          </div>
         </div>
       </div>
     </div>);

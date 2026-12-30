@@ -10,6 +10,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const SPEED = new Set(["burst", "elusiveness", "separation", "deepSpd", "mobility", "getOff", "pursuit", "recovery", "range", "yac", "agility", "athleticism", "blitzing"]);
 const POWER = new Set(["breakTkl", "stiffArm", "blocking", "passBlock", "runBlock", "bullRush", "power", "strength", "tackling", "shedBlock", "toughness", "press", "armStr", "anchor", "catchTraffic", "runStop", "balance", "motor"]);
 const skillKind = (k) => (SPEED.has(k) ? "speed" : POWER.has(k) ? "power" : "film");
+export const skillsOfKind = (posAttrs, kind) => Object.keys(posAttrs || {}).filter((k) => typeof posAttrs[k] === "number" && skillKind(k) === kind);
 
 export const CAMPS = [
   { id: "speed", name: "Speed school", line: "Sprint coaches, hill runs and a lot of film of his own feet.", grows: "Speed, acceleration, agility and the quick-twitch skills", phys: ["spd", "acc", "agi"] },
@@ -58,5 +59,5 @@ export function applyCamp(p, r) {
 export function campReport(r, { yr, ovr0, ovr1, age }) {
   const camp = campOf(r?.id) || campOf("film");
   const gains = [...Object.entries(r?.phys || {}), ...Object.entries(r?.attrs || {})].filter(([, d]) => d > 0).sort((a, b) => b[1] - a[1]);
-  return { yr, id: camp.id, ovr0, ovr1, age, gains: gains.slice(0, 6), heal: r?.heal || 0, trust: r?.trust || 0, eased: (r?.decline ?? 1) < 1 };
+  return { yr, id: camp.id, ovr0, ovr1, age, gains: gains.slice(0, 6), heal: r?.heal || 0, trust: r?.trust || 0, eased: (r?.decline ?? 1) < 1, ...(r?.mentor ? { mentor: r.mentor } : {}) };
 }
