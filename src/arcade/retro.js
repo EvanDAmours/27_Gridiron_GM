@@ -1281,15 +1281,21 @@ export function drawLowerThird(ctx, cam, title, text, color, { age = 1, accent =
   // up to three lines of the play, and a grey line under them saying why (never cut off: the box grows up from the bottom)
   const maxW = Math.min(W - u * 8, Math.max(u * 160, W * 0.86)), chars = Math.max(12, Math.floor((maxW - u * 14) / (6 * px2)));
   const lines = wrap(text || "", chars).slice(0, 3), subL = sub ? wrap(sub, chars).slice(0, 2) : [];
-  const h = px * 7 + u * 4 + (lines.length + subL.length) * px2 * 8 + u * 3;
+  // the title fits the box too: a long one (SUPER BOWL LXI CHAMPIONS on a phone held upright) is set smaller,
+  // and at the smallest size still too long, on two lines. It used to run off both sides of the screen.
+  const room = maxW - u * 14 - (hint ? pixWidth(hint, px2) + u * 10 : 0); let tpx = px;
+  while (tpx > px2 && pixWidth(title, tpx) > room) tpx--;
+  const tl = pixWidth(title, tpx) > room ? wrap(title, Math.max(6, Math.floor(room / (6 * tpx)))).slice(0, 2) : [title], th = tl.length * tpx * 7 + (tl.length - 1) * u;
+  const h = th + u * 4 + (lines.length + subL.length) * px2 * 8 + u * 3;
   const k = 1 - Math.pow(1 - Math.min(1, age / 0.22), 3), y = Math.round(H - u * 4 - h + (1 - k) * (h + u * 4));
-  const w = Math.round(Math.min(maxW, Math.max(pixWidth(title, px) + (hint ? pixWidth(hint, px2) + u * 10 : 0), ...lines.map((l) => pixWidth(l, px2)), ...subL.map((l) => pixWidth(l, px2))) + u * 14)), x = Math.round(W / 2 - w / 2);
+  const tw = Math.max(...tl.map((l) => pixWidth(l, tpx))) + (hint ? pixWidth(hint, px2) + u * 10 : 0);
+  const w = Math.round(Math.min(maxW, Math.max(tw, ...lines.map((l) => pixWidth(l, px2)), ...subL.map((l) => pixWidth(l, px2))) + u * 14)), x = Math.round(W / 2 - w / 2);
   ctx.save(); ctx.globalAlpha = Math.min(1, age / 0.15);
   ctx.fillStyle = "rgba(6,8,14,.9)"; ctx.fillRect(x, y, w, h); ctx.fillStyle = color || "#334155"; ctx.fillRect(x, y, Math.max(3, u), h); ctx.fillStyle = "rgba(255,255,255,.08)"; ctx.fillRect(x, y, w, 1);
   const tx = center ? Math.round(x + w / 2) : x + u * 6, al = center ? "center" : "left";
-  pixShadow(ctx, title, tx, y + u * 2, px, accent, al);
-  lines.forEach((l, i) => pixText(ctx, l, tx, y + u * 3 + px * 7 + u + i * px2 * 8, px2, "#e5e7eb", al));
-  subL.forEach((l, i) => pixText(ctx, l, x + u * 6, y + u * 3 + px * 7 + u + (lines.length + i) * px2 * 8, px2, "#9aa7b2", "left"));
+  tl.forEach((l, i) => pixShadow(ctx, l, tx, y + u * 2 + i * (tpx * 7 + u), tpx, accent, al));
+  lines.forEach((l, i) => pixText(ctx, l, tx, y + u * 3 + th + u + i * px2 * 8, px2, "#e5e7eb", al));
+  subL.forEach((l, i) => pixText(ctx, l, x + u * 6, y + u * 3 + th + u + (lines.length + i) * px2 * 8, px2, "#9aa7b2", "left"));
   // waiting on you: a blinking prompt in the box's top right corner
   if (hint && age > 0.5 && Math.floor(age * 2) % 2 === 0) pixText(ctx, hint, x + w - u * 4, y + u * 2.5, px2, "#ffd166", "right");
   ctx.restore();

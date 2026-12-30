@@ -3328,4 +3328,12 @@ export const PATCH_NOTES = [
     "The game saves right after every game, not a second later.",
     "When a phone runs out of storage, the game clears its spare backup copy to make room. If it still can't save, it tells you instead of failing without a word, and your last good save is kept.",
   ] },
+  { v: "10.17", date: "2026-12-30", title: "No more stuck screens", notes: [
+    "Audibles can no longer lock up the game. A tap that misses the play cards now closes them and keeps your play (no audible used), and a tap just off a card's edge picks that card. Before, a missed tap did nothing, and on some phones there was no way out but closing the app.",
+    "Winning the Super Bowl in full screen: tap the trophy ceremony to move on. It leaves full screen and shows the final score and Continue. Before, nothing on the screen did anything.",
+    "Captions along the bottom of the field fit the screen. A long title like SUPER BOWL LXI CHAMPIONS is set smaller, or on two lines, instead of running off both sides.",
+    "Falling forward at the goal line is a touchdown. A runner hit at the half-yard line going forward used to be marked down short every time.",
+    "The slow motion into the end zone only starts once no defender can reach the runner, so it no longer feels like it gives the defense a chance to catch him.",
+    "After a catch, the other receivers turn and block for the man with the ball instead of running out their routes.",
+  ] },
 ];

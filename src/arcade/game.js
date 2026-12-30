@@ -662,6 +662,7 @@ export class ArcadeGame {
     this.S = N; sfx.select?.(); this.fx.float(`AUDIBLE: ${playName(k)}`, this.cam.W / 2, this.cam.H * 0.3, "#ffd166", 1);
   }
   call(c) {
+    this.audOpen = null; // (a new call: the last snap's audible cards, if any were left open, are gone)
     if (c === "timeout") { this.timeout(); return; }
     if (c === "hurry") { this.hurry = !this.hurry; const g = this.g; if (g) g.hurryUp = this.hurry ? "h" : null; sfx.select?.(); return; }
     if (c === "kneel" || c === "spike") { // the engine runs it (no play on the field to see): a knee, or the ball into the turf
@@ -912,7 +913,10 @@ export class ArcadeGame {
       const sp = Math.hypot(c.vx, c.vy), near = Object.values(P.ents).reduce((m, d) => (d.side !== c.side && !d.down ? Math.min(m, Math.hypot(d.x - c.x, d.y - c.y)) : m), 99);
       if (sp > 6 && near > 4 && this.time - (this.dustAt || 0) > 0.09) { this.dustAt = this.time; const [x, y] = at(c); fx.burst(x - Math.sign(c.vx || 1) * cam.s * 0.5, y, { n: 3, colors: ["#c9b79c", "#8f7f66", "#5d8a3c"], speed: 35, up: 18, size: 2, life: 0.35, grav: 120 }); }
       if (ours && near > 4) this.hype = Math.max(this.hype, Math.min(0.85, (c.x - P.los) / 35));
-      if (!P.tdSlow && c.x >= 96.5 && near > 1.5) { P.tdSlow = true; fx.slow(0.35, 0.9); fx.punch(1.06, 1.1); }
+      // (only once the score is sure: no defender can get to him before the line. Slowing the field with a man
+      // still closing felt like it handed the defense time to catch him.)
+      if (!P.tdSlow && c.x >= 95 && c.vx > 2) { const tc = (100 - c.x) / c.vx;
+        if (Object.values(P.ents).every((d) => d.side === c.side || d.down > 0 || Math.hypot(d.x - c.x, d.y - c.y) - (d.top || 8) * tc > 1.4)) { P.tdSlow = true; fx.slow(0.35, 0.9); fx.punch(1.06, 1.1); } }
     }
     if (now.phase === "loose" && was.phase !== "loose") { const [x, y] = at({ x: P.ball.x, y: P.ball.y }); sfx.turnover(); fx.hit(1.1); fx.slow(0.45, 0.4); void x; void y; this.tag(P, was.holder, "FUMBLE", "#ff8a7a", 2.4); this.cheer("fumbleRecovery", "def", P, { intensity: 0.85 }); this.hype = Math.max(this.hype, 0.6); }
     if (now.phase === "carry" && was.phase !== "carry") {
@@ -985,7 +989,7 @@ export class ArcadeGame {
     if (m === "play" && P && !this.auto && this.input === "touch" && this.touch && !this.touch.def && this.touch.moved >= 12 && this.runnerMine(P)) this.drawStick(ctx, this.touch);
     if (m === "play" && P && this.careerStick(P) && this.touch && !this.touch.def && (this.touch.moved >= 12 || P.phase !== "presnap")) this.drawStick(ctx, this.touch); // (career: your man, your thumb)
     if (this.sb && this.sbCardAt != null && m !== "ceremony") { const a = this.time - this.sbCardAt; if (a < 3.6) drawSbCard(ctx, cam, this.sb, teams, a); }
-    if (cer && (!this.live || this.live.solo) && this.time - cer.t0 > 9) drawHint(ctx, cam, this.mobile ? "TAP TO CONTINUE" : "CLICK OR ENTER TO CONTINUE", cam.H * 0.72);
+    if (cer && (!this.live || this.live.solo || this.onCeremonyDone) && this.time - cer.t0 > 9) drawHint(ctx, cam, this.mobile ? "TAP TO CONTINUE" : "CLICK OR ENTER TO CONTINUE", cam.H * 0.4); // (above the caption along the bottom, clear of it)
     if (cer) { const t = this.time - cer.t0, MVP_AT = 14;
       /* the trophy, the champions, then (once it's known) the Super Bowl MVP */
       if (cer.mvp && t >= MVP_AT) drawLowerThird(ctx, cam, `${String(cer.name || "SUPER BOWL").toUpperCase()} MVP`, String(cer.mvp).toUpperCase(), cer.team.clr, { age: t - MVP_AT, accent: "#ffd166", center: true });
@@ -1132,7 +1136,7 @@ export class ArcadeGame {
         : P.phase === "carry" && P.ents[P.ball.holder]?.side === "off" && !this.cpuCarry(P) && !(P.scrambled && P.ball.holder === "QB") && this.tip("juke") ? (this.mobile ? "DRAG TO RUN - TAP: JUKE - 2ND FINGER: DIVE" : "STEER WITH MOUSE OR W/S - SPACE JUKES - E DIVES") : null;
       if (hint && !this.auto && !this.audOpen) drawHint(ctx, cam, hint, hintY);
       // the audible's three calls (and the one you had), over the field, the defense still showing above them
-      if (this.audOpen && P.phase === "presnap" && !P.kind) { const items = [...this.audOpen.map((k) => [k, CONCEPTS[k].name, "play"]), ["keep", `KEEP ${playName(P.concept || P.call)}`, "play", P.concept || P.call]];
+      if (this.audOpen && P.phase === "presnap" && !P.kind && !this.auto) { const items = [...this.audOpen.map((k) => [k, CONCEPTS[k].name, "play"]), ["keep", `KEEP ${playName(P.concept || P.call)}`, "play", P.concept || P.call]];
         this.audMenu = drawPlayCards(ctx, cam, `AUDIBLE - ${this.mobile ? "PICK A NEW PLAY" : "PICK A NEW PLAY (1-4)"}`, items, teams.user.clr, { keys: !this.mobile, sub: [[((a) => (pixWidth(a, px) <= cam.W - px * 10 ? a : a.replace(/^THEY SHOW: /, "")))(lookText(P)), "#7fe3ff"]] }); }
       else this.audMenu = null;
     }
@@ -1248,6 +1252,13 @@ export class ArcadeGame {
     const sx = cam && r.width > 0 ? cam.W / r.width : 1, sy = cam && r.height > 0 ? cam.H / r.height : 1;
     return { px: (e.clientX - r.left) * sx, py: (e.clientY - r.top) * sy };
   }
+  // the card under a tap, or on a phone the nearest one within a finger's width of it (a tap on a card's edge,
+  // or a phone that puts the touch a little off where it looks still picks the card it was meant for)
+  cardAt(p, list) {
+    const cards = list || [], hit = cards.find((b) => inside(p, b)); if (hit || !this.mobile) return hit;
+    const reach = Math.max(18, (this.cam?.s || 10) * 1.5), gap = (b) => Math.hypot(Math.max(b.x - p.px, 0, p.px - b.x - b.w), Math.max(b.y - p.py, 0, p.py - b.y - b.h));
+    return cards.filter((b) => b.key && gap(b) <= reach).sort((x, y) => gap(x) - gap(y))[0];
+  }
   // a tap or click on a menu, a card, the banner or a button: true when it was used
   tapUI(p) {
     if (this.tut) { this.tutDone(); return true; }
@@ -1259,7 +1270,15 @@ export class ArcadeGame {
     if (this.chips.menu && (inside(p, this.chips.menu) || (this.mobile && this.chips.menuHit && inside(p, this.chips.menuHit)))) { const c = this.chips.menu; this.onMenu?.({ x: c.x, y: c.y, w: c.w, h: c.h }); return true; }
     for (const [k, b] of Object.entries(this.chips.kinds || {})) if (inside(p, b)) { this.setKind(k); return true; }
     if (inside(p, this.chips.scramble) && canScramble(this.S)) { if (scramble(this.S)) sfx.select?.(); const t = this.touch; if (t) { t.px = t.cx ?? t.px; t.py = t.cy ?? t.py; t.moved = 0; t.at = performance.now(); t.snapped = true; } return true; } // (a thumb already down, aiming: it's the stick now)
-    if (this.audOpen && this.mode === "play" && this.S?.phase === "presnap") { const b = (this.audMenu || []).find((b) => inside(p, b)); if (b && b.key !== "keep") this.audible(b.key); else if (b || !this.audMenu) this.audOpen = null; return true; } // (a tap off the cards does nothing: pick one, or keep yours)
+    if (this.audOpen && this.mode === "play" && this.S?.phase === "presnap" && !this.auto) { // the audible's cards
+      // the card under the finger, or the nearest one within a finger's width of it (a tap on a card's edge, or
+      // a phone that puts the touch a little off where it looks); a tap anywhere else keeps your play and closes
+      // the cards (no audible spent: the chip opens them again). It used to do nothing, and on a phone where
+      // taps missed the cards the game was stuck there, nothing to pick and no way to snap.
+      const b = this.cardAt(p, this.audMenu);
+      if (b && b.key !== "keep") this.audible(b.key); else { this.audOpen = null; if (b) sfx.select?.(); }
+      return true;
+    }
     if (inside(p, this.chips.audible) && this.S?.phase === "presnap") { this.openAudible(); return true; }
     if (inside(p, this.chips.flip) && this.S?.phase === "presnap") { if (flipPlay(this.S)) sfx.select?.(); return true; }
     if (inside(p, this.chips.timeout)) { this.timeout(); return true; }
@@ -1268,9 +1287,10 @@ export class ArcadeGame {
     const m = this.mode;
     if (m === "menu") { const b = this.buttons.find((b) => inside(p, b)); if (b) this.menuAction(b.key); return true; }
     if (m === "ceremony" && (!this.live || this.live.solo)) { if (this.time - this.ceremony.t0 > 2) this.leaveCeremony(); return true; }
-    if (m === "pick") { const b = this.buttons.find((b) => inside(p, b)); if (b) this.call(b.key); return true; }
-    if (m === "dpick") { const b = this.buttons.find((b) => inside(p, b)); if (b) this.callDef(b.key); else if (this.S && this.playD) { const k = this.manAt(this.S, p, "def"); if (k) this.setDefPick(this.S, k); } return true; } // (off the cards: a tap on one of your men picks him while you call it)
-    if (m === "pat") { const b = this.buttons.find((b) => inside(p, b)); if (b) this.patChoice(b.key); return true; }
+    if (m === "ceremony") { if (this.time - this.ceremony.t0 > 2) this.onCeremonyDone?.(); return true; } // (a live game: the app takes it from here, out of full screen to the final)
+    if (m === "pick") { const b = this.cardAt(p, this.buttons); if (b) this.call(b.key); return true; }
+    if (m === "dpick") { const b = this.cardAt(p, this.buttons); if (b) this.callDef(b.key); else if (this.S && this.playD) { const k = this.manAt(this.S, p, "def"); if (k) this.setDefPick(this.S, k); } return true; } // (off the cards: a tap on one of your men picks him while you call it)
+    if (m === "pat") { const b = this.cardAt(p, this.buttons); if (b) this.patChoice(b.key); return true; }
     if (m === "result") { const b = this.banner; if (b?.stages && performance.now() - b.at < b.stages[0].dur * 1000) { b.at = performance.now() - b.stages[0].dur * 1000; return true; } this.pendingReplay = null; this.advance(); return true; }
     if (m === "replay") { this.endReplay(); return true; }
     if (m === "final") { this.leaveFinal(); return true; }

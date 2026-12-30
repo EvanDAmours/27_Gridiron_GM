@@ -18,7 +18,7 @@ import { resolvePlay, rebookInt } from "./bridge.js";
 // where it's aimed (1 = as built; the aim's arc shows it); lobTouch: a lob's spread against a throw's (under 1:
 // placed better, it hangs and he drops it in); lbMan: how much a linebacker in man gives up to a tight end or a
 // back (0 = nothing, 1 = as built).
-export const CAL = { spread: 1, lobTouch: 0.85, lbMan: 1.5, rush: 1.1, lag: 0.8, trail: 1, open: 0, yac: 1.15, yacCatch: 0.35, yacOpen: 0.38, jukeCatch: 0.45, turn: 0.35, hands: 0.87 };
+export const CAL = { spread: 1, lobTouch: 0.85, lbMan: 1.5, rush: 1.1, lag: 0.8, trail: 1, open: 0, yac: 1.15, yacCatch: 0.35, yacOpen: 0.38, jukeCatch: 0.45, turn: 0.35, hands: 0.87, escort: 0.2 };
 // Difficulty (the arcade's ROOKIE / PRO / ALL-PRO): on your snaps, how loose the computer's coverage is (lag), how
 // much room counts as open (open) and how long your line holds (rush, seconds); on theirs, how often their
 // quarterback misses (miss) and how much help your defender gets tackling (tackle: reach in yards; lunge: chance).
@@ -599,6 +599,7 @@ function block(S, b, d) {
   // (an outside run takes about twice as long to get to the edge as an inside one takes to hit the line: the blocks
   // out on the perimeter, the tight end's and the receivers', are sustained until the back's gone by)
   d.heldUntil = S.t + clamp(0.9 + (S.olVs !== OL_VS && S.olVs && S.userOff && !LINE.includes(b.key) ? 0.6 : 0) + (bl - sh) * 0.05 + rnd(S) * 0.6 + (S.careerKey === b.key ? S.cPunch || 0 : 0), 0.25, 3.6); // (Career Mode: your timed punch holds him longer, a late one less) d.heldBy = b.key; d.freeOf = { key: b.key, until: d.heldUntil + 1.0 };
+  if (b.mode === "escort") d.heldUntil = S.t + (d.heldUntil - S.t) * CAL.escort; // (a receiver's block in the open, after the catch: a shove that slows a man, not a lineman's drive)
   b.blocking = d.key;
 }
 const canBlock = (S, b, d) => d.side === "def" && d.down <= 0 && d.mode !== "rush" && !(d.heldUntil > S.t) && !(d.freeOf && d.freeOf.key === b.key && d.freeOf.until > S.t);
@@ -682,6 +683,14 @@ export function tick(S, dt) {
     seekBlock(S, o, dt, 10);
   }
   if (!isPass && !over) for (const r of ELIGIBLE) { const e = ents[r]; if (e && e.mode === "block") seekBlock(S, e, dt, 9); }
+  // after the catch: everyone else who went out for a pass turns blocker for the man with the ball (they used to
+  // keep running their routes). A man ahead of the play takes the nearest defender in front of him; one left
+  // behind it just trails along. (Not on a scramble: the quarterback may still throw.)
+  if (isPass && !over && S.phase === "carry") { const h = ball.holder && ents[ball.holder];
+    if (h && h.side === "off" && h.key !== "QB") for (const r of ELIGIBLE) { const e = ents[r]; if (!e || e === h || e.mode === "protect") continue;
+      if (e.mode !== "escort") { e.mode = "escort"; e.blocking = null; continue; } // (from the next frame: his route already moved him on this one)
+      if (e.x >= h.x - 2 && hyp(e.x - h.x, e.y - h.y) < 12) seekBlock(S, e, dt, 7); // (a man near the play; one far across the field just runs to it)
+      else if (e.x >= h.x - 2) steer(e, h.x + 3, e.y + (h.y - e.y) * 0.4, dt, 0.85); else steer(e, h.x - 1, e.y + (h.y - e.y) * 0.3, dt, 0.8); } }
 
   // the quarterback: drops, sets, throws; on a run he hands off and watches
   // the drop: a quick game from about five yards, a regular one from about seven and a half, and never
@@ -1335,8 +1344,11 @@ function tackle(S, d) {
 function endTackle(S, c, d, { head, hitSp, edge, mom }, extra = 0) {
   S.wrap = null;
   const lean = head && hitSp > 5 && edge < -6 ? -0.5 : clamp((mom - 3) * 0.08 + edge * 0.01 + (head ? -0.2 : 0.1), 0, 0.8); // (hit square at speed by a stronger man: driven back; otherwise he falls forward)
-  c.x = Math.min(99.4, c.x + lean + extra);
-  if (c.x >= 100) { score(S); return; }
+  // falling forward at the goal line: the ball, out in front of him, breaks the plane as he goes down (a
+  // touchdown). It used to be capped at the half-yard line before the check, so the check never passed.
+  const fell = c.x + lean + extra;
+  if (fell + (lean > 0 ? 0.35 : 0) >= 100) { c.x = Math.max(c.x, Math.min(100.2, fell)); score(S); return; }
+  c.x = Math.min(99.4, fell);
   book(S, Math.round(c.x - S.los), "tackle");
 }
 // the drag, every frame: he churns forward with the tackler on him; a second man in on it ends it (a gang tackle)

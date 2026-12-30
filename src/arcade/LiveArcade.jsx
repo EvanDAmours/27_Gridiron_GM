@@ -26,7 +26,7 @@ function MenuTile({ label, tone, onClick, title, center = false }) {
 // full: the field already fills the screen (a phone held sideways), so no full-screen item in its menu;
 // controls: the live game's own controls (pause, speed, the box score...), in the menu when the app's
 // control panel isn't on the screen. Each is { k, label, onClick, keep (the menu stays open), tone }.
-export default function LiveArcade({ g, userSide, watch, moments = false, onClock = null, speed, paused, teams, onEvent, apiRef, fill = false, aspect = "16 / 9", maxH = null, night = false, ceremony = null, onSim = null, full = false, controls = null, career = null, onCareer = null }) {
+export default function LiveArcade({ g, userSide, watch, moments = false, onClock = null, speed, paused, teams, onEvent, apiRef, fill = false, aspect = "16 / 9", maxH = null, night = false, ceremony = null, onCeremonyDone = null, onSim = null, full = false, controls = null, career = null, onCareer = null }) {
   const ref = useRef(null), game = useRef(null);
   const cb = useRef(onEvent); cb.current = onEvent;
   const cc = useRef(onCareer); cc.current = onCareer;
@@ -45,6 +45,9 @@ export default function LiveArcade({ g, userSide, watch, moments = false, onCloc
   useEffect(() => { if (game.current) game.current.paused = !!paused; }, [paused]);
   // you won the Super Bowl: the trophy ceremony on the field
   useEffect(() => { if (ceremony && game.current) { game.current.paused = false; game.current.startCeremony(ceremony); } }, [ceremony?.winner]); // eslint-disable-line react-hooks/exhaustive-deps
+  /* a tap on the ceremony, once it has played a moment: the app moves on (out of full screen, to the final) */
+  const cerDone = useRef(onCeremonyDone); cerDone.current = onCeremonyDone;
+  useEffect(() => { const g = game.current; if (g) g.onCeremonyDone = onCeremonyDone ? () => cerDone.current?.() : null; }, [!!onCeremonyDone, game.current]); // eslint-disable-line react-hooks/exhaustive-deps
   /* the Super Bowl MVP is named once the result is booked (it can land just after the ceremony starts) */
   useEffect(() => { const g = game.current, m = ceremony?.mvp; if (!g || !m) return; if (g.ceremony) g.ceremony.mvp = m; if (g.cerNext) g.cerNext.mvp = m; }, [ceremony?.mvp]);
   // full screen: the field alone fills the screen (F on a keyboard, or the button in its corner).
