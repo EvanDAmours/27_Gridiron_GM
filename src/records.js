@@ -20,6 +20,7 @@ export const GAMES = 17;
 export const everyone = (t) => [...(t?.roster || []), ...(t?.ir || [])];
 import { FRANCHISE_RECORDS } from "./data/franchiseRecords.js";
 import { posTag } from "./dline.js";
+import { seasonWith } from "./stints.js";
 
 // Each club's real franchise records (club abbreviation -> stat -> { val, name, yr, real }).
 const freshFranchise = () => Object.fromEntries(Object.entries(FRANCHISE_RECORDS).map(([ab, recs]) => [ab, Object.fromEntries(Object.entries(recs).map(([k, r]) => [k, { ...r, real: true }]))]));
@@ -42,7 +43,7 @@ export function loadRecordBook(book) {
 }
 
 // After a week: each club's own records. A player passes his club's mark with the stats he's put up
-// this season (his season totals, wherever he started it). Returns { book, broken } with
+// for that club this season (a man traded mid-season brings none of his old club's numbers: stints.js). Returns { book, broken } with
 // broken: [{ fr: true, key, label, name, pid, team, ti, val, yr, prev }] for marks newly taken.
 export function updateFranchiseRecords(book, teams, yr) {
   const franchise = { ...(book.franchise || freshFranchise()) };
@@ -52,7 +53,7 @@ export function updateFranchiseRecords(book, teams, yr) {
     const recs = { ...(franchise[t.ab] || {}) };
     for (const d of RECORD_DEFS) {
       let top = null;
-      for (const p of everyone(t)) { const v = p.ss?.[d.key] || 0; if (v > 0 && (!top || v > top.v)) top = { p, v }; }
+      for (const p of everyone(t)) { const v = seasonWith(p, t.ab, t.ab)[d.key] || 0; if (v > 0 && (!top || v > top.v)) top = { p, v }; }
       const cur = recs[d.key];
       // matching the mark: he shares it (once a season), and the book says so
       if (top && cur && top.v === cur.val && top.p.id !== cur.pid && !(cur.ties || []).some((x) => x.pid === top.p.id && x.yr === yr)) {

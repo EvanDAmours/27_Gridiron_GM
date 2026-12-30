@@ -3358,4 +3358,9 @@ export const PATCH_NOTES = [
   { v: "10.21", date: "2026-12-30", title: "Only the big moments", notes: [
     "Career Mode: the full-screen milestone cards now come up only for the big ones: setting a club record or an NFL record (single season or career) and winning MVP. His debut, first touchdown, 100 games, a top-10 spot in club history and the like still go in his Career log, without stopping the game.",
   ] },
+  { v: "10.22", date: "2026-12-30", title: "Records stay with their club", notes: [
+    "A club's records now count only what a player did for that club. Before, a player traded mid-season brought his whole season to the new club, and could take its record with stats he put up somewhere else. NFL records still count everything.",
+    "Career Mode: your player's place in the books now shows in his trophy case, next to the Pro Bowls: club records and top-10 spots for every club he played for (like \"8th all time, Kansas City Chiefs receiving yards\"), and NFL records and top-25 spots in red. The Records view on the Career tab lists them all.",
+    "The retirement page has a Records view too, next to By team and Year by year.",
+  ] },
 ];

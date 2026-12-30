@@ -219,7 +219,12 @@ const nattyOf = (c) => (c.college?.seasons || []).filter((s) => (s.honors || [])
 const caseFor = (c) => { const heis = c.college?.heisman || 0, nat = nattyOf(c); return [...((c.college && (c.college.div === "FBS" || heis)) ? [["heisman", heismanArt, "Heisman Trophy"]] : []), ...((c.college && (c.college.div === "FBS" || nat)) ? [["natty", nattyArt, "College national champion"]] : []), ...CASE[["LB", "DE"].includes(c.key) ? "def" : "off"]]; };
 const wonOf = (c, ringN, hof) => { const won = {}; for (const s of c.seasons || []) for (const h of s.honors || []) won[h] = (won[h] || 0) + 1; if (ringN) won.ring = ringN; if (hof) won.hof = 1; const heis = c.college?.heisman || 0; if (heis) won.heisman = heis; const nat = nattyOf(c); if (nat) won.natty = nat; return won; };
 const chipsOf = (won) => [["ap1", "ALL-PRO"], ["ap2", "2ND-TEAM ALL-PRO"], ["pb", "PRO BOWL"], ["cpoy", "COMEBACK PLAYER"]].filter(([k]) => won[k]);
-const trophyShelf = (won, caseList, chips) => (
+// his place in the books as chips (NFL red, a club's blue), and the whole list
+// (a line: { t: with the club's full name, s: with its nickname }; short for the trophy case)
+const recChip = (x, i, short = false) => { const t = typeof x === "string" ? x : short ? x.s || x.t : x.t, nfl = /\bNFL\b/.test(t); return <span key={i} style={{ ...PH, fontSize: short && narrow ? 10 : 11, color: "#fff", background: nfl ? "#b91c1c" : "#1d4ed8", padding: "3px 7px", boxShadow: `inset 0 0 0 2px ${nfl ? "#6b0f0f" : "#0b2a8f"}`, textTransform: "uppercase", lineHeight: 1.3 }}>{t}</span>; };
+const REC_SHELF = narrow ? 2 : 6;
+const recList = (lines) => <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>{lines.map((x, i) => recChip(x, i))}</div>;
+const trophyShelf = (won, caseList, chips, recs = []) => (
         <div style={{ background: "linear-gradient(180deg, #2a1d12, #1a120b)", boxShadow: "inset 0 0 0 3px #111, 4px 4px 0 #0a1f6b", padding: narrow ? "8px 8px 6px" : "10px 14px 8px" }}>
           <div style={{ ...PH, fontSize: 12, color: "#f2d16b", letterSpacing: 1, marginBottom: 6 }}>TROPHY CASE</div>
           <div style={{ display: "grid", gridTemplateColumns: `repeat(${narrow && caseList.length > 6 ? Math.ceil(caseList.length / 2) : caseList.length}, minmax(0,1fr))`, gap: narrow ? 3 : 8, rowGap: 8 }}>{/* (a phone: more than six trophies go on two shelves, so no name is cut off) */}
@@ -229,7 +234,8 @@ const trophyShelf = (won, caseList, chips) => (
                 <div style={{ ...PH, fontSize: narrow ? 8.5 : 11, color: n ? "#ffd166" : "#8a7a66", textAlign: "center", lineHeight: 1.15, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: "100%" }}>{n > 1 ? `${n}x ` : ""}{{ heisman: "HEISMAN", natty: narrow ? "NATTY" : "NATL CHAMP", mvp: "MVP", opoy: "OPOY", dpoy: "DPOY", oroy: "OROY", droy: "DROY", sbmvp: "SB MVP", ring: narrow ? "RING" : "SUPER BOWL", hof: narrow ? "HOF" : "HALL OF FAME" }[k]}</div>
               </div>); })}
           </div>
-          {chips.length > 0 && <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 8 }}>{chips.map(([k, l]) => <span key={k} style={{ ...PH, fontSize: 11, color: "#111", background: "#ffd166", padding: "3px 7px", boxShadow: "inset 0 0 0 2px #8a5a00" }}>{won[k] > 1 ? `${won[k]}x ` : ""}{l}</span>)}</div>}
+          {(chips.length > 0 || recs.length > 0) && <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 8 }}>{chips.map(([k, l]) => <span key={k} style={{ ...PH, fontSize: 11, color: "#111", background: "#ffd166", padding: "3px 7px", boxShadow: "inset 0 0 0 2px #8a5a00" }}>{won[k] > 1 ? `${won[k]}x ` : ""}{l}</span>)}
+            {recs.slice(0, REC_SHELF).map((x, i) => recChip(x, i, true))}{recs.length > REC_SHELF && <span style={{ ...PH, fontSize: 11, color: "#f2d16b", padding: "3px 2px" }}>+{recs.length - REC_SHELF} more in Records</span>}</div>}
         </div>
 );
 const ordn = (n) => { const s = ["th", "st", "nd", "rd"], v = n % 100; return `${n}${s[(v - 20) % 10] || s[v] || s[0]}`; };
@@ -258,7 +264,8 @@ export function LegacyPage({ career, champs = [], TEAMS, T, footer = null }) {
   const span = (ys) => { const s = [...new Set(ys)].sort((x, y) => x - y), runs = []; for (const y of s) { const r = runs[runs.length - 1]; if (r && y === r[1] + 1) r[1] = y; else runs.push([y, y]); } return runs.map(([lo, hi]) => (lo === hi ? `${lo}` : `${lo}-${String(hi).slice(-2)}`)).join(", "); };
   const tdS = { padding: narrow ? "3px 4px" : "4px 6px", borderBottom: "1px solid #e8e3c8", ...NUM, fontSize: narrow ? 13 : 14, textAlign: "right", whiteSpace: "nowrap" };
   const th = (h, i, left) => <th key={h + i} style={{ ...PH, fontSize: 12, color: "#555", textAlign: left ? "left" : "right", padding: narrow ? "3px 4px" : "4px 6px", borderBottom: "2px solid #d6cc9c" }}>{h}</th>;
-  const tabs = [["team", `By team (${clubs.length})`], ["year", `Year by year (${seasons.length})`]];
+  const recs = career.recLines || [];
+  const tabs = [["team", `By team (${clubs.length})`], ["year", `Year by year (${seasons.length})`], ...(recs.length ? [["rec", `Records (${recs.length})`]] : [])];
   return (
     <div style={{ background: R.hof ? "linear-gradient(#fff8dc, #f5e6b0)" : "#fffdf2", boxShadow: `inset 0 0 0 4px ${R.hof ? "#d4a017" : "#d6cc9c"}`, padding: narrow ? 14 : 22 }}>
       {R.fate ? <FateCard career={career} T0={T0} narrow={narrow} /> : <div style={{ textAlign: "center" }}>
@@ -285,10 +292,10 @@ export function LegacyPage({ career, champs = [], TEAMS, T, footer = null }) {
         </div>
       </div>
       <div style={{ display: "grid", gridTemplateColumns: `repeat(${cols.length + 1}, minmax(0,1fr))`, gap: 6, marginTop: 12 }}>{stat(seasons.reduce((a, s) => a + (s.line?.gp || 0), 0), "Games")}{cols.map(([k, l]) => stat(tot[k], l))}</div>
-      <div style={{ marginTop: 12 }}>{trophyShelf(won, caseFor(career), chipsOf(won))}</div>
+      <div style={{ marginTop: 12 }}>{trophyShelf(won, caseFor(career), chipsOf(won), recs)}</div>
       {seasons.length > 0 && <>
         <div role="tablist" style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 14 }}>{tabs.map(([k, l]) => { const on = hView === k; return <button key={k} role="tab" aria-selected={on} className="ez-btn" onClick={() => setHView(k)} style={{ ...PH, fontSize: 13, padding: "6px 10px", minHeight: 32, border: 0, cursor: "pointer", color: on ? "#fff" : INK, background: on ? "#1d4ed8" : "#eef3ff", boxShadow: on ? "inset 0 -3px 0 #0b2a8f" : "inset 0 0 0 2px #c9d6f5" }}>{l}</button>; })}</div>
-        <div style={{ overflowX: "auto", marginTop: 6 }}><table style={{ borderCollapse: "collapse", width: "100%", minWidth: 300 }}>
+        {hView === "rec" ? <div style={{ marginTop: 8 }}>{recList(recs)}</div> : <div style={{ overflowX: "auto", marginTop: 6 }}><table style={{ borderCollapse: "collapse", width: "100%", minWidth: 300 }}>
           {hView === "team" ? <>
             <thead><tr>{["Club", "Years", "Yrs", "G", ...cols.map((c) => c[1]), "SB"].map((h, i) => th(h, i, i < 2))}</tr></thead>
             <tbody>{clubs.map((g) => { const L2 = careerTotals(g.ss), rg = ry.filter((y) => g.ys.includes(y)).length; return <tr key={g.ab}>
@@ -299,7 +306,7 @@ export function LegacyPage({ career, champs = [], TEAMS, T, footer = null }) {
             <thead><tr>{["Year", "Club", "OVR", "G", ...cols.map((c) => c[1])].map((h, i) => th(h, i, i < 2))}</tr></thead>
             <tbody>{seasons.map((s) => <tr key={s.yr}><td style={{ ...tdS, textAlign: "left" }}>{s.yr}{ry.includes(s.yr) ? " (SB)" : ""}</td><td style={{ ...tdS, textAlign: "left" }}>{abOf(s)}</td><td style={tdS}>{s.ovr}</td><td style={tdS}>{s.line?.gp || 0}</td>{cols.map(([k]) => <td key={k} style={tdS}>{(s.line?.[k] || 0).toLocaleString()}</td>)}</tr>)}</tbody>
           </>}
-        </table></div>
+        </table></div>}
       </>}
       {(career.log || []).length > 0 && <div style={{ ...SERIF, fontSize: 13, color: "#555", marginTop: 10 }}>{career.log.map((x, i) => <div key={i}>{x.yr}: {x.text}</div>)}</div>}
       {footer}
@@ -605,7 +612,8 @@ export default function EasyShell({ onCareerPaper = null, legacy = null, draftCl
     /* his legacy (careerLegacy.js): for each stat his position chases, his club's single-season record and
        all-time leader, and the NFL's single-season and career records, each a bar to the mark; then the marks he's reached */
     const lgList = Object.entries(career.legacy || {}).map(([id, v]) => ({ id, ...v })).sort((a, b) => a.yr - b.yr);
-    const hasRec = !!(legacy?.rows?.length || lgList.length), recs = cStat === "rec" && hasRec;
+    const recLines = legacy?.lines || career.recLines || [];
+    const hasRec = !!(legacy?.rows?.length || lgList.length || recLines.length), recs = cStat === "rec" && hasRec;
     const club = legacy?.club || T0.name;
     const tile = (title, k, val, goal, line1, line2, mine) => { const f = goal > 0 ? Math.min(1, val / goal) : 0; return (
       <div key={title} style={{ minWidth: 0, padding: narrow ? "6px 8px" : "8px 10px", background: mine ? "#fff6d6" : "#f6f4ea", boxShadow: `inset 0 0 0 2px ${mine ? "#e6b800" : "#e4e0c8"}` }}>
@@ -617,11 +625,12 @@ export default function EasyShell({ onCareerPaper = null, legacy = null, draftCl
       </div>); };
     const held = (r) => (r ? (r.mine ? `Yours${r.yr ? ` (${r.yr})` : ""}` : `${r.name}${r.yr ? `, ${r.yr}` : ""}`) : "No mark yet");
     const recView = recs ? <div style={{ display: "flex", flexDirection: "column", gap: narrow ? 10 : 12 }}>
+      {recLines.length > 0 && <div>{head("In the books")}{recList(recLines)}</div>}
       {(legacy?.rows || []).map((r) => { const cs = r.season.club, ns = r.season.nfl, cc = r.career.club, nc = r.career.nfl; return (
         <div key={r.key}>
           {head(r.label)}
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 6 }}>
-            {tile(`${club} season`, r.key, r.season.val, cs?.val || 0, `Record: ${held(cs)}`, null, !!cs?.mine)}
+            {tile(`${club} season`, r.key, r.season.clubVal ?? r.season.val, cs?.val || 0, `Record: ${held(cs)}`, null, !!cs?.mine)}
             {tile(`${club} all-time`, r.key, cc.val, cc.leader?.val || 0, cc.rank ? `#${cc.rank} in club history` : cc.tenth > cc.val ? `${lfmt(r.key, cc.tenth - cc.val)} to the club's top 10` : "Not on the board yet", cc.leader ? (cc.leader.mine ? "You lead the club" : cc.next ? `Next: ${cc.next.name}` : `Leader: ${cc.leader.name}`) : null, !!cc.leader?.mine)}
             {tile("NFL season", r.key, r.season.val, ns?.val || 0, `Record: ${held(ns)}`, null, !!ns?.mine)}
             {tile("NFL all-time", r.key, nc.val, nc.record?.val || 0, nc.rank ? `#${nc.rank} all-time` : nc.toList ? `${lfmt(r.key, nc.toList)} to the all-time top 25` : "Not on the board yet", nc.record ? (nc.record.mine ? "The record is yours" : nc.next ? `Next: ${nc.next.name}` : `Record: ${nc.record.name}`) : null, !!nc.record?.mine)}
@@ -653,7 +662,7 @@ export default function EasyShell({ onCareerPaper = null, legacy = null, draftCl
           </div>
         </div>
         <div style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: narrow ? 12 : 14 }}>
-          {trophyShelf(won, caseList, chips)}
+          {trophyShelf(won, caseList, chips, recLines)}
           {/* this season and the career (a phone: the table below has both, once there is one) */}
           {(!narrow || !rows.length) && <div style={{ display: "grid", gridTemplateColumns: narrow ? "1fr" : "1fr 1fr", gap: narrow ? 10 : 16 }}>
             <div>{head(R0 ? "Last season" : `${yr} season`)}<div style={{ display: "grid", gridTemplateColumns: `repeat(${cols.length + 1}, minmax(0,1fr))`, gap: 6 }}>{(() => { const L = R0 ? seasons.slice(-1)[0]?.line || {} : me?.ss || {}; return <>{stat(L.gp, "Games")}{cols.map(([k, l]) => stat(L[k], l))}</>; })()}</div></div>

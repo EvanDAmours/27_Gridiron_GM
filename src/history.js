@@ -11,6 +11,7 @@ import { FRANCHISE_CAREER } from "./data/franchiseCareer.js";
 import { TEAM_CAREER_BASE, TEAM_CAREER_KEYS } from "./data/teamCareerBase.js";
 import { bestLabel } from "./honors.js";
 import { posTag } from "./dline.js";
+import { seasonWith, shWith } from "./stints.js";
 
 // Canton, about six a year like the real Hall: a league-era player needs a legacy of 100 and a peak of
 // 92 (a 20-season playtest found 88 let in eleven or twelve a year once the real veterans were gone);
@@ -105,13 +106,14 @@ export function teamCareer(p, ab, curAb) {
   const out = {};
   const base = isReal(p) ? TEAM_CAREER_BASE[`${normName(p.name)}|${ab}`] : null;
   TEAM_CAREER_KEYS.forEach((k, i) => { out[k] = base?.[i] || 0; });
-  for (const s of p.sh || []) if (s.tm === ab) for (const k of TEAM_CAREER_KEYS) out[k] += s[k] || 0;
-  if (curAb === ab) for (const k of TEAM_CAREER_KEYS) out[k] += p.ss?.[k] || 0;
+  // (a season split by a trade counts only his games for this club: stints.js)
+  for (const s of p.sh || []) { const l = shWith(s, ab); for (const k of TEAM_CAREER_KEYS) out[k] += l[k] || 0; }
+  const cur = seasonWith(p, ab, curAb); for (const k of TEAM_CAREER_KEYS) out[k] += cur[k] || 0;
   return out;
 }
 // Every club he has numbers with: { ab: { stat: total } }.
 export function teamCareers(p, curAb) {
-  const clubs = new Set([...(isReal(p) ? clubsOf(p.name) : []), ...(p.sh || []).map((s) => s.tm), ...(curAb ? [curAb] : [])]);
+  const clubs = new Set([...(isReal(p) ? clubsOf(p.name) : []), ...(p.sh || []).flatMap((s) => [s.tm, ...Object.keys(s.sp || {})]), ...(curAb ? [curAb] : []), ...(p.stint ? [p.stint.tm, ...Object.keys(p.stint.by || {})] : [])]);
   const out = {};
   for (const ab of clubs) { if (!ab) continue; const c = teamCareer(p, ab, curAb); if (TEAM_CAREER_KEYS.some((k) => c[k] > 0)) out[ab] = c; }
   return out;
