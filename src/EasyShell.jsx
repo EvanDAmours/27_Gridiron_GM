@@ -1667,7 +1667,11 @@ export default function EasyShell({ onCareerPaper = null, legacy = null, draftCl
           <Btn kind="gold" onClick={() => setClubLook(null)} style={{ padding: "8px 14px", flex: "none" }}>Close</Btn>
         </div>
         <div style={{ padding: narrow ? "8px 8px 10px" : "12px 16px 14px", display: "flex", flexDirection: "column", minHeight: 0, flex: "1 1 auto" }}>
-          <Seg mb={8} items={[["offense", "Offense"], ["defense", "Defense"]]} on={side} set={(v) => setClubLook((c) => c && { ...c, side: v })} />
+          {/* a short switch, not a header over the columns (full width, its halves read as column titles) */}
+          <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 8, flex: "none" }}>
+            <div style={{ width: narrow ? 190 : 260, flex: "none" }}><Seg mb={0} items={[["offense", "Offense"], ["defense", "Defense"]]} on={side} set={(v) => setClubLook((c) => c && { ...c, side: v })} /></div>
+            <span style={{ ...SERIF, fontSize: 13, color: "#666" }}>{side === "offense" ? "All offense" : "All defense"}</span>
+          </div>
           <div style={{ columnCount: cols, columnGap: narrow ? 8 : 14, overflowY: "auto", minHeight: 0 }}>
             {groups.map(([pos, ps]) => { const me = myPos.includes(pos); return <div key={pos} style={{ breakInside: "avoid", marginBottom: 6, background: me ? "#fff3c4" : "#fff", boxShadow: me ? "inset 0 0 0 2px #b45309" : "inset 0 0 0 1px #e8e3c8", padding: "3px 6px" }}>
               <div style={{ ...PH, fontSize: 11, color: me ? "#b45309" : "#555", letterSpacing: 0.5 }}>{pos}{me ? " · HIS SPOT" : ""}</div>

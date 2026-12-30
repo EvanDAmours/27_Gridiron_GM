@@ -3390,4 +3390,7 @@ export const PATCH_NOTES = [
     "Offers can come with more than a salary. A club that wouldn't start him can promise him the job (he arrives a starter), a club can pay a signing bonus up front (added to his career earnings), and a good player can get a no-trade clause.",
     "A no-trade clause means the club can't trade him while the deal runs. The papers can still talk, and he can still ask to be moved. It shows on his contract line.",
   ] },
+  { v: "10.28", date: "2026-12-30", title: "Tight ends play offense", notes: [
+    "Career Mode: on a club's roster during contract offers, the Offense and Defense switch is now a short toggle. It used to stretch across the whole list, so the tight ends sat right under the word Defense.",
+  ] },
 ];
