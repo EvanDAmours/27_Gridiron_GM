@@ -3355,4 +3355,7 @@ export const PATCH_NOTES = [
     "Report to camp instead and the staff notices: a little more trust.",
     "The home screen says how many weeks a holdout has left.",
   ] },
+  { v: "10.21", date: "2026-12-30", title: "Only the big moments", notes: [
+    "Career Mode: the full-screen milestone cards now come up only for the big ones: setting a club record or an NFL record (single season or career) and winning MVP. His debut, first touchdown, 100 games, a top-10 spot in club history and the like still go in his Career log, without stopping the game.",
+  ] },
 ];
