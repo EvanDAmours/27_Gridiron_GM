@@ -11,7 +11,7 @@
 //    Space jukes; to kick, aim with the pointer and hold the button, let go at the top of the meter.
 // Either way, the pass button (Q on a keyboard) switches AUTO / BULLET / LOB, and the arc you see
 // while aiming is the throw you'll get.
-import { traitWin } from "../career.js";
+import { traitWin, inPackage, PACKAGES } from "../career.js";
 import { TEAMS, newGame, franchiseGame, lineups, runPlay, simOpponentDrive, situation, snapshot, restore, patWaiting, bookPat, flipSides } from "./bridge.js";
 import { autoState, autoStep, autoCall } from "./autopilot.js";
 import { backForSnap, defStyle, callTimeout } from "../playsim.js";
@@ -400,18 +400,23 @@ export class ArcadeGame {
   careerKeyOn(P, side) { const pid = this.career?.pid; if (pid == null) return null; return Object.keys(P.ents).find((k) => P.ents[k]?.side === side && String(P.ents[k].p?.id) === String(pid)) || null; }
   // the engine plays every snap he's not part of (the other unit's drives, the kicks, the tries) until the
   // side he plays is on the field; shown as a drive feed, like SIM DRIVE. True if anything was simmed.
-  // Is he out there this series? A starter always; a man off the bench as often as his role says (rolled
-  // once a series, when his unit takes the field); a backup quarterback only when the game's decided.
+  // Is he out there? A starter always. A man off the bench plays his package (career.js PACKAGES: the
+  // third downs, the goal line, the passing downs his job is for) snap by snap; a rotation player also gets
+  // about half the series (rolled once a series, when his unit takes the field); anyone plays a decided game.
   careerIn(g, want) {
     const c = this.career; if (!c) return true;
-    if (g.poss !== this.cPoss) { this.cPoss = g.poss; this.cRoll = null; }
+    if (g.poss !== this.cPoss) { this.cPoss = g.poss; this.cRoll = null; this.cPk = false; }
     if (g.poss !== want) return false;
     if (this.cRoll == null) {
       const decided = (g.qtr || 1) >= 4 && Math.abs((g.score?.h || 0) - (g.score?.a || 0)) >= 17;
-      this.cRoll = c.role === "starter" || (c.share ?? 1) >= 1 ? true : c.key === "QB" ? decided : decided || Math.random() < (c.share ?? 0.25);
-      if (this.cRoll && c.role && c.role !== "starter") this.cNote = c.key === "QB" ? "MOP-UP DUTY: YOU'RE IN" : "IN FOR THIS SERIES";
+      this.cRoll = c.role === "starter" || (c.share ?? 1) >= 1 ? true : decided || (c.role === "rotation" && c.key !== "QB" && Math.random() < (c.share ?? 0.5));
+      if (this.cRoll && c.role && c.role !== "starter") this.cNote = decided ? (c.key === "QB" ? "MOP-UP DUTY: YOU'RE IN" : "THE GAME'S DECIDED: YOU'RE IN") : "IN FOR THIS SERIES";
     }
-    return this.cRoll;
+    if (this.cRoll) return true;
+    const pk = !g.koNext && !g.patPending && inPackage(c.key, { down: g.down, toGo: g.toGo, toGoal: 100 - (g.yard ?? 50) });
+    if (pk && !this.cPk && PACKAGES[c.key]) this.cNote = `${PACKAGES[c.key].short}: YOU'RE IN`;
+    this.cPk = pk;
+    return pk;
   }
   // a series he rotates in for: he takes the field in the spot he'd play (the slot receiver, the second
   // linebacker, an end), in place of the man there

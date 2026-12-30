@@ -39,7 +39,7 @@ import { characterTags, money as cash } from "./careerCharacter.js";
 import { FateCard } from "./CareerFate.jsx";
 import { fmt as lfmt } from "./careerLegacy.js";
 import { normName } from "./history.js";
-import { CAREER_POS, agentOf, isVet, ringYears, legacyRating, legacyTier, xpToNext, careerRole, trustOf, hofScore, hofVerdict, careerTotals, HONOR_NAME, PERK_NAME, perkText, TRAITS, traitSlots, nextTraitLevel, skillCost, POINTS_PER_LEVEL, pointsOf } from "./career.js";
+import { CAREER_POS, agentOf, isVet, ringYears, legacyRating, legacyTier, xpToNext, careerRole, trustOf, hofScore, hofVerdict, careerTotals, HONOR_NAME, PERK_NAME, perkText, PACKAGES, TRAITS, traitSlots, nextTraitLevel, skillCost, POINTS_PER_LEVEL, pointsOf } from "./career.js";
 import { archetypeOf } from "./careerIdentity.js";
 import { inMyHof, saveToMyHof } from "./myHof.js";
 import { isRookie, RookieDot } from "./PlayerTags.jsx";
@@ -703,7 +703,7 @@ export default function EasyShell({ onCareerPaper = null, legacy = null, draftCl
   // his career's over: the induction (or the farewell), the full-body sprite in his last club's colours
   // where he stands: suspended, hurt or holding out; else starter, rotation or backup
   const roleLine = (me, dep, st) => !dep ? ((me.suspended || me.injured || me.holdout) && <div style={{ ...SERIF, ...st, color: "#b91c1c" }}><b>{me.suspended ? "Suspended" : me.injured ? "Injured" : "Holding out"}</b>{((n) => (n > 0 ? `: ${me.injured && !me.suspended ? "about " : ""}${n} more week${n === 1 ? "" : "s"}.` : "."))(me.suspended ? me.suspWksLeft || 0 : me.injured ? me.injWk || 0 : me.holdoutMax ? Math.max(1, me.holdoutMax - (me.holdoutWks || 0)) : 0)} {me.holdout && !me.suspended && !me.injured ? "He's off the depth chart until he reports." : "He's off the depth chart until he's back."}</div>)
-    : <div style={{ ...SERIF, ...st }}>{dep.role === "starter" ? <><b>Starter</b>: every snap.{dep.rank > 1 ? ` (#${dep.rank} at ${career.key})` : ""}</> : dep.role === "rotation" ? <><b>Rotation</b>: in for about half the series. </> : <><b>Backup</b>: {career.key === "QB" ? "you play when a game's decided. " : "in for a series here and there. "}</>}{dep.role !== "starter" && dep.ahead ? `${dep.ahead.name} (${dep.ahead.ovr}) is ahead of you.` : ""}</div>;
+    : <div style={{ ...SERIF, ...st }}>{dep.role === "starter" ? <><b>Starter</b>: every snap.{dep.rank > 1 ? ` (#${dep.rank} at ${career.key})` : ""}</> : dep.role === "rotation" ? <><b>Rotation</b>: about half the series, and his package: <b>{PACKAGES[career.key]?.name}</b> ({PACKAGES[career.key]?.when}). </> : <><b>Backup</b>, with a package: <b>{PACKAGES[career.key]?.name}</b> ({PACKAGES[career.key]?.when}){career.key === "QB" ? ", and a decided game" : ""}. </>}{dep.role !== "starter" && dep.ahead ? `${dep.ahead.name} (${dep.ahead.ovr}) is ahead of you.` : ""}</div>;
   const careerCard = ({ side = true } = {}) => { // (side: his skill points and contract inside the card; the desktop home puts them in its right column)
     if (!career) return null;
     const me = roster.find((p) => p.id === career.pid) || (ut?.ir || []).find((p) => p.id === career.pid) || (ut?.ps || []).find((p) => p.id === career.pid);

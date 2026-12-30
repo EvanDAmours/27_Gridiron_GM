@@ -3393,4 +3393,9 @@ export const PATCH_NOTES = [
   { v: "10.28", date: "2026-12-30", title: "Tight ends play offense", notes: [
     "Career Mode: on a club's roster during contract offers, the Offense and Defense switch is now a short toggle. It used to stretch across the whole list, so the tight ends sat right under the word Defense.",
   ] },
+  { v: "10.29", date: "2026-12-30", title: "Every backup has a job", notes: [
+    "Career Mode: a player who doesn't start now has a package, the situations the staff always want him on the field for. He plays those snaps every game, instead of a random series here and there.",
+    "The packages: a running back is the third-down back. A receiver is the slot in three-wide sets (third and 4 or more, and inside the 20). A tight end plays in two-tight-end and goal-line sets (first and 10, and inside the 10). A linebacker is the nickel linebacker (second or third and 5 or more). A defensive end is the pass-rush specialist (second or third and 6 or more). A backup quarterback runs the short-yardage package (third or fourth and 1, and goal to go inside the 3).",
+    "A rotation player plays his package and about half the series besides. Anyone plays when the game is decided. The package shows on the Home and Career pages, and the field tells you when it's your turn.",
+  ] },
 ];

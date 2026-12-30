@@ -298,6 +298,31 @@ export function careerRole(roster, pid, key, depthOrder = {}, trust = 50) {
   return { ...d, role, share: role === "starter" ? 1 : key === "QB" ? 0 : role === "rotation" ? 0.5 : 0.25 };
 }
 
+// ---------- his package ----------
+// A man off the bench has a job: the situations the staff always want him on the field for (the third-down
+// back, the slot on third and long, the goal-line tight end, the nickel linebacker, the pass-rush end, the
+// short-yardage quarterback). A backup plays his package (and a decided game); a rotation player plays it
+// and about half the series besides. sit: { down, toGo, toGoal } for the side with the ball.
+export const PACKAGES = {
+  QB: { name: "Short-yardage package", short: "SHORT YARDAGE", when: "third or fourth and 1, and goal to go inside the 3" },
+  RB: { name: "Third-down back", short: "THIRD-DOWN BACK", when: "every third down" },
+  WR: { name: "Slot receiver in three-wide sets", short: "THREE-WIDE SET", when: "third and 4 or more, and inside the 20" },
+  TE: { name: "Two-tight-end and goal-line sets", short: "TWO-TIGHT-END SET", when: "first and 10, and inside the 10" },
+  LB: { name: "Nickel linebacker", short: "NICKEL PACKAGE", when: "second or third and 5 or more" },
+  DE: { name: "Pass-rush specialist", short: "PASS-RUSH PACKAGE", when: "second or third and 6 or more" },
+};
+export function inPackage(key, { down = 1, toGo = 10, toGoal = 50 } = {}) {
+  switch (key) {
+    case "QB": return (down >= 3 && toGo <= 1) || (toGoal <= 3 && toGoal === toGo);
+    case "RB": return down === 3;
+    case "WR": return (down === 3 && toGo >= 4) || toGoal <= 20;
+    case "TE": return (down === 1 && toGo >= 10) || toGoal <= 10;
+    case "LB": return down >= 2 && down <= 3 && toGo >= 5;
+    case "DE": return down >= 2 && down <= 3 && toGo >= 6;
+    default: return false;
+  }
+}
+
 // ---------- the depth chart ----------
 // Where he stands on his club's depth chart at his spot (the order the games use, careerDepth): 1 is
 // the top. An edge rusher is counted along the whole line (four start).
