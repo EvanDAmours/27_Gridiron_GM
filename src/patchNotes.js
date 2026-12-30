@@ -3404,4 +3404,11 @@ export const PATCH_NOTES = [
     "The creation screen says what his frame is good for and where it tops out. The upgrade screen shows max next to any skill his frame holds back, and no camp, skill point or trait takes him past it.",
     "His hometown shows on his card. If a club from his home state drafts or signs him, he's the hometown kid: it makes the news, and the coaches start out trusting him a little more.",
   ] },
+  { v: "10.31", date: "2026-12-30", title: "Career: when the body won't hold up", notes: [
+    "Career Mode: your player's injury risk now depends on his build and his history. Low strength, low stamina or low toughness raise it, and a serious injury makes the next one likelier. The more snaps he plays, the more chances to get hurt. When the risk is up, the Home card says so and why.",
+    "Career Mode: a serious lower-body injury (a torn ACL or Achilles, a knee or high ankle sprain, a hamstring) now takes some speed, acceleration, agility and burst for good, at any age, plus a little overall. The same injury twice takes nearly double. The injury paper shows what he lost.",
+    "Career Mode: at the end of each season the club decides whether he's worth keeping. A late-round pick or a backup with a low rating, a long injury list and trouble around him (a locker-room fight, a holdout, a trade request, suspensions, a staff that's lost faith) can be released. Stars, high picks on their rookie deals and big contracts are kept.",
+    "Career Mode: after a release like that, clubs may not call. He waits by the phone through the off-season and the next season, and if nobody calls by the end of the regular season, he's out of the league. You can also hang them up while you wait.",
+    "Career Mode: 'Choose my spot' now starts you with a random club every time, instead of always the same one.",
+  ] },
 ];

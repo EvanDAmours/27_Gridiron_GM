@@ -46,6 +46,7 @@ import { isRookie, RookieDot } from "./PlayerTags.jsx";
 import { InjTag } from "./InjuryTag.jsx";
 import { injStatus } from "./injuries.js";
 import { bodyCaps, capOf } from "./careerBody.js";
+import { injuryRisk, whyText } from "./careerDurability.js";
 import { MilestoneMoment, PressConference, GmOffice, AgentCall, OffseasonPlan, CampReport, MentorCard } from "./CareerMoments.jsx";
 import { CareerPaper } from "./CareerPaper.jsx";
 
@@ -283,7 +284,7 @@ export function LegacyPage({ career, champs = [], TEAMS, T, footer = null }) {
           {/* his legacy at his position */}
           <div style={{ display: "flex", alignItems: "center", gap: narrow ? 10 : 14 }}>
             <div style={{ textAlign: "center", flexShrink: 0, background: "#fff", padding: narrow ? "4px 8px" : "6px 12px", boxShadow: `inset 0 0 0 3px ${lc}, 3px 3px 0 #0a1f6b` }}><div style={{ ...PH, fontSize: 10, color: "#666", letterSpacing: 1 }}>LEGACY</div><div style={{ ...NUM, fontSize: narrow ? 32 : 42, color: lc, lineHeight: 1 }}>{L}</div></div>
-            <div style={{ minWidth: 0 }}><div style={{ ...PH, fontSize: narrow ? 15 : 19, fontWeight: 700, color: lc, lineHeight: 1.2 }}>{tier}</div><div style={{ ...SERIF, fontSize: 13, color: "#555", marginTop: 2 }}>{R.verdict}{R.ended ? "" : ` · Hall of Fame case ${R.score} (85 gets in)`}</div></div>
+            <div style={{ minWidth: 0 }}><div style={{ ...PH, fontSize: narrow ? 15 : 19, fontWeight: 700, color: lc, lineHeight: 1.2 }}>{tier}</div><div style={{ ...SERIF, fontSize: 13, color: "#555", marginTop: 2 }}>{R.verdict}{R.ended ? "" : ` · Hall of Fame case ${R.score} (85 gets in)`}{R.out ? <div style={{ color: "#b91c1c" }}>{R.out}.</div> : null}</div></div>
           </div>
           <div style={{ height: 8, background: "#e8e3c8", marginTop: 8, boxShadow: "inset 0 0 0 2px #d6cc9c" }}><div style={{ width: `${L}%`, height: "100%", background: lc }} /></div>
           <div style={{ ...SERIF, fontSize: 14, marginTop: 8, lineHeight: 1.45 }}>
@@ -706,6 +707,19 @@ export default function EasyShell({ onCareerPaper = null, legacy = null, draftCl
   // where he stands: suspended, hurt or holding out; else starter, rotation or backup
   const roleLine = (me, dep, st) => !dep ? ((me.suspended || me.injured || me.holdout) && <div style={{ ...SERIF, ...st, color: "#b91c1c" }}><b>{me.suspended ? "Suspended" : me.injured ? "Injured" : "Holding out"}</b>{((n) => (n > 0 ? `: ${me.injured && !me.suspended ? "about " : ""}${n} more week${n === 1 ? "" : "s"}.` : "."))(me.suspended ? me.suspWksLeft || 0 : me.injured ? me.injWk || 0 : me.holdoutMax ? Math.max(1, me.holdoutMax - (me.holdoutWks || 0)) : 0)} {me.holdout && !me.suspended && !me.injured ? "He's off the depth chart until he reports." : "He's off the depth chart until he's back."}</div>)
     : <div style={{ ...SERIF, ...st }}>{dep.role === "starter" ? <><b>Starter</b>: every snap.{dep.rank > 1 ? ` (#${dep.rank} at ${career.key})` : ""}</> : dep.role === "rotation" ? <><b>Rotation</b>: about half the series, and his package: <b>{PACKAGES[career.key]?.name}</b> ({PACKAGES[career.key]?.when}). </> : <><b>Backup</b>, with a package: <b>{PACKAGES[career.key]?.name}</b> ({PACKAGES[career.key]?.when}){career.key === "QB" ? ", and a decided game" : ""}. </>}{dep.role !== "starter" && dep.ahead ? `${dep.ahead.name} (${dep.ahead.ovr}) is ahead of you.` : ""}</div>;
+  // his injury risk, when it's up (careerDurability.js): the level and why
+  const riskLine = (me, st) => { const r = career && me ? injuryRisk(me, career, yr) : null; if (!r || r.level === "Normal") return null; return <div style={{ ...SERIF, ...st, color: r.mult >= 1.45 ? "#b91c1c" : "#b45309" }}><b>Injury risk: {r.level.toLowerCase()}</b>{r.why.length ? ` (${whyText(r.why)})` : ""}.</div>; };
+  // released and unsigned: no club, so no card; the phone, and the way out
+  const unsignedCard = () => {
+    if (!career || career.retired || !career.unsigned) return null;
+    const d = career.derail;
+    return <div style={{ padding: narrow ? "10px 12px" : "14px 16px", background: "#fffdf2", boxShadow: "inset 0 0 0 3px #b91c1c", marginBottom: 10 }}>
+      <div style={{ ...PH, fontSize: 12, color: "#b91c1c", textTransform: "uppercase", letterSpacing: 0.5 }}>Unsigned</div>
+      <div style={{ ...PH, fontSize: narrow ? 20 : 24, fontWeight: 900, marginTop: 2 }}>{career.name}</div>
+      <div style={{ ...SERIF, fontSize: 15, marginTop: 4, lineHeight: 1.4 }}>No club has called{d?.why?.length ? `. They know about ${whyText(d.why)}` : ""}. He waits by the phone{sp === "regular" ? `: a club with an injury of its own may still call. If nobody does by the end of the regular season, he's out of the league.` : ". If nobody calls by the end of next season, he's out of the league."}</div>
+      {onCareerBiz && <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", marginTop: 8 }}><Btn kind="dark" onClick={() => onCareerBiz({ kind: "quit" })}>Hang them up</Btn><span style={{ ...SERIF, fontSize: 13, color: "#666" }}>Retire now instead of waiting.</span></div>}
+    </div>;
+  };
   const careerCard = ({ side = true } = {}) => { // (side: his skill points and contract inside the card; the desktop home puts them in its right column)
     if (!career) return null;
     const me = roster.find((p) => p.id === career.pid) || (ut?.ir || []).find((p) => p.id === career.pid) || (ut?.ps || []).find((p) => p.id === career.pid);
@@ -730,6 +744,7 @@ export default function EasyShell({ onCareerPaper = null, legacy = null, draftCl
           <div role="progressbar" aria-valuemin={0} aria-valuemax={need} aria-valuenow={career.xp} style={{ height: 12, background: "#e8e3c8", marginTop: 3, boxShadow: "inset 0 0 0 2px #d6cc9c" }}><div style={{ width: `${pctXP}%`, height: "100%", background: "#22a447" }} /></div>
         </div>}
         {roleLine(me, dep, { fontSize: 15, marginTop: 10 })}
+        {riskLine(me, { fontSize: 14, marginTop: 4 })}
         <div style={{ marginTop: 8 }}>
           <div style={{ display: "flex", justifyContent: "space-between", ...PH, fontSize: 12, color: "#555" }}><span>Coach trust</span><span style={NUM}>{Math.round(trust)} / 100{career.trustLast ? <span style={{ color: career.trustLast > 0 ? "#15803d" : "#b91c1c" }}>{` (${career.trustLast > 0 ? "+" : ""}${Math.round(career.trustLast)} last game)`}</span> : null}</span></div>
           <div role="progressbar" aria-label="Coach trust" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(trust)} style={{ height: 10, background: "#e8e3c8", marginTop: 3, boxShadow: "inset 0 0 0 2px #d6cc9c" }}><div style={{ width: `${trust}%`, height: "100%", background: "#1d4ed8" }} /></div>
@@ -858,6 +873,7 @@ export default function EasyShell({ onCareerPaper = null, legacy = null, draftCl
                 {bar("Coach trust", <>{Math.round(trust)}/100{career.trustLast ? <span style={{ color: career.trustLast > 0 ? "#15803d" : "#b91c1c" }}>{` (${career.trustLast > 0 ? "+" : ""}${Math.round(career.trustLast)})`}</span> : null}</>, trust, "#1d4ed8")}
               </div>
               {roleLine(me, dep, { fontSize: 14, marginTop: 5, lineHeight: 1.3 })}
+              {riskLine(me, { fontSize: 13, marginTop: 3, lineHeight: 1.3 })}
               <table style={{ width: "100%", borderCollapse: "collapse", marginTop: 4 }}>
                 <thead><tr><th style={{ ...th, textAlign: "left", padding: 0 }} /><th style={th}>Games</th>{cols.map(([k, l]) => <th key={k} style={th}>{l}</th>)}</tr></thead>
                 <tbody>{lineRow(String(yr), me.ss || {})}{hasCar && lineRow("Career", tot)}</tbody>
@@ -914,7 +930,7 @@ export default function EasyShell({ onCareerPaper = null, legacy = null, draftCl
       return (
         <div>
           {short && <div style={{ marginBottom: 14 }}>{week}</div>}
-          {careerCard({ side: false })}
+          {unsignedCard()}{careerCard({ side: false })}
           {!short && <div style={{ marginTop: 16 }}>{week}</div>}
           {rest}
         </div>);
@@ -922,7 +938,7 @@ export default function EasyShell({ onCareerPaper = null, legacy = null, draftCl
     return (
       <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)", gap: land ? 14 : 28, alignItems: "start" }}>
         <div>
-          {careerCard({ side: false })}
+          {unsignedCard()}{careerCard({ side: false })}
           {recent}
         </div>
         <div>
@@ -944,7 +960,7 @@ export default function EasyShell({ onCareerPaper = null, legacy = null, draftCl
     return (
       <div style={{ display: "grid", gridTemplateColumns: narrow && !land ? "minmax(0,1fr)" : offseason ? "minmax(0,1.7fr) minmax(0,1fr)" : "minmax(0,1.1fr) minmax(0,1fr)", gap: land ? 16 : narrow ? 18 : 32, alignItems: "start" }}>
         <div>
-          {careerCard()}
+          {unsignedCard()}{careerCard()}
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
             <Logo ab={T.ab} size={narrow ? 34 : 40} />
             <div style={{ ...CLUB, fontSize: narrow ? 21 : 26, lineHeight: 1.1 }}>{T.city} {T.name}: <span style={{ color: INK }}>{rec(ut)}</span></div>

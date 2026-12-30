@@ -132,7 +132,7 @@ export default function CareerCreate({ TEAMS, onStart, onBack }) {
         <div style={{ fontFamily: SERIF, fontSize: land ? 14 : 15, color: "#444", marginTop: 2 }}>{projection(grade)}</div>
         {college && (() => { const moved = boardRank(college.grade) - boardRank(grade); return <div style={{ fontFamily: SERIF, fontSize: land ? 13 : 14, color: "#5a3a00", marginTop: 4 }}>{college.school}'s tape: {gradeLabel(college.grade).toLowerCase()}. {Math.abs(moved) < 4 ? "The combine held you there." : moved > 0 ? `The combine moved you up ${moved} spots on the board.` : `The combine dropped you ${-moved} spots on the board.`}</div>; })()}
       </div>);
-    const go = () => { setSpot(draftFromGrade(grade)); setTick(0); setSkip(false); setStep("draft"); }, choose = () => { const s = draftFromGrade(grade, () => 0.5); setSpot({ ...s, chosen: true }); setStep("choose"); };
+    const go = () => { setSpot(draftFromGrade(grade)); setTick(0); setSkip(false); setStep("draft"); }, choose = () => { const s = draftFromGrade(grade, () => 0.5); setSpot({ ...s, team: Math.floor(Math.random() * TEAMS.length), chosen: true }); setStep("choose"); }; // (his projected pick, at a random club each time: the fixed roll always landed on Dallas)
     if (land) return (
       <div className="ez" style={{ ...page, height: "var(--vh, 100dvh)", minHeight: 0, padding: "10px max(12px, env(safe-area-inset-right)) 10px max(12px, env(safe-area-inset-left))", alignItems: "center", overflow: "hidden" }}>
         <div style={{ width: "100%", display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)", gap: 16, alignItems: "center" }}>
