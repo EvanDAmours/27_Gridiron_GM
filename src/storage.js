@@ -1,40 +1,59 @@
 // Saves are big (32 full rosters, schedules, box scores, draft classes), so they are stored
-// compressed; browsers only give a site about 5 MB. Compression runs in a worker when it can
-// so autosaves don't freeze the page. Older plain-JSON saves still load.
-import LZString from "lz-string";
+// compressed (saveCodec.js); browsers only give a site about 5 MB. Compression runs in a worker when it
+// can so autosaves don't freeze the page. Older saves (lz-string, plain JSON) still load.
+import { encodeSave, decodeSaveText } from "./saveCodec.js";
 
-const TAG = "lz1:";
 let worker = null, nextId = 0;
 const written = {};
+// A phone gives a site about 5 MB, and each save is over a megabyte: with a career, a franchise, the backup
+// copy and a few slots it can fill up, and then every save failed without a word (a season lost on the next
+// launch). Now a full store frees what it safely can (the backup copy of the autosave first) and tries again;
+// if it still can't, everyone listening hears about it (the app shows a warning) instead of nothing.
+const listeners = new Set();
+export const onSaveResult = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
+const tell = (ok, key, err) => { for (const f of listeners) { try { f({ ok, key, err }); } catch { /* a listener's own trouble */ } } };
+const SPARE = ["gm_backup", "gm_backup_label", "gm_backup_key"]; // (safe to drop: a second copy of an autosave)
+const full = (e) => e && (e.name === "QuotaExceededError" || e.code === 22 || e.code === 1014 || /quota/i.test(String(e.message)));
+function put(key, str) {
+  try { localStorage.setItem(key, str); tell(true, key); return true; } catch (e) {
+    if (!full(e)) { tell(false, key, e); return false; }
+    for (const k of SPARE) { if (k !== key) try { localStorage.removeItem(k); } catch { /* nothing to free */ } }
+    let old = null; try { old = localStorage.getItem(key); } catch { /* unreadable */ }
+    try { localStorage.removeItem(key); localStorage.setItem(key, str); tell(true, key); return true; } catch (e2) {
+      if (old != null) { try { localStorage.setItem(key, old); } catch { /* it fit before, so it fits again */ } } // the last good save stays
+      console.warn("Save failed", e2); tell(false, key, e2); return false;
+    }
+  }
+}
 try {
   worker = new Worker(new URL("./saveWorker.js", import.meta.url), { type: "module" });
   worker.onmessage = ({ data: { id, key, str } }) => {
     if (id < (written[key] || 0)) return; // a newer save of this key already landed
     written[key] = id;
-    try { localStorage.setItem(key, str); } catch (e) { console.warn("Save failed", e); }
+    put(key, str);
   };
 } catch { worker = null; }
 
-const saveNow = (key, value) => localStorage.setItem(key, TAG + LZString.compressToUTF16(JSON.stringify(value)));
+const saveNow = (key, value) => put(key, encodeSave(value));
 
 export function saveJSON(key, value) {
   if (worker) {
-    try { worker.postMessage({ id: ++nextId, key, value, tag: TAG }); return; } catch { /* not cloneable: save inline */ }
+    try { worker.postMessage({ id: ++nextId, key, value }); return; } catch { /* not cloneable: save inline */ }
   }
   saveNow(key, value);
 }
 
 // The same save, written before this returns (the page is being hidden or closed: a worker's reply could
-// come too late). Any write of this key still being compressed is dropped as older.
+// come too late). Any write of this key still being compressed is dropped as older. True when it stuck.
 export function saveJSONNow(key, value) {
   written[key] = ++nextId;
-  saveNow(key, value);
+  return saveNow(key, value);
 }
 
 export function loadJSON(key) {
   const raw = localStorage.getItem(key);
   if (!raw) return null;
-  const text = raw.startsWith(TAG) ? LZString.decompressFromUTF16(raw.slice(TAG.length)) : raw;
+  const text = decodeSaveText(raw);
   // saves from before the game dropped emoji still carry them in news, logs and labels
   return JSON.parse(EMOJI.test(text) ? text.replace(EMOJI_ALL, "") : text);
 }

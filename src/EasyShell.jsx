@@ -307,7 +307,7 @@ export function LegacyPage({ career, champs = [], TEAMS, T, footer = null }) {
   );
 }
 
-export default function EasyShell({ onCareerPaper = null, legacy = null, draftClass = null, retired = [], teams, TEAMS, ui, yr, wk, sp, sched, pb, log, msg, step, busy, onFull, onSave, onMenu, phaseLabel, depthOrder, ezPicks = {}, setEzPicks, awards, onResign, draft, onPick, trades, champs = [], seasonHistory = [], fa = [], faOpen = false, onSignFA, faMarket = null, onOffer = null, shop = null, canExt = null, extRoomFor = null, onExtend = null, devFocus = null, onDevFocus, powerRankings = [], ownerGoal = null, plan = null, career = null, onCareerUp = null, onCareerMoment = null, onCareerPresser = null, careerBiz = null, onCareerBiz = null, onNewCareer = null }) {
+export default function EasyShell({ onCareerPaper = null, legacy = null, draftClass = null, retired = [], teams, TEAMS, ui, yr, wk, sp, sched, pb, log, msg, step, busy, onFull, onSave, onExport = null, onMenu, phaseLabel, depthOrder, ezPicks = {}, setEzPicks, awards, onResign, draft, onPick, trades, champs = [], seasonHistory = [], fa = [], faOpen = false, onSignFA, faMarket = null, onOffer = null, shop = null, canExt = null, extRoomFor = null, onExtend = null, devFocus = null, onDevFocus, powerRankings = [], ownerGoal = null, plan = null, career = null, onCareerUp = null, onCareerMoment = null, onCareerPresser = null, careerBiz = null, onCareerBiz = null, onNewCareer = null }) {
   const [view, setView] = useState("home");
   const [sub, setSub] = useState(() => ({ team: "roster", stats: "pass", lineup: "offense", draft: "All", league: "leaders", lead: "pass", scope: "league", conf: teams[ui]?.c || "AFC", moves: sp === "draft" ? "draft" : sp === "freeagency" ? "fa" : "trade", fa: "All", scoreWk: null, board: "All" }));
   const [card, setCard] = useState(null);       // the player card open: { id, ti, p }
@@ -1655,6 +1655,8 @@ export default function EasyShell({ onCareerPaper = null, legacy = null, draftCl
           <Btn kind="dark" onClick={onSave} style={{ flex: 1, padding: "7px 4px", fontSize: 13 }}>Save</Btn>
           {onMenu && <Btn kind="dark" onClick={onMenu} style={{ flex: 1, padding: "7px 4px", fontSize: 13 }}>Menu</Btn>}
           {!career && <Btn kind="dark" onClick={onFull} style={{ flex: "1 0 100%", padding: "6px 4px", fontSize: 12 }}>Full mode</Btn>}
+          {/* the save as a file, to move it to another device (Save itself stays on this one) */}
+          {career && onExport && <Btn kind="dark" onClick={onExport} style={{ flex: "1 0 100%", padding: "6px 4px", fontSize: 12 }}>Save file for another device</Btn>}
         </div>
       </aside>
       <main style={{ position: "relative", zIndex: 3, flex: 1, minWidth: 0, minHeight: 0, overflowY: "auto", background: "#fbfbf8", border: "3px solid #111", boxShadow: "5px 5px 0 #0a1f6b, inset 0 0 40px #0000000d", padding: "10px 12px 12px" }}>
@@ -1688,6 +1690,7 @@ export default function EasyShell({ onCareerPaper = null, legacy = null, draftCl
         <Btn kind="dark" onClick={onSave}>Save</Btn>
         {onMenu && <Btn kind="dark" onClick={onMenu}>Main menu</Btn>}
         {!career && <Btn kind="dark" onClick={onFull}>{narrow ? "Full mode" : "Switch to full mode"}</Btn>}
+        {career && onExport && <Btn kind="dark" onClick={onExport}>{narrow ? "Send save file" : "Save file for another device"}</Btn>}
       </footer>
       {overlays}
     </div>

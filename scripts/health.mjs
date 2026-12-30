@@ -9,7 +9,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { preview } from "vite";
 import { chromium } from "playwright-core";
-import LZ from "lz-string";
+import { decodeSaveText } from "../src/saveCodec.js";
 import { capFor, setLeagueYear, setCapPhase } from "../src/cap.js";
 import { capSpace } from "../src/league.js";
 import { depthGaps } from "../src/depth.js";
@@ -68,7 +68,7 @@ async function save() {
   await page.waitForTimeout(2000);
   const raw = await page.evaluate(() => localStorage.getItem("gm_autosave"));
   if (!raw) fail("no autosave");
-  return JSON.parse(raw.startsWith("lz1:") ? LZ.decompressFromUTF16(raw.slice(4)) : raw);
+  return JSON.parse(decodeSaveText(raw));
 }
 async function healthy(where) {
   const crashed = await page.evaluate(() => /Something went wrong|This screen ran into a problem/i.test(document.body.innerText));

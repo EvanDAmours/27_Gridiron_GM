@@ -3322,4 +3322,10 @@ export const PATCH_NOTES = [
   { v: "10.15", date: "2026-12-29", title: "Just the bar", notes: [
     "Career Mode: the catch bar over your receiver no longer has words above it (no more TAP IN THE GREEN, GET READY or PERFECT). Just the bar: tap with the ticker in the green, and it turns green for a catch or red for a miss.",
   ] },
+  { v: "10.16", date: "2026-12-30", title: "Saves that stick", notes: [
+    "Save on a phone saves right here and says so (\"Saved at 4:04\"). It no longer opens the share sheet. To move a career to another device, use the new Send save file button.",
+    "Saving is about ten times faster. A save used to take a phone a few seconds, and closing the app in that window could lose it (a whole season, in one case). Now it is done a moment after the final whistle.",
+    "The game saves right after every game, not a second later.",
+    "When a phone runs out of storage, the game clears its spare backup copy to make room. If it still can't save, it tells you instead of failing without a word, and your last good save is kept.",
+  ] },
 ];
