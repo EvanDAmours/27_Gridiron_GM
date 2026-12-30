@@ -48,7 +48,7 @@ import { injStatus } from "./injuries.js";
 import { bodyCaps, capOf } from "./careerBody.js";
 import { injuryRisk, whyText } from "./careerDurability.js";
 import { MilestoneMoment, PressConference, GmOffice, AgentCall, OffseasonPlan, CampReport, MentorCard } from "./CareerMoments.jsx";
-import { CareerPaper } from "./CareerPaper.jsx";
+import { CareerPaper, OutOfLeaguePaper } from "./CareerPaper.jsx";
 
 const BASE = import.meta.env?.BASE_URL ?? "/";
 const FONTS = `
@@ -272,7 +272,7 @@ export function LegacyPage({ career, champs = [], TEAMS, T, footer = null }) {
   return (
     <div style={{ background: R.hof ? "linear-gradient(#fff8dc, #f5e6b0)" : "#fffdf2", boxShadow: `inset 0 0 0 4px ${R.hof ? "#d4a017" : "#d6cc9c"}`, padding: narrow ? 14 : 22 }}>
       {R.fate ? <FateCard career={career} T0={T0} narrow={narrow} /> : <div style={{ textAlign: "center" }}>
-        <div style={{ ...PH, fontSize: narrow ? 13 : 15, letterSpacing: 2, color: R.hof ? "#8a5a00" : "#555" }}>{R.hof ? `PRO FOOTBALL HALL OF FAME · CLASS OF ${R.yr + 5}` : R.ended ? "CAREER OVER" : "CAREER COMPLETE"}</div>
+        <div style={{ ...PH, fontSize: narrow ? 13 : 15, letterSpacing: 2, color: R.hof ? "#8a5a00" : "#555" }}>{R.hof ? `PRO FOOTBALL HALL OF FAME · CLASS OF ${R.yr + 5}` : R.ended ? "CAREER OVER" : R.out ? "OUT OF THE LEAGUE" : "CAREER COMPLETE"}</div>
         <div style={{ ...CLUB, fontSize: narrow ? 28 : 36, marginTop: 6 }}>{career.name}</div>
         <div style={{ ...SERIF, fontSize: 16, color: "#444" }}>{CAREER_POS[career.key]?.label || career.key} · {career.startYr === R.yr ? R.yr : `${career.startYr} to ${R.yr}`} · {seasons.length} season{seasons.length === 1 ? "" : "s"}{clubs.length > 1 ? ` · ${clubs.length} clubs` : ""}</div>
           {R.ended && <div style={{ ...SERIF, fontSize: 15, color: "#b91c1c", marginTop: 6 }}>{R.ended}.</div>}
@@ -284,7 +284,7 @@ export function LegacyPage({ career, champs = [], TEAMS, T, footer = null }) {
           {/* his legacy at his position */}
           <div style={{ display: "flex", alignItems: "center", gap: narrow ? 10 : 14 }}>
             <div style={{ textAlign: "center", flexShrink: 0, background: "#fff", padding: narrow ? "4px 8px" : "6px 12px", boxShadow: `inset 0 0 0 3px ${lc}, 3px 3px 0 #0a1f6b` }}><div style={{ ...PH, fontSize: 10, color: "#666", letterSpacing: 1 }}>LEGACY</div><div style={{ ...NUM, fontSize: narrow ? 32 : 42, color: lc, lineHeight: 1 }}>{L}</div></div>
-            <div style={{ minWidth: 0 }}><div style={{ ...PH, fontSize: narrow ? 15 : 19, fontWeight: 700, color: lc, lineHeight: 1.2 }}>{tier}</div><div style={{ ...SERIF, fontSize: 13, color: "#555", marginTop: 2 }}>{R.verdict}{R.ended ? "" : ` · Hall of Fame case ${R.score} (85 gets in)`}{R.out ? <div style={{ color: "#b91c1c" }}>{R.out}.</div> : null}</div></div>
+            <div style={{ minWidth: 0 }}><div style={{ ...PH, fontSize: narrow ? 15 : 19, fontWeight: 700, color: lc, lineHeight: 1.2 }}>{tier}</div><div style={{ ...SERIF, fontSize: 13, color: "#555", marginTop: 2 }}>{R.verdict}{R.ended || R.out ? "" : ` · Hall of Fame case ${R.score} (85 gets in)`}{R.out ? <div style={{ color: "#b91c1c" }}>{R.out}.</div> : null}</div></div>
           </div>
           <div style={{ height: 8, background: "#e8e3c8", marginTop: 8, boxShadow: "inset 0 0 0 2px #d6cc9c" }}><div style={{ width: `${L}%`, height: "100%", background: lc }} /></div>
           <div style={{ ...SERIF, fontSize: 14, marginTop: 8, lineHeight: 1.45 }}>
@@ -949,6 +949,7 @@ export default function EasyShell({ onCareerPaper = null, legacy = null, draftCl
     );
   };
   const home = () => {
+    if (career?.retired?.out && !career.retired.presser && onCareerPresser) { const T0 = TEAMS.find((x) => x.ab === career.retired.team) || T; return <OutOfLeaguePaper career={career} team={T0} onNext={() => onCareerPresser([])} />; }
     if (career?.retired && !career.retired.presser && !career.retired.ended && onCareerPresser) { const T0 = TEAMS.find((x) => x.ab === career.retired.team) || T; return <PressConference career={career} champs={champs} team={T0} num={career.retired.num} onDone={onCareerPresser} />; }
     if (career?.retired) return <LegacyPage career={career} champs={champs} TEAMS={TEAMS} T={T} footer={<div style={{ textAlign: "center", marginTop: 16 }}>
       <SaveToHof career={career} champs={champs} />

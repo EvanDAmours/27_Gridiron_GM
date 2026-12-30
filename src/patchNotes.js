@@ -3411,4 +3411,7 @@ export const PATCH_NOTES = [
     "Career Mode: after a release like that, clubs may not call. He waits by the phone through the off-season and the next season, and if nobody calls by the end of the regular season, he's out of the league. You can also hang them up while you wait.",
     "Career Mode: 'Choose my spot' now starts you with a random club every time, instead of always the same one.",
   ] },
+  { v: "10.32", date: "2026-12-30", title: "Career: a quiet ending", notes: [
+    "Career Mode: a player who's out of the league after the injuries (or who retires while unsigned) no longer gets a farewell press conference. A short notice in the paper says the league has put him on the retired list, with his last club, his age, his seasons and his injuries. Next opens his player card, where you can look through his clubs, his seasons year by year and his trophy shelf.",
+  ] },
 ];
