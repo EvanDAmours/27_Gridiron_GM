@@ -45,7 +45,7 @@ import { inMyHof, saveToMyHof } from "./myHof.js";
 import { isRookie, RookieDot } from "./PlayerTags.jsx";
 import { InjTag } from "./InjuryTag.jsx";
 import { injStatus } from "./injuries.js";
-import { MilestoneMoment, PressConference, GmOffice, AgentCall } from "./CareerMoments.jsx";
+import { MilestoneMoment, PressConference, GmOffice, AgentCall, OffseasonPlan, CampReport } from "./CareerMoments.jsx";
 import { CareerPaper } from "./CareerPaper.jsx";
 
 const BASE = import.meta.env?.BASE_URL ?? "/";
@@ -315,7 +315,7 @@ export function LegacyPage({ career, champs = [], TEAMS, T, footer = null }) {
   );
 }
 
-export default function EasyShell({ onCareerPaper = null, legacy = null, draftClass = null, retired = [], teams, TEAMS, ui, yr, wk, sp, sched, pb, log, msg, step, busy, onFull, onSave, onExport = null, onMenu, phaseLabel, depthOrder, ezPicks = {}, setEzPicks, awards, onResign, draft, onPick, trades, champs = [], seasonHistory = [], fa = [], faOpen = false, onSignFA, faMarket = null, onOffer = null, shop = null, canExt = null, extRoomFor = null, onExtend = null, devFocus = null, onDevFocus, powerRankings = [], ownerGoal = null, plan = null, career = null, onCareerUp = null, onCareerMoment = null, onCareerPresser = null, careerBiz = null, onCareerBiz = null, onNewCareer = null, onCareerLook = null }) {
+export default function EasyShell({ onCareerPaper = null, legacy = null, draftClass = null, retired = [], teams, TEAMS, ui, yr, wk, sp, sched, pb, log, msg, step, busy, onFull, onSave, onExport = null, onMenu, phaseLabel, depthOrder, ezPicks = {}, setEzPicks, awards, onResign, draft, onPick, trades, champs = [], seasonHistory = [], fa = [], faOpen = false, onSignFA, faMarket = null, onOffer = null, shop = null, canExt = null, extRoomFor = null, onExtend = null, devFocus = null, onDevFocus, powerRankings = [], ownerGoal = null, plan = null, career = null, onCareerUp = null, onCareerMoment = null, onCareerPresser = null, careerBiz = null, onCareerBiz = null, onNewCareer = null, onCareerLook = null, campDue = false, onCareerCamp = null, onCampSeen = null }) {
   const [view, setView] = useState("home");
   const [sub, setSub] = useState(() => ({ team: "roster", stats: "pass", lineup: "offense", draft: "All", league: "leaders", lead: "pass", scope: "league", conf: teams[ui]?.c || "AFC", moves: sp === "draft" ? "draft" : sp === "freeagency" ? "fa" : "trade", fa: "All", scoreWk: null, board: "All" }));
   const [card, setCard] = useState(null);       // the player card open: { id, ti, p }
@@ -1661,8 +1661,13 @@ export default function EasyShell({ onCareerPaper = null, legacy = null, draftCl
       </React.Suspense>
     </div>;
   };
+  const meNow = career && !career.retired ? roster.find((p) => p.id === career.pid) || (ut?.ir || []).find((p) => p.id === career.pid) || (ut?.ps || []).find((p) => p.id === career.pid) : null;
+  const careerQuiet = career && !career.retired && !(career.papers?.length > 0) && !(career.moments?.length > 0) && !careerBiz?.talk;
   const overlays = <>
     {lookEd && career && !career.retired && lookView()}
+    {/* his off-season program (when his season ends), and the camp report when the next one starts */}
+    {careerQuiet && campDue && onCareerCamp && meNow && <OffseasonPlan career={career} team={T} num={meNow.num} age={meNow.age} onPick={onCareerCamp} />}
+    {careerQuiet && !campDue && career.campRep && career.campRep.yr === yr && !career.campRep.seen && onCampSeen && <CampReport career={career} rep={career.campRep} team={T} num={meNow?.num} onClose={onCampSeen} />}
     {/* a milestone moment, the week he passes it */}
     {career && !career.retired && career.papers?.length > 0 && onCareerPaper && (() => { const me = roster.find((p) => p.id === career.pid) || (ut?.ir || []).find((p) => p.id === career.pid) || (ut?.ps || []).find((p) => p.id === career.pid); return <CareerPaper paper={career.papers[0]} more={career.papers.length - 1} career={career} team={T} who={{ name: career.name, pos: CAREER_POS[career.key]?.label?.toLowerCase() || career.key, club: T.name, city: T.city, salary: me?.salary || 0, num: me?.num }} onClose={onCareerPaper} />; })()}
     {career && !career.retired && !(career.papers?.length > 0) && careerBiz?.talk && onCareerBiz && !(career.moments?.length > 0) && (() => { const me = roster.find((p) => p.id === career.pid) || (ut?.ir || []).find((p) => p.id === career.pid); const rings = ringYears(career, champs).length; return <GmOffice career={career} team={T} num={me?.num} age={careerBiz.age} seasons={(career.seasons || []).length + (sp !== "preseason" && !(career.seasons || []).some((s) => s.yr === yr) ? 1 : 0)} rings={rings} onRetire={() => onCareerBiz({ kind: "retire" })} onFinal={() => onCareerBiz({ kind: "final" })} />; })()}

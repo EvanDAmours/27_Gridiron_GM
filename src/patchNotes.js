@@ -3374,4 +3374,9 @@ export const PATCH_NOTES = [
     "The new look shows everywhere he does: the Career tab, his player card, the newspaper, his big moments and his Hall of Fame plaque.",
     "On a phone held sideways, the Career tab's numbers under his name no longer run off the edge.",
   ] },
+  { v: "10.25", date: "2026-12-30", title: "The off-season counts", notes: [
+    "Career Mode: when your player's season ends, you choose how he spends the off-season. Speed school builds speed, acceleration, agility and the quick-twitch skills. The weight room builds strength, stamina and the skills that take or give a hit. The film room builds reads, routes and technique, and earns the coaches' trust. Rest and rehab halves what the years take, and helps a bad injury from that season heal.",
+    "Young players gain the most. A 22-year-old can come back two or three points better, a player in his prime a point or two, and a veteran mostly slows the decline. If you skip the choice, the staff picks for you.",
+    "When the new season starts, a camp report shows his rating before and after, and the skills that grew.",
+  ] },
 ];

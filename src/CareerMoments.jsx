@@ -4,6 +4,8 @@
 import React, { useState } from "react";
 import { MOBILE } from "./mobile.js";
 import { milestoneLabel, presserLines } from "./career.js";
+import { CAMPS, campOf, campScale, staffCamp } from "./careerCamp.js";
+import { PA_LABELS } from "./ui.jsx";
 import { appearanceFrom, spriteURL, teamColors } from "./careerAppearance.js";
 import PixelLogo from "./PixelLogo.jsx";
 import { SANS, SERIF, INK, Pix, Btn } from "./careerUI.jsx";
@@ -167,6 +169,68 @@ export function AgentCall({ career, call, team, num, agent, onHold, onReport, on
               <Btn kind="dark" onClick={onReport} style={{ flex: "1 1 160px" }}>Report to camp</Btn>
             </>}
           </div>
+        </div>
+      </div>
+    </div>);
+}
+
+// ---- the off-season program: when his season ends, how he spends the months before camp (careerCamp.js) ----
+export function OffseasonPlan({ career, team, num, age, onPick }) {
+  const narrow = MOBILE || (typeof window !== "undefined" && window.innerWidth < 760);
+  const url = spriteURL(appearanceFrom(career.look, { name: career.name, number: num ?? 0, position: career.key }), teamColors(team), "full", 1);
+  const first = String(career.name || "").split(" ")[0], s = campScale(age || 22), staff = staffCamp(age);
+  const outlook = s >= 0.8 ? "He's young: a big summer can change his career." : s >= 0.5 ? "In his prime: a good summer still adds a step." : "The years are coming. The work slows them down, a little.";
+  return (
+    <div role="dialog" aria-label="His off-season program" style={{ position: "fixed", inset: 0, zIndex: 80, background: "#000c", display: "flex", alignItems: "center", justifyContent: "center", padding: 12 }}>
+      <style>{CSS}</style>
+      <div style={{ width: "100%", maxWidth: 520, maxHeight: "100%", display: "flex", flexDirection: "column", background: "#fff", boxShadow: "0 0 0 4px #111, 8px 8px 0 4px #0a1f6b", animation: "ggmPop .25s steps(4) both", fontFamily: SANS }}>
+        <div style={{ background: "#14532d", padding: narrow ? "10px 12px 0" : "14px 16px 0", display: "flex", alignItems: "flex-end", gap: 12, boxShadow: "inset 0 -4px 0 #111", flex: "none" }}>
+          {url && <img src={url} alt={career.name} width={narrow ? 40 : 48} height={narrow ? 80 : 96} style={{ imageRendering: "pixelated" }} />}
+          <div style={{ paddingBottom: 10, minWidth: 0 }}>
+            <Pix text="THE OFF-SEASON" px={narrow ? 3 : 4} color="#ffd166" shadow="#000" />
+            <div style={{ fontFamily: SERIF, fontSize: 14, color: "#d1fae5", marginTop: 4, lineHeight: 1.3 }}>How does {first} spend it? {outlook}</div>
+          </div>
+        </div>
+        <div style={{ padding: narrow ? 10 : 14, display: "grid", gridTemplateColumns: narrow ? "1fr" : "1fr 1fr", gap: 8, overflowY: "auto" }}>
+          {CAMPS.map((c) => <button key={c.id} className="ez-btn" onClick={() => onPick(c.id)} style={{ textAlign: "left", border: 0, cursor: "pointer", background: "#f6f4ea", boxShadow: "inset 0 0 0 3px #111, 3px 3px 0 #0a1f6b", padding: narrow ? "8px 10px" : "10px 12px", color: INK, fontFamily: SANS }}>
+            <div style={{ display: "flex", alignItems: "baseline", gap: 6 }}><span style={{ fontWeight: 900, fontSize: narrow ? 16 : 17 }}>{c.name}</span>{c.id === staff && <span style={{ fontSize: 11, fontWeight: 800, color: "#14532d", background: "#bbf7d0", padding: "1px 5px" }}>STAFF PICK</span>}</div>
+            <div style={{ fontSize: 13, fontWeight: 700, color: "#1d4ed8", marginTop: 2, lineHeight: 1.3 }}>{c.grows}</div>
+            {!narrow && <div style={{ fontFamily: SERIF, fontSize: 13, color: "#555", marginTop: 3, lineHeight: 1.35 }}>{c.line}</div>}
+          </button>)}
+        </div>
+      </div>
+    </div>);
+}
+
+// ---- the camp report: what the summer did ----
+export function CampReport({ career, rep, team, num, onClose }) {
+  const narrow = MOBILE || (typeof window !== "undefined" && window.innerWidth < 760);
+  const url = spriteURL(appearanceFrom(career.look, { name: career.name, number: num ?? 0, position: career.key }), teamColors(team), "full", 1);
+  const camp = campOf(rep.id), d = rep.ovr1 - rep.ovr0, first = String(career.name || "").split(" ")[0];
+  const verdict = d >= 3 ? `${first} comes back a different player.` : d >= 1 ? `${first} comes back better.` : d === 0 ? (rep.eased ? `The rest did its job: ${first} holds his ground.` : `${first} holds his ground.`) : rep.eased ? `The years take a little, less than they would have.` : `The years take a little back.`;
+  const lab = (k) => ({ spd: "Speed", acc: "Acceleration", agi: "Agility", str: "Strength", end: "Stamina", jmp: "Jumping" }[k] || PA_LABELS[k] || k);
+  return (
+    <div role="dialog" aria-label="Training camp report" style={{ position: "fixed", inset: 0, zIndex: 80, background: "#000c", display: "flex", alignItems: "center", justifyContent: "center", padding: 14 }}>
+      <style>{CSS}</style>
+      <div style={{ width: "100%", maxWidth: 440, background: "#fff", boxShadow: "0 0 0 4px #111, 8px 8px 0 4px #0a1f6b", animation: "ggmPop .25s steps(4) both", fontFamily: SANS }}>
+        <div style={{ background: "#14532d", padding: narrow ? "10px 12px 0" : "14px 16px 0", display: "flex", alignItems: "flex-end", gap: 12, boxShadow: "inset 0 -4px 0 #111" }}>
+          {url && <img src={url} alt={career.name} width={narrow ? 48 : 56} height={narrow ? 96 : 112} style={{ imageRendering: "pixelated" }} />}
+          <div style={{ paddingBottom: 10, minWidth: 0, flex: 1 }}>
+            <Pix text="CAMP REPORT" px={narrow ? 3 : 4} color="#ffd166" shadow="#000" />
+            <div style={{ fontSize: 13, fontWeight: 700, color: "#d1fae5", marginTop: 4 }}>{camp?.name || "The off-season"} · age {rep.age}</div>
+            <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginTop: 4 }}>
+              <span style={{ fontWeight: 900, fontSize: 24, color: "#fff" }}>{rep.ovr0}</span><span style={{ color: "#d1fae5", fontWeight: 900 }}>&rarr;</span>
+              <span style={{ fontWeight: 900, fontSize: 30, color: "#ffd166" }}>{rep.ovr1}</span>
+              <span style={{ fontWeight: 900, fontSize: 16, color: d > 0 ? "#86efac" : d < 0 ? "#fca5a5" : "#e5e7eb" }}>{d > 0 ? `+${d}` : d < 0 ? d : "even"}</span>
+            </div>
+          </div>
+        </div>
+        <div style={{ padding: narrow ? "12px 14px 14px" : "16px 20px 18px" }}>
+          <div style={{ fontFamily: SERIF, fontSize: narrow ? 15 : 16, color: "#222", lineHeight: 1.45 }}>{verdict}{rep.heal ? " The injury healed better than anyone hoped." : ""}{rep.trust ? " The coaches noticed the hours in the film room." : ""}</div>
+          {rep.gains?.length > 0 && <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "4px 14px", marginTop: 10 }}>
+            {rep.gains.map(([k, v]) => <div key={k} style={{ display: "flex", justifyContent: "space-between", fontSize: 14, fontWeight: 700, borderBottom: "2px solid #e8e3c8", padding: "2px 0" }}><span>{lab(k)}</span><span style={{ color: "#15803d" }}>+{v}</span></div>)}
+          </div>}
+          <div style={{ marginTop: 14 }}><Btn onClick={onClose} style={{ width: "100%" }}>Continue</Btn></div>
         </div>
       </div>
     </div>);
