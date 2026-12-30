@@ -3398,4 +3398,10 @@ export const PATCH_NOTES = [
     "The packages: a running back is the third-down back. A receiver is the slot in three-wide sets (third and 4 or more, and inside the 20). A tight end plays in two-tight-end and goal-line sets (first and 10, and inside the 10). A linebacker is the nickel linebacker (second or third and 5 or more). A defensive end is the pass-rush specialist (second or third and 6 or more). A backup quarterback runs the short-yardage package (third or fourth and 1, and goal to go inside the 3).",
     "A rotation player plays his package and about half the series besides. Anyone plays when the game is decided. The package shows on the Home and Career pages, and the field tells you when it's your turn.",
   ] },
+  { v: "10.30", date: "2026-12-30", title: "Built different", notes: [
+    "Career Mode: when you create your player you now choose his height, his weight and his hometown. Each position has its own range, and Randomize rolls all three.",
+    "His frame sets his ceilings for the whole career. Heavier means more strength and a harder hit, but his speed tops out lower. Lighter means a quicker first step, but less strength. Taller wins the high point but cuts slower. Shorter has quicker feet but a smaller catch radius. The usual frame for the position caps nothing.",
+    "The creation screen says what his frame is good for and where it tops out. The upgrade screen shows max next to any skill his frame holds back, and no camp, skill point or trait takes him past it.",
+    "His hometown shows on his card. If a club from his home state drafts or signs him, he's the hometown kid: it makes the news, and the coaches start out trusting him a little more.",
+  ] },
 ];

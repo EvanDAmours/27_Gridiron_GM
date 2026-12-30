@@ -45,6 +45,7 @@ import { inMyHof, saveToMyHof } from "./myHof.js";
 import { isRookie, RookieDot } from "./PlayerTags.jsx";
 import { InjTag } from "./InjuryTag.jsx";
 import { injStatus } from "./injuries.js";
+import { bodyCaps, capOf } from "./careerBody.js";
 import { MilestoneMoment, PressConference, GmOffice, AgentCall, OffseasonPlan, CampReport, MentorCard } from "./CareerMoments.jsx";
 import { CareerPaper } from "./CareerPaper.jsx";
 
@@ -508,6 +509,7 @@ export default function EasyShell({ onCareerPaper = null, legacy = null, draftCl
   const upgrades = (me, tight = false) => {
     const pts = pointsOf(career), slots = traitSlots(career), owned = (TRAITS[career.key] || []).filter((t) => (career.traits || []).includes(t.id)), nxt = nextTraitLevel(career);
     const skills = Object.entries(me.posAttrs || {}).filter(([, v]) => typeof v === "number");
+    const bodyCaps0 = career.body ? bodyCaps(career.key, career.body.ht, career.body.wt) : null; // (his frame's ceilings: careerBody.js)
     return (
       <div style={{ marginTop: tight ? 8 : 10, padding: tight ? "6px 8px" : "8px 10px", background: "#fffdf2", boxShadow: "inset 0 0 0 2px #d6cc9c" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: tight ? "nowrap" : "wrap" }}>
@@ -524,10 +526,10 @@ export default function EasyShell({ onCareerPaper = null, legacy = null, draftCl
             </button>))}</div>
         </div>}
         {onCareerUp && upOpen && <div style={{ display: "grid", gridTemplateColumns: narrow ? "1fr 1fr" : "repeat(4, minmax(0,1fr))", gap: 6, marginTop: 8 }}>{skills.map(([k, v]) => {
-          const cost = skillCost(v), can = pts >= cost && v < 99;
+          const cap = capOf(bodyCaps0, k), cost = skillCost(v), can = pts >= cost && v < cap;
           return (
             <div key={k} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 4, padding: "4px 6px", background: "#fff", boxShadow: "inset 0 0 0 2px #e8e3c8" }}>
-              <div style={{ minWidth: 0 }}><div style={{ ...PH, fontSize: 12, color: "#555", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{PA_LABELS[k] || k}</div><div style={{ ...NUM, fontSize: 18 }}>{v}{(career.spent || {})[k] ? <span style={{ fontSize: 12, color: "#15803d" }}> +{career.spent[k]}</span> : null}</div></div>
+              <div style={{ minWidth: 0 }}><div style={{ ...PH, fontSize: 12, color: "#555", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{PA_LABELS[k] || k}</div><div style={{ ...NUM, fontSize: 18 }}>{v}{(career.spent || {})[k] ? <span style={{ fontSize: 12, color: "#15803d" }}> +{career.spent[k]}</span> : null}{cap < 99 ? <span title="His frame's ceiling" style={{ fontSize: 11, color: v >= cap ? "#b91c1c" : "#888", fontWeight: 700 }}> max {cap}</span> : null}</div></div>
               <button className="ez-btn" aria-label={`Raise ${PA_LABELS[k] || k}`} disabled={!can} onClick={() => onCareerUp({ kind: "skill", attr: k })} style={{ minWidth: 40, height: 36, padding: 0, background: can ? "#ffb300" : "#ddd", color: "#1a1000", fontSize: 13, boxShadow: can ? "0 3px 0 #8a5a00" : "none", opacity: can ? 1 : 0.6 }}>{`+1${cost > 1 ? ` (${cost})` : ""}`}</button>
             </div>);
         })}</div>}
@@ -665,7 +667,7 @@ export default function EasyShell({ onCareerPaper = null, legacy = null, draftCl
             <div style={{ ...CLUB, fontSize: land ? 17 : narrow ? 20 : 22, color: INK, lineHeight: 1.1 }}>{career.name}</div>
             <div style={{ ...SERIF, fontSize: 14, color: "#555", marginTop: 2 }}>{cp?.label || career.key}{career.arch && archetypeOf(career.key, career.arch) ? ` · ${archetypeOf(career.key, career.arch).name}` : ""}{me?.num != null ? ` · #${me.num}` : ""}</div>
             <div style={{ ...SERIF, fontSize: 14, color: "#555" }}>{R0 ? `Retired ${R0.yr}` : `${T0.city} ${T0.name}`}</div>
-            {me && <div style={{ ...SERIF, fontSize: 14, color: "#555" }}>Age {me.age}{me.ht_ ? ` · ${typeof me.ht_ === "number" ? `${Math.floor(me.ht_ / 12)}'${me.ht_ % 12}"` : me.ht_}` : ""}{me.wt ? ` · ${me.wt} lb` : ""}</div>}
+            {me && <div style={{ ...SERIF, fontSize: 14, color: "#555" }}>Age {me.age}{me.ht_ ? ` · ${typeof me.ht_ === "number" ? `${Math.floor(me.ht_ / 12)}'${me.ht_ % 12}"` : me.ht_}` : ""}{me.wt ? ` · ${me.wt} lb` : ""}{career.body?.home ? ` · from ${career.body.home}` : ""}</div>}
             <div style={{ display: "flex", gap: land ? 8 : 14, justifyContent: narrow ? "flex-start" : "center", marginTop: 6 }}>
               <div><div style={{ ...PH, fontSize: 11, color: "#666" }}>OVR</div><div style={{ ...NUM, fontSize: land ? 21 : 26, color: "#b07a00" }}>{me?.ovr ?? R0?.ovr ?? "-"}</div></div>
               <div><div style={{ ...PH, fontSize: 11, color: "#666" }}>LEVEL</div><div style={{ ...NUM, fontSize: land ? 21 : 26, color: "#1d4ed8" }}>{career.level}</div></div>

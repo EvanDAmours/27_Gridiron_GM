@@ -14,6 +14,7 @@ const ATTR_LABEL = { accuracy: "Accuracy", touch: "Touch", elusiveness: "Elusive
 import { simCollege, draftGrade } from "./careerCollege.js";
 import { CollegePick, CollegeCareer } from "./CareerCollege.jsx";
 import { ARCHETYPES, archetypeOf, randomName, randomNumber } from "./careerIdentity.js";
+import { BODY, bodyDefault, bodyCaps, capBody, HOMETOWNS } from "./careerBody.js";
 import { SANS, SERIF, BLUE, DEEP, INK, H, GOLD, ORD, nth, Pix, Btn } from "./careerUI.jsx";
 
 const CareerCombine = React.lazy(() => import("./CareerCombine.jsx"));
@@ -71,9 +72,11 @@ export default function CareerCreate({ TEAMS, onStart, onBack }) {
   const [drills, setDrills] = useState(null), [spot, setSpot] = useState(null), [college, setCollege] = useState(null);
   const [tick, setTick] = useState(0), [skip, setSkip] = useState(false); // (draft day: which ticker is running; 3 when all have stopped)
   const [arch, setArch] = useState("arm");
+  const [body, setBody] = useState(() => ({ ...bodyDefault("QB"), home: HOMETOWNS[Math.floor(Math.random() * HOMETOWNS.length)][0] })); // (his frame and hometown: careerBody.js)
   // a new position starts at its first style of play; Randomize rolls a name, a number that fits and a style
-  const setPos = (k) => { setKey(k); setArch(ARCHETYPES[k]?.[0]?.id || null); };
-  const roll = () => { const n = randomName(); setFirst(n.first); setLast(n.last); setNum(String(randomNumber(key))); const as = ARCHETYPES[key] || []; if (as.length) setArch(as[Math.floor(Math.random() * as.length)].id); };
+  const setPos = (k) => { setKey(k); setArch(ARCHETYPES[k]?.[0]?.id || null); setBody((b) => ({ ...b, ...bodyDefault(k) })); };
+  const roll = () => { const n = randomName(); setFirst(n.first); setLast(n.last); setNum(String(randomNumber(key))); const as = ARCHETYPES[key] || []; if (as.length) setArch(as[Math.floor(Math.random() * as.length)].id);
+    const B = BODY[key], r = (lo, hi) => lo + Math.floor(Math.random() * (hi - lo + 1)); setBody({ ht: r(B.ht[0], B.ht[1]), wt: r(B.wt[0] / 5, B.wt[1] / 5) * 5, home: HOMETOWNS[Math.floor(Math.random() * HOMETOWNS.length)][0] }); };
   const style = archetypeOf(key, arch);
   const name = `${first.trim()} ${last.trim()}`.trim(), pos = CAREER_POS[key].pos, jersey = Math.max(0, Math.min(99, parseInt(num, 10) || 0));
   const ok = first.trim().length >= 1 && last.trim().length >= 2 && num !== "";
@@ -115,7 +118,7 @@ export default function CareerCreate({ TEAMS, onStart, onBack }) {
         <div style={{ display: "flex", alignItems: "baseline", gap: 10, padding: rp }}><span style={{ flex: 1, fontWeight: 700, fontSize: land ? 14 : 15, color: INK }}>Position drill</span><span style={{ fontWeight: 900, fontSize: land ? 15 : 17, color: INK }}>{Math.round((drills.skill ?? 0) * 100)} / 100</span></div>
       </div>);
     // what the workout made him: his body's ratings come straight from these numbers, and the drill moves two skills
-    const ratings = (() => { const ph = combToPhys(combine), b = drillBoost(pos, drills.skill); const tone = (v) => (v >= 80 ? "#15803d" : v >= 65 ? INK : "#b91c1c"); return (
+    const ratings = (() => { const ph = capBody(combToPhys(combine), bodyCaps(key, body.ht, body.wt)), b = drillBoost(pos, drills.skill); const tone = (v) => (v >= 80 ? "#15803d" : v >= 65 ? INK : "#b91c1c"); return (
       <div style={{ marginTop: land ? 0 : 10 }}>
         <div style={{ fontWeight: 900, fontSize: 12, letterSpacing: 1, color: "#0b2a8f", marginBottom: 4 }}>YOUR STARTING RATINGS FROM THE COMBINE</div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(5, minmax(0,1fr))", gap: 4 }}>
@@ -211,7 +214,7 @@ export default function CareerCreate({ TEAMS, onStart, onBack }) {
             {spot.undrafted ? "Nobody's handing you anything. Make the roster, then make plays." : spot.rd <= 2 ? "A high pick: they'll expect you to play early." : spot.rd <= 4 ? "A mid-round pick with a chance to earn snaps." : "A late-round flyer. Earn it."} Make plays to earn XP, level up, and win the job.
           </div>
         </div>}
-        {shown && buttons(<Btn key="s" onClick={() => onStart({ name, key, spot, look, num: jersey, combine, ovr, grade, college, arch: style?.id || null, skill: drills?.skill ?? 0.5 })}>Start my career</Btn>)}
+        {shown && buttons(<Btn key="s" onClick={() => onStart({ name, key, spot, look, num: jersey, combine, ovr, grade, college, arch: style?.id || null, skill: drills?.skill ?? 0.5, body })}>Start my career</Btn>)}
       </div></div>);
   }
 
@@ -219,7 +222,7 @@ export default function CareerCreate({ TEAMS, onStart, onBack }) {
   if (narrow) return (
     <div className="ez" style={{ height: "100dvh", background: BLUE, fontFamily: SANS, padding: "calc(8px + env(safe-area-inset-top)) 10px calc(8px + env(safe-area-inset-bottom))", display: "flex", flexDirection: "column", overflow: "hidden" }}>
       {short !== "tiny" && <div style={{ display: "flex", justifyContent: "center", marginBottom: 8, flex: "none" }}><Pix text="CREATE YOUR PLAYER" px={2} color="#ffb300" shadow="#3a2200" /></div>}
-      <CareerDesigner compact short={short} app={look} setApp={setApp} first={first} setFirst={setFirst} last={last} setLast={setLast} num={num} setNum={setNum} posKey={key} setPosKey={setPos} arch={arch} setArch={setArch} onRandomize={roll}
+      <CareerDesigner compact short={short} app={look} setApp={setApp} first={first} setFirst={setFirst} last={last} setLast={setLast} num={num} setNum={setNum} posKey={key} setPosKey={setPos} arch={arch} setArch={setArch} body={body} setBody={setBody} onRandomize={roll}
         footer={<div style={{ display: "flex", gap: 8, marginTop: 8, flex: "none" }}>
           <Btn kind="dark" onClick={onBack} style={{ flex: "0 0 auto", padding: "12px 16px", fontSize: 16 }}>Back</Btn>
           <Btn onClick={() => setStep("college")} disabled={!ok} style={{ flex: 1, padding: "12px 10px", fontSize: 16 }}>{ok ? "Pick your college" : "Name him to go on"}</Btn>
@@ -229,7 +232,7 @@ export default function CareerCreate({ TEAMS, onStart, onBack }) {
     <div className="ez" style={page}><div style={{ width: "100%", maxWidth: 1200 }}>
       <div style={{ display: "flex", justifyContent: "center", marginBottom: 8 }}><Pix text="CAREER MODE" px={narrow ? 4 : 5} color="#ffb300" shadow="#3a2200" /></div>
       <div style={{ ...H, fontSize: narrow ? 15 : 17, textAlign: "center", marginBottom: 16, lineHeight: 1.4 }}>Create your player. Then play college ball, run the combine, get drafted, win rings, make the Hall of Fame.</div>
-      <CareerDesigner app={look} setApp={setApp} first={first} setFirst={setFirst} last={last} setLast={setLast} num={num} setNum={setNum} posKey={key} setPosKey={setPos} arch={arch} setArch={setArch} onRandomize={roll} wide={!narrow} />
+      <CareerDesigner app={look} setApp={setApp} first={first} setFirst={setFirst} last={last} setLast={setLast} num={num} setNum={setNum} posKey={key} setPosKey={setPos} arch={arch} setArch={setArch} body={body} setBody={setBody} onRandomize={roll} wide={!narrow} />
       <div style={{ fontFamily: SERIF, fontSize: 15, color: "#dbe6ff", textAlign: "center", marginTop: 16, lineHeight: 1.45 }}>Next: pick your college and play it out. Then the NFL Combine: your college career and your drills decide your starting rating and where you go in the draft.</div>
       {buttons(<Btn key="c" onClick={() => setStep("college")} disabled={!ok}>Pick your college</Btn>, <Btn key="b" kind="dark" onClick={onBack}>Back</Btn>)}
     </div></div>);

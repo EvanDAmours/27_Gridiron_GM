@@ -8,6 +8,8 @@ import { CAREER_POS, CAREER_KEYS } from "./career.js";
 import { PlayerSpriteRenderer as R, STARTER, appearanceFrom } from "./careerAppearance.js";
 import PlayerSprite from "./PlayerSprite.jsx";
 import { ARCHETYPES, archetypeOf } from "./careerIdentity.js";
+import { BODY, HOMETOWNS, htText, bodyNote, homeClubs } from "./careerBody.js";
+import { PA_LABELS } from "./ui.jsx";
 
 // ---- the creator's labels ----
 const LABELS = { darkBrown: "Dark brown", detroit: "Honolulu blue", royal: "Royal blue", none: "None", on: "On", shaved: "Shaved", "short-fade": "Short fade", "buzz-cut": "Buzz cut", "crew-cut": "Crew cut", "curly-top": "Curly top", "side-part": "Side part", "diamond-left": "Left stud", "diamond-right": "Right stud", "diamond-pair": "Both studs", diamond: "Diamond chain", silver: "Silver", tennis: "Diamond tennis", cuban: "Iced Cuban", "gold-cuban": "Gold Cuban", rope: "Gold rope", "gold-tennis": "Gold tennis", round: "Round diamond", princess: "Princess-cut diamond", hoop: "Diamond hoop", cross: "Cross", false: "Off", true: "On" };
@@ -96,6 +98,14 @@ const CSS = `
 .cc.compact .posrow{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
 .cc.compact .posrow .choice{padding:0;min-height:36px;font-size:15px;font-weight:900}
 .cc.compact .bnote{font-size:11.5px;color:#555d60;line-height:1.3}
+.cc .step button:disabled{background:#9aa5b8;cursor:default}
+.cc .frame{display:flex;flex-direction:column;gap:6px;max-width:520px}
+.cc .frame .crow{display:flex;align-items:center;gap:8px;min-height:36px}
+.cc .frame .crow>.rl{width:52px;flex:none;font-size:12px;font-weight:900;color:#202529}
+.cc .frame .step{flex:1;min-width:0;display:flex;align-items:stretch;height:36px;border:1px solid #acb8c5;background:#e7ebf1}
+.cc .frame .step button{border:0;background:#1d48c8;color:#fff;width:32px;flex:none;font-size:18px;font-weight:900;line-height:1;padding:0;border-radius:0}
+.cc .frame .step .sv{flex:1;min-width:0;border:0;background:transparent;color:#212c3e;font-size:13px;font-weight:800;display:flex;align-items:center;justify-content:center;white-space:nowrap;overflow:hidden}
+.cc .frame .bnote{font-size:12.5px;color:#555d60;line-height:1.35}
 .cc.compact .fieldlabel{margin:7px 0 4px}
 .cc.compact .choice{padding:6px 8px;min-height:32px}
 .cc.compact .choice.swatch{width:30px;height:30px;min-height:30px}
@@ -116,7 +126,7 @@ const CTABS = [["player", "Player"], ["look", "Look"], ["gear", "Gear"], ["jewel
 // lookOnly: a career under way, his look changed in the locker room. No name, number, position, style, build
 // or uniform (all set once the career starts; his club's colours dress him, shown in `colors`); Randomize
 // leaves his build alone, and Reset goes back to the look he came in with (`resetTo`).
-export default function CareerDesigner({ app, setApp, first, setFirst, last, setLast, num, setNum, posKey, setPosKey, arch, setArch = () => {}, onRandomize = null, wide, compact = false, short = false, footer = null, lookOnly = false, colors = null, resetTo = null, land = false }) {
+export default function CareerDesigner({ app, setApp, first, setFirst, last, setLast, num, setNum, posKey, setPosKey, arch, setArch = () => {}, body = null, setBody = null, onRandomize = null, wide, compact = false, short = false, footer = null, lookOnly = false, colors = null, resetTo = null, land = false }) {
   const [tab, setTab] = useState(lookOnly ? (compact ? "look" : "appearance") : "player");
   const a = appearanceFrom(app);
   const set = (k, v) => setApp((x) => appearanceFrom({ ...x, [k]: v }));
@@ -149,6 +159,24 @@ export default function CareerDesigner({ app, setApp, first, setFirst, last, set
       <label><F>Number</F><input className="input" aria-label="Jersey number" inputMode="numeric" maxLength={2} value={num} onChange={(e) => setNum(e.target.value.replace(/\D/g, "").slice(0, 2))} style={{ textAlign: "center" }} /></label>
     </div>);
   const positions = <div className={compact ? "posgrid" : "group"} role="radiogroup" aria-label="Position">{CAREER_KEYS.map((k) => <button key={k} type="button" role="radio" aria-checked={k === posKey} aria-pressed={k === posKey} className="choice pos" onClick={() => setPosKey(k)}><b>{k}</b><span>{CAREER_POS[k].label}</span></button>)}</div>;
+
+  // ---- his frame (careerBody.js): height and weight steppers within his position's range, his hometown,
+  // and a line on what the frame caps ----
+  const B = BODY[posKey] || BODY.QB;
+  const setB = (f) => setBody?.((b) => ({ ...b, ...f(b) }));
+  const homeI = body ? Math.max(0, HOMETOWNS.findIndex(([p]) => p === body.home)) : 0;
+  const Num = ({ label: l, val, lo, hi, d, text }) => (
+    <div className="step" role="group" aria-label={l}>
+      <button type="button" aria-label={`Less ${l}`} disabled={val <= lo} onClick={() => setB(() => ({ [l]: Math.max(lo, val - d) }))}>&lsaquo;</button>
+      <span className="sv" aria-label={`${l}: ${text}`}>{text}</span>
+      <button type="button" aria-label={`More ${l}`} disabled={val >= hi} onClick={() => setB(() => ({ [l]: Math.min(hi, val + d) }))}>&rsaquo;</button>
+    </div>);
+  const frame = body && setBody && <>
+    <div className="crow"><span className="rl">Size</span><Num label="ht" val={body.ht} lo={B.ht[0]} hi={B.ht[1]} d={1} text={htText(body.ht)} /><Num label="wt" val={body.wt} lo={B.wt[0]} hi={B.wt[1]} d={5} text={`${body.wt} lb`} /></div>
+    <div className="crow"><span className="rl">From</span>
+      <div className="step" role="group" aria-label="Hometown"><button type="button" aria-label="Previous hometown" onClick={() => setB(() => ({ home: HOMETOWNS[(homeI - 1 + HOMETOWNS.length) % HOMETOWNS.length][0] }))}>&lsaquo;</button><button type="button" className="sv" aria-label={`Hometown: ${body.home}`} onClick={() => setB(() => ({ home: HOMETOWNS[(homeI + 1) % HOMETOWNS.length][0] }))}>{body.home}</button><button type="button" aria-label="Next hometown" onClick={() => setB(() => ({ home: HOMETOWNS[(homeI + 1) % HOMETOWNS.length][0] }))}>&rsaquo;</button></div></div>
+    <div className="bnote">{bodyNote(posKey, body.ht, body.wt, PA_LABELS)}{homeClubs(body.home).length ? " A club from his home state makes him the hometown kid." : ""}</div>
+  </>;
 
   // ---- the phone's one-line pickers: arrows step through the choices (tapping the choice steps on too); a
   // colour shows as its swatch ----
@@ -196,6 +224,7 @@ export default function CareerDesigner({ app, setApp, first, setFirst, last, set
             {ar && <div className="bnote">{ar.desc}</div>}
             <Row l="Build" k="build" />
             {!ar && <div className="bnote">{BUILD_NOTE[a.build]}</div>}
+            {frame}
           </>}
           {tab === "look" && <>
             <Row l="Complexion" k="skinTone" />
@@ -255,6 +284,7 @@ export default function CareerDesigner({ app, setApp, first, setFirst, last, set
                   <div className="note">{ar.desc}</div></>}
                 <F>Build</F><Group k="build" />
                 <div className="note">{BUILD_NOTE[a.build]}</div>
+                {frame && <><F>Size and hometown</F><div className="frame">{frame}</div></>}
               </section>
               <section className="section"><h2>Uniform</h2>
                 <F>Jersey</F><Group k="jerseyColor" />
