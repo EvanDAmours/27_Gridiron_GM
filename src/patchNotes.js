@@ -3385,4 +3385,9 @@ export const PATCH_NOTES = [
     "Around week 7 there's a moment. A warm mentor stays late to work with him. A cold one freezes him out, and you choose whether to keep your head down or have it out. Having it out can win the veteran over, or start a fight that ends up in the papers and costs coaches' trust.",
     "What he learned shows in the off-season, in the camp report: a point or two of rating and better reads and technique, more if he won over a cold one. If he's still young and the same veteran is around, the offer comes again.",
   ] },
+  { v: "10.27", date: "2026-12-30", title: "More than money", notes: [
+    "Career Mode: when his contract is up, every club that makes an offer has a Roster link. It opens that club's whole roster, offense and defense, with his position group marked, so you can see who you'd be playing with and who you'd be competing against.",
+    "Offers can come with more than a salary. A club that wouldn't start him can promise him the job (he arrives a starter), a club can pay a signing bonus up front (added to his career earnings), and a good player can get a no-trade clause.",
+    "A no-trade clause means the club can't trade him while the deal runs. The papers can still talk, and he can still ask to be moved. It shows on his contract line.",
+  ] },
 ];

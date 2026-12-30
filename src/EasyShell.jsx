@@ -39,7 +39,7 @@ import { characterTags, money as cash } from "./careerCharacter.js";
 import { FateCard } from "./CareerFate.jsx";
 import { fmt as lfmt } from "./careerLegacy.js";
 import { normName } from "./history.js";
-import { CAREER_POS, agentOf, isVet, ringYears, legacyRating, legacyTier, xpToNext, careerRole, trustOf, hofScore, hofVerdict, careerTotals, HONOR_NAME, TRAITS, traitSlots, nextTraitLevel, skillCost, POINTS_PER_LEVEL, pointsOf } from "./career.js";
+import { CAREER_POS, agentOf, isVet, ringYears, legacyRating, legacyTier, xpToNext, careerRole, trustOf, hofScore, hofVerdict, careerTotals, HONOR_NAME, PERK_NAME, perkText, TRAITS, traitSlots, nextTraitLevel, skillCost, POINTS_PER_LEVEL, pointsOf } from "./career.js";
 import { archetypeOf } from "./careerIdentity.js";
 import { inMyHof, saveToMyHof } from "./myHof.js";
 import { isRookie, RookieDot } from "./PlayerTags.jsx";
@@ -321,6 +321,7 @@ export default function EasyShell({ onCareerPaper = null, legacy = null, draftCl
   const [card, setCard] = useState(null);       // the player card open: { id, ti, p }
   const [upOpen, setUpOpen] = useState(false);  // Career Mode: the upgrades panel open
   const [retireAsk, setRetireAsk] = useState(false); // Career Mode: "are you sure?" before he retires
+  const [clubLook, setClubLook] = useState(null); // Career Mode: an offering club's roster open, { ti, side, o }
   const [lookEd, setLookEd] = useState(null);   // Career Mode: the locker room open, { now: his look as he came in, draft: the change }
   const [slot, setSlot] = useState(null);       // the lineup spot being chosen
   const [devPick, setDevPick] = useState(null); // the development focus side being chosen
@@ -553,14 +554,19 @@ export default function EasyShell({ onCareerPaper = null, legacy = null, draftCl
           <div style={{ ...PH, fontSize: 12, color: "#555", textTransform: "uppercase", letterSpacing: 0.5 }}>In the news</div>
           {[...career.news].reverse().slice(0, 3).map((n, i) => <div key={i} style={{ ...SERIF, fontSize: 14, marginTop: 3, color: i ? "#555" : INK }}><span style={{ ...NUM, fontSize: 12, color: "#888" }}>{n.sp === "regular" ? `WK ${n.wk || 1}` : String(n.yr)} </span>{n.text}</div>)}
         </div>}
-        {!B.dealDue && <div style={{ ...SERIF, fontSize: 14 }}>Contract: <b>signed through {B.through}</b>, ${B.salary}M a year</div>}
+        {!B.dealDue && <div style={{ ...SERIF, fontSize: 14 }}>Contract: <b>signed through {B.through}</b>, ${B.salary}M a year{career.noTrade && career.noTrade.thru >= yr ? ", with a no-trade clause" : ""}</div>}
         {B.dealDue && <>
           {head("Your contract is up", "#b45309")}
           {!offers ? <div style={{ marginTop: 6 }}><Btn onClick={() => onCareerBiz({ kind: "offers" })}>Hear the offers</Btn></div>
             : <>{/* why the price is what it is: his rating's market, his injuries, his age, his club's trust */}
               {(career.offers?.why || []).length > 0 && <div style={{ ...SERIF, fontSize: 13, color: "#555", marginTop: 4 }}><b style={{ color: INK }}>Your agent: </b>{career.offers.why.join(" ")}</div>}
               </>}
-          {offers && offers.map((o, i) => club(o.ti, <Btn kind={o.own ? "gold" : "blue"} onClick={() => onCareerBiz({ kind: "sign", i })}>{o.own ? "Re-sign" : "Sign"}</Btn>, `${o.yrs} yr${o.yrs > 1 ? "s" : ""}, $${o.sal}M a year. ${ROLE[o.role]}${o.role !== "starter" && o.ahead ? ` behind ${o.ahead}` : ""}.${o.capped ? " All the cap room they have." : ""}`))}
+          {offers && offers.map((o, i) => club(o.ti, <div style={{ display: "flex", flexDirection: "column", gap: 4, flex: "none" }}>
+              <Btn kind={o.own ? "gold" : "blue"} onClick={() => onCareerBiz({ kind: "sign", i })} style={{ padding: "8px 12px" }}>{o.own ? "Re-sign" : "Sign"}</Btn>
+              <button className="ez-click" onClick={() => setClubLook({ ti: o.ti, side: CAREER_POS[career.key]?.side === "def" ? "defense" : "offense", o })} style={{ ...PH, fontSize: 12, background: "none", border: 0, padding: "2px 0", color: "#1d4ed8", textDecoration: "underline", cursor: "pointer" }}>Roster</button>
+            </div>, <>{`${o.yrs} yr${o.yrs > 1 ? "s" : ""}, $${o.sal}M a year. ${o.perks?.some((k) => k.id === "start") ? "Starter (promised)" : `${ROLE[o.role]}${o.role !== "starter" && o.ahead ? ` behind ${o.ahead}` : ""}`}.${o.capped ? " All the cap room they have." : ""}`}
+              {(o.perks || []).length > 0 && <span style={{ display: "flex", flexWrap: "wrap", gap: 4, marginTop: 3 }}>{o.perks.map((k) => <span key={k.id} style={{ ...PH, fontSize: 11, background: "#ffbf13", color: INK, padding: "1px 5px", boxShadow: "inset 0 0 0 1px #8a6400" }}>{perkText(k)}</span>)}</span>}</>))}
+          {offers && offers.some((o) => (o.perks || []).length) && <div style={{ ...SERIF, fontSize: 12, color: "#666", marginTop: 4 }}>A promised job starts him. A signing bonus is paid now. A no-trade clause means the club can't trade him while the deal runs.</div>}
           {offers && !offers.some((o) => o.own) && <div style={{ ...SERIF, fontSize: 13, color: "#b91c1c", marginTop: 4 }}>{career.offers?.ownCap != null ? `Your club didn't make an offer: they have $${career.offers.ownCap}M in cap space, not enough for you.` : "Your club didn't make an offer: the staff lost faith."}</div>}
         </>}
         {suitors && <>
@@ -1642,6 +1648,36 @@ export default function EasyShell({ onCareerPaper = null, legacy = null, draftCl
   const views = { home, career: careerTab, team: teamView, schedule: () => schedule(), league: leagueView, playoffs: playoffsTab, moves: movesView };
   const page = (views[career && view === "moves" ? "home" : view] || views.home)();
   const tabClick = (k) => { setView(k); setCard(null); if (k === "moves") setS("moves", sp === "draft" ? "draft" : sp === "freeagency" ? "fa" : sub.moves); };
+  // ---- Career Mode, an offering club's roster: the whole team by position, his group marked, where he'd fit ----
+  const clubView = () => {
+    const { ti, side, o } = clubLook, t = teams[ti]; if (!t) return null;
+    const mine = CAREER_POS[career.key] || {}, myPos = mine.mpos ? [mine.pos, mine.mpos] : [mine.pos];
+    const OFF = ["QB", "RB", "FB", "WR", "TE", "LT", "LG", "C", "RG", "RT", "OL", "OT", "OG", "G", "T"];
+    const all = (t.roster || []).filter((p) => !p.career && (side === "offense" ? OFF.includes(p.pos) : !OFF.includes(p.pos)));
+    const groups = [...new Set(all.map((p) => p.pos))].sort((a, b) => POS_ORDER.indexOf(a) - POS_ORDER.indexOf(b)).map((pos) => [pos, all.filter((p) => p.pos === pos).sort((a, b) => b.ovr - a.ovr)]);
+    const rec = t.w != null ? `${t.w || 0}-${t.l || 0}${t.t ? `-${t.t}` : ""}` : null, cols = narrow ? 2 : 4;
+    return <div role="dialog" aria-label="Club roster" style={{ position: "fixed", inset: 0, zIndex: 60, background: "#000c", display: "flex", alignItems: "center", justifyContent: "center", padding: narrow ? "calc(8px + env(safe-area-inset-top)) 8px calc(8px + env(safe-area-inset-bottom))" : 20 }}>
+      <div style={{ width: "100%", maxWidth: 920, background: "#fffdf2", boxShadow: "0 0 0 4px #111, 6px 6px 0 4px #0a1f6b", display: "flex", flexDirection: "column", minHeight: 0, maxHeight: "100%" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 10, padding: narrow ? "8px 10px" : "12px 16px", background: "#1f2937", flex: "none" }}>
+          <Logo ab={TEAMS[ti].ab} size={narrow ? 32 : 40} />
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ ...PH, color: "#ffbf13", fontSize: narrow ? 16 : 20, fontWeight: 900, textShadow: "2px 2px 0 #000" }}>{TEAMS[ti].city} {TEAMS[ti].name}</div>
+            <div style={{ ...SERIF, color: "#e5e7eb", fontSize: 13 }}>{[rec && `${rec} last season`, `${o.yrs} yr${o.yrs > 1 ? "s" : ""} at $${o.sal}M`, o.perks?.some((k) => k.id === "start") ? "the job promised" : o.role === "starter" ? "he'd start" : o.ahead ? `behind ${o.ahead}` : null].filter(Boolean).join(" · ")}</div>
+          </div>
+          <Btn kind="gold" onClick={() => setClubLook(null)} style={{ padding: "8px 14px", flex: "none" }}>Close</Btn>
+        </div>
+        <div style={{ padding: narrow ? "8px 8px 10px" : "12px 16px 14px", display: "flex", flexDirection: "column", minHeight: 0, flex: "1 1 auto" }}>
+          <Seg mb={8} items={[["offense", "Offense"], ["defense", "Defense"]]} on={side} set={(v) => setClubLook((c) => c && { ...c, side: v })} />
+          <div style={{ columnCount: cols, columnGap: narrow ? 8 : 14, overflowY: "auto", minHeight: 0 }}>
+            {groups.map(([pos, ps]) => { const me = myPos.includes(pos); return <div key={pos} style={{ breakInside: "avoid", marginBottom: 6, background: me ? "#fff3c4" : "#fff", boxShadow: me ? "inset 0 0 0 2px #b45309" : "inset 0 0 0 1px #e8e3c8", padding: "3px 6px" }}>
+              <div style={{ ...PH, fontSize: 11, color: me ? "#b45309" : "#555", letterSpacing: 0.5 }}>{pos}{me ? " · HIS SPOT" : ""}</div>
+              {ps.map((p) => <div key={p.id} style={{ display: "flex", gap: 4, fontFamily: SANS, fontSize: narrow ? 12 : 13, lineHeight: 1.35 }}><span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.name}{p.age >= 30 ? <span style={{ color: "#888" }}> {p.age}</span> : null}</span><b style={{ ...NUM, fontSize: narrow ? 12 : 13 }}>{p.ovr}</b></div>)}
+            </div>; })}
+          </div>
+        </div>
+      </div>
+    </div>;
+  };
   const lookView = () => {
     const tall = typeof window === "undefined" ? 800 : window.innerHeight, short = tall < 600 ? "tiny" : tall < 700;
     const setDraft = (f) => setLookEd((L) => (L ? { ...L, draft: typeof f === "function" ? f(L.draft) : f } : L));
@@ -1665,6 +1701,7 @@ export default function EasyShell({ onCareerPaper = null, legacy = null, draftCl
   const careerQuiet = career && !career.retired && !(career.papers?.length > 0) && !(career.moments?.length > 0) && !careerBiz?.talk;
   const overlays = <>
     {lookEd && career && !career.retired && lookView()}
+    {clubLook && career && !career.retired && clubView()}
     {/* his off-season program (when his season ends), and the camp report when the next one starts */}
     {/* the veteran: his offer in camp (after the agent's call), the moment mid-season, and the reply */}
     {careerQuiet && onCareerBiz && career.mentor?.yr === yr && (career.mentor.status === "offered" || career.mentor.reply || mentorBeatDue) && !(career.agentCall?.yr === yr && !career.agentCall.done) && (() => { const m = career.mentor, vet = [...roster, ...(ut?.ir || [])].find((p) => p.id === m.pid); return <MentorCard career={career} m={m} beat={mentorBeatDue && !m.reply} team={T} num={meNow?.num} vetPic={vet ? <PixelFace p={vet} size={narrow ? 56 : 64} /> : null} onAct={(act) => onCareerBiz({ kind: "mentor", act })} />; })()}

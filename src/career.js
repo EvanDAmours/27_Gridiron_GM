@@ -456,6 +456,19 @@ export const careerOptionDue = (c, me, yr) => neverSigned(c, me) && me.draftPk >
 // can, if that's close; if nobody can, the club with the most room offers him what it has (min: the
 // league minimum), so a career never ends for want of a deal.
 const r2 = (v) => Math.floor(v * 100) / 100;
+// More than money: a club can promise him the job (he arrives with the trust that starts him), pay a
+// signing bonus up front, or give him a no-trade clause (the GM can't move him while the deal runs; he can
+// still ask out). A club that would start him anyway doesn't promise what it's giving.
+export const START_TRUST = 72;
+export const PERK_NAME = { start: "Starting job promised", bonus: "Signing bonus", notrade: "No-trade clause" };
+export function offerPerks(o, me, rand = Math.random) {
+  const perks = [];
+  if (!o.own && o.role !== "starter" && rand() < 0.45) perks.push({ id: "start" });
+  if (rand() < (o.own ? 0.35 : 0.5)) perks.push({ id: "bonus", amt: r2(Math.max(0.5, o.sal * (0.3 + rand() * 0.5))) });
+  if ((me.ovr || 0) >= 78 && rand() < (o.own ? 0.4 : 0.3)) perks.push({ id: "notrade" });
+  return perks;
+}
+export const perkText = (k) => (k.id === "bonus" ? `$${k.amt}M signing bonus` : PERK_NAME[k.id] || k.id);
 export function contractOffers(c, me, teams, myTi, rand = Math.random, { room = () => Infinity, min = 0.8, yr = 0 } = {}) {
   if (!c || !me) return [];
   // (the price, and why: his rating, his age, his injuries; shown with the offers)
@@ -473,6 +486,7 @@ export function contractOffers(c, me, teams, myTi, rand = Math.random, { room = 
   for (const ti of clubs) { if (picks.length >= 3) break; if (picks.some((x) => x.ti === ti)) continue; const want = Math.max(min, base * 0.9), have = room(teams[ti], false); if (have >= Math.max(min, want * 0.6) && have < want) picks.push({ ti, sal: have, capped: true }); }
   if (!out.length && !picks.length) { const ti = clubs.slice().sort((a, b) => room(teams[b], false) - room(teams[a], false))[0]; if (ti != null) picks.push({ ti, sal: Math.max(min, Math.min(base, room(teams[ti], false))), capped: true }); }
   for (const x of picks) out.push({ ti: x.ti, own: false, yrs: 1 + Math.floor(rand() * maxY), sal: r2(x.sal), capped: x.capped, ...roleAt(teams[x.ti], me, c.key) });
+  for (const o of out) o.perks = offerPerks(o, me, rand);
   return out;
 }
 // The reasons behind the price, in a line each: the market for his rating, his injuries, his age, and his
@@ -561,7 +575,7 @@ export const overpaid = (key, me) => (me?.salary || 0) > Math.max(3, marketPay(k
 // builds heat; the papers notice first (the rumours, then the club shopping him), and only once he's been
 // on the block does the deal come, wherever the GM sends him. Playing his way back cools it. A rookie is
 // left alone. Returns { patch (career fields), news (headlines), trade: null | "req" | "gm" }.
-export function gmTradeCheck(c, me, club, { sp, wk, deadlineWk, rand = Math.random }) {
+export function gmTradeCheck(c, me, club, { sp, wk, deadlineWk, yr = null, rand = Math.random }) {
   const out = { patch: {}, news: [], trade: null };
   if (!c || c.retired || !me) return out;
   const open = tradeWindow(sp, wk, deadlineWk), nm = me.name || c.name;
@@ -577,7 +591,7 @@ export function gmTradeCheck(c, me, club, { sp, wk, deadlineWk, rand = Math.rand
   if (heat >= 1 && h0 < 1) out.news.push(`Sources: the ${club} have taken calls about ${nm}`);
   if (heat >= 3 && h0 < 3) out.news.push(`The ${club} are shopping ${nm} and his contract, per league sources`);
   if (heat === 0 && h0 >= 1) out.news.push(`Trade talk around ${nm} has cooled`);
-  if (heat >= 3 && h0 >= 3 && open && rand() < 0.3) out.trade = "gm";
+  if (heat >= 3 && h0 >= 3 && open && !(c.noTrade && yr != null && c.noTrade.thru >= yr) && rand() < 0.3) out.trade = "gm"; // (a no-trade clause: shopped, never sent)
   return out;
 }
 // headlines about him, newest last (the last eight kept)
