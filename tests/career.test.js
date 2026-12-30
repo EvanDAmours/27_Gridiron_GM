@@ -282,3 +282,22 @@ test("injuries that last: worse with age, a long one late can end it, and clubs 
   assert.match(clean.why[0], /Market price for an 85 OVR WR/);
   assert.ok(hurt.why.some((l) => /torn ACL in 2029.*12% off and keep the deal short/.test(l)), hurt.why.join(" | "));
 });
+
+test("a holdout is pitched by his agent in camp, only with a case, once a year", async () => {
+  const { holdoutPitch, holdoutResult, agentOf, AGENTS } = await import("../src/career.js");
+  const c = { key: "WR", name: "Dre Maddox", trust: 50 }, star = { ovr: 88, contract: 1, salary: 1.2 };
+  assert.equal(holdoutPitch(c, star, 2028, "preseason", "starter").why, "pay", "an underpaid star in his contract year");
+  assert.equal(holdoutPitch(c, star, 2028, "regular", "starter"), null, "only in camp");
+  assert.equal(holdoutPitch({ ...c, holdYr: 2028 }, star, 2028, "preseason", "starter"), null, "once a year");
+  assert.equal(holdoutPitch(c, { ...star, contract: 3 }, 2028, "preseason", "starter"), null, "not with years left on the deal");
+  assert.equal(holdoutPitch(c, { ...star, salary: 30 }, 2028, "preseason", "starter"), null, "not when he's paid");
+  assert.equal(holdoutPitch(c, { ovr: 81, contract: 3, salary: 5 }, 2028, "preseason", "rotation").why, "role", "a good player kept off the field");
+  assert.equal(holdoutPitch(c, { ovr: 75, contract: 3, salary: 5 }, 2028, "preseason", "backup"), null);
+  assert.equal(holdoutPitch(c, { ...star, injured: true }, 2028, "preseason", "starter"), null);
+  assert.ok(AGENTS.includes(agentOf(c)) && agentOf(c) === agentOf({ ...c }), "the same agent every call");
+  const R = seeded(9); let ok = 0;
+  for (let i = 0; i < 200; i++) { const r = holdoutResult(c, star, "pay", R); if (r.ok) { ok++; assert.ok(r.deal.yrs >= 3 && r.deal.sal > 10 && r.wks === 0); } else assert.ok(r.wks >= 2 && r.wks <= 4 && r.trust === 38); }
+  assert.ok(ok > 60 && ok < 140, `about half get paid: ${ok}`);
+  const role = holdoutResult({ ...c, trust: 90 }, { ovr: 95 }, "role", () => 0);
+  assert.ok(role.ok && role.trust >= 70 && role.deal === null);
+});

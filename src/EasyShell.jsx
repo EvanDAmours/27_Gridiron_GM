@@ -38,13 +38,13 @@ import { characterTags, money as cash } from "./careerCharacter.js";
 import { FateCard } from "./CareerFate.jsx";
 import { fmt as lfmt } from "./careerLegacy.js";
 import { normName } from "./history.js";
-import { CAREER_POS, isVet, ringYears, legacyRating, legacyTier, xpToNext, careerRole, trustOf, hofScore, hofVerdict, careerTotals, HONOR_NAME, TRAITS, traitSlots, nextTraitLevel, skillCost, POINTS_PER_LEVEL, pointsOf } from "./career.js";
+import { CAREER_POS, agentOf, isVet, ringYears, legacyRating, legacyTier, xpToNext, careerRole, trustOf, hofScore, hofVerdict, careerTotals, HONOR_NAME, TRAITS, traitSlots, nextTraitLevel, skillCost, POINTS_PER_LEVEL, pointsOf } from "./career.js";
 import { archetypeOf } from "./careerIdentity.js";
 import { inMyHof, saveToMyHof } from "./myHof.js";
 import { isRookie, RookieDot } from "./PlayerTags.jsx";
 import { InjTag } from "./InjuryTag.jsx";
 import { injStatus } from "./injuries.js";
-import { MilestoneMoment, PressConference, GmOffice } from "./CareerMoments.jsx";
+import { MilestoneMoment, PressConference, GmOffice, AgentCall } from "./CareerMoments.jsx";
 import { CareerPaper } from "./CareerPaper.jsx";
 
 const BASE = import.meta.env?.BASE_URL ?? "/";
@@ -677,7 +677,7 @@ export default function EasyShell({ onCareerPaper = null, legacy = null, draftCl
   };
   // his career's over: the induction (or the farewell), the full-body sprite in his last club's colours
   // where he stands: suspended, hurt or holding out; else starter, rotation or backup
-  const roleLine = (me, dep, st) => !dep ? ((me.suspended || me.injured || me.holdout) && <div style={{ ...SERIF, ...st, color: "#b91c1c" }}><b>{me.suspended ? "Suspended" : me.injured ? "Injured" : "Holding out"}</b>{((n) => (n > 0 ? `: ${me.injured && !me.suspended ? "about " : ""}${n} more week${n === 1 ? "" : "s"}.` : "."))(me.suspended ? me.suspWksLeft || 0 : me.injured ? me.injWk || 0 : 0)} {me.holdout && !me.suspended && !me.injured ? "He's off the depth chart until a deal is done." : "He's off the depth chart until he's back."}</div>)
+  const roleLine = (me, dep, st) => !dep ? ((me.suspended || me.injured || me.holdout) && <div style={{ ...SERIF, ...st, color: "#b91c1c" }}><b>{me.suspended ? "Suspended" : me.injured ? "Injured" : "Holding out"}</b>{((n) => (n > 0 ? `: ${me.injured && !me.suspended ? "about " : ""}${n} more week${n === 1 ? "" : "s"}.` : "."))(me.suspended ? me.suspWksLeft || 0 : me.injured ? me.injWk || 0 : me.holdoutMax ? Math.max(1, me.holdoutMax - (me.holdoutWks || 0)) : 0)} {me.holdout && !me.suspended && !me.injured ? "He's off the depth chart until he reports." : "He's off the depth chart until he's back."}</div>)
     : <div style={{ ...SERIF, ...st }}>{dep.role === "starter" ? <><b>Starter</b>: every snap.{dep.rank > 1 ? ` (#${dep.rank} at ${career.key})` : ""}</> : dep.role === "rotation" ? <><b>Rotation</b>: in for about half the series. </> : <><b>Backup</b>: {career.key === "QB" ? "you play when a game's decided. " : "in for a series here and there. "}</>}{dep.role !== "starter" && dep.ahead ? `${dep.ahead.name} (${dep.ahead.ovr}) is ahead of you.` : ""}</div>;
   const careerCard = ({ side = true } = {}) => { // (side: his skill points and contract inside the card; the desktop home puts them in its right column)
     if (!career) return null;
@@ -1626,6 +1626,8 @@ export default function EasyShell({ onCareerPaper = null, legacy = null, draftCl
     {/* a milestone moment, the week he passes it */}
     {career && !career.retired && career.papers?.length > 0 && onCareerPaper && (() => { const me = roster.find((p) => p.id === career.pid) || (ut?.ir || []).find((p) => p.id === career.pid) || (ut?.ps || []).find((p) => p.id === career.pid); return <CareerPaper paper={career.papers[0]} more={career.papers.length - 1} career={career} team={T} who={{ name: career.name, pos: CAREER_POS[career.key]?.label?.toLowerCase() || career.key, club: T.name, city: T.city, salary: me?.salary || 0, num: me?.num }} onClose={onCareerPaper} />; })()}
     {career && !career.retired && !(career.papers?.length > 0) && careerBiz?.talk && onCareerBiz && !(career.moments?.length > 0) && (() => { const me = roster.find((p) => p.id === career.pid) || (ut?.ir || []).find((p) => p.id === career.pid); const rings = ringYears(career, champs).length; return <GmOffice career={career} team={T} num={me?.num} age={careerBiz.age} seasons={(career.seasons || []).length + (sp !== "preseason" && !(career.seasons || []).some((s) => s.yr === yr) ? 1 : 0)} rings={rings} onRetire={() => onCareerBiz({ kind: "retire" })} onFinal={() => onCareerBiz({ kind: "final" })} />; })()}
+    {/* his agent's camp call (a holdout only if you say so); after the paper, the moments and the GM */}
+    {career && !career.retired && !(career.papers?.length > 0) && !(career.moments?.length > 0) && !careerBiz?.talk && career.agentCall?.yr === yr && !career.agentCall.done && onCareerBiz && (() => { const me = roster.find((p) => p.id === career.pid); return <AgentCall career={career} call={career.agentCall} team={T} num={me?.num} agent={agentOf(career)} onHold={() => onCareerBiz({ kind: "holdout", go: true })} onReport={() => onCareerBiz({ kind: "holdout", go: false })} onClose={() => onCareerBiz({ kind: "agentDone" })} />; })()}
     {career && !career.retired && !(career.papers?.length > 0) && career.moments?.length > 0 && onCareerMoment && (() => { const me = roster.find((p) => p.id === career.pid); return <MilestoneMoment career={career} moment={career.moments[0]} more={career.moments.length - 1} team={T} num={me?.num} onClose={onCareerMoment} />; })()}
     {card && cardView()}
     {gameBox && <div onClick={() => setGameBox(null)} style={{ position: "absolute", inset: 0, zIndex: 10, background: "#0a1f6bb3", display: "flex", alignItems: "center", justifyContent: "center", padding: 12 }}>

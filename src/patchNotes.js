@@ -3349,4 +3349,10 @@ export const PATCH_NOTES = [
     "When your contract is up, your agent now tells you why the offers are what they are: the market price for your rating, your injuries, your age and your club's trust.",
     "The paper's dateline names the playoff round too, not week 18.",
   ] },
+  { v: "10.20", date: "2026-12-30", title: "Your agent calls", notes: [
+    "Career Mode: holdouts are now your choice. In training camp, your agent may call with a case: you're a star in the last year of a deal paying well under your market, or you're good enough to start and the staff has you on the bench. Hold out or report to camp.",
+    "Hold out and the club may give in: a new deal at your market price, or a promise of the starting job. Or they call your bluff: you sit out two to four weeks, then report on the deal you have, and the staff trusts you less. A club with no cap room can't give in.",
+    "Report to camp instead and the staff notices: a little more trust.",
+    "The home screen says how many weeks a holdout has left.",
+  ] },
 ];

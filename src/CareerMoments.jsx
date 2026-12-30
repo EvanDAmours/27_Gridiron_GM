@@ -131,3 +131,43 @@ export function GmOffice({ career, team, num, age, seasons = 0, rings = 0, onRet
       </div>
     </div>);
 }
+
+// ---- his agent on the phone in camp: a case for a holdout, and the choice is yours ----
+// call: career.agentCall ({ why: "pay" | "role", mkt, sal, ovr, role, result }). Before the choice it
+// shows the pitch and two buttons; after, what came of it and Continue.
+export function AgentCall({ career, call, team, num, agent, onHold, onReport, onClose }) {
+  const narrow = MOBILE || (typeof window !== "undefined" && window.innerWidth < 760);
+  const url = spriteURL(appearanceFrom(career.look, { name: career.name, number: num ?? 0, position: career.key }), teamColors(team), "full", 1);
+  const first = String(career.name || "").split(" ")[0], r = call.result, me = String(agent || "").split(" ")[0], an = /^8/.test(String(call.ovr)) ? "an" : "a";
+  const pitch = call.why === "pay"
+    ? `"${first}, it's ${me}. You're ${an} ${call.ovr} making $${call.sal}M, and the market says $${call.mkt}M. It's the last year of your deal. Stay away from camp and they'll have to pay you. If they call our bluff, you sit out a few weeks and the staff won't love it. Your call."`
+    : `"${first}, it's ${me}. You're ${an} ${call.ovr} and they've got you as a ${call.role || "backup"}. That's a waste. Stay away from camp until they promise you the job. If they call our bluff, you sit out a few weeks and the staff won't love it. Your call."`;
+  return (
+    <div role="dialog" aria-label="Your agent is calling" style={{ position: "fixed", inset: 0, zIndex: 80, background: "#000c", display: "flex", alignItems: "center", justifyContent: "center", padding: 14 }}>
+      <style>{CSS}</style>
+      <div style={{ width: "100%", maxWidth: 440, background: "#fff", boxShadow: "0 0 0 4px #111, 8px 8px 0 4px #0a1f6b", animation: "ggmPop .25s steps(4) both", fontFamily: SANS }}>
+        <div style={{ position: "relative", overflow: "hidden", background: "#1f2937", padding: narrow ? "10px 10px 0" : "14px 14px 0", display: "flex", flexDirection: "column", alignItems: "center", gap: 6, boxShadow: "inset 0 -4px 0 #111" }}>
+          <Pix text={r ? (r.ok === false ? "BLUFF CALLED" : r.ok ? "IT WORKED" : "IN CAMP") : "AGENT ON LINE 1"} px={narrow ? 3 : 4} color="#ffd166" shadow="#000" />
+          <div style={{ display: "flex", alignItems: "flex-end", gap: 14 }}>
+            {url && <img src={url} alt={career.name} width={narrow ? 48 : 56} height={narrow ? 96 : 112} style={{ imageRendering: "pixelated" }} />}
+            {/* the phone, ringing: a chunky red handset on its cradle */}
+            {!r && <div style={{ position: "relative", width: 44, height: 56, marginBottom: 12 }}>
+              <div style={{ position: "absolute", left: 2, top: 18, width: 40, height: 38, background: "#b91c1c", boxShadow: "inset 0 0 0 3px #111" }} />
+              <div style={{ position: "absolute", left: -2, top: 6, width: 48, height: 12, background: "#b91c1c", boxShadow: "inset 0 0 0 3px #111", animation: "ggmSpark .5s steps(2) infinite" }} />
+              <div style={{ position: "absolute", left: 14, top: 28, width: 16, height: 16, background: "#111" }} />
+            </div>}
+          </div>
+        </div>
+        <div style={{ padding: narrow ? "12px 14px 14px" : "16px 20px 18px" }}>
+          <div style={{ fontWeight: 700, fontSize: 13, color: "#666" }}>{agent}, his agent · {team ? `${team.city} ${team.name} camp` : "Training camp"}</div>
+          <div style={{ fontFamily: SERIF, fontSize: narrow ? 15 : 16, color: "#222", lineHeight: 1.45, marginTop: 6 }}>{r ? r.text : pitch}</div>
+          <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 14 }}>
+            {r ? <Btn onClick={onClose} style={{ flex: "1 1 160px" }}>Continue</Btn> : <>
+              <Btn onClick={onHold} style={{ flex: "1 1 160px" }}>Hold out</Btn>
+              <Btn kind="dark" onClick={onReport} style={{ flex: "1 1 160px" }}>Report to camp</Btn>
+            </>}
+          </div>
+        </div>
+      </div>
+    </div>);
+}

@@ -489,6 +489,31 @@ function offerWhy(c, me, mkt, maxY, inj, trust) {
   else if (trust < 45) why.push("Your club's trust is low: its offer is short, if it makes one.");
   return why;
 }
+// ---- the holdout: never by accident, only when his agent pitches it and he says yes ----
+// In camp, his agent calls when there's a case: a star (85+) in the last year of a deal paying well
+// under his market, or a good player (80+) the staff doesn't start. Once a year at most. role: his
+// role on the depth chart now (careerRole). Returns { why: "pay" | "role", mkt } or null.
+export const AGENTS = ["Drew Rosen", "Lou Castellano", "Rita Okafor", "Marcus Bell", "Sam Weiss", "Tess Moreau"];
+export const agentOf = (c) => AGENTS[[...String(c?.name || "")].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) % 9973, 7) % AGENTS.length];
+export function holdoutPitch(c, me, yr, sp, role) {
+  if (!c || !me || c.retired || sp !== "preseason" || c.holdYr === yr || c.finalYr != null || me.holdout || me.injured || me.suspended) return null;
+  const mkt = marketPay(c.key, me.ovr);
+  if ((me.contract || 0) === 1 && (me.ovr || 0) >= 85 && (me.salary || 0) < mkt * 0.6) return { why: "pay", mkt: Math.round(mkt * 10) / 10 };
+  if ((me.ovr || 0) >= 80 && role && role !== "starter") return { why: "role", mkt: Math.round(mkt * 10) / 10 };
+  return null;
+}
+// He holds out: the better he is (and the more the club trusts him), the likelier they give in. Paid: a
+// new deal at his market price (three or four years), a little trust spent. Role: the staff promise him
+// the job (trust up to a starter's). Called: he sits out two to four weeks and the trust takes a hit,
+// then he reports on the deal he has. Returns { ok, wks, trust, deal: { yrs, sal } | null }.
+export function holdoutResult(c, me, why, rand = Math.random) {
+  const trust = trustOf(c), p = clamp(0.3 + ((me.ovr || 0) - 82) * 0.04 + (trust - 50) / 200, 0.15, 0.85);
+  if (rand() < p) {
+    if (why === "pay") return { ok: true, wks: 0, trust: clamp(trust - 5, 0, 100), deal: { yrs: 3 + (rand() < 0.5 ? 1 : 0), sal: Math.round(marketPay(c.key, me.ovr) * 100) / 100 } };
+    return { ok: true, wks: 0, trust: Math.max(trust, 70), deal: null };
+  }
+  return { ok: false, wks: 2 + Math.floor(rand() * 3), trust: clamp(trust - 12, 0, 100), deal: null };
+}
 // Cut: like any released player he lands where there's a role and the room (the best role he'd walk
 // into, then the most cap space), on a one-year deal at his market price or what the club can fit.
 export function cutLanding(c, me, teams, fromTi, { room = () => Infinity, min = 0.8 } = {}) {
