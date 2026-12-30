@@ -7,6 +7,7 @@ import { logoUrl, PA_LABELS } from "./ui.jsx";
 import { trophySprite, SB_TROPHY_H } from "./arcade/lombardi.js";
 import lombardiArt from "./assets/lombardi.webp";
 import PixelLogo from "./PixelLogo.jsx";
+const CareerDesigner = React.lazy(() => import("./CareerDesigner.jsx"));
 import { MOBILE } from "./mobile.js";
 import { headshotUrl } from "./headshots.js";
 import { portraitSrc } from "./portraits.js";
@@ -314,12 +315,13 @@ export function LegacyPage({ career, champs = [], TEAMS, T, footer = null }) {
   );
 }
 
-export default function EasyShell({ onCareerPaper = null, legacy = null, draftClass = null, retired = [], teams, TEAMS, ui, yr, wk, sp, sched, pb, log, msg, step, busy, onFull, onSave, onExport = null, onMenu, phaseLabel, depthOrder, ezPicks = {}, setEzPicks, awards, onResign, draft, onPick, trades, champs = [], seasonHistory = [], fa = [], faOpen = false, onSignFA, faMarket = null, onOffer = null, shop = null, canExt = null, extRoomFor = null, onExtend = null, devFocus = null, onDevFocus, powerRankings = [], ownerGoal = null, plan = null, career = null, onCareerUp = null, onCareerMoment = null, onCareerPresser = null, careerBiz = null, onCareerBiz = null, onNewCareer = null }) {
+export default function EasyShell({ onCareerPaper = null, legacy = null, draftClass = null, retired = [], teams, TEAMS, ui, yr, wk, sp, sched, pb, log, msg, step, busy, onFull, onSave, onExport = null, onMenu, phaseLabel, depthOrder, ezPicks = {}, setEzPicks, awards, onResign, draft, onPick, trades, champs = [], seasonHistory = [], fa = [], faOpen = false, onSignFA, faMarket = null, onOffer = null, shop = null, canExt = null, extRoomFor = null, onExtend = null, devFocus = null, onDevFocus, powerRankings = [], ownerGoal = null, plan = null, career = null, onCareerUp = null, onCareerMoment = null, onCareerPresser = null, careerBiz = null, onCareerBiz = null, onNewCareer = null, onCareerLook = null }) {
   const [view, setView] = useState("home");
   const [sub, setSub] = useState(() => ({ team: "roster", stats: "pass", lineup: "offense", draft: "All", league: "leaders", lead: "pass", scope: "league", conf: teams[ui]?.c || "AFC", moves: sp === "draft" ? "draft" : sp === "freeagency" ? "fa" : "trade", fa: "All", scoreWk: null, board: "All" }));
   const [card, setCard] = useState(null);       // the player card open: { id, ti, p }
   const [upOpen, setUpOpen] = useState(false);  // Career Mode: the upgrades panel open
   const [retireAsk, setRetireAsk] = useState(false); // Career Mode: "are you sure?" before he retires
+  const [lookEd, setLookEd] = useState(null);   // Career Mode: the locker room open, { now: his look as he came in, draft: the change }
   const [slot, setSlot] = useState(null);       // the lineup spot being chosen
   const [devPick, setDevPick] = useState(null); // the development focus side being chosen
   const [walked, setWalked] = useState(() => new Set());
@@ -592,6 +594,7 @@ export default function EasyShell({ onCareerPaper = null, legacy = null, draftCl
     const rings = ringYears(career, champs, !R0 && sp === "playoffs" && pb?.ch != null && pb.ch === ui ? yr : null).length;
     const won = wonOf(career, rings, R0?.hof), caseList = caseFor(career), chips = chipsOf(won);
     const sw = narrow ? (land ? 66 : 84) : 172;
+    const canLook = !R0 && !!onCareerLook, openLook = () => { const now = appearanceFrom(career.look, { name: career.name, number: me?.num ?? 0, position: career.key }); setLookEd({ now, draft: now, colors: teamColors(T0) }); };
     const head = (s) => <div style={{ ...PH, fontSize: 12, color: "#555", textTransform: "uppercase", letterSpacing: 0.5, margin: "0 0 4px" }}>{s}</div>;
     const tdS = { padding: narrow ? "3px 4px" : "4px 6px", borderBottom: "1px solid #e8e3c8", ...NUM, fontSize: narrow ? 13 : 14, textAlign: "right", whiteSpace: "nowrap" };
     const abOf = (s) => TEAMS[s.ti]?.ab || (typeof s.team === "string" ? s.team : TEAMS[s.team]?.ab) || "";
@@ -650,17 +653,18 @@ export default function EasyShell({ onCareerPaper = null, legacy = null, draftCl
         <div style={{ display: "flex", flexDirection: narrow ? "row" : "column", alignItems: land ? "flex-start" : "center", gap: land ? 10 : narrow ? 12 : 8 }}>
           <div style={{ background: `linear-gradient(180deg, ${T0.clr || "#1d4ed8"} 0 78%, #3f7f2f 78%)`, boxShadow: "inset 0 0 0 3px #111, 4px 4px 0 #0a1f6b", padding: narrow ? "8px 10px 6px" : "12px 18px 8px", lineHeight: 0, flexShrink: 0 }}>
             {url ? <span style={{ position: "relative", display: "block" }}><img src={url} alt={career.name} width={sw} height={sw * 2} style={{ imageRendering: "pixelated", display: "block" }} /><Sparkles gems={spriteGems(_app, teamColors(T0), "full")} px={(sw * 2) / 256} /></span> : <div style={{ width: sw, height: sw * 2 }} />}
+            {canLook && <button className="ez-btn" onClick={openLook} style={{ ...PH, display: "block", width: "100%", marginTop: narrow ? 6 : 8, fontSize: narrow ? 11 : 13, fontWeight: 700, lineHeight: 1.2, padding: narrow ? "5px 2px" : "6px 4px", border: 0, cursor: "pointer", color: "#111", background: "#ffbf13", boxShadow: "inset 0 0 0 2px #111, inset 0 -3px 0 #b07a00" }}>Edit look</button>}
           </div>
           <div style={{ textAlign: narrow ? "left" : "center", minWidth: 0 }}>
             <div style={{ ...CLUB, fontSize: land ? 17 : narrow ? 20 : 22, color: INK, lineHeight: 1.1 }}>{career.name}</div>
             <div style={{ ...SERIF, fontSize: 14, color: "#555", marginTop: 2 }}>{cp?.label || career.key}{career.arch && archetypeOf(career.key, career.arch) ? ` · ${archetypeOf(career.key, career.arch).name}` : ""}{me?.num != null ? ` · #${me.num}` : ""}</div>
             <div style={{ ...SERIF, fontSize: 14, color: "#555" }}>{R0 ? `Retired ${R0.yr}` : `${T0.city} ${T0.name}`}</div>
             {me && <div style={{ ...SERIF, fontSize: 14, color: "#555" }}>Age {me.age}{me.ht_ ? ` · ${typeof me.ht_ === "number" ? `${Math.floor(me.ht_ / 12)}'${me.ht_ % 12}"` : me.ht_}` : ""}{me.wt ? ` · ${me.wt} lb` : ""}</div>}
-            <div style={{ display: "flex", gap: 14, justifyContent: narrow ? "flex-start" : "center", marginTop: 6 }}>
-              <div><div style={{ ...PH, fontSize: 11, color: "#666" }}>OVR</div><div style={{ ...NUM, fontSize: 26, color: "#b07a00" }}>{me?.ovr ?? R0?.ovr ?? "-"}</div></div>
-              <div><div style={{ ...PH, fontSize: 11, color: "#666" }}>LEVEL</div><div style={{ ...NUM, fontSize: 26, color: "#1d4ed8" }}>{career.level}</div></div>
-              <div><div style={{ ...PH, fontSize: 11, color: "#666" }}>SEASONS</div><div style={{ ...NUM, fontSize: 26 }}>{seasons.length + (now ? 1 : 0)}</div></div>
-              {rings > 0 && <div><div style={{ ...PH, fontSize: 11, color: "#666" }}>RINGS</div><div style={{ ...NUM, fontSize: 26, color: "#b07a00" }}>{rings}</div></div>}
+            <div style={{ display: "flex", gap: land ? 8 : 14, justifyContent: narrow ? "flex-start" : "center", marginTop: 6 }}>
+              <div><div style={{ ...PH, fontSize: 11, color: "#666" }}>OVR</div><div style={{ ...NUM, fontSize: land ? 21 : 26, color: "#b07a00" }}>{me?.ovr ?? R0?.ovr ?? "-"}</div></div>
+              <div><div style={{ ...PH, fontSize: 11, color: "#666" }}>LEVEL</div><div style={{ ...NUM, fontSize: land ? 21 : 26, color: "#1d4ed8" }}>{career.level}</div></div>
+              <div><div style={{ ...PH, fontSize: 11, color: "#666" }}>{land ? "YRS" : "SEASONS"}</div><div style={{ ...NUM, fontSize: land ? 21 : 26 }}>{seasons.length + (now ? 1 : 0)}</div></div>
+              {rings > 0 && <div><div style={{ ...PH, fontSize: 11, color: "#666" }}>RINGS</div><div style={{ ...NUM, fontSize: land ? 21 : 26, color: "#b07a00" }}>{rings}</div></div>}
             </div>
             {career.draft && <div style={{ ...SERIF, fontSize: 13, color: "#666", marginTop: 4 }}>{career.draft.undrafted ? `Undrafted${career.college ? ` out of ${career.college.school}` : ""}, ${career.startYr}` : `Drafted ${career.startYr}, round ${career.draft.rd}, pick ${career.draft.num}${career.college ? `, out of ${career.college.school}` : ""}`}</div>}
             {(career.earned ?? 0) > 0 && <div style={{ ...SERIF, fontSize: 14, color: "#333", marginTop: 4 }}>Career earnings <b style={NUM}>{cash(career.earned)}</b>{me?.salary ? <span style={{ color: "#666" }}>{narrow ? ` · $${me.salary}M/yr` : ` · $${me.salary}M a year now`}</span> : null}</div>}
@@ -1638,7 +1642,27 @@ export default function EasyShell({ onCareerPaper = null, legacy = null, draftCl
   const views = { home, career: careerTab, team: teamView, schedule: () => schedule(), league: leagueView, playoffs: playoffsTab, moves: movesView };
   const page = (views[career && view === "moves" ? "home" : view] || views.home)();
   const tabClick = (k) => { setView(k); setCard(null); if (k === "moves") setS("moves", sp === "draft" ? "draft" : sp === "freeagency" ? "fa" : sub.moves); };
+  const lookView = () => {
+    const tall = typeof window === "undefined" ? 800 : window.innerHeight, short = tall < 600 ? "tiny" : tall < 700;
+    const setDraft = (f) => setLookEd((L) => (L ? { ...L, draft: typeof f === "function" ? f(L.draft) : f } : L));
+    const changed = JSON.stringify(lookEd.draft) !== JSON.stringify(lookEd.now);
+    const save = () => { if (changed) onCareerLook?.(lookEd.draft); setLookEd(null); };
+    const bar = <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", marginTop: 8, flex: "none" }}>
+      <Btn kind="dark" onClick={() => setLookEd(null)} style={{ padding: "12px 16px", fontSize: 16 }}>Cancel</Btn>
+      <Btn onClick={save} style={{ flex: narrow ? 1 : "0 0 auto", padding: "12px 18px", fontSize: 16 }}>{changed ? "Save his look" : "Done"}</Btn>
+    </div>;
+    const common = { app: lookEd.draft, setApp: setDraft, posKey: career.key, lookOnly: true, colors: lookEd.colors, resetTo: lookEd.now };
+    return <div role="dialog" aria-label="Edit his look" style={{ position: "fixed", inset: 0, zIndex: 60, background: "#1d4ed8", display: "flex", flexDirection: "column", padding: narrow ? (land ? "calc(6px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left))" : "calc(8px + env(safe-area-inset-top)) 10px calc(8px + env(safe-area-inset-bottom))") : "18px 24px", overflowY: narrow ? "hidden" : "auto" }}>
+      {narrow ? (!land && <div style={{ ...PH, color: "#ffbf13", fontSize: 16, fontWeight: 900, textAlign: "center", textShadow: "2px 2px 0 #0a1f6b", margin: "0 0 6px", flex: "none" }}>THE LOCKER ROOM</div>)
+        : <div style={{ display: "flex", alignItems: "center", width: "100%", maxWidth: 1200, margin: "0 auto 12px", flex: "none" }}><div style={{ ...PH, color: "#ffbf13", fontSize: 22, fontWeight: 900, textShadow: "2px 2px 0 #0a1f6b", flex: 1 }}>THE LOCKER ROOM</div><div style={{ marginTop: -8 }}>{bar}</div></div>}
+      <React.Suspense fallback={<div style={{ flex: 1 }} />}>
+        {narrow ? <CareerDesigner {...common} compact short={short} land={land} footer={bar} />
+          : <div style={{ width: "100%", maxWidth: 1200, margin: "0 auto" }}><CareerDesigner {...common} wide /></div>}
+      </React.Suspense>
+    </div>;
+  };
   const overlays = <>
+    {lookEd && career && !career.retired && lookView()}
     {/* a milestone moment, the week he passes it */}
     {career && !career.retired && career.papers?.length > 0 && onCareerPaper && (() => { const me = roster.find((p) => p.id === career.pid) || (ut?.ir || []).find((p) => p.id === career.pid) || (ut?.ps || []).find((p) => p.id === career.pid); return <CareerPaper paper={career.papers[0]} more={career.papers.length - 1} career={career} team={T} who={{ name: career.name, pos: CAREER_POS[career.key]?.label?.toLowerCase() || career.key, club: T.name, city: T.city, salary: me?.salary || 0, num: me?.num }} onClose={onCareerPaper} />; })()}
     {career && !career.retired && !(career.papers?.length > 0) && careerBiz?.talk && onCareerBiz && !(career.moments?.length > 0) && (() => { const me = roster.find((p) => p.id === career.pid) || (ut?.ir || []).find((p) => p.id === career.pid); const rings = ringYears(career, champs).length; return <GmOffice career={career} team={T} num={me?.num} age={careerBiz.age} seasons={(career.seasons || []).length + (sp !== "preseason" && !(career.seasons || []).some((s) => s.yr === yr) ? 1 : 0)} rings={rings} onRetire={() => onCareerBiz({ kind: "retire" })} onFinal={() => onCareerBiz({ kind: "final" })} />; })()}

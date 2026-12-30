@@ -3368,4 +3368,10 @@ export const PATCH_NOTES = [
     "Section titles are now small ruled headings instead of yellow highlighter, and the long help paragraphs are cut to one quiet line.",
     "The number tiles on Stats, Contracts and History are slimmer, with your league rank beside each number. On a phone they fit three across.",
   ] },
+  { v: "10.24", date: "2026-12-30", title: "The locker room", notes: [
+    "Career Mode: change your player's look any time during his career. Tap Edit look under his picture on the Career tab to open the locker room. There you can change his complexion, face, hair, facial hair, gear and jewellery, shown in his club's colours. Randomize mixes it up, Undo goes back to how he came in, and Cancel leaves him as he was.",
+    "His name, number, position, style of play and build stay as they were when the career began, so a new look never changes his ratings.",
+    "The new look shows everywhere he does: the Career tab, his player card, the newspaper, his big moments and his Hall of Fame plaque.",
+    "On a phone held sideways, the Career tab's numbers under his name no longer run off the edge.",
+  ] },
 ];

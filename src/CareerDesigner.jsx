@@ -82,6 +82,9 @@ const CSS = `
 .cc.compact .cpane{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;margin-top:6px;padding:6px 8px;border:3px solid var(--border);background:var(--paper);display:flex;flex-direction:column;gap:5px}
 .cc.compact.tiny .crow,.cc.compact.tiny .step,.cc.compact.tiny .posrow .choice{min-height:31px;height:31px}.cc.compact.tiny .cpane{gap:4px}.cc.compact.tiny .ctabs button{min-height:30px;padding:4px 2px}.cc.compact.tiny .input{height:32px;padding:4px 8px}.cc.compact.tiny .fieldlabel{margin:0 0 3px}.cc.compact.tiny .bnote{display:none}
 .cc.compact .crow{display:flex;align-items:center;gap:6px;min-height:36px}
+.cc.compact.land{flex-direction:row;gap:8px}.cc.compact.land .strip{flex-direction:row;flex-wrap:wrap;align-content:flex-start;width:220px;flex:none}.cc.compact.land .side{flex:1 1 100%}.cc.compact.land .side .acts{flex-direction:row}
+.cc.compact.land .rcol{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}.cc.compact.land .ctabs{margin:0}
+.cc.compact .cpane.dense{gap:3px;padding-top:4px;padding-bottom:4px}.cc.compact .cpane.dense .crow,.cc.compact .cpane.dense .step{min-height:30px;height:30px}
 .cc.compact .crow>.sl{font-size:12px;font-weight:800;color:#3a4250;margin-left:auto}
 .cc.compact .crow>.rl{width:80px;flex:none;font-size:12px;font-weight:900;color:#202529;line-height:1.1}
 .cc.compact .step{flex:1;min-width:0;display:flex;align-items:stretch;height:36px;border:1px solid #acb8c5;background:#e7ebf1}
@@ -110,8 +113,11 @@ const TABS = [["player", "Player"], ["appearance", "Appearance"], ["equipment", 
 // line each, so a tab fits under the preview without scrolling
 const CTABS = [["player", "Player"], ["look", "Look"], ["gear", "Gear"], ["jewellery", "Jewellery"]];
 
-export default function CareerDesigner({ app, setApp, first, setFirst, last, setLast, num, setNum, posKey, setPosKey, arch, setArch = () => {}, onRandomize = null, wide, compact = false, short = false, footer = null }) {
-  const [tab, setTab] = useState("player");
+// lookOnly: a career under way, his look changed in the locker room. No name, number, position, style, build
+// or uniform (all set once the career starts; his club's colours dress him, shown in `colors`); Randomize
+// leaves his build alone, and Reset goes back to the look he came in with (`resetTo`).
+export default function CareerDesigner({ app, setApp, first, setFirst, last, setLast, num, setNum, posKey, setPosKey, arch, setArch = () => {}, onRandomize = null, wide, compact = false, short = false, footer = null, lookOnly = false, colors = null, resetTo = null, land = false }) {
+  const [tab, setTab] = useState(lookOnly ? (compact ? "look" : "appearance") : "player");
   const a = appearanceFrom(app);
   const set = (k, v) => setApp((x) => appearanceFrom({ ...x, [k]: v }));
   const Group = ({ k, hair }) => {
@@ -119,7 +125,7 @@ export default function CareerDesigner({ app, setApp, first, setFirst, last, set
     if (hair) return (
       <div className="hair-grid" role="group" aria-label="Hairstyle">{vs.map((v) => (
         <button key={v} type="button" className="choice" aria-pressed={a[k] === v} title={label(k, v)} onClick={() => set(k, v)}>
-          <PlayerSprite app={{ ...a, ...BARE, hairStyle: v }} kind="portrait" height={44} /><span>{label(k, v)}</span>
+          <PlayerSprite app={{ ...a, ...BARE, hairStyle: v }} colors={colors} kind="portrait" height={44} /><span>{label(k, v)}</span>
         </button>))}</div>);
     return (
       <div className="group" role="group" aria-label={k}>{vs.map((v) => PALETTES[k]
@@ -129,12 +135,13 @@ export default function CareerDesigner({ app, setApp, first, setFirst, last, set
   const F = ({ children }) => <span className="fieldlabel">{children}</span>;
   const pos = CAREER_POS[posKey];
   // Randomize: the look and the build, and (from the career flow) his name, number and style of play too
-  const randomize = () => { setApp((x) => { const c = { ...x }; for (const k of RANDOM_KEYS) c[k] = pick(values(k)); return appearanceFrom(c); }); onRandomize?.(); };
+  const randomize = () => { setApp((x) => { const c = { ...x }; for (const k of RANDOM_KEYS) if (!(lookOnly && k === "build")) c[k] = pick(values(k)); return appearanceFrom(c); }); onRandomize?.(); };
   // his style of play (the position's archetypes)
   const archs = ARCHETYPES[posKey] || [], ar = archetypeOf(posKey, arch);
   const stepArch = (d) => { const i = archs.findIndex((x) => x.id === ar?.id); setArch(archs[(i + d + archs.length) % archs.length].id); };
-  const reset = () => setApp(() => appearanceFrom({ ...STARTER }));
-  const fullH = wide ? 512 : 256;
+  const reset = () => setApp(() => appearanceFrom(resetTo ? { ...resetTo } : { ...STARTER }));
+  const resetLabel = resetTo ? "Undo" : "Reset", tabs = lookOnly ? TABS.slice(1) : TABS, ctabs = lookOnly ? (short ? CTABS.slice(1) : [["look", "Look"], ["kit", "Gear and jewellery"]]) : CTABS; // (a phone's locker room: two tabs, each filling the box; a short phone, three)
+  const fullH = wide ? (lookOnly ? 384 : 512) : 256; // (the locker room: a shorter field, so it all fits on one screen)
   const nameInputs = (
     <div className="row3">
       <label><F>First name</F><input className="input" aria-label="First name" placeholder="First" maxLength={14} value={first} onChange={(e) => setFirst(e.target.value.replace(/[^A-Za-z' .-]/g, ""))} /></label>
@@ -162,22 +169,25 @@ export default function CareerDesigner({ app, setApp, first, setFirst, last, set
   // hair, chains and earrings show, beside the full body) stays put; the tabs sit under it; only the
   // choices box scrolls, if a tab's choices run past it ----
   if (compact) {
-    const tiny = short === "tiny", ph = tiny ? 100 : short ? 132 : 158; // (the portrait at about 1x, 1.5x or 2x; the body at the same height)
+    const tiny = short === "tiny", ph = land ? 112 : tiny ? 100 : short ? 132 : 158; // (the portrait at about 1x, 1.5x or 2x; the body at the same height)
+    // a phone held sideways (land): the preview in a column on the left, the tabs, the choices and the buttons on the right
+    const Wrap = land ? "div" : React.Fragment, wrapP = land ? { className: "rcol" } : {};
     return (
-      <div className={tiny ? "cc compact tiny" : "cc compact"}>
+      <div className={(tiny ? "cc compact tiny" : "cc compact") + (land ? " land" : "")}>
         <style>{CSS}</style>
         <div className="strip" aria-label="Player preview">
-          <div className="pbox" style={{ width: ph + 4, height: ph + 4 }}><PlayerSprite app={a} kind="portrait" height={ph} alt={`${a.name}, portrait`} /></div>
-          <div className="bbox" style={{ width: ph / 2 + 8, height: ph + 4 }}><PlayerSprite app={a} height={ph} alt={`${a.name}, full body`} /></div>
+          <div className="pbox" style={{ width: ph + 4, height: ph + 4 }}><PlayerSprite app={a} colors={colors} kind="portrait" height={ph} alt={`${a.name}, portrait`} /></div>
+          <div className="bbox" style={{ width: ph / 2 + 8, height: ph + 4 }}><PlayerSprite app={a} colors={colors} height={ph} alt={`${a.name}, full body`} /></div>
           <div className="side">
             <div className="plate-name">{a.name}</div>
             <div className="plate-sub">{pos?.label || posKey} · {label("build", a.build)}</div>
             <div className="plate-no">#{a.number}</div>
-            <div className="acts"><button type="button" className="action" onClick={randomize}>Randomize</button><button type="button" className="action" onClick={reset}>Reset</button></div>
+            <div className="acts"><button type="button" className="action" onClick={randomize}>Randomize</button><button type="button" className="action" onClick={reset}>{resetLabel}</button></div>
           </div>
         </div>
-        <nav className="ctabs" aria-label="Customization sections">{CTABS.map(([k, l]) => <button key={k} type="button" aria-current={tab === k ? "page" : undefined} onClick={() => setTab(k)}>{l}</button>)}</nav>
-        <div className="cpane">
+        <Wrap {...wrapP}>
+        <nav className="ctabs" aria-label="Customization sections" style={{ gridTemplateColumns: `repeat(${ctabs.length}, minmax(0,1fr))` }}>{ctabs.map(([k, l]) => <button key={k} type="button" aria-current={tab === k ? "page" : undefined} onClick={() => setTab(k)}>{l}</button>)}</nav>
+        <div className={lookOnly && tab !== "look" ? "cpane dense" : "cpane"}>
           {tab === "player" && <>
             {nameInputs}
             <div className="posrow" role="radiogroup" aria-label="Position">{CAREER_KEYS.map((k) => <button key={k} type="button" role="radio" aria-checked={k === posKey} aria-pressed={k === posKey} className="choice" title={CAREER_POS[k].label} onClick={() => setPosKey(k)}>{k}</button>)}</div>
@@ -192,9 +202,10 @@ export default function CareerDesigner({ app, setApp, first, setFirst, last, set
             <Row l="Face shape" k="faceShape" />
             <Row l="Hair" k="hairStyle" ck="hairColor" />
             <Row l="Facial hair" k="facialHair" ck="facialHairColor" />
+            {lookOnly && !short && <Group k="hairStyle" hair />}
           </>}
-          {tab === "gear" && <>
-            <div className="crow"><span className="rl">Uniform</span><span className="sl">Jersey</span><Step k="jerseyColor" col /><span className="sl">Pants</span><Step k="pantsColor" col /></div>
+          {(tab === "gear" || tab === "kit") && <>
+            {!lookOnly && <div className="crow"><span className="rl">Uniform</span><span className="sl">Jersey</span><Step k="jerseyColor" col /><span className="sl">Pants</span><Step k="pantsColor" col /></div>}
             <Row l="Headband" k="headband" ck="headbandColor" />
             <Row l="Wristbands" k="wristbands" ck="wristbandColor" />
             <Row l="Gloves" k="gloves" />
@@ -202,7 +213,7 @@ export default function CareerDesigner({ app, setApp, first, setFirst, last, set
             <Row l="Grill" k="grill" />
             <Row l="Grill fit" k="grillCoverage" />
           </>}
-          {tab === "jewellery" && <>
+          {(tab === "jewellery" || tab === "kit") && <>
             <Row l="First chain" k="necklace" />
             <Row l="Second chain" k="necklace2" />
             <Row l="Third chain" k="necklace3" />
@@ -212,6 +223,7 @@ export default function CareerDesigner({ app, setApp, first, setFirst, last, set
           </>}
         </div>
         {footer}
+        </Wrap>
       </div>
     );
   }
@@ -223,15 +235,15 @@ export default function CareerDesigner({ app, setApp, first, setFirst, last, set
         <aside className="panel preview">
           <h2 className="heading">PLAYER PREVIEW</h2>
           <div className="playerplate">
-            <div className="portrait-wrap"><PlayerSprite app={a} kind="portrait" height={88} /></div>
+            <div className="portrait-wrap"><PlayerSprite app={a} colors={colors} kind="portrait" height={88} /></div>
             <div><div className="plate-name">{a.name}</div><div className="plate-sub">{pos?.label || posKey} · {label("build", a.build)} build{ar ? ` · ${ar.name}` : ""}</div><div className="plate-no">#{a.number}</div></div>
           </div>
-          <div className="field"><PlayerSprite app={a} height={fullH} alt={`${a.name}, full body`} /></div>
-          <div className="scale-preview"><div className="mini"><PlayerSprite app={a} height={64} /></div><div className="scale-text">Combine-size preview<br /><span style={{ fontWeight: 400 }}>Small-scale sprite rendering</span></div></div>
-          <div className="preview-actions"><button type="button" className="action" onClick={randomize}>Randomize</button><button type="button" className="action" onClick={reset}>Reset</button></div>
+          <div className="field" style={lookOnly ? { height: fullH + 12 } : undefined}><PlayerSprite app={a} colors={colors} height={fullH} alt={`${a.name}, full body`} /></div>
+          {!lookOnly && <div className="scale-preview"><div className="mini"><PlayerSprite app={a} colors={colors} height={64} /></div><div className="scale-text">Combine-size preview<br /><span style={{ fontWeight: 400 }}>Small-scale sprite rendering</span></div></div>}
+          <div className="preview-actions"><button type="button" className="action" onClick={randomize}>Randomize</button><button type="button" className="action" onClick={reset}>{resetLabel}</button></div>
         </aside>
         <div className="config">
-          <nav className="tabs" aria-label="Customization sections">{TABS.map(([k, l]) => <button key={k} type="button" aria-current={tab === k ? "page" : undefined} onClick={() => setTab(k)}>{l}</button>)}</nav>
+          <nav className="tabs" aria-label="Customization sections">{tabs.map(([k, l]) => <button key={k} type="button" aria-current={tab === k ? "page" : undefined} onClick={() => setTab(k)}>{l}</button>)}</nav>
           <div className="panel pane">
             {tab === "player" && <>
               <section className="section"><h2>Player information</h2>
