@@ -3336,4 +3336,11 @@ export const PATCH_NOTES = [
     "The slow motion into the end zone only starts once no defender can reach the runner, so it no longer feels like it gives the defense a chance to catch him.",
     "After a catch, the other receivers turn and block for the man with the ball instead of running out their routes.",
   ] },
+  { v: "10.18", date: "2026-12-30", title: "Injuries, told right", notes: [
+    "Career Mode: when your player gets hurt during Sim the season, the sim now stops on the newspaper and waits. Putting the paper down picks the sim back up. Before, the weeks kept going behind the paper.",
+    "An injury in the playoffs now names the round he went down in (the Wild Card round, the Divisional Round and so on) instead of week 18, and says whether he can be back before the season ends.",
+    "The injury line on your player's home screen now says how many weeks he has left.",
+    "Your career player no longer holds out by chance. A holdout should be your call, never something that just happens to you.",
+    "A torn ACL in the paper now reads as a torn ACL, not a torn acl.",
+  ] },
 ];

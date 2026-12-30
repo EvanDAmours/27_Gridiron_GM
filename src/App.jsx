@@ -988,7 +988,7 @@ if(lkrEv.confP>0&&Math.random()<0.4)p.conf=cl((p.conf||60)+lkrEv.confP,0,100);if
 // MOVE A: Player Morale Events
 nt.forEach((t,ti)=>{// Trade Request
 const trReq=t.roster.find(p=>p.ovr>=80&&(p.conf||50)<35);if(trReq&&Math.random()<0.05){trReq.conf=Math.max(0,(trReq.conf||50)-15);if(ti===ui)trReq.tradeRequest=true;moraleEvLogs.push(`TRADE REQUEST: ${trReq.name} (${trReq.pos}, OVR ${trReq.ovr}) wants out of ${t.city}`);}// Holdout
-const holdout=t.roster.find(p=>p.contract===1&&p.ovr>=75&&!p.ext);if(holdout&&Math.random()<0.04){holdout.conf=Math.max(0,(holdout.conf||50)-12);holdout.holdout=true;moraleEvLogs.push(`HOLDOUT: ${holdout.name} (${posTag(holdout)}) in contract year — skipping practice`);}// Leadership Boost
+const holdout=t.roster.find(p=>p.contract===1&&p.ovr>=75&&!p.ext&&!(career&&!career.retired&&String(p.id)===String(career.pid)));/* (never your career player by chance: a holdout is his choice) */if(holdout&&Math.random()<0.04){holdout.conf=Math.max(0,(holdout.conf||50)-12);holdout.holdout=true;moraleEvLogs.push(`HOLDOUT: ${holdout.name} (${posTag(holdout)}) in contract year — skipping practice`);}// Leadership Boost
 const leader=t.roster.find(p=>p.ovr>=85&&(p.conf||50)>65);if(leader&&Math.random()<0.07){t.roster.forEach(p=>{if(p.ovr>=75)p.conf=Math.min(100,(p.conf||50)+5);});moraleEvLogs.push(`LEADERSHIP: ${leader.name} rallies ${t.city} ${t.name}`);}});/* AI clubs put long injuries on IR (below); they don't cut injured depth at random */
 // v13: IR Auto-Return
 nt[ui].ir=nt[ui].ir||[];const irReturnLogs=[];nt[ui].ir=[...(nt[ui].ir||[])].filter(p=>{if(p.irReturnWk&&nw>=p.irReturnWk&&nt[ui].roster.length<53){nt[ui].roster.push({...p,injured:false,injWk:0,injType:"",injSev:"",injRecWks:0});irReturnLogs.push(`${p.name} returned from IR`);return false;}return true;});if(irReturnLogs.length)setLog(l=>[...irReturnLogs,...l.slice(0,149)]);
@@ -1542,16 +1542,18 @@ const _def=defaultSaveState();Object.keys(_def).forEach(k=>{if(d[k]===undefined)
   useEffect(()=>{if(weekResult&&!weekResult._tab)setWeekResult(r=>r&&!r._tab?{...r,_tab:tab}:r);},[weekResult]);
   // Sim several weeks (simAll): one Sim Week after another until the target week, the end of the
   // regular season, or a decision that needs you.
+  const careerPaperUp=!!(career&&!career.retired&&easy&&career.papers?.length);
   const stopSim=()=>{setSimBatch(null);setSimHold(false);setScoutCheck(null);sm(`Sim stopped at week ${wk}.`);};
   useEffect(()=>{if(!simBatch){if(simHold)setSimHold(false);return;}
     // a scouting checkpoint pauses the sim; closing it (or scouting everyone it asks for) picks the sim back up
-    if(scoutCheck||simHold)return;
+    // (Career Mode: so does the morning paper, an injury or a suspension: the weeks wait until you've closed it)
+    if(scoutCheck||simHold||careerPaperUp)return;
     if(sp!=="regular"){setSimBatch(null);if(sp==="playoffs"){track('season_simmed');const _s=pb?.seeds?[...pb.seeds.AFC,...pb.seeds.NFC]:[];setWeekResult({season:true,playoffs:_s.includes(ui)});/* one banner (with the recap card a click away), not a stack of popups */}return;}
     if(liveSim){setSimBatch(null);return;}
     if(wk>=simBatch.to){setSimBatch(null);const _r=teams[ui];sm(`Simmed to week ${wk}: ${_r?.w}-${_r?.l}${_r?.t?`-${_r.t}`:""}.${wk===TRADE_DEADLINE_WEEK&&dlActive?" It's Trade Deadline Day!":""}`);return;}
     if(dlActive){if(simBatch.to>TRADE_DEADLINE_WEEK)dlFinish();else setSimBatch(null);return;}
     const t=setTimeout(()=>simWkRef.current?.(true),30);return()=>clearTimeout(t);
-  },[simBatch,wk,sp,dlActive,liveSim,scoutCheck,simHold]);// eslint-disable-line react-hooks/exhaustive-deps
+  },[simBatch,wk,sp,dlActive,liveSim,scoutCheck,simHold,careerPaperUp]);// eslint-disable-line react-hooks/exhaustive-deps
   // Win/loss streaks for every club, from the schedule.
   const streakOf=tid=>{const gs=sched.filter(g=>g.played&&(g.h===tid||g.a===tid)&&typeof g.wk==="number").sort((a,b)=>b.wk-a.wk);let n=0,dir=0;for(const g of gs){const us=g.h===tid?g.hs:g.as,them=g.h===tid?g.as:g.hs;const d=us>them?1:us<them?-1:0;if(!d)break;if(!dir)dir=d;if(d!==dir)break;n++;}return dir*n;};
 
@@ -1589,7 +1591,7 @@ const _def=defaultSaveState();Object.keys(_def).forEach(k=>{if(d[k]===undefined)
   useEffect(()=>{if(!autoOff)return;if(!career||career.retired||!easy||phase!=="main"||careerDealDue||careerDone||careerTalk){setAutoOff(false);return;}const id=setTimeout(()=>{if(sp==="combine")startResign();else if(sp==="resign")startFreeAgency();else if(sp==="freeagency"){if(draftPicks.length>0&&draftIdx>=draftPicks.length)newSeason();else leaveFreeAgency();}else if(sp==="draft"){if(draftIdx>=draftPicks.length)newSeason();else simEntireDraft();}else setAutoOff(false);},150);return()=>clearTimeout(id);},[autoOff,sp,draftIdx,draftPicks.length,careerDealDue,careerDone,phase,yr]);/* eslint-disable-line react-hooks/exhaustive-deps */
   useEffect(()=>{if(!farewell)return;if(!career||career.retired){setFarewell(false);return;}if(careerDone){setFarewell(false);onCareerBiz({kind:"retire"});}},[farewell,careerDone]);/* eslint-disable-line react-hooks/exhaustive-deps */
   /* Career Mode: hurt in a game, the morning paper says what it is and how long he's out (once an injury: injOn until he's healthy) */
-  useEffect(()=>{if(!career||career.retired||phase!=="main"||!easy)return;const{me,ls}=careerFind();if(!me)return;const hurt=!!me.injured&&(me.injWk||0)>0;if(hurt===!!career.injOn)return;if(!hurt){setCareer(c=>c&&{...c,injOn:false});return;}setCareer(c=>c&&{...c,injOn:true,papers:[...(c.papers||[]),{kind:"injury",yr,wk,type:me.injType||"Injury",wks:me.injWk||1,ir:ls==="ir"}].slice(-4)});},[teams,phase]);/* eslint-disable-line react-hooks/exhaustive-deps */
+  useEffect(()=>{if(!career||career.retired||phase!=="main"||!easy)return;const{me,ls}=careerFind();if(!me)return;const hurt=!!me.injured&&(me.injWk||0)>0;if(hurt===!!career.injOn)return;if(!hurt){setCareer(c=>c&&{...c,injOn:false});return;}setCareer(c=>c&&{...c,injOn:true,papers:[...(c.papers||[]),{kind:"injury",yr,wk,type:me.injType||"Injury",wks:me.injWk||1,ir:ls==="ir",/* (in the playoffs: the round he went down in; the bracket has already moved on to the next one, unless it was the Super Bowl) */...(sp==="playoffs"&&pb?{rd:pb.ch!=null?pb.rd:Math.max(1,(pb.rd||1)-1)}:{})}].slice(-4)});},[teams,phase]);/* eslint-disable-line react-hooks/exhaustive-deps */
   /* Career Mode: his legacy in the record book (careerLegacy.js): the Records page, and a moment the first time he reaches each mark */
   const careerLegacy=useMemo(()=>{if(!career||career.retired||!easy)return null;const{ti,me}=careerFind();if(!me||ti<0)return null;try{return{rows:legacyRows(me,career.key,TEAMS[ti].ab,recordBook,{teams,others:fa,retired}),ab:TEAMS[ti].ab,club:TEAMS[ti].name};}catch{return null;}},[career?.pid,career?.key,career?.retired,easy,teams,recordBook,fa,retired]);/* eslint-disable-line react-hooks/exhaustive-deps */
   useEffect(()=>{if(!careerLegacy||!career||career.retired||phase!=="main")return;const ev=legacyEvents(careerLegacy.rows,career.legacy||{},{yr,ab:careerLegacy.ab,club:careerLegacy.club});if(!ev.length&&career.lgV)return;const quiet=!career.lgV;/* (a career from before the Records page: what he already has goes in the book quietly) */setCareer(c=>c&&{...c,lgV:1,legacy:{...(c.legacy||{}),...Object.fromEntries(ev.map(e=>[e.id,{yr,text:e.text}]))},...(quiet?{}:{moments:[...(c.moments||[]),...ev.map(e=>({id:"legacy",text:e.text,big:e.big,yr,wk,sp}))].slice(-6),log:[...(c.log||[]),...ev.map(e=>({yr,text:e.text}))]})});if(!quiet&&ev.length)setLog(l=>[...ev.map(e=>`RECORD BOOK: ${career.name}: ${e.text}`),...l].slice(0,150));},[careerLegacy]);/* eslint-disable-line react-hooks/exhaustive-deps */

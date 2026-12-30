@@ -3,16 +3,22 @@
 const W = (n) => `${n} week${n === 1 ? "" : "s"}`;
 const G = (n) => `${n} game${n === 1 ? "" : "s"}`;
 const an = (s) => (/^[aeiou]/i.test(s || "") ? "an" : "a");
+const ROUNDS = ["", "Wild Card round", "Divisional Round", "Conference Championship", "Super Bowl"];
 // paper: { kind: "injury" | "drug" | "dv" | "assault", yr, wk, ... }. who: { name, pos, club, city, salary }.
 export function paperArticle(paper, who) {
   const last = String(who.name || "").split(" ").slice(-1)[0].toUpperCase();
   if (paper.kind === "injury") {
-    const n = paper.wks || 1, back = (paper.wk || 0) + n + 1, type = String(paper.type || "injury").toLowerCase();
+    const n = paper.wks || 1, back = (paper.wk || 0) + n + 1, type = String(paper.type || "injury").split(" ").map((w) => (/^[A-Z]{2,}$/.test(w) ? w : w.toLowerCase())).join(" "); // (a torn ACL, not a torn acl)
+    // (in the playoffs: the round he went down in, and whether he can be back before it's over; it used to say
+    // "week 18", the last regular-season week)
+    const rd = paper.rd >= 1 && paper.rd <= 4 ? paper.rd : null, left = rd ? 4 - rd : 0;
+    const when = rd ? `the ${ROUNDS[rd]}` : `week ${paper.wk || "?"}`;
+    const backAt = rd ? (n <= left ? `For the ${ROUNDS[rd + n]}` : "Next season") : back > 18 ? "Next season" : `Around week ${back}`;
     return {
       head: paper.ir ? `${last} TO INJURED RESERVE` : n >= 8 ? `${last} LOST FOR MONTHS` : `${last} OUT ${n} WEEK${n === 1 ? "" : "S"}`,
-      dek: `${who.name} went down in week ${paper.wk || "?"} with ${an(type)} ${type}.`,
+      dek: `${who.name} went down in ${when} with ${an(type)} ${type}.`,
       body: `The ${who.club} ${who.pos} was helped off the field, and the team doctors have their verdict: ${an(type)} ${type}, and ${W(n)} on the sideline. ${n >= 8 ? "It's a long road back, and the club will have to find a way without him." : n >= 3 ? "The club will have to find a way without him for a while." : "He should be back soon."}`,
-      facts: [["Injury", paper.type || "Injury"], ["Out", W(n)], ["Back", back > 18 ? "Next season" : `Around week ${back}`], ...(paper.ir ? [["Status", "Injured reserve"]] : [])],
+      facts: [["Injury", paper.type || "Injury"], ["Out", W(n)], ["Back", backAt], ...(paper.ir ? [["Status", "Injured reserve"]] : [])],
     };
   }
   const n = paper.wks || 1, lost = who.salary ? (who.salary / 17) * n : 0;
