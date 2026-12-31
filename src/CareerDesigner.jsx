@@ -5,8 +5,10 @@
 import { styles as STYLES, names as MOVES } from "./gestures38.js";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { CAREER_POS, CAREER_KEYS } from "./career.js";
-import { PlayerSpriteRenderer as R, STARTER, appearanceFrom, spriteURL } from "./careerAppearance.js";
-import PlayerSprite from "./PlayerSprite.jsx";
+import { PlayerSpriteRenderer as R, STARTER, appearanceFrom } from "./careerAppearance.js";
+import Sparkles from "./Sparkles.jsx";
+import { creatorURL, creatorGems } from "./creatorSprite.js";
+import { options as V26 } from "./v26/appearance.js";
 import { ARCHETYPES, archetypeOf } from "./careerIdentity.js";
 import { BODY, HOMETOWNS, htText, bodyNote, homeClubs } from "./careerBody.js";
 import { PA_LABELS } from "./ui.jsx";
@@ -15,10 +17,12 @@ import { PA_LABELS } from "./ui.jsx";
 const LABELS = { darkBrown: "Dark brown", detroit: "Honolulu blue", royal: "Royal blue", none: "None", on: "On", shaved: "Shaved", "short-fade": "Short fade", "buzz-cut": "Buzz cut", "crew-cut": "Crew cut", "curly-top": "Curly top", "side-part": "Side part", "diamond-left": "Left stud", "diamond-right": "Right stud", "diamond-pair": "Both studs", diamond: "Diamond chain", silver: "Silver", tennis: "Diamond tennis", cuban: "Iced Cuban", "gold-cuban": "Gold Cuban", rope: "Gold rope", "gold-tennis": "Gold tennis", round: "Round diamond", princess: "Princess-cut diamond", hoop: "Diamond hoop", cross: "Cross", false: "Off", true: "On" };
 const label = (k, v) => v === "legacy" ? "Use stud preset" : k === "pendant" && v === "diamond" ? "Diamond pendant" : k === "facialHair" && v === "none" ? "Clean shaven" : k === "build" && v === "balanced" ? "Balanced" : (LABELS[v] || String(v).replaceAll("-", " ").replace(/^./, (s) => s.toUpperCase()));
 const PALETTES = { skinTone: R.palettes.SKIN_TONES, hairColor: R.palettes.HAIR_COLORS, facialHairColor: R.palettes.HAIR_COLORS, jerseyColor: R.palettes.JERSEY_COLORS, pantsColor: R.palettes.PANTS_COLORS, headbandColor: R.palettes.EQUIPMENT_COLORS, wristbandColor: R.palettes.EQUIPMENT_COLORS };
-const values = (k) => k === "eyeBlack" ? [false, true] : k === "headband" ? ["none", "on"] : R.options[k];
+const values = (k) => k === "eyeBlack" ? [false, true] : k === "headband" ? ["none", "on"] : R.options[k] || V26[k];
 const RANDOM_KEYS = ["build", "skinTone", "faceShape", "hairStyle", "hairColor", "facialHair", "facialHairColor", "headband", "headbandColor", "wristbands", "wristbandColor", "necklace", "necklace2", "necklace3", "pendant", "earrings", "leftEarring", "rightEarring", "grill", "grillCoverage", "gloves", "eyeBlack"];
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const BARE = { headband: "none", facialHair: "none", necklace: "none", necklace2: "none", necklace3: "none", earrings: "none", leftEarring: "none", rightEarring: "none", grill: "none", pendant: "none" }; // (a hairstyle tile shows the hair alone)
+// (choices that show on his bare head: picking one takes the preview's helmet off so you can see it)
+const BARE_HEAD = new Set(["hairStyle", "hairColor", "leftEarring", "rightEarring", "earrings", "headband", "facialHair", "facialHairColor", "grill", "grillCoverage", "faceShape", "skinTone", "eyeBlack"]);
 const BUILD_NOTE = { lean: "Lighter: quicker in the forty and the cone drill, fewer reps on the bench.", balanced: "A bit of everything.", power: "Heavier: more reps on the bench, a step slower in the forty." };
 
 
@@ -41,6 +45,9 @@ const GEAR = [
   { k: "wristbandColor", l: "Wrist colour", thumb: "swatch", hide: (a) => a.wristbands === "none" },
   { k: "gloves", f: 0.54, l: "Gloves", thumb: "body" },
   { k: "eyeBlack", f: 0.38, l: "Eye black", thumb: "face" },
+  // (in the helmet: his tiles show it on, and picking one puts the preview's helmet on)
+  { k: "visor", f: 0.25, l: "Visor", thumb: "face", helmet: true },
+  { k: "mouthguard", f: 0.33, l: "Mouthguard", thumb: "face", helmet: true },
   { k: "jerseyColor", l: "Jersey", thumb: "swatch", career: true, note: "Your club's colours replace these on draft day." },
   { k: "pantsColor", l: "Pants", thumb: "swatch", career: true, note: "Your club's colours replace these on draft day." },
 ];
@@ -123,6 +130,8 @@ const CSS = `
 .cc.compact .side{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
 .cc.compact .side .plate-name{font-size:15px}.cc.compact .side .plate-sub{font-size:11px;margin:0}.cc.compact .side .plate-no{font-size:20px}
 .cc.compact .side .acts{display:flex;flex-direction:column;gap:5px;margin-top:auto}
+.side .norow{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.side .norow .helm{padding:4px 6px;font-size:11px;white-space:nowrap}
 .cc.compact .side .action{padding:6px 4px;font-size:12px}
 .cc.compact .steps{grid-template-columns:repeat(var(--n),minmax(0,1fr));margin-top:8px;flex:none}
 .cc.compact:not(.land) .steps.five button{font-size:10.5px;gap:4px;letter-spacing:.2px;padding:3px 2px}.cc.compact:not(.land) .steps.five button b{width:17px;height:17px;font-size:11px}
@@ -155,6 +164,7 @@ const CSS = `
 .cc.desk .field{flex:1;min-height:0;position:relative;border:3px solid #122a61;background:#123ca7;display:grid;place-items:center;overflow:hidden}
 .cc.desk .field img{filter:drop-shadow(3px 3px #091d59)}
 .cc.desk .preview-actions{display:grid;grid-template-columns:1fr 1fr;gap:7px;flex:none}
+.cc.desk .preview-actions .helm{grid-column:1/-1}
 .cc.desk .config{display:flex;flex-direction:column;min-width:0;min-height:0}
 .cc.desk .steps{grid-template-columns:repeat(var(--n),minmax(0,1fr));flex:none}
 .cc.desk .steps button{font-size:14px;min-height:44px}.cc.desk .steps button b{width:24px;height:24px;font-size:14px}
@@ -183,13 +193,22 @@ const CSS = `
 // leaves his build alone, and Reset goes back to the look he came in with (`resetTo`).
 // footer: a node, or a function given { next: { label, go } | null, toPlayer } so the screen's own buttons can
 // walk the player through the steps ("Next: Face") before the last step's real action.
-export default function CareerDesigner({ app, setApp, first, setFirst, last, setLast, num, setNum, posKey, setPosKey, arch, setArch = () => {}, body = null, setBody = null, onRandomize = null, compact = false, short = false, footer = null, lookOnly = false, colors = null, resetTo = null, land = false }) {
+export default function CareerDesigner({ app, setApp, first, setFirst, last, setLast, num, setNum, posKey, setPosKey, arch, setArch = () => {}, body = null, setBody = null, onRandomize = null, compact = false, short = false, footer = null, lookOnly = false, colors = null, team = null, resetTo = null, land = false }) {
   // (a short phone or one on its side: who he is and his body are two steps, so each fits its box)
   const split = compact && !lookOnly && (land || !!short);
   const secs = (lookOnly ? SECTIONS.slice(1) : split ? [SECTIONS[0], { id: "body", n: "Body" }, ...SECTIONS.slice(1)] : SECTIONS).map((s) => s.cats ? { ...s, cats: s.cats.filter((c) => !(lookOnly && c.career)) } : s);
   const [sec, setSec] = useState(secs[0].id);
   const [catOf, setCatOf] = useState({});
-  const a = appearanceFrom(app);
+  const a = { visor: "none", mouthguard: "none", ...appearanceFrom(app) }; /* (a look saved before the helmet gear had neither) */
+  // Helmet on/off: a look at him as he takes the field, in this preview only (his saved look is the same either way)
+  const [helmet, setHelmet] = useState(false);
+  /* (called as a function, not a component, so the picture and its twinkle aren't remounted on every change) */
+  const pro = ({ kind = "full", height, alt = "" }) => {
+    const url = creatorURL(a, colors, kind, helmet, team); if (!url) return null;
+    const w0 = kind === "portrait" ? 88 : 128, h0 = kind === "portrait" ? 88 : 256, w = Math.round((height * w0) / h0);
+    return <span style={{ position: "relative", display: "block", flex: "none", width: w, height }}><img src={url} alt={alt} draggable="false" width={w} height={height} style={{ display: "block", imageRendering: "pixelated" }} /><Sparkles gems={creatorGems(a, colors, kind, helmet, team)} px={height / h0} /></span>;
+  };
+  const helmBtn = <button type="button" className="action helm" aria-pressed={helmet} onClick={() => setHelmet((h) => !h)}>{helmet ? "Helmet on" : "Helmet off"}</button>;
   const set = (patch) => setApp((x) => appearanceFrom({ ...x, ...patch }));
   const pos = CAREER_POS[posKey];
   // Randomize: the look and the build, and (from the career flow) his name, number and style of play too
@@ -275,7 +294,7 @@ export default function CareerDesigner({ app, setApp, first, setFirst, last, set
     if (c.thumb === "swatch") th = <span className="th swatch"><span className="sw" style={{ background: PALETTES[c.k][o.v] }} /></span>;
     else if (c.thumb === "text") th = <span className="th txt" style={L?.pw ? { fontSize: Math.round(Math.max(11.5, Math.min(L.pw * 0.068, (L.ph - (L.cap || 0)) * 0.1, 21))) } : undefined}>{(o.sub || []).map((s, i) => <span key={i} className={i ? "tx" : "tx say"}>{s}</span>)}</span>;
     else {
-      const kind = c.thumb === "body" ? "full" : "portrait", src = spriteURL(c.thumb === "bare" ? { ...a, ...BARE, ...o.patch } : { ...a, ...o.patch }, colors, kind);
+      const kind = c.thumb === "body" ? "full" : "portrait", src = creatorURL(c.thumb === "bare" ? { ...a, ...BARE, ...o.patch } : { ...a, ...o.patch }, colors, kind, !!c.helmet, team);
       let st;
       if (c.f != null && L?.pw) {
         /* zoom between a fit and a fill (at most 2.5x the fit), then slide the picture so the part that changes sits in the middle */
@@ -285,7 +304,7 @@ export default function CareerDesigner({ app, setApp, first, setFirst, last, set
       }
       th = <span className={kind === "full" ? "th body" : "th"}><img src={src} alt="" draggable="false" style={st} /></span>;
     }
-    return <button key={String(o.v)} type="button" className={L?.cap ? "tile cap" : L?.one ? "tile one" : "tile"} aria-pressed={!!o.sel} aria-label={`${c.l}: ${o.label}`} onClick={() => set(o.patch)}>{th}<span className="tl">{o.label}</span></button>;
+    return <button key={String(o.v)} type="button" className={L?.cap ? "tile cap" : L?.one ? "tile one" : "tile"} aria-pressed={!!o.sel} aria-label={`${c.l}: ${o.label}`} onClick={() => { set(o.patch); if (c.helmet) setHelmet(true); else if (BARE_HEAD.has(c.k)) setHelmet(false); }}>{th}<span className="tl">{o.label}</span></button>;
   };
   const grid = (c, list) => {
     const L = layout(list.length, list);
@@ -341,12 +360,12 @@ export default function CareerDesigner({ app, setApp, first, setFirst, last, set
       <div className={(tiny ? "cc compact tiny" : "cc compact") + (land ? " land" : "")}>
         <style>{CSS}</style>
         <div className="strip" aria-label="Player preview">
-          <div className="pbox" style={{ width: ph + 4, height: ph + 4 }}><PlayerSprite app={a} colors={colors} kind="portrait" height={ph} alt={`${a.name}, portrait`} /></div>
-          <div className="bbox" style={{ width: ph / 2 + 8, height: ph + 4 }}><PlayerSprite app={a} colors={colors} height={ph} alt={`${a.name}, full body`} /></div>
+          <div className="pbox" style={{ width: ph + 4, height: ph + 4 }}>{pro({ kind: "portrait", height: ph, alt: `${a.name}, portrait` })}</div>
+          <div className="bbox" style={{ width: ph / 2 + 8, height: ph + 4 }}>{pro({ height: ph, alt: `${a.name}, full body` })}</div>
           <div className="side">
             <div className="plate-name">{a.name}</div>
             <div className="plate-sub">{pos?.label || posKey}{ar && !lookOnly ? ` · ${ar.name}` : ""}</div>
-            <div className="plate-no">#{a.number}</div>
+            <div className="norow"><div className="plate-no">#{a.number}</div>{helmBtn}</div>
             <div className="acts"><button type="button" className="action" onClick={randomize}>Randomize</button><button type="button" className="action" onClick={reset}>{resetLabel}</button></div>
           </div>
         </div>
@@ -365,11 +384,11 @@ export default function CareerDesigner({ app, setApp, first, setFirst, last, set
       <div className="workspace">
         <aside className="panel preview" aria-label="Player preview">
           <div className="playerplate">
-            <div className="portrait-wrap"><PlayerSprite app={a} colors={colors} kind="portrait" height={84} /></div>
+            <div className="portrait-wrap">{pro({ kind: "portrait", height: 84 })}</div>
             <div style={{ minWidth: 0 }}><div className="plate-name">{a.name}</div><div className="plate-sub">{pos?.label || posKey} · {label("build", a.build)} build{ar && !lookOnly ? ` · ${ar.name}` : ""}</div><div className="plate-no">#{a.number}</div></div>
           </div>
-          <div className="field" ref={fieldRef}>{box[1] > 40 && <PlayerSprite app={a} colors={colors} height={Math.floor(Math.min(box[1] - 16, (box[0] - 16) * 2))} alt={`${a.name}, full body`} />}</div>
-          <div className="preview-actions"><button type="button" className="action" onClick={randomize}>Randomize</button><button type="button" className="action" onClick={reset}>{resetLabel}</button></div>
+          <div className="field" ref={fieldRef}>{box[1] > 40 && pro({ height: Math.floor(Math.min(box[1] - 16, (box[0] - 16) * 2)), alt: `${a.name}, full body` })}</div>
+          <div className="preview-actions"><button type="button" className="action" onClick={randomize}>Randomize</button><button type="button" className="action" onClick={reset}>{resetLabel}</button>{helmBtn}</div>
         </aside>
         <div className="config">
           {steps}

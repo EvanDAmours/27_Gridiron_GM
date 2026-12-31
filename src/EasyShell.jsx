@@ -603,7 +603,7 @@ export default function EasyShell({ onCareerPaper = null, legacy = null, draftCl
     const rings = ringYears(career, champs, !R0 && sp === "playoffs" && pb?.ch != null && pb.ch === ui ? yr : null).length;
     const won = wonOf(career, rings, R0?.hof), caseList = caseFor(career), chips = chipsOf(won);
     const sw = narrow ? (land ? 66 : 84) : 172;
-    const canLook = !R0 && !!onCareerLook, openLook = () => { const now = appearanceFrom(career.look, { name: career.name, number: me?.num ?? 0, position: career.key }); setLookEd({ now, draft: now, colors: teamColors(T0) }); };
+    const canLook = !R0 && !!onCareerLook, openLook = () => { const now = appearanceFrom(career.look, { name: career.name, number: me?.num ?? 0, position: career.key }); setLookEd({ now, draft: now, colors: teamColors(T0), team: T0?.ab || null }); };
     const head = (s) => <div style={{ ...PH, fontSize: 12, color: "#555", textTransform: "uppercase", letterSpacing: 0.5, margin: "0 0 4px" }}>{s}</div>;
     const tdS = { padding: narrow ? "3px 4px" : "4px 6px", borderBottom: "1px solid #e8e3c8", ...NUM, fontSize: narrow ? 13 : 14, textAlign: "right", whiteSpace: "nowrap" };
     const abOf = (s) => TEAMS[s.ti]?.ab || (typeof s.team === "string" ? s.team : TEAMS[s.team]?.ab) || "";
@@ -1711,7 +1711,7 @@ export default function EasyShell({ onCareerPaper = null, legacy = null, draftCl
       <Btn kind="dark" onClick={() => setLookEd(null)} style={{ padding: "12px 16px", fontSize: 16 }}>Cancel</Btn>
       <Btn onClick={save} style={{ flex: narrow ? 1 : "0 0 auto", padding: "12px 18px", fontSize: 16 }}>{changed ? "Save his look" : "Done"}</Btn>
     </div>;
-    const common = { app: lookEd.draft, setApp: setDraft, posKey: career.key, lookOnly: true, colors: lookEd.colors, resetTo: lookEd.now };
+    const common = { app: lookEd.draft, setApp: setDraft, posKey: career.key, lookOnly: true, colors: lookEd.colors, team: lookEd.team, resetTo: lookEd.now };
     return <div role="dialog" aria-label="Edit his look" style={{ position: "fixed", inset: 0, zIndex: 60, background: "#1d4ed8", display: "flex", flexDirection: "column", padding: narrow ? (land ? "calc(6px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left))" : "calc(8px + env(safe-area-inset-top)) 10px calc(8px + env(safe-area-inset-bottom))") : "18px 24px", overflowY: narrow ? "hidden" : "auto" }}>
       {narrow ? (!land && <div style={{ ...PH, color: "#ffbf13", fontSize: 16, fontWeight: 900, textAlign: "center", textShadow: "2px 2px 0 #0a1f6b", margin: "0 0 6px", flex: "none" }}>THE LOCKER ROOM</div>)
         : <div style={{ display: "flex", alignItems: "center", width: "100%", maxWidth: 1200, margin: "0 auto 12px", flex: "none" }}><div style={{ ...PH, color: "#ffbf13", fontSize: 22, fontWeight: 900, textShadow: "2px 2px 0 #0a1f6b", flex: 1 }}>THE LOCKER ROOM</div><div style={{ marginTop: -8 }}>{bar}</div></div>}

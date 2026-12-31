@@ -3484,4 +3484,9 @@ export const PATCH_NOTES = [
     "Hard defense is a little stronger: the computer's run defenders read runs sooner, its underneath zone defenders read the quarterback and sit in throwing lanes sooner, and its defensive backs play the ball harder at the catch, so there are more pass breakups.",
     "The stadium flyover before kickoff no longer stalls while the game loads your player's art in the background.",
   ] },
+  { v: "10.42", date: "2026-12-31", title: "Player creator: new hair, earrings and a helmet view", notes: [
+    "The player creator draws your pro with updated art: a fuller afro, a clustered curly top, braids in curved rows, side locks that sit behind the ears, and round stud earrings with shaped metal edges.",
+    "A Helmet on/off button in the creator shows your pro as he takes the field, in your club's helmet. It only changes the preview, not your saved look.",
+    "New Visor and Mouthguard choices under Gear. Picking one puts the helmet on so you can see it, and both show on the field. Changing hair, earrings, a headband or facial hair takes the helmet off again.",
+  ] },
 ];
