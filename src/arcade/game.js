@@ -1081,7 +1081,7 @@ export class ArcadeGame {
     if(this.entryHold()){ctx.fillStyle="#0b0e14";ctx.fillRect(0,0,cam.W,cam.H);if(this.mode==="opp"&&this.feed?.list?.length)this.drawDrive(ctx);else{const px=uiPx(cam);pixText(ctx,`${this.live.teams.a.ab} AT ${this.live.teams.h.ab}`,cam.W/2,cam.H/2-px*6,px*1.5,"#ffd166","center");pixText(ctx,"PREGAME",cam.W/2,cam.H/2+px*4,px,"rgba(255,255,255,.7)","center")}return;}
     if (this.intro && performance.now() < this.intro) { ctx.fillStyle = "#0b0e14"; ctx.fillRect(0, 0, cam.W, cam.H); return; }
     if (this.mode === "menu") { // (inside the safe box, like the scoreboard: nothing under the notch)
-      const hc = this.hudCam(cam), L = cam.bleedL || 0; if (L) { ctx.fillStyle = "#0b0e14"; ctx.fillRect(0, 0, cam.W, cam.H); } ctx.save(); ctx.translate(L, 0); this.buttons = drawMenu(ctx, hc, { teams: TEAMS, user: this.userTi, opp: this.oppTi, time: this.time, focus: this.menuFocus, mobile: this.mobile, fs: this.fsState, qMin: this.qMin, wxPick: wxName(this.wxPick), night: this.nightPick, stadium: this.venueName(), legend: this.hof.length ? this.legendLabel() : null, diff: DIFF_NAME[this.diff], sb: this.sbMode ? sbTitle() : null }); ctx.restore(); if (L) for (const b of this.buttons) b.x += L; this.fx.draw(ctx, cam.W, cam.H, pixText); return; }
+      const hc = this.hudCam(cam), L = cam.bleedL || 0; if (L) { ctx.fillStyle = "#0b0e14"; ctx.fillRect(0, 0, cam.W, cam.H); } ctx.save(); ctx.translate(L, 0); this.buttons = drawMenu(ctx, hc, { teams: TEAMS, user: this.userTi, opp: this.oppTi, time: this.time, focus: this.menuFocus, mobile: this.mobile, fs: this.fsState, qMin: this.qMin, wxPick: wxName(this.wxPick), night: this.nightPick, stadium: this.venueName(), legend: this.hof.length ? this.legendLabel() : null, widest: this.menuWidest(), diff: DIFF_NAME[this.diff], sb: this.sbMode ? sbTitle() : null }); ctx.restore(); if (L) for (const b of this.buttons) b.x += L; this.fx.draw(ctx, cam.W, cam.H, pixText); return; }
     if (this.mode === "loading") { ctx.fillStyle = "#0b0e14"; ctx.fillRect(0, 0, cam.W, cam.H); const px = uiPx(cam); pixText(ctx, this.loadNote ? this.loadNote + (this.loadPct ? ` ${Math.round(this.loadPct * 100)}%` : "") : "SETTING UP THE GAME...", cam.W / 2, cam.H / 2 - px * 3, px, "rgba(255,255,255,.75)", "center"); return; }
     const m = this.mode, P = this.S, st = this.sit, teams = this.teams;
     // the field, with the shake and the zoom punch
@@ -1477,6 +1477,13 @@ export class ArcadeGame {
     for (let n = 0; n < TEAMS.length; n++) { i = (i + d + TEAMS.length) % TEAMS.length; if (this.venueName(TEAMS[i]) !== now) break; }
     if (this.venueName(TEAMS[i]) === this.venueName(TEAMS[this.userTi])) i = this.userTi;
     this.venueTi = i === this.userTi ? null : i; sfx.select?.();
+  }
+  // each setting's longest possible value, so its chip keeps one size as you step through them (nothing jumps)
+  menuWidest() {
+    const long = (a) => a.reduce((m, s) => (s.length > m.length ? s : m), "");
+    const key = this.hof.map((e) => e.id).join("|");
+    if (this._wide?.key !== key) this._wide = { key, wx: long(WXPICKS.map(wxName)), stadium: long(TEAMS.map((t) => this.venueName(t))), legend: long(["YOUR TEAM", ...this.hof.map((e) => `${String(e.career?.name || "").toUpperCase()} (${e.career?.key})`)]), diff: long(Object.values(DIFF_NAME)), q: `${Math.max(...QMINS)}` };
+    return this._wide;
   }
   legendLabel() { const c = this.hof[this.legendI]?.career; return c ? `${String(c.name || "").toUpperCase()} (${c.key})` : "YOUR TEAM"; }
   cycleDiff() { if (this.career) return this.diff; this.diff = DIFF_KEYS[(DIFF_KEYS.indexOf(this.diff) + 1) % DIFF_KEYS.length]; try { localStorage.setItem("arcade_diff", this.diff); } catch { /* ignore */ } sfx.select?.(); return this.diff; }

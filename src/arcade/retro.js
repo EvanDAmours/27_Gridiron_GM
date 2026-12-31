@@ -1659,17 +1659,20 @@ export function drawMenu(ctx, cam, opts) {
   // the game's settings: chips that wrap into as many centred rows as the width needs (a smaller hand if they
   // won't fit the room left below KICK OFF). A chip with arrows (the stadium, who you play as) steps both ways.
   {
-    const chips = [];
-    if (opts.qMin) chips.push({ key: "len", label: `QUARTERS: ${opts.qMin} MIN` });
-    if (opts.wxPick) chips.push({ key: "wx", label: `WEATHER: ${opts.wxPick.toUpperCase()}` });
-    if (opts.night != null) chips.push({ key: "night", label: opts.night ? "TIME: NIGHT" : "TIME: DAY" });
-    if (opts.diff) chips.push({ key: "diff", label: `DIFFICULTY: ${opts.diff}` });
-    chips.push({ key: "sb", label: opts.sb ? "SUPER BOWL: ON" : "SUPER BOWL: OFF", gold: !!opts.sb });
-    if (opts.stadium) chips.push({ key: "ven", label: `STADIUM: ${opts.stadium}`, short: opts.stadium, arrows: true });
-    if (opts.legend) chips.push({ key: "hof", label: `PLAY AS: ${opts.legend}`, short: opts.legend, arrows: true, gold: opts.legend !== "YOUR TEAM" });
+    // (wide: the chip's longest possible label, its size whatever it says now, so stepping a setting never
+    // moves the others; an upright phone has the room to give each setting a line of its own)
+    const chips = [], Wd = opts.widest || {};
+    if (opts.qMin) chips.push({ key: "len", label: `QUARTERS: ${opts.qMin} MIN`, wide: `QUARTERS: ${Wd.q || 15} MIN` });
+    if (opts.wxPick) chips.push({ key: "wx", label: `WEATHER: ${opts.wxPick.toUpperCase()}`, wide: `WEATHER: ${(Wd.wx || opts.wxPick).toUpperCase()}` });
+    if (opts.night != null) chips.push({ key: "night", label: opts.night ? "TIME: NIGHT" : "TIME: DAY", wide: "TIME: NIGHT" });
+    if (opts.diff) chips.push({ key: "diff", label: `DIFFICULTY: ${opts.diff}`, wide: `DIFFICULTY: ${Wd.diff || opts.diff}` });
+    chips.push({ key: "sb", label: opts.sb ? "SUPER BOWL: ON" : "SUPER BOWL: OFF", wide: "SUPER BOWL: OFF", gold: !!opts.sb });
+    if (opts.stadium) chips.push({ key: "ven", label: `STADIUM: ${opts.stadium}`, wide: `STADIUM: ${Wd.stadium || opts.stadium}`, short: opts.stadium, shortWide: Wd.stadium || opts.stadium, arrows: true });
+    if (opts.legend) chips.push({ key: "hof", label: `PLAY AS: ${opts.legend}`, wide: `PLAY AS: ${Wd.legend || opts.legend}`, short: opts.legend, shortWide: Wd.legend || opts.legend, arrows: true, gold: opts.legend !== "YOUR TEAM" });
+    const tall = H > W;
     const top = ky + kh + px * 4, help = px * (short ? 8 : 10), room = H - top - help, maxW = W - px * 6;
     let q = px, rows = [];
-    const lay = (q) => { const aw = q * 7, wOf = (c) => { if (c.short && pixWidth(c.label, q) + q * 8 + aw * 2 + q * 2 > maxW) c.label = c.short; return pixWidth(c.label, q) + q * 8 + (c.arrows ? aw * 2 + q * 2 : 0); }, out = [[]]; let w = 0; for (const c of chips) { const cw = wOf(c); if (out.at(-1).length && w + q * 3 + cw > maxW) { out.push([]); w = 0; } w += (out.at(-1).length ? q * 3 : 0) + cw; out.at(-1).push([c, cw]); } return out; };
+    const lay = (q) => { const aw = q * 7, wOf = (c) => { const a = c.arrows ? aw * 2 + q * 2 : 0; if (c.short && pixWidth(c.wide, q) + q * 8 + a > maxW) { c.label = c.short; c.wide = c.shortWide; } return Math.min(maxW, pixWidth(c.wide, q) + q * 8 + a); }, out = [[]]; let w = 0; for (const c of chips) { const cw = wOf(c); if (out.at(-1).length && (tall || w + q * 3 + cw > maxW)) { out.push([]); w = 0; } w += (out.at(-1).length ? q * 3 : 0) + cw; out.at(-1).push([c, cw]); } return out; };
     for (; q >= Math.max(1, px - 1); q--) { rows = lay(q); if (rows.length * q * 14 <= room) break; }
     if (q < Math.max(1, px - 1)) q = Math.max(1, px - 1);
     const lh = q * 11;

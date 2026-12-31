@@ -3547,4 +3547,8 @@ export const PATCH_NOTES = [
     "On a phone in the browser, a card explains how to add the game to your home screen, for full screen and offline play. On Android it can install the game directly. It goes away once you close it, and never shows when the game is opened from the home screen.",
     "Sideways on a phone, the home screen splits into two columns so everything fits without scrolling.",
   ] },
+  { v: "10.53", date: "2026-12-31", title: "Arcade menu: settings stay put", notes: [
+    "Changing the weather, the time of day or any other arcade setting no longer makes the settings jump between lines. Each one keeps the same size, whatever it says.",
+    "On a phone held upright, each setting gets a line of its own.",
+  ] },
 ];
