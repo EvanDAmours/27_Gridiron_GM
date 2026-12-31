@@ -3525,4 +3525,10 @@ export const PATCH_NOTES = [
     "Player entrance: the stands curve round the corners like a real bowl, instead of four straight walls meeting at right angles.",
     "A sky over the stadium in place of the flat grey: blue with blocky clouds by day, low grey cloud in rain or snow, and stars at night. In a stadium with a roof, the sky shows through the roof's beams and lights.",
   ] },
+  { v: "10.49", date: "2026-12-31", title: "Arcade: Hall of Famers, stadiums, day or night", notes: [
+    "Play as a Hall of Famer: the arcade menu's new Play As setting steps through the retired pros you saved to My Hall of Fame. Pick one and he comes back for a game with your club, at the overall of his best season, under his name and number and in the look you gave him. You play him alone, as in Career Mode, and the staff run the rest of the team. The first time, his art takes a moment to make. After that it loads straight away.",
+    "Choose the stadium: the Stadium setting starts on the home club's ground. Tap its arrows to play in any stadium in the league. The crowd, the banners and the player entrance take on that stadium's club, and Auto weather follows that stadium (a roofed one plays indoors).",
+    "Day or night: a new Time setting, remembered between games.",
+    "The arcade menu's settings now wrap to fit every screen, and the sideways phone gets a compact title so they all fit at a readable size.",
+  ] },
 ];

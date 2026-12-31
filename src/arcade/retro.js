@@ -923,15 +923,15 @@ function endZoneLife(ctx, cam, S, teams, opts) {
 // then the seats packed to the top, fans who jump with the rest of the stadium when something happens.
 // The rows run away from the field, so the far ones fall into shadow toward the screen's edge.
 export const END_WALL = 16.5; // yards past the goal line (6.5 past the end line: room for the photographers, the net and the camera)
-function endStands(ctx, cam, teams, yardAt, { px, wallTop, nearEdge, cheer, night, time }) {
-  const { W, s } = cam, home = HOME_OF(teams), y0 = Math.max(0, Math.round(wallTop)), y1 = Math.round(nearEdge + s * 0.5), hgt = y1 - y0;
+function endStands(ctx, cam, teams, yardAt, { px, wallTop, nearEdge, cheer, night, time, venue }) {
+  const { W, s } = cam, h0 = HOME_OF(teams), home = venue || h0, away = h0 === teams.user ? teams.opp : teams.user, y0 = Math.max(0, Math.round(wallTop)), y1 = Math.round(nearEdge + s * 0.5), hgt = y1 - y0;
   for (const side of [-1, 1]) {
     const left = side * (cam.fx || 1) < 0, wx = Math.round(yardAt(side < 0 ? -END_WALL : 100 + END_WALL)), x0 = left ? 0 : wx, x1 = left ? wx : W;
     if (x1 - x0 < 1 || hgt < 4) continue;
 
     ctx.save(); ctx.beginPath(); ctx.rect(x0, y0, x1 - x0, hgt); ctx.clip();
     ctx.fillStyle = "#121620"; ctx.fillRect(x0, y0, x1 - x0, hgt);
-    endBowl(ctx,cam,home,home===teams.user?teams.opp:teams.user,wx,left,y0,y1,time,cheer);
+    endBowl(ctx,cam,home,away,wx,left,y0,y1,time,cheer);
     // the rows climbing away from the field: darker toward the edge of the screen
     const far = left ? x0 : x1, g = ctx.createLinearGradient?.(wx, 0, far, 0);
     if (g) { g.addColorStop(0, "rgba(6,8,12,0)"); g.addColorStop(1, night ? "rgba(2,4,12,.7)" : "rgba(6,8,12,.5)"); ctx.fillStyle = g; ctx.fillRect(x0, y0, x1 - x0, hgt); }
@@ -1075,7 +1075,7 @@ export function drawRetro(ctx, cam, S, teams, g, opts = {}) {
   const time = opts.time || 0, hype = opts.hype || 0;
   // calm until something happens; then the crowd is up, arms in the air, bouncing
   const reaction=pulse(S,teams,g),cheer=reaction?(reaction.quiet?0:reaction.power):hype>.15?1:0;
-  const home=HOME_OF(teams),visitor=home===teams.user?teams.opp:teams.user;
+  const h0=HOME_OF(teams),home=opts.venue||h0,visitor=h0===teams.user?teams.opp:teams.user; /* (venue: the stadium you picked, its crowd in its own club's colours) */
   const origin=cam.toScreen(50,0)[0];
   liveCrowd(ctx,home,visitor,origin,0,W,0,wallTop,s,time,cheer);
   if(H-nearEdge>px)liveCrowd(ctx,home,visitor,origin,0,W,nearEdge,H,s,time,cheer);
@@ -1087,7 +1087,7 @@ export function drawRetro(ctx, cam, S, teams, g, opts = {}) {
   const yardAt = (x) => cam.toScreen(x, 0)[0]; // (the screen x of a yard line, either way round)
   groundLayer(ctx, cam, teams, opts, { apron, apronTop, nearEdge, wallTop, px }, yardAt);
   drawWeatherSplashes(ctx,cam,{wx:opts.wx,time:opts.time||0});
-  endStands(ctx, cam, teams, yardAt, { px, wallTop, nearEdge, cheer, time, night: opts.night });
+  endStands(ctx, cam, teams, yardAt, { px, wallTop, nearEdge, cheer, time, night: opts.night, venue: opts.venue });
   if(lightingTier())stadiumLight(ctx, cam, opts.night);
   fieldLight(ctx,cam,S,g,opts);
   // what's around each end zone (pylons, photographers, the net, the camera riser), then the goalposts on each end line
@@ -1624,22 +1624,27 @@ export function drawMenu(ctx, cam, opts) {
   const cy = H * 0.62;
   { const tile = standsTile(px, H - cy, { user: u, opp: o }, 0); if (tile) for (let x = -((time * 6) % tile.width); x < W; x += tile.width) ctx.drawImage(tile, Math.round(x), Math.round(cy)); } // the same stands as the game, drifting slowly
   // the title
-  const tp = px * 2.2;
-  pixShadow(ctx, "GRIDIRON", W / 2, H * 0.07, Math.round(tp), "#ffd166", "center", "#7a3b00");
-  pixShadow(ctx, opts.sb ? String(opts.sb).toUpperCase() : "ARCADE", W / 2, H * 0.07 + tp * 9, Math.round(tp * 0.8), opts.sb ? "#fde68a" : "#fff", "center", opts.sb ? "#5a3d00" : "#30405a");
+  // (a short, wide screen, a phone on its side: the title on one line between the corner buttons and smaller
+  // cards, so every setting below fits at a readable size)
+  const tp = px * 2.2, short = W > H * 1.4 && H < 560;
+  if (short) { const t2 = opts.sb ? String(opts.sb).toUpperCase() : "GRIDIRON ARCADE", tq = Math.max(px, Math.min(Math.round(px * 1.5), Math.floor((W - px * 120) / (6 * t2.length)))); pixShadow(ctx, t2, W / 2, px * 4, tq, "#ffd166", "center", "#7a3b00"); }
+  else {
+    pixShadow(ctx, "GRIDIRON", W / 2, H * 0.07, Math.round(tp), "#ffd166", "center", "#7a3b00");
+    pixShadow(ctx, opts.sb ? String(opts.sb).toUpperCase() : "ARCADE", W / 2, H * 0.07 + tp * 9, Math.round(tp * 0.8), opts.sb ? "#fde68a" : "#fff", "center", opts.sb ? "#5a3d00" : "#30405a");
+  }
   // the two clubs, each with a logo and arrows to change it
-  const boxes = [], cardW = Math.min(W * 0.36, px * 90), cardH = Math.min(H * 0.34, px * 66), gy = H * 0.3;
+  const boxes = [], cardW = Math.min(W * 0.36, px * 90), cardH = short ? Math.min(H * 0.32, px * 58) : Math.min(H * 0.34, px * 66), gy = short ? px * 19 : H * 0.3;
   const card = (t, cx, label, which) => {
     const x = Math.round(cx - cardW / 2), y = Math.round(gy), on = focus === which;
     ctx.fillStyle = t.clr; ctx.fillRect(x, y, cardW, cardH); ctx.fillStyle = t.ac; ctx.fillRect(x, y + cardH - px * 2, cardW, px * 2);
     ctx.fillStyle = "rgba(0,0,0,.25)"; ctx.fillRect(x, y, cardW, px * 10);
     if (on) { ctx.strokeStyle = "#ffd166"; ctx.lineWidth = px; ctx.strokeRect(x - px, y - px, cardW + px * 2, cardH + px * 2); }
     pixText(ctx, label, cx, y + px * 2, px, "rgba(255,255,255,.8)", "center");
-    const im = logo(t.ab), ls = Math.min(cardW * 0.5, cardH - px * 38);
+    const im = logo(t.ab), ls = Math.min(cardW * 0.5, cardH - px * (short ? 30 : 38));
     ctx.fillStyle = "rgba(255,255,255,.88)"; ctx.beginPath(); ctx.arc(cx, y + px * 12 + ls / 2, ls * 0.56, 0, Math.PI * 2); ctx.fill(); // a light disc, so every club's logo reads
     if (im.complete && im.naturalWidth) { ctx.imageSmoothingEnabled = true; ctx.drawImage(im, cx - ls / 2, y + px * 12, ls, ls); ctx.imageSmoothingEnabled = false; }
     else pixShadow(ctx, t.ab, cx, y + px * 12 + ls / 2 - px * 5, px * 2, "#fff", "center");
-    pixShadow(ctx, t.city, cx, y + cardH - px * 20, px, "rgba(255,255,255,.85)", "center");
+    if (!short) pixShadow(ctx, t.city, cx, y + cardH - px * 20, px, "rgba(255,255,255,.85)", "center");
     pixShadow(ctx, t.name, cx, y + cardH - px * 12, Math.round(px * 1.4), "#fff", "center");
     const aw = px * 9, ay = y + cardH / 2 - aw / 2;
     for (const [dir, ax] of [[-1, x - aw - px * 2], [1, x + cardW + px * 2]]) { ctx.fillStyle = "rgba(8,10,16,.8)"; ctx.fillRect(ax, ay, aw, aw); pixText(ctx, dir < 0 ? "<" : ">", ax + aw / 2, ay + px, px, "#ffd166", "center"); boxes.push({ key: `${which}${dir}`, x: ax, y: ay, w: aw, h: aw }); }
@@ -1647,15 +1652,41 @@ export function drawMenu(ctx, cam, opts) {
   card(u, W * 0.27, "YOU", "user"); card(o, W * 0.73, "OPPONENT", "opp");
   pixShadow(ctx, "VS", W / 2, gy + cardH / 2 - px * 4, Math.round(px * 1.6), "#ffd166", "center");
   // kick off
-  const kw = px * 60, kh = px * 14, kx = Math.round(W / 2 - kw / 2), ky = Math.round(gy + cardH + px * 10), pulse = 0.5 + 0.5 * Math.sin(time * 4);
+  const kw = px * 60, kh = px * 14, kx = Math.round(W / 2 - kw / 2), ky = Math.round(gy + cardH + px * (short ? 5 : 10)), pulse = 0.5 + 0.5 * Math.sin(time * 4);
   ctx.fillStyle = opts.sb ? "#8a6a16" : u.clr; ctx.fillRect(kx, ky, kw, kh); ctx.fillStyle = `rgba(255,209,102,${0.5 + pulse * 0.5})`; ctx.fillRect(kx, ky + kh - px * 2, kw, px * 2);
   pixShadow(ctx, "KICK OFF", W / 2, ky + px * 3, Math.round(px * 1.4), "#fff", "center");
   boxes.push({ key: "go", x: kx, y: ky, w: kw, h: kh });
-  // the game's length: tap to cycle the quarter length
-  if (opts.qMin) { const label = `QUARTERS: ${opts.qMin} MIN`, lw = pixWidth(label, px) + px * 8, lh = px * 11, lx = Math.round(W / 2 - lw - px * 2), ly = ky + kh + px * 4; ctx.fillStyle = "rgba(8,10,16,.8)"; ctx.fillRect(lx, ly, lw, lh); ctx.fillStyle = "#2c3744"; ctx.fillRect(lx, ly + lh - px, lw, px); pixText(ctx, label, lx + lw / 2, ly + px * 2, px, "#fff", "center"); boxes.push({ key: "len", x: lx, y: ly, w: lw, h: lh });
-    { const sl = opts.sb ? "SUPER BOWL: ON" : "SUPER BOWL: OFF", sw = pixWidth(sl, px) + px * 8, dwMax = opts.diff ? pixWidth("DIFFICULTY: ALL-PRO", px) + px * 8 : 0, row = opts.diff && W > H /* (wide: side by side with the difficulty; tall: stacked) */, sx0 = Math.round(row ? W / 2 - (sw + px * 4 + dwMax) / 2 : W / 2 - sw / 2), sy0 = ly + lh + px * 3; ctx.fillStyle = opts.sb ? "rgba(70,52,10,.92)" : "rgba(8,10,16,.8)"; ctx.fillRect(sx0, sy0, sw, lh); ctx.fillStyle = opts.sb ? "#e8c45a" : "#2c3744"; ctx.fillRect(sx0, sy0 + lh - px, sw, px); pixText(ctx, sl, sx0 + sw / 2, sy0 + px * 2, px, opts.sb ? "#fde68a" : "#fff", "center"); boxes.push({ key: "sb", x: sx0, y: sy0, w: sw, h: lh });
-      if (opts.diff) { const dl = `DIFFICULTY: ${opts.diff}`, dw = row ? dwMax : pixWidth(dl, px) + px * 8, dx0 = row ? sx0 + sw + px * 4 : Math.round(W / 2 - dw / 2), dy0 = row ? sy0 : sy0 + lh + px * 3; ctx.fillStyle = "rgba(8,10,16,.8)"; ctx.fillRect(dx0, dy0, dw, lh); ctx.fillStyle = "#2c3744"; ctx.fillRect(dx0, dy0 + lh - px, dw, px); pixText(ctx, dl, dx0 + dw / 2, dy0 + px * 2, px, "#fff", "center"); boxes.push({ key: "diff", x: dx0, y: dy0, w: dw, h: lh }); } }
-    if (opts.wxPick) { const wl = `WEATHER: ${opts.wxPick.toUpperCase()}`, ww = pixWidth(wl, px) + px * 8, wx0 = Math.round(W / 2 + px * 2); ctx.fillStyle = "rgba(8,10,16,.8)"; ctx.fillRect(wx0, ly, ww, lh); ctx.fillStyle = "#2c3744"; ctx.fillRect(wx0, ly + lh - px, ww, px); pixText(ctx, wl, wx0 + ww / 2, ly + px * 2, px, "#fff", "center"); boxes.push({ key: "wx", x: wx0, y: ly, w: ww, h: lh }); } }
+  // the game's settings: chips that wrap into as many centred rows as the width needs (a smaller hand if they
+  // won't fit the room left below KICK OFF). A chip with arrows (the stadium, who you play as) steps both ways.
+  {
+    const chips = [];
+    if (opts.qMin) chips.push({ key: "len", label: `QUARTERS: ${opts.qMin} MIN` });
+    if (opts.wxPick) chips.push({ key: "wx", label: `WEATHER: ${opts.wxPick.toUpperCase()}` });
+    if (opts.night != null) chips.push({ key: "night", label: opts.night ? "TIME: NIGHT" : "TIME: DAY" });
+    if (opts.diff) chips.push({ key: "diff", label: `DIFFICULTY: ${opts.diff}` });
+    chips.push({ key: "sb", label: opts.sb ? "SUPER BOWL: ON" : "SUPER BOWL: OFF", gold: !!opts.sb });
+    if (opts.stadium) chips.push({ key: "ven", label: `STADIUM: ${opts.stadium}`, short: opts.stadium, arrows: true });
+    if (opts.legend) chips.push({ key: "hof", label: `PLAY AS: ${opts.legend}`, short: opts.legend, arrows: true, gold: opts.legend !== "YOUR TEAM" });
+    const top = ky + kh + px * 4, help = px * (short ? 8 : 10), room = H - top - help, maxW = W - px * 6;
+    let q = px, rows = [];
+    const lay = (q) => { const aw = q * 7, wOf = (c) => { if (c.short && pixWidth(c.label, q) + q * 8 + aw * 2 + q * 2 > maxW) c.label = c.short; return pixWidth(c.label, q) + q * 8 + (c.arrows ? aw * 2 + q * 2 : 0); }, out = [[]]; let w = 0; for (const c of chips) { const cw = wOf(c); if (out.at(-1).length && w + q * 3 + cw > maxW) { out.push([]); w = 0; } w += (out.at(-1).length ? q * 3 : 0) + cw; out.at(-1).push([c, cw]); } return out; };
+    for (; q >= Math.max(1, px - 1); q--) { rows = lay(q); if (rows.length * q * 14 <= room) break; }
+    if (q < Math.max(1, px - 1)) q = Math.max(1, px - 1);
+    const lh = q * 11;
+    rows.forEach((row, r) => {
+      const tw = row.reduce((s, [, cw], k) => s + cw + (k ? q * 3 : 0), 0); let x = Math.round(W / 2 - tw / 2); const y = Math.round(top + r * q * 14);
+      for (const [c, cw] of row) {
+        const aw = c.arrows ? q * 7 : 0, bx = x + (c.arrows ? aw + q : 0), bw = cw - (c.arrows ? aw * 2 + q * 2 : 0);
+        ctx.fillStyle = c.gold ? "rgba(70,52,10,.92)" : "rgba(8,10,16,.8)"; ctx.fillRect(bx, y, bw, lh); ctx.fillStyle = c.gold ? "#ffd166" : "#2c3744"; ctx.fillRect(bx, y + lh - q, bw, q);
+        pixText(ctx, c.label, bx + bw / 2, y + q * 2, q, c.gold ? "#ffd166" : "#fff", "center");
+        if (c.arrows) {
+          for (const [d, ax] of [[-1, x], [1, x + cw - aw]]) { ctx.fillStyle = "rgba(8,10,16,.8)"; ctx.fillRect(ax, y, aw, lh); pixText(ctx, d < 0 ? "<" : ">", ax + aw / 2, y + q * 2, q, "#ffd166", "center"); boxes.push({ key: `${c.key}${d}`, x: ax, y, w: aw, h: lh }); }
+          boxes.push({ key: `${c.key}1`, x: bx, y, w: bw, h: lh });
+        } else boxes.push({ key: c.key, x: bx, y, w: bw, h: lh });
+        x += cw + q * 3;
+      }
+    });
+  }
   // full screen (or, on an iPhone, how to get it)
   if (opts.fs) { const label = opts.fs === "ios" ? "FULL SCREEN: SHARE > ADD TO HOME SCREEN" : opts.fs === "on" ? "EXIT FULL SCREEN" : mobile ? "FULL SCREEN" : "FULL SCREEN (F)"; const bw = pixWidth(label, px) + px * 6, bh = px * 11, bx = W - px * 3 - bw; ctx.fillStyle = "rgba(8,10,16,.8)"; ctx.fillRect(bx, px * 3, bw, bh); pixText(ctx, label, bx + bw / 2, px * 5, px, "#ffd166", "center"); if (opts.fs !== "ios") boxes.push({ key: "fs", x: bx, y: px * 3, w: bw, h: bh }); }
   // back to the GM game

@@ -26,7 +26,20 @@ export function buildSide(ti) {
 // the franchise's own league: its depth charts, calibrated ratings, injury replacements, the emergency
 // quarterback), so the arcade plays the same football as the franchise and picks up every fix to it.
 let LEAGUE = null;
-export async function franchiseGame(userTi, oppTi, { rand = Math.random, qLen = null, wx = "clear", wind = null, playoff = false } = {}) {
+// A retired pro from My Hall of Fame (myHof.js) back for one game with your club: the best man at his spot,
+// lifted to the overall of his best season, under his name, number and the look you gave him. He starts.
+export function legendFrom(team, c) {
+  const pos = c.key === "DE" ? "DL" : c.key, base = [...(team.roster || [])].filter((p) => p.pos === pos).sort((a, b) => b.ovr - a.ovr)[0];
+  if (!base) return null;
+  const peak = Math.max(base.ovr, ...(c.seasons || []).map((s) => s.ovr || 0)), lift = Math.max(0, peak - base.ovr), up = (v) => (typeof v === "number" ? Math.min(99, v + lift) : v);
+  const p = JSON.parse(JSON.stringify(base));
+  for (const k of ["spd", "str", "agi", "jmp", "acc", "end"]) p[k] = up(p[k]);
+  p.posAttrs = Object.fromEntries(Object.entries(p.posAttrs || {}).map(([k, v]) => [k, up(v)]));
+  Object.assign(p, { id: "hof-" + String(c.pid ?? c.name).replace(/[^\w-]/g, ""), name: c.name, num: c.retired?.num ?? base.num, ovr: peak, trueOvr: peak, scoutedOvr: peak, age: base.age, legend: true });
+  p.face = { ...(base.face || {}), career: c.look || {} };
+  return p;
+}
+export async function franchiseGame(userTi, oppTi, { rand = Math.random, qLen = null, wx = "clear", wind = null, playoff = false, legend = null } = {}) {
   const L = await import("../league.js"), { createGame: mk } = await import("../playsim.js");
   if (!LEAGUE) {
     LEAGUE = L.initTeams(-1); L.calibrateLeague(LEAGUE);
@@ -36,10 +49,13 @@ export async function franchiseGame(userTi, oppTi, { rand = Math.random, qLen = 
   }
   L.setInjuries?.(false);
   const pick = (ti) => LEAGUE.find((t) => t.ab === M.teams[ti].ab) || LEAGUE[ti];
-  const su = L.gameSetup(pick(userTi), pick(oppTi), null, null, wx);
+  let home = pick(userTi), star = null;
+  if (legend) { star = legendFrom(home, legend); if (star) home = { ...home, roster: [star, ...home.roster.filter((p) => p.id !== star.id)] }; }
+  const su = L.gameSetup(home, pick(oppTi), null, null, wx);
   const g = mk(su.home, su.away, { rand, rec: true, qLen, wx: su.wx || wx, playoff }); // playoff: a Super Bowl is never a tie (overtime periods until someone wins)
   g.arcade = true;
   if (wind) g.wind = wind;
+  if (star) g.legend = star;
   return g;
 }
 

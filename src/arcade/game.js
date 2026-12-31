@@ -30,6 +30,8 @@ import { pickMoment, driveLine, driveEnd } from "./moments.js";
 import { FX } from "./fx.js";
 import * as K from "./ratings.js";
 import { rollWeather, WX, wxOf } from "../weather.js";
+import { loadMyHof } from "../myHof.js";
+import { STADIUMS } from "../stadiumData.js";
 import { teamKey } from "../teamUniforms.js";
 import { pixLogo, makeCamera, drawRetro, drawCatchBar, drawCallCard, drawLowerThird, drawNotice, NOTICE_LEN, drawHud, drawDownBox, drawBanner, drawPlayCards, drawChip, drawTags, chipSize, drawSwitch, drawHint, drawWeather, drawWxChip, drawBoxScore, pixWidth, drawMenu, drawReplayTag, drawCeremony, drawSbCard, perfStats, drawPause, preload, pixText, KIND_COLOR, uiPx } from "./retro.js";
 
@@ -82,6 +84,11 @@ export class ArcadeGame {
     this.sbMode = false; try { this.sbMode = localStorage.getItem("arcade_sb") === "1"; } catch { /* storage unavailable */ } this.wxPick = "auto"; try { const w = localStorage.getItem("arcade_wx"); if (WXPICKS.includes(w)) this.wxPick = w; } catch { /* storage unavailable */ } this.qMin = 5; try { const q = +localStorage.getItem("arcade_qmin"); if (QMINS.includes(q)) this.qMin = q; } catch { /* storage unavailable */ } this.passKind = "bullet"; try { const k = localStorage.getItem("arcade_pass2"); if (k === "bullet" || k === "lob") this.passKind = k; } catch { /* storage unavailable */ } this.input = matchMedia?.("(pointer: coarse)").matches ? "touch" : "mouse";
     // which way your offense drives across the screen: right to left on a phone (an easy swipe for a right
     // thumb), left to right with a mouse; the pause menu turns it round, and it's remembered
+    // the standalone arcade's other picks: day or night (remembered), the stadium (the home club's until you
+    // step it with the arrows; back to theirs when you change your club), and who you play as: your whole team,
+    // or one of the retired pros you saved to My Hall of Fame, back for a game with your club
+    this.nightPick = false; try { this.nightPick = localStorage.getItem("arcade_night") === "1"; } catch { /* storage unavailable */ }
+    this.venueTi = null; this.hof = this.locked ? [] : loadMyHof(); this.legendI = -1;
     this.defCall = "balanced"; try { const d = localStorage.getItem("arcade_def"); if (DEF_CALLS.includes(d)) this.defCall = d; } catch { /* storage unavailable */ }
     // the defender you play on their snaps: kept from snap to snap (and game to game) until you let him go ("none")
     this.defPick = "LB1"; try { const d = localStorage.getItem("arcade_defpick"); if (d) this.defPick = d; } catch { /* storage unavailable */ }
@@ -232,17 +239,28 @@ export class ArcadeGame {
     if (this.franchise) { preload(this.teams.user); preload(this.teams.opp); this.g = this.franchise; this.sit = situation(this.g); this.fade = 1; this.advance(); return; }
     this.teams = { user: TEAMS[this.userTi], opp: TEAMS[this.oppTi] };
     preload(this.teams.user); preload(this.teams.opp);
-    const R = this.rand || Math.random, pick = this.wxPick;
-    const wx = pick === "auto" ? rollWeather(teamKey(this.teams.user), R) : pick;
+    const R = this.rand || Math.random, pick = this.wxPick, venue = this.venueTeam(), legend = this.hof[this.legendI]?.career || null;
+    const wx = pick === "auto" ? rollWeather(teamKey(venue), R) : pick; /* (the stadium's weather: a roofed one plays indoors) */
+    this.career = null;
     this.wxNow = wx; // (the drone shot before kickoff shows the day's weather)
     this.sb = this.sbMode && !this.franchise ? sbTitle() : null; if (this.sb) this.sbCardAt = this.time;
     if (typeof this.wantsIntro === "function" ? this.wantsIntro() : this.wantsIntro) this.intro = performance.now() + 9000; // (the drone shot plays first: the field waits, dark, until it's done; a cap in case it never reports back)
     this.mode = "loading"; this.S = null; this.ceremony = null; this.cerNext = null; this.box = null; this.banner = null;
-    const opts = { ...(this.rand ? { rand: this.rand } : {}), qLen: this.qMin * 60, wx, wind: windFor(wx, R), playoff: !!this.sb }, seq = (this.startSeq = (this.startSeq || 0) + 1);
+    const opts = { ...(this.rand ? { rand: this.rand } : {}), qLen: this.qMin * 60, wx, wind: windFor(wx, R), playoff: !!this.sb, legend }, seq = (this.startSeq = (this.startSeq || 0) + 1);
     franchiseGame(this.userTi, this.oppTi, opts).catch((e) => { console.error("arcade: franchise setup failed, using the plain rosters", e); return newGame(this.userTi, this.oppTi, opts).g; }).then((g) => {
       if (seq !== this.startSeq) return; // (started again meanwhile)
-      this.live = { solo: true, g, userSide: "h", watch: false, night: false, teams: { h: { ...TEAMS[this.userTi], isAway: false }, a: { ...TEAMS[this.oppTi], isAway: true } }, onEvent: null };
-      this.g = g; this.flipped = false; this.teams = this.viewTeams(); this.sit = situation(g); this.refresh(); this.fade = 1; this.advance();
+      // a Hall of Famer: you play him alone, as in Career Mode (a starter, at the difficulty you picked); his own
+      // frames are made from his look before kickoff (prepLegend, Arcade.jsx), a stand-in if they can't be
+      const star = g.legend && legend ? { key: legend.key, pid: g.legend.id, role: "starter", share: 1, traits: legend.traits || [], diff: this.diff, player: g.legend } : null;
+      const go = () => {
+        if (seq !== this.startSeq) return;
+        this.loadNote = null;
+        this.live = { solo: true, g, userSide: "h", watch: false, night: !!this.nightPick, venue: venue.ab !== TEAMS[this.userTi].ab ? venue : null, career: star, teams: { h: { ...TEAMS[this.userTi], isAway: false }, a: { ...TEAMS[this.oppTi], isAway: true } }, onEvent: null };
+        this.career = star ? { ...star, side: ["LB", "DE"].includes(star.key) ? "def" : "off" } : null;
+        this.g = g; this.flipped = false; this.teams = this.viewTeams(); this.sit = situation(g); this.refresh(); this.fade = 1; this.advance();
+      };
+      this.loadPct = 0; this.loadNote = star ? `${String(g.legend.name).toUpperCase()} IS SUITING UP...` : null;
+      if (star && this.prepLegend) Promise.race([Promise.resolve(this.prepLegend(g.legend)).catch(() => {}), new Promise((r) => setTimeout(r, 90000))]).then(go); else go();
     });
   }
   // what happens next: the other team's drive (and any kickoff), or your next call
@@ -519,7 +537,7 @@ export class ArcadeGame {
       LB: [`THROW OR HANDOFF: ${tap} FAST TO READ IT`, `${drag} TO RUN, ${tap} TO TACKLE OR LEAP`],
     }[key];
     if (!L) return;
-    this.tut = { key, title: `HOW TO PLAY: ${({ WR: "RECEIVER", TE: "TIGHT END", RB: "RUNNING BACK", QB: "QUARTERBACK", DE: "DEFENSIVE END", LB: "LINEBACKER" })[key]}`, lines: [...L, "MAKE PLAYS TO EARN SNAPS"], at: performance.now() };
+    this.tut = { key, title: `HOW TO PLAY: ${({ WR: "RECEIVER", TE: "TIGHT END", RB: "RUNNING BACK", QB: "QUARTERBACK", DE: "DEFENSIVE END", LB: "LINEBACKER" })[key]}`, lines: [...L, this.live?.solo ? "YOU PLAY HIM ALONE - THE STAFF RUN THE REST" : "MAKE PLAYS TO EARN SNAPS"], at: performance.now() }; /* (a Hall of Famer in the arcade starts: nothing to earn) */
   }
   tutDone() { if (!this.tut || performance.now() - this.tut.at < 500) return; try { localStorage.setItem(`ggm_career_tut_${this.tut.key}`, "1"); } catch { /* private mode */ } this.tut = null; }
   drawTut(ctx) {
@@ -819,7 +837,7 @@ export class ArcadeGame {
     if(!globalThis.__hybridPaint?.canEnter?.(team.ab,kit,pid))return;
     this.entrySeen.add(pid);
     if(typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches)return;
-    this.playerEntrance={wx:this.g?.wxE,wind:this.g?.wind,night:!!this.live?.night,dome:this.g?.wx==='dome',pid,team:team.ab,kit,name:e.p.name,number:e.p.num,role:source.key||source.role||e.p.pos||'WR',backup:source.role==='backup'||source.share<1,age:0,target:[e.y,e.x+10],side:e.side,homeName:this.live?.teams?.h?.name?.toUpperCase(),homeColor:this.live?.teams?.h?.clr,accent:this.live?.teams?.h?.ac,awayColor:this.live?.teams?.a?.clr,color:team.clr||'#e4ac43',homeSide:team.isAway?-1:1,los:P.los+10,p:e.p,key:e.key,cast:Object.values(P.ents).filter(a=>a!==e).map(a=>{const t=a.side==='off'?this.teams.user:this.teams.opp;return{pid:String(a.p.id),p:a.p,key:a.key,team:t.ab,kit:t.isAway?'away':'home',side:a.side,position:[a.y,a.x+10]}})};
+    this.playerEntrance={wx:this.g?.wxE,wind:this.g?.wind,night:!!this.live?.night,dome:this.g?.wx==='dome',pid,team:team.ab,kit,name:e.p.name,number:e.p.num,role:source.key||source.role||e.p.pos||'WR',backup:source.role==='backup'||source.share<1,age:0,target:[e.y,e.x+10],side:e.side,homeName:(this.live?.venue||this.live?.teams?.h)?.name?.toUpperCase(),homeColor:(this.live?.venue||this.live?.teams?.h)?.clr,accent:(this.live?.venue||this.live?.teams?.h)?.ac,awayColor:this.live?.teams?.a?.clr,color:team.clr||'#e4ac43',homeSide:team.isAway?-1:1,los:P.los+10,p:e.p,key:e.key,cast:Object.values(P.ents).filter(a=>a!==e).map(a=>{const t=a.side==='off'?this.teams.user:this.teams.opp;return{pid:String(a.p.id),p:a.p,key:a.key,team:t.ab,kit:t.isAway?'away':'home',side:a.side,position:[a.y,a.x+10]}})};
   }
   // His walk-out is the first look at the field: until it plays, the sideline read-out (every drive he isn't in)
   // runs on a dark screen, so the first field you see is him running onto it. Only while his own frames are
@@ -1063,8 +1081,8 @@ export class ArcadeGame {
     if(this.entryHold()){ctx.fillStyle="#0b0e14";ctx.fillRect(0,0,cam.W,cam.H);if(this.mode==="opp"&&this.feed?.list?.length)this.drawDrive(ctx);else{const px=uiPx(cam);pixText(ctx,`${this.live.teams.a.ab} AT ${this.live.teams.h.ab}`,cam.W/2,cam.H/2-px*6,px*1.5,"#ffd166","center");pixText(ctx,"PREGAME",cam.W/2,cam.H/2+px*4,px,"rgba(255,255,255,.7)","center")}return;}
     if (this.intro && performance.now() < this.intro) { ctx.fillStyle = "#0b0e14"; ctx.fillRect(0, 0, cam.W, cam.H); return; }
     if (this.mode === "menu") { // (inside the safe box, like the scoreboard: nothing under the notch)
-      const hc = this.hudCam(cam), L = cam.bleedL || 0; if (L) { ctx.fillStyle = "#0b0e14"; ctx.fillRect(0, 0, cam.W, cam.H); } ctx.save(); ctx.translate(L, 0); this.buttons = drawMenu(ctx, hc, { teams: TEAMS, user: this.userTi, opp: this.oppTi, time: this.time, focus: this.menuFocus, mobile: this.mobile, fs: this.fsState, qMin: this.qMin, wxPick: wxName(this.wxPick), diff: DIFF_NAME[this.diff], sb: this.sbMode ? sbTitle() : null }); ctx.restore(); if (L) for (const b of this.buttons) b.x += L; this.fx.draw(ctx, cam.W, cam.H, pixText); return; }
-    if (this.mode === "loading") { ctx.fillStyle = "#0b0e14"; ctx.fillRect(0, 0, cam.W, cam.H); const px = uiPx(cam); pixText(ctx, "SETTING UP THE GAME...", cam.W / 2, cam.H / 2 - px * 3, px, "rgba(255,255,255,.75)", "center"); return; }
+      const hc = this.hudCam(cam), L = cam.bleedL || 0; if (L) { ctx.fillStyle = "#0b0e14"; ctx.fillRect(0, 0, cam.W, cam.H); } ctx.save(); ctx.translate(L, 0); this.buttons = drawMenu(ctx, hc, { teams: TEAMS, user: this.userTi, opp: this.oppTi, time: this.time, focus: this.menuFocus, mobile: this.mobile, fs: this.fsState, qMin: this.qMin, wxPick: wxName(this.wxPick), night: this.nightPick, stadium: this.venueName(), legend: this.hof.length ? this.legendLabel() : null, diff: DIFF_NAME[this.diff], sb: this.sbMode ? sbTitle() : null }); ctx.restore(); if (L) for (const b of this.buttons) b.x += L; this.fx.draw(ctx, cam.W, cam.H, pixText); return; }
+    if (this.mode === "loading") { ctx.fillStyle = "#0b0e14"; ctx.fillRect(0, 0, cam.W, cam.H); const px = uiPx(cam); pixText(ctx, this.loadNote ? this.loadNote + (this.loadPct ? ` ${Math.round(this.loadPct * 100)}%` : "") : "SETTING UP THE GAME...", cam.W / 2, cam.H / 2 - px * 3, px, "rgba(255,255,255,.75)", "center"); return; }
     const m = this.mode, P = this.S, st = this.sit, teams = this.teams;
     // the field, with the shake and the zoom punch
     const [ox, oy] = this.fx.offset(), z = this.fx.zoom;
@@ -1078,7 +1096,7 @@ export class ArcadeGame {
       const want = this.live && open ? (this.mobile ? 1.07 : 1.14) : this.live && !this.mobile && c && PP.phase === "carry" ? 1.05 : 1; this.push = (this.push ?? 1) + (want - (this.push ?? 1)) * (want > (this.push ?? 1) ? 0.03 : 0.06);
       if (cer) { const k = 1 + 0.22 * Math.min(1, (this.time - cer.t0) / 3), [fx, fy] = cam.toScreen(50, -6); ctx.translate(fx, fy); ctx.scale(k, k); ctx.translate(-fx, -fy); }
       else if (this.push > 1.002 && c) { const [bx, by] = cam.toScreen(c.x, c.y); const fx = Math.max(cam.W * 0.2, Math.min(cam.W * 0.8, bx)), fy = Math.max(cam.H * 0.3, Math.min(cam.H * 0.75, by)); ctx.translate(fx, fy); ctx.scale(this.push, this.push); ctx.translate(-fx, -fy); } }
-    drawRetro(ctx, cam, cer ? null : PP, fr ? rp.teams : cer ? teams : PP?.view || teams, this.g, { dpr: cv.width / cam.W, bench: this.benchTeams(), boardTeams: fr ? rp.teams : teams, noBoard: (!this.live || full) && !cer, sb: this.sb, board: fr ? rp.board : this.board, ring: true, time: fr ? fr.time : this.time, hype: this.hype, passKind: this.passKind, wx: this.g?.wxE, night: !!this.live?.night });
+    drawRetro(ctx, cam, cer ? null : PP, fr ? rp.teams : cer ? teams : PP?.view || teams, this.g, { dpr: cv.width / cam.W, bench: this.benchTeams(), boardTeams: fr ? rp.teams : teams, noBoard: (!this.live || full) && !cer, sb: this.sb, board: fr ? rp.board : this.board, ring: true, time: fr ? fr.time : this.time, hype: this.hype, passKind: this.passKind, wx: this.g?.wxE, night: !!this.live?.night, venue: this.live?.venue || null });
     if (cer) drawCeremony(ctx, cam, cer.team, cer.away, this.time - cer.t0, { sb: cer.name });
     if (PP && !fr && this.tags?.length) drawTags(ctx, cam, PP, this.tags, performance.now());
     if (PP && !fr && PP.cBarView) drawCatchBar(ctx, cam, PP);
@@ -1439,6 +1457,9 @@ export class ArcadeGame {
     if (k === "wx") { this.cycleWx(); return; }
     if (k === "sb") { this.sbMode = !this.sbMode; try { localStorage.setItem("arcade_sb", this.sbMode ? "1" : "0"); } catch { /* ignore */ } sfx.select?.(); return; }
     if (k === "diff") { this.cycleDiff(); return; }
+    if (k === "night") { this.nightPick = !this.nightPick; try { localStorage.setItem("arcade_night", this.nightPick ? "1" : "0"); } catch { /* ignore */ } sfx.select?.(); return; }
+    if (k === "ven-1" || k === "ven1") { this.stepVenue(k === "ven1" ? 1 : -1); return; }
+    if (k === "hof-1" || k === "hof1") { const n = this.hof.length + 1; this.legendI = ((this.legendI + 1 + (k === "hof1" ? 1 : -1) + n) % n) - 1; sfx.select?.(); return; }
     if (k === "len") { this.qMin = QMINS[(QMINS.indexOf(this.qMin) + 1) % QMINS.length]; try { localStorage.setItem("arcade_qmin", this.qMin); } catch { /* ignore */ } sfx.select?.(); return; }
     if (k === "go") { if (this.fsState === "off") this.fullscreen(true); this.start(); return; }
     if (k === "gm") { this.onQuit ? this.onQuit() : (location.href = import.meta.env?.BASE_URL ?? "/"); return; }
@@ -1446,7 +1467,18 @@ export class ArcadeGame {
     this.menuFocus = which === "userTi" ? "user" : "opp";
     let v = (this[which] + d + TEAMS.length) % TEAMS.length; if (v === (which === "userTi" ? this.oppTi : this.userTi)) v = (v + d + TEAMS.length) % TEAMS.length;
     this[which] = v; preload(TEAMS[v]); sfx.select?.();
+    if (which === "userTi") this.venueTi = null; /* (a new home club: its own stadium again) */
   }
+  venueTeam() { return TEAMS[this.venueTi ?? this.userTi] || TEAMS[this.userTi]; }
+  venueName(t = this.venueTeam()) { return STADIUMS[t?.ab]?.name || `${t?.city || ""} STADIUM`.trim().toUpperCase(); }
+  // the next stadium either way (clubs that share one, like the Giants and the Jets, are one stop)
+  stepVenue(d) {
+    const now = this.venueName(); let i = this.venueTi ?? this.userTi;
+    for (let n = 0; n < TEAMS.length; n++) { i = (i + d + TEAMS.length) % TEAMS.length; if (this.venueName(TEAMS[i]) !== now) break; }
+    if (this.venueName(TEAMS[i]) === this.venueName(TEAMS[this.userTi])) i = this.userTi;
+    this.venueTi = i === this.userTi ? null : i; sfx.select?.();
+  }
+  legendLabel() { const c = this.hof[this.legendI]?.career; return c ? `${String(c.name || "").toUpperCase()} (${c.key})` : "YOUR TEAM"; }
   cycleDiff() { if (this.career) return this.diff; this.diff = DIFF_KEYS[(DIFF_KEYS.indexOf(this.diff) + 1) % DIFF_KEYS.length]; try { localStorage.setItem("arcade_diff", this.diff); } catch { /* ignore */ } sfx.select?.(); return this.diff; }
   pauseAction(k) { if (k === "diff") { this.cycleDiff(); return; } if (k === "playd") { this.togglePlayD(); return; } if (k === "def") { this.cycleDef(); return; } if (k === "dir") { this.mirror = !this.mirror; try { localStorage.setItem("arcade_dir", this.mirror ? "rtl" : "ltr"); } catch { /* ignore */ } this.fit(); return; } if (k === "sim") { this.paused = false; this.simRest(); return; } if (k === "wx") { this.cycleWx(true); return; } if (k === "fs") { this.fullscreen(this.fsState !== "on"); return; } if (k === "resume") this.paused = false; else if (k === "mute") toggleMute(); else if (k === "quit") { this.paused = false; this.mode = "menu"; this.S = null; this.replay = null; this.pendingReplay = null; if (this.live?.solo) { this.live = null; this.flipped = false; } } }
 
