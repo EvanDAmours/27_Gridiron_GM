@@ -3463,4 +3463,8 @@ export const PATCH_NOTES = [
     "Career Mode: the veteran storylines now change your player when they happen, and the card says exactly what changed (for example: +2 OVR, +2 Read Def, +3 coach trust). Working with a veteran raises his weakest reads and technique skills, winning a cold one over raises them more, and a locker-room fight costs ratings and the coaches' trust.",
     "Small phones: the main tabs and the six League tabs fit without cutting off any labels.",
   ] },
+  { v: "10.39", date: "2026-12-31", title: "A retro walk-out card", notes: [
+    "Career Mode: the name card during your player's walk-out now matches the rest of the game: the arcade's block lettering on a solid plate in your club's colours, with a hard border and drop shadow. The skip box matches too.",
+    "Career Mode: the card stays up for most of the walk-out instead of fading after a second.",
+  ] },
 ];

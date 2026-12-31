@@ -4,6 +4,7 @@ import {field} from './entrance-turf.js';
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),smooth=x=>{x=clamp(x);return x*x*(3-2*x)};
 export const ENTRANCE_DURATION=4.2;
 import {stands} from './entrance-stands.js';
+import {pixText,pixShadow,pixWidth} from './arcade/pixfont.js';
 // Sample the curve by arc length. Within a shot every step has equal ground
 // travel until the final braking step, regardless of the runner's assignment.
 function gait(shot,age,width,approach,dz,tx,tz,s,d,start){
@@ -109,12 +110,18 @@ export function drawPlayerEntrance(ctx,viewport,cut,drawActor){
  }
  // Letterboxing and a broadcast-style lower third identify the entering player.
  const bar=Math.max(18,H*.075);ctx.fillStyle='#080e17';ctx.fillRect(0,0,W,bar);ctx.fillRect(0,H-bar,W,bar);
- ctx.save();ctx.globalAlpha*=1-smooth((t-1.28)/.36);const pad=Math.max(16,W*.035),panelY=H-bar-Math.max(80,H*.19),panelW=Math.min(W-pad*2,Math.max(240,W*.34));
- ctx.fillStyle='#0b1729eb';ctx.fillRect(pad,panelY,panelW,Math.max(72,H*.17));ctx.fillStyle=cut.color||'#f6bd45';ctx.fillRect(pad,panelY,5,Math.max(72,H*.17));
- ctx.textAlign='left';ctx.fillStyle='#9eb2cb';ctx.font='bold '+Math.max(11,Math.min(15,H*.029))+'px system-ui';ctx.fillText(cut.backup?'OFF THE BENCH · FIRST APPEARANCE':'FIRST APPEARANCE',pad+18,panelY+23,panelW-30);
- let font=Math.max(19,Math.min(32,H*.059));ctx.font='bold '+font+'px system-ui';while(ctx.measureText(cut.name).width>panelW-34&&font>14){font--;ctx.font='bold '+font+'px system-ui'}ctx.fillStyle='#f7f9fd';ctx.fillText(cut.name,pad+18,panelY+49);
- ctx.fillStyle='#bbc9dd';ctx.font=Math.max(12,Math.min(16,H*.028))+'px system-ui';ctx.fillText('#'+cut.number+' · '+cut.role,pad+18,panelY+69);
- ctx.restore();ctx.save();if(cam.shot)ctx.translate(0,H-2*bar-37);ctx.fillStyle="#0b1729cf";ctx.fillRect(W-pad-159,bar+6,167,25);ctx.fillStyle='#d9e4f1';ctx.textAlign='right';ctx.font='bold '+Math.max(11,Math.min(14,H*.027))+'px system-ui';ctx.fillText('TAP OR SPACE TO SKIP',W-pad,bar+24,150);ctx.restore();
+ // The name card: the arcade's own block letters on a solid club-coloured plate, hard edges and the chunky
+ // drop shadow, like the scoreboard and the banners (no smooth type, no see-through panel).
+ ctx.save();ctx.globalAlpha*=1-smooth((t-2.9)/.3);const pad=Math.max(12,Math.round(W*.035)),plain=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+ const clr=cut.color||'#f6bd45',rgb=(clr.match(/^#?([0-9a-f]{6})$/i)?.[1]||'f6bd45').match(/../g).map(h=>parseInt(h,16)),light=rgb[0]*.299+rgb[1]*.587+rgb[2]*.114>150,ink=light?'#111':'#fff',drop=light?'#fff6':'#0008';
+ const top=cut.backup?'OFF THE BENCH':'FIRST APPEARANCE',name=plain(cut.name),sub='#'+cut.number+'  '+plain(cut.role),sp=2,maxW=W-pad*2-6;
+ let np=H>=300?4:3;while(np>2&&pixWidth(name,np)+24>maxW)np--;
+ const inner=Math.min(maxW-24,Math.max(pixWidth(top,sp),pixWidth(name,np),pixWidth(sub,sp))),pw=inner+24,stripH=7*sp+10,ph=stripH+7*np+7*sp+26,px0=pad,py0=Math.round(H-bar-ph-Math.max(10,H*.04));
+ ctx.fillStyle='#0a1f6b';ctx.fillRect(px0+5,py0+5,pw,ph);ctx.fillStyle='#111';ctx.fillRect(px0-3,py0-3,pw+6,ph+6);ctx.fillStyle=clr;ctx.fillRect(px0,py0,pw,ph);
+ ctx.fillStyle='#111';ctx.fillRect(px0,py0,pw,stripH);pixText(ctx,top,px0+12,py0+5,sp,'#ffd166');
+ pixShadow(ctx,name,px0+12,py0+stripH+8,np,ink,'left',drop);pixText(ctx,sub,px0+12,py0+stripH+8+7*np+8,sp,ink);
+ ctx.restore();ctx.save();if(cam.shot)ctx.translate(0,H-2*bar-37);{const sk=globalThis.matchMedia?.('(pointer:coarse)')?.matches?'TAP TO SKIP':'TAP OR SPACE TO SKIP',sw=pixWidth(sk,2)+16,sx=W-pad-sw,sy=Math.round(bar+6);
+ ctx.fillStyle='#0a1f6b';ctx.fillRect(sx+3,sy+3,sw,24);ctx.fillStyle='#111';ctx.fillRect(sx-2,sy-2,sw+4,28);ctx.fillStyle='#1b2433';ctx.fillRect(sx,sy,sw,24);pixText(ctx,sk,sx+8,sy+5,2,'#fff')}ctx.restore();
  ctx.fillStyle='#d1aa53';ctx.fillRect(0,H-3,W*clamp(t/ENTRANCE_DURATION),3);
  if(t<.56){ctx.globalAlpha=1-smooth((t-.12)/.44);ctx.fillStyle='#080e17';ctx.fillRect(0,0,W,H)}
  ctx.restore();
