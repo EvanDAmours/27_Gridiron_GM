@@ -78,7 +78,8 @@ test("the Heisman: a real shot for a skill player at a top program, rare on defe
   const rate = (key, pool) => { let w = 0, two = 0; for (let i = 0; i < N; i++) { const h = simCollege({ key, school: pool[i % pool.length], R }).heisman; if (h) w++; if (h >= 2) two++; } return [w / N, two / N]; };
   const [qb, qb2] = rate("QB", top), [lb] = rate("LB", top), [low] = rate("QB", [fcs]);
   assert.ok(qb > 0.25 && qb < 0.45, `top-program QB ${qb}`);
-  assert.ok(qb2 < 0.07, `repeat winners ${qb2}`);
+  assert.ok(qb2 < 0.03, `repeat winners ${qb2}`);
+  { let three = 0; for (let i = 0; i < 3000; i++) if (simCollege({ key: "QB", school: top[i % top.length], R }).heisman >= 3) three++; assert.equal(three, 0, "three Heismans: next to impossible"); }
   assert.ok(lb > 0.02 && lb < 0.15, `top-program LB ${lb}`);
   assert.equal(low, 0);
 });

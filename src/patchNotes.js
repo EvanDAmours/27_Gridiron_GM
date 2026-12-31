@@ -3414,4 +3414,7 @@ export const PATCH_NOTES = [
   { v: "10.32", date: "2026-12-30", title: "Career: a quiet ending", notes: [
     "Career Mode: a player who's out of the league after the injuries (or who retires while unsigned) no longer gets a farewell press conference. A short notice in the paper says the league has put him on the retired list, with his last club, his age, his seasons and his injuries. Next opens his player card, where you can look through his clubs, his seasons year by year and his trophy shelf.",
   ] },
+  { v: "10.33", date: "2026-12-30", title: "Career: repeat Heismans are rare", notes: [
+    "Career Mode: winning the Heisman again is now much harder, closer to real life, where only one player has ever won it twice. About 1 in 25 winners repeats (it was about 1 in 5), and three Heismans is next to impossible. The odds of winning a first one haven't changed.",
+  ] },
 ];

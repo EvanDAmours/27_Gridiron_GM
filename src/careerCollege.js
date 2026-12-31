@@ -29,6 +29,9 @@ export const POS_AWARD = { QB: "Davey O'Brien Award", RB: "Doak Walker Award", W
 const HEIS_PULL = { QB: 1, RB: 0.98, WR: 1.01, TE: 1.0, LB: 0.9, DE: 0.9 };
 // the bar a season has to clear to win it (the rest of the country's best that year, give or take)
 export const HEIS_FIELD = 2.12;
+// what each Heisman he already has adds to that bar: voters want someone new, so a repeat is rare (one two-time
+// winner in the trophy's history, Archie Griffin; nobody has won three)
+export const HEIS_REPEAT = 0.8;
 export const HONOR_LABEL = { heisman: "Heisman Trophy", heisFinal: "Heisman finalist", aa: "All-American", allconf: "All-Conference", pos: "Position award", payton: "Walter Payton Award", buchanan: "Buck Buchanan Award", natty: "National champion", confChamp: "Conference champion" };
 
 // one season's line: per-game rates from his talent (t), his share of the snaps and the level of play
@@ -90,7 +93,7 @@ export function simCollege({ key, school, draftYr = 2026, build = "balanced", ta
     const sc = seasonScore(key, s.line), honors = [];
     if (s.natty) honors.push("natty"); else if (s.confChamp) honors.push("confChamp");
     if (fbs) {
-      const hs = sc * (HEIS_PULL[key] ?? 0.5) + (s.w >= 12 ? 0.2 : s.w >= 11 ? 0.12 : s.w <= 8 ? -0.25 : 0) + (level - 0.8) * 0.3, field = HEIS_FIELD + won * 0.3 + gauss(R) * 0.12;
+      const hs = sc * (HEIS_PULL[key] ?? 0.5) + (s.w >= 12 ? 0.2 : s.w >= 11 ? 0.12 : s.w <= 8 ? -0.25 : 0) + (level - 0.8) * 0.3, field = HEIS_FIELD + won * HEIS_REPEAT + gauss(R) * 0.12;
       if (s.role === "starter" && hs > field) { honors.push("heisman"); won++; } else if (s.role === "starter" && hs > field - 0.2) honors.push("heisFinal");
       if (sc >= 1.85 && s.role === "starter") honors.push("pos");
       if (sc >= 1.75) honors.push("aa"); else if (sc >= 1.3) honors.push("allconf");
