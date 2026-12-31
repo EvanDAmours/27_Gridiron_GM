@@ -57,14 +57,25 @@ export function Tile({ title, sub, kind = "dark", onClick, style }) {
 let installEvt = null;
 if (typeof window !== "undefined") window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installEvt = e; });
 const HINT_KEY = "gm_install_hint";
+// A new player: this device first opened the game within the last day (marked on the first visit). Anyone who
+// was here before then is a returning player, and the install card isn't for them.
+const SEEN_KEY = "gm_first_seen";
+// (Marked as the game loads, before anything else writes: a device that already holds the game's settings or
+// saves from before there was a mark is a returning player's.)
+if (typeof localStorage !== "undefined") try {
+  if (!localStorage.getItem(SEEN_KEY)) { let old = false; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i) || ""; if (/^(gm_last_login|gm_autosave|gm_slot_|ggm_my_hof|arcade_)/.test(k)) { old = true; break; } /* (signs of an earlier visit: the last-login date every version since v34 keeps, saves, arcade settings) */ } localStorage.setItem(SEEN_KEY, String(old ? 1 : Date.now())); }
+} catch { /* no storage */ }
+export function newPlayer() {
+  try { const t = +localStorage.getItem(SEEN_KEY); return !!t && Date.now() - t < 864e5; } catch { return false; }
+}
 export const installed = () => { try { return matchMedia("(display-mode: standalone)").matches || matchMedia("(display-mode: fullscreen)").matches || navigator.standalone === true; } catch { return false; } };
 const isIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-// On a phone, in the browser (not opened from the home screen), until it's put away
-export function InstallHint({ mobile, tight = false }) {
+// For a new player on a phone, in the browser (not opened from the home screen), until it's put away
+export function InstallHint({ mobile, fresh = false, tight = false }) {
   const [shut, setShut] = useState(() => { try { return localStorage.getItem(HINT_KEY) === "1"; } catch { return false; } });
   const [, bump] = useState(0);
   useEffect(() => { const on = () => bump((n) => n + 1); window.addEventListener("beforeinstallprompt", on); return () => window.removeEventListener("beforeinstallprompt", on); }, []);
-  if (!mobile || shut || installed()) return null;
+  if (!mobile || !fresh || shut || installed()) return null;
   const close = () => { try { localStorage.setItem(HINT_KEY, "1"); } catch { /* no storage */ } setShut(true); };
   const ios = isIOS(), steps = ios ? "In Safari, tap Share (the square with the arrow), then Add to Home Screen." : "Open the browser menu (the three dots), then Add to Home screen or Install app.";
   return (

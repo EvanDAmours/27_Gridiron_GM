@@ -3554,4 +3554,8 @@ export const PATCH_NOTES = [
   { v: "10.54", date: "2026-12-31", title: "The sky in the player entrance, sideways too", notes: [
     "Player entrance on a wide screen (a phone on its side, or a computer): a wider lens and a lower horizon, so the sky shows over the stands, with stars at night and clouds by day.",
   ] },
+  { v: "10.55", date: "2026-12-31", title: "Career Mode is out of beta", notes: [
+    "Career Mode is in full release: the beta tag is gone from its home screen tile.",
+    "The card about adding the game to your home screen now shows only for new players, during their first day with the game and before they have any saves. Returning players don't see it.",
+  ] },
 ];
