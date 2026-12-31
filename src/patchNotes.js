@@ -3509,4 +3509,9 @@ export const PATCH_NOTES = [
   { v: "10.45", date: "2026-12-31", title: "Jaguars colors", notes: [
     "Jaguars: the helmet jaguar is gold and the socks are teal in every animation. Before, the logo and socks flipped to red and royal blue whenever a player stood, threw or caught.",
   ] },
+  { v: "10.46", date: "2026-12-31", title: "Punt settings you can see, coverage stays in bounds", notes: [
+    "Punting: the A, S and D keys now change the aim, backspin and power. Before, they did nothing, so backspin stayed off.",
+    "Each time you change a punt setting, it flashes in big letters over the chips: LEFT CORNER, BACKSPIN ON, PLACE IT and so on.",
+    "Punt coverage and the return team stay on the field. On a corner punt that goes out of bounds, they stop at the sideline instead of running into the stands, and so does the returner.",
+  ] },
 ];

@@ -199,7 +199,7 @@ export function tickKick(S, dt) {
   if(returning&&ret&&f&&!S.landed){
     const left=Math.max(dt,f.t0+f.T-S.t+dt);
     const distance=Math.hypot(f.to.x-ret.x,f.to.y-ret.y);
-    move(ret,f.to.x,f.to.y,Math.min(10.6,Math.max(4,distance/left*1.22)));
+    move(ret,clamp(f.to.x,-9.5,109.5),clamp(f.to.y,-HALF+0.8,HALF-0.8),Math.min(10.6,Math.max(4,distance/left*1.22))); // (he goes to the sideline for one going out, not into the stands)
   }
   if (f && S.t >= f.t0) {
     const u = clamp((S.t - f.t0) / f.T, 0, 1);
@@ -234,10 +234,12 @@ export function tickKick(S, dt) {
     const lead = ball.holder === "S0" ? clamp(Math.hypot(ret.x - e.x, ret.y - e.y) / 14, 0.1, 0.6) : 0;
     const tx = ball.holder === "S0" ? ret.x + (ret.vx || 0) * lead : f.to.x, ty = ball.holder === "S0" ? ret.y + (ret.vy || 0) * lead + ((e.y > ret.y ? 1 : -1) * 0.3) : f.to.y + lane + (e.y - f.to.y - lane) * 0.35;
     if (S.fair && Math.hypot(e.x-ret.x,e.y-ret.y)<2.7) { e.vx=e.vy=0; continue; }
-    move(e, tx + (S.arrived == null ? 0.6 : 0), ty, (e.top || 7) * (S.kind === "ko" ? 0.92 : 1.15) * (e.held > S.t ? 0.3 : 1));
+    move(e, clamp(tx + (S.arrived == null ? 0.6 : 0), -9.5, 109.5), clamp(ty, -HALF + 1, HALF - 1), (e.top || 7) * (S.kind === "ko" ? 0.92 : 1.15) * (e.held > S.t ? 0.3 : 1));
   }
   // nobody runs through a team-mate: men converging on the returner keep a body's width apart
   if (returning) { const L = Object.values(ents).filter((e) => e.key !== "S0" && e.down <= 0); for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const a = L[i], b = L[j]; if (a.side !== b.side) continue; const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy); if (d < 0.85 && d > 1e-6) { const k = (0.85 - d) * 0.5; a.x -= (dx / d) * k; a.y -= (dy / d) * k; b.x += (dx / d) * k; b.y += (dy / d) * k; } else if (d <= 1e-6) { a.y -= 0.4; b.y += 0.4; } } }
+  // (and nobody but the returner, whose run ends there, goes off the field: a corner punt lands out of bounds, the coverage stops at the line)
+  if (returning) for (const e of Object.values(ents)) if (e.key !== "S0") { e.y = clamp(e.y, -HALF + 0.6, HALF - 0.6); e.x = clamp(e.x, -9.5, 109.5); }
   if (S.deadBall && S.landed && !S.deadBall.done) { const D = S.deadBall, dx = D.x - ball.x, dy = D.y - ball.y, dd = Math.hypot(dx, dy); if (dd > 0.1) { const k = Math.min(1, (D.oob ? 9 : 3) * dt / dd); ball.x += dx * k; ball.y += dy * k; ball.h = D.oob ? Math.max(0, ball.h - dt * 4) : 0; } else D.done = true; }
   if (S.userRet && S.kind === "punt" && ret && (S.ev?.tb || S.ev?.muff || S.ev?.retTD)) S.userRet = false; // (nothing to field: a touchback, or the engine's own big moment)
   if (S.userRet && S.kind === "ko" && (S.ev?.ko?.tb || S.ev?.ko?.td || S.ev?.ko?.muff || S.ev?.ko?.squib)) S.userRet = false; // (a kickoff: the same)

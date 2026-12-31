@@ -1348,7 +1348,9 @@ export class ArcadeGame {
     const k = ["paim", "pspin", "ppow"].find((k) => c[k] && inside(p, c[k])); if (!k) return false;
     const pu = (P.punt ??= { ...this.puntSet });
     if (k === "paim") pu.aim = PUNT_AIMS[(PUNT_AIMS.indexOf(pu.aim) + 1) % PUNT_AIMS.length]; else if (k === "pspin") pu.spin = !pu.spin; else pu.power = pu.power === "place" ? "boom" : "place";
-    this.puntSet = { ...pu }; this.meter.t = 0; sfx.select?.(); return true;
+    this.puntSet = { ...pu }; this.meter.t = 0; sfx.select?.();
+    /* (say what changed, just over the chips, so the setting reads at a glance) */ this.fx.float(k === "paim" ? (pu.aim === "middle" ? "AIM: MIDDLE" : `${pu.aim.toUpperCase()} CORNER`) : k === "pspin" ? (pu.spin ? "BACKSPIN ON" : "BACKSPIN OFF") : pu.power === "place" ? "PLACE IT" : "BOOM IT", this.cam.W / 2, c[k].y - c[k].h * 0.6, k === "pspin" ? (pu.spin ? "#7fe3ff" : "#cbd5e1") : k === "paim" ? "#ffd166" : pu.power === "place" ? "#9be29b" : "#ff8a5a", 1);
+    return true;
   }
   meterPos(P) { if (P.kind === "punt" && P.punt) { const T = puntSweep(P), u = ((this.meter?.t || 0) / (T / 2)) % 2; return u < 1 ? -1 + 2 * u : 3 - 2 * u; } const acc = K.kickAccuracy(P.kicker), skill = Math.max(0.55, Math.min(1.2, 0.55 + (acc - 55) * 0.017)), T = (P.kind === "fg" ? 1.3 - Math.min(0.45, (P.dist || 30) / 120) : 1.3) * skill, u = ((this.meter?.t || 0) / (T / 2)) % 2; return u < 1 ? -1 + 2 * u : 3 - 2 * u; }
   fireKick(P) {
@@ -1730,7 +1732,7 @@ export class ArcadeGame {
     if (k === "e" && !P.kind && P.phase === "carry" && !this.cpuCarry(P)) { qbDown(P); return; }
     if (k === "x" && canScramble(P)) { if (scramble(P)) sfx.select?.(); return; }
     if ((P.kind === "ko" || P.kind === "punt") && P.userRet) { if (k === " " || k === "enter") this.fairCatch(P); return; }
-    if (P.kind && this.myPunt(P) && ["a", "s", "d"].includes(k)) { const c = this.puntChips, key = { a: "paim", s: "pspin", d: "ppow" }[k], b = c?.[key]; if (b) this.puntTap({ x: b.x + b.w / 2, y: b.y + b.h / 2 }); return; } // (your punt: A aims, S spins, D boom or place)
+    if (P.kind && this.myPunt(P) && ["a", "s", "d"].includes(k)) { const c = this.puntChips, key = { a: "paim", s: "pspin", d: "ppow" }[k], b = c?.[key]; if (b) this.puntTap({ px: b.x + b.w / 2, py: b.y + b.h / 2 }); return; } // (your punt: A aims, S spins, D boom or place)
     if (P.kind) { if (k === " " || k === "enter") this.fireKick(P); return; } // (a kick: stop the meter)
     if (k === " " || k === "enter") {
       if (P.phase === "presnap") snap(P);
