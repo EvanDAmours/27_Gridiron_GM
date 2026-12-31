@@ -29,7 +29,7 @@ export function gaitProfile(speed,prior='runhuman',acceleration=0){
  return 'runhuman';
 }
 export function cadenceForSpeed(speed,profile='runhuman',worldToModel=.50,build='balanced'){
- return clamp(speed*worldToModel/(supportDistance(GAIT_PROFILES[profile]||1,profile==='runaccel'?1:0,build)/DUTY),0,2.65);
+ return clamp(speed*worldToModel/(supportDistance(GAIT_PROFILES[profile]||1,profile==='runaccel'?1:0,build)/DUTY),0,4.8);
 }
 const runPose=(profile,phase,ball)=>profile+(ball?'_ball_':'_')+(1+Math.floor(((phase%1)+1)%1*24));
 

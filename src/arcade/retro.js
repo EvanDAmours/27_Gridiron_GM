@@ -628,7 +628,9 @@ export function drawWxChip(ctx, cam, wx, wind) {
 export function drawBoxScore(ctx, cam, box, teams, { time = 0, hint = "" } = {}) {
   const { W, H } = cam, px = uiPx(cam), u = teams.user, o = teams.opp;
   ctx.fillStyle = "rgba(6,8,12,.86)"; ctx.fillRect(0, 0, W, H);
-  const rowH = px * 9, pw = Math.min(W - px * 8, px * 240), ph = Math.min(H - px * 4, px * 44 + rowH * (box.rows.length + 1 + box.leaders.length) + px * 30), x0 = Math.round(W / 2 - pw / 2), y0 = Math.round(H / 2 - ph / 2);
+  // (on a short canvas the rows close up rather than run into the hint: the panel always holds everything)
+  const lines = box.rows.length + 1 + box.leaders.length, fixed = px * 44 + (box.pog ? px * 12 : 0) + (hint ? px * 12 : 0);
+  const rowH = Math.max(px * 7.5, Math.min(px * 9, (H - px * 4 - fixed) / lines)), pw = Math.min(W - px * 8, px * 240), ph = Math.min(H - px * 2, fixed + rowH * lines), x0 = Math.round(W / 2 - pw / 2), y0 = Math.round(H / 2 - ph / 2);
   ctx.fillStyle = "#121826"; ctx.fillRect(x0, y0, pw, ph); ctx.fillStyle = u.clr; ctx.fillRect(x0, y0, pw, px * 2);
   pixShadow(ctx, box.title, W / 2, y0 + px * 6, Math.round(px * 1.6), "#ffd166", "center");
   pixShadow(ctx, box.sub, W / 2, y0 + px * 20, px, "#fff", "center");

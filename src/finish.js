@@ -1,6 +1,22 @@
 import {headingOf} from './v26/locomotion.js';
 const sat=x=>Math.max(0,Math.min(1,x));
 const ease=x=>{x=sat(x);return x*x*(3-2*x)};
+// The tackle frames run upright -> stumble -> crouch -> half down -> flat (stages 0,3,1,4,2). Getting up is the
+// same frames backwards, a beat on each, after a moment on the ground: never a pop straight to his feet.
+const FALL=[0,3,1,4,2],RISE_STEP=.13;
+// how far down he is now (an index into FALL) from the tackle's own frame counter, or the engine's down flag
+function groundIndex(e,contact){
+ if(contact&&(contact.car===e.key||contact.def===e.key)){const s=contact.stage;return s<4?0:s<7?1:s<11?2:s<14?3:4}
+ return e.down>.24?4:e.down>0?2:0;
+}
+// the get-up: null while he's still down (or once he's up), else the frame to show. hold: seconds flat first.
+export function riseFrame(age,from,hold){
+ if(from<=0)return age<.18?{stage:0,done:false}:{done:true};
+ const u=age-hold;if(u<0)return {stage:FALL[from],done:false};
+ const k=Math.floor(u/RISE_STEP),i=from-1-k;
+ return i<0?{done:true}:{stage:FALL[i],done:false};
+}
+export const riseTime=(from,hold)=>from<=0?.18:hold+from*RISE_STEP;
 const pairs=[['LT','DL0'],['LG','DL1'],['C','S0'],['RG','DL2'],['RT','DL3'],['RB','LB1'],['TE','LB0']];
 export function protection(S,motion){
  if(!['fg','punt'].includes(S.kind)||S.phase!=='live')return;
@@ -73,7 +89,14 @@ export function finish(S,motion,teams,opts,contact,dt,flipped){
   const m=motion.get(e.key);
   // The engine keeps its tackle pair for the whole dead ball. Release only
   // the player who stood up to signal, leaving the defender untouched.
-  if(!m.stoodUp&&(e.down>0||contact&&(contact.car===e.key||contact.def===e.key)))continue;
+  if(!m.stoodUp&&(e.down>0||contact&&(contact.car===e.key||contact.def===e.key))){
+   if(m.signalling)continue; /* (the first-down signaller gets up in reactions(), then signals) */
+   // everyone else in the pile: a moment down, then up through the frames, then back to the huddle
+   m.downAge=(m.downAge||0)+dt;m.downFrom??=groundIndex(e,contact);
+   const car=contact?.car===e.key||e===ball,f=riseFrame(m.downAge,m.downFrom,.7+.07*(i%4));
+   if(!f.done){m.act={cat:car?'contact_car':'contact_def',stage:f.stage,heading:car?(contact?.heading??m.heading):(contact?.approach??m.heading),contact:true};continue}
+   m.stoodUp=true;m.act=null;
+  }
   const rank=friends.indexOf(e),hero=e===lead&&(winner||td),join=rank>=0&&rank<(winner?8:4);
   const w=m.exit??={age:0,x:m.kickOffset?.[0]??(fg?(e.side==='off'?-.75:.75):0),y:m.kickOffset?.[1]??(fg?Math.sin(i*2)*.32:0),phase:m.phase};
   w.age+=dt;const t=w.age-(hero||fg?0:.035*(i%6));
@@ -86,7 +109,7 @@ export function finish(S,motion,teams,opts,contact,dt,flipped){
   let tx=bench?Math.max(34,Math.min(66,e.x))+lane*.7:line+dir*depth,ty=bench?sign*26:lane*2.45;
   // Leave room for the first-down or pass-breakup gesture, then release.
   const reacting=!bench&&!td&&((ev?.type==='inc'&&S.breakup?.key===e.key)||(ev?.firstDown&&e===ball));
-  if(reacting&&(m.gestureAge??0)<.86)continue;
+  if(reacting&&(m.gestureAge??0)<(m.gestureEnd??.86))continue;
   if(!bench&&e===ball&&!td&&!fg){tx=line;ty=Math.max(-4,Math.min(4,e.y))}
   if(join||hero){
    const a=rank*2.4,rad=rank<3?2.2:3.8;
@@ -125,21 +148,26 @@ export function reactions(S,motion,states,contact,dt){
  if(!m)return;
  const belt=ev.type==='inc'&&role==='DB',point=ev.firstDown&&['WR','TE','RB','QB'].includes(role)&&S.ents[key]?.side==='off';
  if(!belt&&!point){m.gestureAge=1;return}
+ const tackled=point&&contact?.car===key,from=tackled?groundIndex(S.ents[key],contact):0;
+ // a tackled man gets up first (a moment on the ground, then the frames backwards), then signals
+ const rise=tackled?riseTime(from,from>=3?.55:.12):0;
+ m.signalling=point;m.gestureEnd=rise+.025+.86;
  m.gestureAge=(m.gestureAge||0)+dt;
- const age=m.gestureAge-(contact?.car===key ? .19 : .025);
+ const age=m.gestureAge-.025;
  if(age<0)return;
- if(m.gestureAge>=.86){
+ if(m.gestureAge>=m.gestureEnd){
   // finish() runs before this timer. Bridge the expiry tick, including
   // the stagger before this player's first step back to the line.
   if(m.stoodUp&&!m.act)m.act=m.lastSignal;
   return;
  }
  m.shift=[0,0];m.speed=0;
- if(point&&contact?.car===key&&age<.14){
-  m.act={cat:'contact_car',stage:age<.07?1:3,heading:contact.heading,contact:true};return
+ if(tackled&&age<rise){
+  const f=riseFrame(age,from,from>=3?.55:.12);
+  if(!f.done){m.act={cat:'contact_car',stage:f.stage,heading:contact.heading,contact:true};return}
  }
  if(point)m.stoodUp=true;
- const t=age-(point&&contact?.car===key ? .14 : 0);
+ const t=age-rise;
  m.act={cat:belt?'belt':'signal',heading:belt?0:60,stage:Math.min(7,Math.floor(t*10*(m.sig?.tempo||1))),event:true};
  if(point){m.act.elapsed=t;m.lastSignal=m.act}
 }

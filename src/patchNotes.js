@@ -3475,4 +3475,13 @@ export const PATCH_NOTES = [
     "The Super Bowl ceremony was reworked: a stage across the field, the commissioner, the trophy handed to the winning quarterback, and the game MVP. It works whichever team wins.",
     "Career mode: a new Celebrations choice in the creator (Bling step) picks your pro's moves. Steady, Leader, Showboat or Spark, each showing his first-down and touchdown celebration.",
   ] },
+  { v: "10.41", date: "2026-12-31", title: "Smoother strides, power backs, a tougher Hard defense", notes: [
+    "Receivers, ball carriers and the defensive backs and linebackers covering them now run with extra in-between stride frames, built in the background while you play, so legs turn over smoothly instead of stepping between a few poses.",
+    "Power backs can now truck a tackler who meets them head on, lowering a shoulder and running through him, with its own animation and a TRUCK call.",
+    "Halftime highlights are gone. Halftime now shows a box score with the team totals and each side's leaders, and moves on by itself after a few seconds, or with a tap.",
+    "Tackled players no longer pop straight up to celebrate or signal a first down. They stay down a moment, then roll and push themselves up through each step before they react.",
+    "Cover men now plant their outside foot when they reverse direction, out of a backpedal or turning to run, and the art holds that planted step.",
+    "Hard defense is a little stronger: the computer's run defenders read runs sooner, its underneath zone defenders read the quarterback and sit in throwing lanes sooner, and its defensive backs play the ball harder at the catch, so there are more pass breakups.",
+    "The stadium flyover before kickoff no longer stalls while the game loads your player's art in the background.",
+  ] },
 ];

@@ -40,27 +40,15 @@ export function statLine(g,ev,S){
 }
 export function record(game,S,ev){
  if(!ev||ev.pen?.accepted||S.kind||game.mode==="replay")return;
- const line=statLine(game.g,ev,S),picked=ev.type==='int'||ev.k==='int';
+ const line=statLine(game.g,ev,S);
  if(line&&game.banner&&!game.banner.stages)game.banner.sub=line.name.toUpperCase()+'   '+line.text;
- const rec=game.rec;
- if(!game.live||rec?.S!==S||!rec.frames.length||(ev.qtr??game.g.qtr)>2||game.halfShown)return;
- const points=ev.td?100:picked||ev.turnover?78:ev.type==='sack'?26:ev.yards||0;
- if(points<=0)return;
- const best=game.bestHalf??=[];
- if(best.length>=3&&points<=best[2].points)return;
- const end=rec.frames.at(-1).time,frames=rec.frames.filter((f,i)=>f.time>=end-3.1&&i%2===0);
- if(frames.length<2)return;
- const label=picked?'INTERCEPTION':ev.td?'TOUCHDOWN':ev.type==='sack'?'SACK':ev.turnover?'TURNOVER':ev.yards+' YARDS';
- best.push({points,frames,teams:rec.teams,board:rec.board,name:(line?.name||ev.db?.name||ev.player?.name||game.teams.user.ab)+'  /  '+label,q:ev.qtr||1});
- best.sort((a,b)=>b.points-a.points);best.length=Math.min(best.length,3);
+ /* (no halftime highlight reel any more: halftime shows the box score, game.showHalf) */
 }
 export function interlude(game){
  if(game.cerNext||game.ceremony||game.held||game.two||game.mode==='replay')return false;
  if(game.live&&!game.halfShown&&game.g?.qtr===3&&!game.g.patPending){
-  game.halfShown=true;
-  const reel=game.bestHalf||[];game.bestHalf=[];
-  if(!reel.length)return false;
-  game.halfReel=reel;game.halfIndex=0;nextClip(game);return true;
+  game.halfShown=true;game.bestHalf=[];
+  game.showHalf?.();return !!game.showHalf;
  }
  return false;
 }

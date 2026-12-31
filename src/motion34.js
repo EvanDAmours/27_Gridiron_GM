@@ -8,9 +8,20 @@ import {native} from './v26/fullEngine.js';
 export const qbClips=['open','clap','point','readLeft','readRight','brace','drift','cross'];
 export const skillClips=['extend','balance','toe'];
 export function motionSheet(profile,team,kit,factory){
+ const s=motionSteps(profile,team,kit,factory);
+ for(let i=0;i<s.names.length;i++){const side=s.step(i);side(0);side(1)}
+ return {c:s.c,names:s.names};
+}
+// The same sheet one clip at a time, giving the page a frame between clips (no long freeze while loading).
+export async function motionSheetAsync(profile,team,kit,factory,tick){
+ const s=motionSteps(profile,team,kit,factory);
+ for(let i=0;i<s.names.length;i++){const side=s.step(i);await tick();side();await tick();side(0);await tick();side(1);await tick()}
+ return {c:s.c,names:s.names};
+}
+function motionSteps(profile,team,kit,factory){
  const names=profile.role==='QB'?qbClips.concat(skillClips):skillClips;
  const c=factory(96*names.length,208),ctx=c.getContext('2d');
- for(let i=0;i<names.length;i++){
+ const step=i=>{
   const name=names[i],make=n=>rig(n,profile.build,{role:profile.role});
   let p=make('stance_QB'),yaw=64;
   const reach=(j,target,pole)=>{
@@ -38,11 +49,13 @@ export function motionSheet(profile,team,kit,factory){
    p.headTurn=toe?-46:push?12:-8;yaw=toe?43:push?74:55;
   }
   const opts={...native,team,kit,pose:p.name,rigOverride:p};
-  const {mesh}=buildPlayer(lookFor(profile),opts);
-  for(let side=0;side<2;side++){
+  let mesh=null;
+  /* (the build and each facing are separate steps, so the async sheet can give the page a frame between them) */
+  return side=>{
+   mesh??=buildPlayer(lookFor(profile),opts).mesh;if(side==null)return;
    const im=toCanvas(renderMesh(mesh,{...opts,yaw:side?yaw:-yaw}),factory);
    ctx.drawImage(im,24,12,96,104,96*i,104*side,96,104);
-  }
- }
- return {c,names};
+  };
+ };
+ return {c,names,step};
 }

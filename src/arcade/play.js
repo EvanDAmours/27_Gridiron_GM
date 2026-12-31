@@ -18,7 +18,7 @@ import { resolvePlay, rebookInt } from "./bridge.js";
 // where it's aimed (1 = as built; the aim's arc shows it); lobTouch: a lob's spread against a throw's (under 1:
 // placed better, it hangs and he drops it in); lbMan: how much a linebacker in man gives up to a tight end or a
 // back (0 = nothing, 1 = as built).
-export const CAL = { spread: 1, lobTouch: 0.85, lbMan: 1.5, rush: 1.1, lag: 0.8, trail: 1, open: 0, yac: 1.15, yacCatch: 0.35, yacOpen: 0.38, jukeCatch: 0.45, turn: 0.35, hands: 0.87, escort: 0.2 };
+export const CAL = { spread: 1, lobTouch: 0.85, lbMan: 1.5, rush: 1.1, lag: 0.8, trail: 1, open: 0, yac: 1.15, yacCatch: 0.35, yacOpen: 0.38, jukeCatch: 0.45, turn: 0.35, hands: 0.87, escort: 0.2, plant: 1 };
 // Difficulty (the arcade's ROOKIE / PRO / ALL-PRO): on your snaps, how loose the computer's coverage is (lag), how
 // much room counts as open (open) and how long your line holds (rush, seconds); on theirs, how often their
 // quarterback misses (miss) and how much help your defender gets tackling (tackle: reach in yards; lunge: chance).
@@ -33,7 +33,9 @@ export const DIFF = {
   // (ALL-PRO on your snaps: tighter coverage, a quicker rush, defenders who read the throw sooner, more contested
   // catches and fewer broken tackles: a perfect read to the open man went from 84 to 80 in 100 caught, 10.1 to 8.8
   // yards a throw. cpu: what their snaps use (dLvCpu), kept as it was, so their offense against you is unchanged)
-  allpro: { lag: 0.5, open: -0.75, rush: -0.3, catch: -0.13, miss: -0.07, tackle: -0.12, lunge: -0.06, deep: 0.28, yac: 0.6, read: 0.6,
+  // (fill: how long their run defenders take to read a run, 1 = as built; zone: yards more of reach and anticipation
+  // for their underneath zone men, who read the quarterback and sit in the throwing lanes sooner)
+  allpro: { lag: 0.47, open: -0.8, rush: -0.3, catch: -0.16, miss: -0.07, tackle: -0.12, lunge: -0.06, deep: 0.28, yac: 0.6, read: 0.52, fill: 0.7, zone: 1.5,
     cpu: { lag: 0.62, open: -0.55, rush: -0.15, catch: -0.1, miss: -0.07, tackle: -0.12, lunge: -0.06, deep: 0.22, yac: 0.7 } },
 };
 // (yards after contact: on your snaps the difficulty's own number; on theirs it works the other way round, so
@@ -42,6 +44,8 @@ const dYac = (S) => (S.userOff ? dLv(S).yac : S.userOff === false ? (dLvCpu(S).y
 // (on your snaps the coverage and line levers work for you; on theirs they flip round: a ROOKIE's computer
 // teammates cover tighter and rush faster, an ALL-PRO's give their quarterback more time and room)
 const dLv = (S) => DIFF[S.dlv] || DIFF.pro;
+// (their run fits and zone reads on your snaps; as built on theirs)
+const dFill = (S) => (S.userOff ? dLv(S).fill ?? 1 : 1), dZone = (S) => (S.userOff ? dLv(S).zone ?? 0 : 0);
 const PRO0 = { lag: 1, open: 0, rush: 0, catch: 0, miss: 0, tackle: 0, lunge: 0, deep: 0, yac: 1 }, dLvCpu = (S) => (DIFF[S.dlv] && S.dlv !== "pro" ? DIFF[S.dlv].cpu || DIFF[S.dlv] : PRO0);
 // (on their snaps HARD loosens your defense at under a third of what it does for their coverage on yours: a full
 // turn of it had the computer completing four in five and scoring 30 a game)
@@ -495,7 +499,7 @@ function zoneDrop(S, d, z, dt) {
   }
   // underneath: a match zone. He drops; a man who comes into his area he picks up and stays on (in his throwing
   // lane, a step inside and underneath) until he leaves it; then back to his spot
-  const zs = zoneSkill(d.p), reach = z.w + 2.5 + (zs - 60) * 0.05, lead = clamp(0.2 + (zs - 55) * 0.01, 0.1, 0.6), pace = clamp(0.92 + (zs - 60) * 0.004, 0.88, 1.04);
+  const zs = zoneSkill(d.p), reach = z.w + 2.5 + (zs - 60) * 0.05 + dZone(S), lead = clamp(0.2 + (zs - 55) * 0.01 + dZone(S) * 0.08, 0.1, 0.75), pace = clamp(0.92 + (zs - 60) * 0.004, 0.88, 1.04);
   if (S.t < 0.1 + clamp((80 - zs) * 0.008, 0, 0.3)) { steer(d, zx, zy, dt, 0.9); return; } // (his drop, while he reads it)
   let m = d.zm && ents[d.zm];
   const sink = z.d <= 6 ? 7.5 : 5; // (a curl/flat man sinks under the out and the corner; a hook man hands off sooner)
@@ -526,11 +530,11 @@ function zoneDrop(S, d, z, dt) {
     for (const e of recv) {
       if (Object.values(ents).some((o) => o !== d && o.zm === e.key)) continue;
       const inward = e.vy * -Math.sign(e.y || 1);
-      if (inward > 1.5 && e.x - S.los < 10 && Math.abs(e.y - zy) < z.w + 7 && Math.abs(e.y) > Math.abs(zy) - 1) { m = e; d.zm = e.key; break; }
+      if (inward > 1.5 && e.x - S.los < 10 && Math.abs(e.y - zy) < z.w + 7 + dZone(S) && Math.abs(e.y) > Math.abs(zy) - 1) { m = e; d.zm = e.key; break; }
     }
   }
   if (m && qb && z.d > 6 && m.x - S.los < 10 && m.vy * -Math.sign(m.y || 1) > 1.5) {
-    const look = 0.3 + clamp((zs - 60) * 0.006, 0, 0.25), lx = m.x + m.vx * look, ly = m.y + m.vy * look, k = 0.72;
+    const look = 0.3 + clamp((zs - 60) * 0.006, 0, 0.25) + dZone(S) * 0.06, lx = m.x + m.vx * look, ly = m.y + m.vy * look, k = 0.72;
     steer(d, qb.x + (lx - qb.x) * k, qb.y + (ly - qb.y) * k, dt, pace);
     return;
   }
@@ -575,6 +579,14 @@ function mirror(e, r, px, py, dt, mult = 1, gain = 2.2, rv = r) {
   const top = e.top * mult;
   let wx = rv.vx + (px - e.x) * gain, wy = rv.vy + (py - e.y) * gain;
   const w = hyp(wx, wy); if (w > top) { wx *= top / w; wy *= top / w; }
+  // a cover man who has to reverse (out of his backpedal to drive on a comeback, or turning to run with a man
+  // who's gone by) plants his outside foot first, the same as anyone changing direction: a shorter plant for
+  // a better cover man (his hips). The art holds the planted stride for it.
+  const sp2 = e.vx * e.vx + e.vy * e.vy, ww = hyp(wx, wy);
+  if (sp2 > 16 && ww > 2 && e.vx * wx + e.vy * wy < 0.3 * Math.sqrt(sp2) * ww) {
+    if (!e.plantLock) { e.plantLock = 0.3; e.plant = clamp(0.1 - (K.coverMan(e.p) - 75) * 0.002, 0.05, 0.12) / (e.mobility || 1); e.outside = e.vx * wy - e.vy * wx > 0 ? -1 : 1; }
+    if (e.plant > 0) { wx *= 1 - 0.18 * CAL.plant; wy *= 1 - 0.18 * CAL.plant; }
+  }
   const ax = wx - e.vx, ay = wy - e.vy, a = hyp(ax, ay), cap = e.acc * dt;
   if (a <= cap) { e.vx = wx; e.vy = wy; } else { e.vx += (ax / a) * cap; e.vy += (ay / a) * cap; }
   e.x += e.vx * dt; e.y += e.vy * dt;
@@ -788,7 +800,7 @@ export function tick(S, dt) {
     if (over) { brake(d, dt); continue; }
     if (k === S.userDef && S.uIn) { userSteer(S, d, dt); continue; } // (the man you're playing: where you send him; let go and he plays his assignment)
     if (d.mode === "blitz") { if (S.t > 0.12) { const tgt = carrier || qb; steer(d, ...xy(intercept(d, tgt)), dt, 1); } continue; } // straight at the quarterback
-    if (d.mode === "box" && !ball.flight) { if (S.t > 0.45) { const tgt = carrier || ents.RB; steer(d, ...xy(intercept(d, tgt)), dt, 0.95); } else steer(d, S.los + 4, 5, dt, 0.8); continue; }
+    if (d.mode === "box" && !ball.flight) { if (S.t > 0.45 * dFill(S)) { const tgt = carrier || ents.RB; steer(d, ...xy(intercept(d, tgt)), dt, 0.95); } else steer(d, S.los + 4, 5, dt, 0.8); continue; }
     if (ball.flight) {
       const f = ball.flight, near = hyp(f.to.x - d.x, f.to.y - d.y), left = f.t0 + f.T - S.t;
       // a cover man stays in his coverage (same lag, same trail) until the ball is nearly down,
@@ -825,7 +837,7 @@ export function tick(S, dt) {
       // (the secondary on a run: a safety or a corner reads it first, run or pass, before he comes up; until then he
       // keeps his drop. A quick reader sees it sooner. The man the defense walked down into the box is already up.)
       const wide = !isPass && S.olVs && S.olVs !== OL_VS; // (an outside run)
-      if (wide && carrier.key === "RB" && (k.startsWith("S") || k.startsWith("CB")) && d.mode !== "box" && S.t < (S.handoffAt ?? 0.6) + clamp(0.55 - K.edge(K.ballRead(d.p)) * 0.006, 0.3, 0.8) && d.x - S.los > 7) { brake(d, dt); continue; }
+      if (wide && carrier.key === "RB" && (k.startsWith("S") || k.startsWith("CB")) && d.mode !== "box" && S.t < (S.handoffAt ?? 0.6) + clamp(0.55 - K.edge(K.ballRead(d.p)) * 0.006, 0.3, 0.8) * dFill(S) && d.x - S.los > 7) { brake(d, dt); continue; }
       if (wide && carrier.key === "RB" && S.catchAt == null) {
         // a run to the outside: the men off the ball scrape along the line, over the top of the blocks (inside-out,
         // so he can't cut back), and meet him where he turns up the field: they don't knife through a line of
@@ -838,7 +850,7 @@ export function tick(S, dt) {
     }
     if (!isPass) { // the run: linebackers read it, then fill; the secondary comes late
       const read = k.startsWith("LB") ? 0.7 : k.startsWith("S") ? 1.0 : 1.4;
-      if (S.t < read) { brake(d, dt); continue; }
+      if (S.t < read * dFill(S)) { brake(d, dt); continue; }
       const tgt = carrier || ents.RB; const T = intercept(d, tgt); steer(d, T.x, T.y, dt, k.startsWith("LB") ? 0.95 : 0.9); continue;
     }
     if (S.zone?.[k] && d.mode === "cover") { zoneDrop(S, d, S.zone[k], dt); continue; } // (zone: his area, from the snap)
@@ -1016,15 +1028,18 @@ function seekBlock(S, b, dt, range) {
 // balance decides how long it knocks him off stride. Only a tackle he actually breaks shows a move.
 function breakMove(S, c, d) {
   const el = K.elusive(c.p), pw = K.power(c.p), bal = clamp(1 - K.edge(K.balance(c.p)) * 0.012, 0.5, 1.4);
-  const spin = el > pw, side = Math.sign(c.y - d.y) || (rnd(S) < 0.5 ? -1 : 1);
-  S.move = { kind: spin ? "spin" : "stiff", at: S.t, side, key:c.key, defender:d.key };
+  // (a truck: a back with the power for it, the tackler square in front of him, lowers his shoulder through him;
+  // head-on, a back about as powerful as he is shifty takes him on rather than spinning)
+  const truck=c.key==='RB'&&pw>=el-3&&Math.hypot(c.vx,c.vy)>1&&(c.vx*(d.x-c.x)+c.vy*(d.y-c.y))/Math.max(.01,Math.hypot(c.vx,c.vy)*Math.hypot(d.x-c.x,d.y-c.y))>.55;
+  const spin = el > pw && !truck, side = Math.sign(c.y - d.y) || (rnd(S) < 0.5 ? -1 : 1);
+  S.move = { kind: truck ? "truck" : spin ? "spin" : "stiff", at: S.t, side, key:c.key, defender:d.key };
   S.recoverUntil=S.t+(spin?.55:.28)+bal*.24;
   if (spin) { S.stagger = S.t + 0.22 * bal; c.vx *= 1 - 0.25 * bal; c.vy = side * Math.max(Math.abs(c.vy), 3.6); S.log.push(`${c.p.name} spins away from ${d.p.name}`); }
   else { S.stagger = S.t + 0.18 * bal; c.vx *= 1 - 0.15 * bal; c.vy *= 0.8; const edge=pw-K.tackling(d.p);
     const knock=edge>6;
     d.down=knock?.94:edge>0?.51:.32;
     d.recoil=knock?'down':edge>0?'shove':'redirect';
-    d.vx=clamp((d.x-c.x)*3,-5,5);d.vy=-side*(knock?5:3.7); S.log.push(`${c.p.name} stiff-arms ${d.p.name}`); }
+    d.vx=clamp((d.x-c.x)*3,-5,5);d.vy=-side*(knock?5:3.7); S.log.push(truck?`${c.p.name} trucks through ${d.p.name}`:`${c.p.name} stiff-arms ${d.p.name}`); }
 }
 
 // A deliberate spin shares the existing elusiveness/cooldown calculation.

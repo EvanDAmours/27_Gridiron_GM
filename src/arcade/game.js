@@ -39,7 +39,7 @@ const ordinal = (n) => ["1ST", "2ND", "3RD", "4TH"][n - 1] || `${n}TH`;
 // quarter lengths on offer (minutes): short like Retro Bowl by default, up to a full NFL quarter
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const QMINS = [3, 5, 8, 15];
-export const PLAY_PACE = 1.2; // how much faster than real time a play runs on the field
+export const PLAY_PACE = 1; // Real time at normal playback speed.
 const CATCH_GREEN = 0.2; // the catch bar's green, a fifth of the bar, for every receiver at every stage of his career
 // the weather setting: AUTO rolls the home club's own city (a dome stays a dome)
 // the wind for a day like this: a breeze most days, a real wind on a windy one (rough in a storm),
@@ -188,6 +188,14 @@ export class ArcadeGame {
     while (rp.i < fr.length - 1 && fr[rp.i + 1].time - rp.t0 <= rp.clock) rp.i++;
     if (rp.i >= fr.length - 1 && rp.clock > fr[fr.length - 1].time - rp.t0 + 0.7) this.endReplay();
   }
+  // halftime: the box score so far (the same card as the final), then the second half. A tap, or ten seconds.
+  showHalf() {
+    this.unflip(); this.refresh(); this.makeBox();
+    this.box = { ...this.box, title: "HALFTIME", pog: null };
+    this.S = null; this.auto = null; this.banner = null; this.replay = null; this.pendingReplay = null;
+    this.halfAt = this.time; this.mode = "half"; this.fade = Math.max(this.fade, 0.5);
+  }
+  endHalf() { if (this.mode !== "half") return; this.box = null; this.mode = "result"; this.advance(); }
   endReplay() { this.replay = null; this.pendingReplay = null; if(this.halfReel&&nextClip(this))return; if (this.mode === "replay") { this.mode = "result"; this.fade = Math.max(this.fade, 0.5); this.advance(); } }
   // ---- the trophy ceremony (the app asks for it when you win the Super Bowl) ----
   startCeremony(c) { if (this.ceremony || this.cerNext) return; this.cerNext = c; this.cerAt = this.time + 2.4; }
@@ -851,6 +859,7 @@ export class ArcadeGame {
       }
     }
     if (this.mode === "replay") { this.fx.step(dt); this.stepReplay(dt); return; }
+    if (this.mode === "half") { this.fx.step(dt); if (!this.paused && this.time - this.halfAt > 10) this.endHalf(); return; }
     if (this.cerNext && this.time >= this.cerAt) this.beginCeremony();
     if (this.mode === "ceremony") { this.fx.step(dt); this.stepCeremony(dt); return; }
     const live = this.fx.step(dt); // (hit-stop slows the field for a beat)
@@ -860,9 +869,7 @@ export class ArcadeGame {
     if (P && cam) {
       if (this.auto && !P.kind) { if (P.phase === "presnap" && this.time >= this.auto.snapAt) snap(P); if (this.auto.userC && P.ball.holder === this.auto.userC && P.phase !== "presnap") this.controls(P, dt); /* (career: the ball's yours) */ else { if (P.userRoute) this.careerRoute(P); autoStep(P, this.auto.call, this.auto.state); } if (this.auto.userD) this.defControls(P); if (this.career) { this.careerMoments(P); this.ringStep(); } } else if (this.cpuCarry(P)) { P.cDir = null; this.keySteer = null; autoStep(P, P.call || "pass_medium", { thrown: true }); } /* (career quarterback: the man he gave it to runs it on his own) */ else this.controls(P, dt);
       if (P.kind && this.autoKick && P.phase === "presnap" && this.time >= this.autoKick.at) { this.autoKick = null; try { kickAuto(P); } catch (e) { console.error(e); } }
-      // the play runs a touch quicker than the clock on the wall (PLAY_PACE): everyone on the field, and the ball,
-      // move faster to the eye while the football is the same (who gets where first, and the result, don't
-      // change). In small steps, so nothing is stepped over on a slow frame.
+      // Keep simulation substeps small even when a display frame arrives late.
       this.cBarStep(P, dt); let going = true; { const pd = live * PLAY_PACE * (this.cBar ? this.cBar.cur : 1), n = Math.max(1, Math.ceil(pd / (1 / 60) - 0.01)); for (let i = 0; i < n && going; i++) going = P.kind ? tickKick(P, pd / n) : tick(P, pd / n); }
       this.react(P);
       if (this.live && !P.kind && m === "play") this.recFrame(P);
@@ -1000,7 +1007,7 @@ export class ArcadeGame {
         this.tag(P, now.holder, P.catchKind === "dive" ? "DIVING CATCH" : tight && P.catchKind === "contested" ? "TOUGH CATCH" : "CATCH", "#9be29b");
       }
     }
-    if (now.broke > was.broke) { const h = P.ents[now.holder]; if (h) { const [x, y] = at(h); fx.burst(x, y, { n: 10, colors: ["#6aa84f", "#c9b79c", "#3f7f2f"], speed: 90 }); this.tag(P, now.holder, P.log[P.log.length - 1]?.includes("juked") ? "JUKE" : P.log[P.log.length - 1]?.includes("spins") ? "SPIN" : P.log[P.log.length - 1]?.includes("stiff-arms") ? "STIFF ARM" : "BROKEN TACKLE", "#7fe3ff", 1.4); } sfx.juke(); this.hype = Math.max(this.hype, 0.4); }
+    if (now.broke > was.broke) { const h = P.ents[now.holder]; if (h) { const [x, y] = at(h); fx.burst(x, y, { n: 10, colors: ["#6aa84f", "#c9b79c", "#3f7f2f"], speed: 90 }); this.tag(P, now.holder, P.log[P.log.length - 1]?.includes("juked") ? "JUKE" : P.log[P.log.length - 1]?.includes("spins") ? "SPIN" : P.log[P.log.length - 1]?.includes("trucks through") ? "TRUCK" : P.log[P.log.length - 1]?.includes("stiff-arms") ? "STIFF ARM" : "BROKEN TACKLE", "#7fe3ff", 1.4); } sfx.juke(); this.hype = Math.max(this.hype, 0.4); }
     if ((now.phase === "tackle" || now.phase === "fall") && was.phase !== now.phase) {
       const ev = P.result, h = P.ents[P.ball.holder] || P.ents.QB, [x, y] = at(h), gain = ev?.yards;
       if (ev?.td) { sfx.touchdown(); fx.punch(1.07, 1.2); fx.flashScreen("#fff", 0.3); this.cheer("touchdown", "off", P); if (ours) { this.hype = 1; } else { this.hype = 0; } }
@@ -1248,6 +1255,7 @@ export class ArcadeGame {
     }
     if (m === "opp") this.drawDrive(ctx);
     if (m === "final" && this.box) { drawBoxScore(ctx, cam, this.box, teams, { time: this.time, hint: this.endHint() }); return; }
+    if (m === "half" && this.box) { drawBoxScore(ctx, cam, this.box, teams, { time: this.time, hint: this.mobile ? "TAP FOR THE SECOND HALF" : "CLICK OR ENTER FOR THE SECOND HALF" }); return; }
     if ((m === "result" || (m === "final" && !this.live?.solo)) && this.banner && this.live) { const b = stageOf(this.banner), big = /TOUCHDOWN|INTERCEPT|FUMBLE|FIELD GOAL|NO GOOD|SAFETY|SACK|TWO POINTS|IT'S GOOD|FLAG|TURNOVER/.test(b.title || ""); if (big || b.engine || !this.live.watch) drawLowerThird(ctx, cam, b.title, b.text, teams.user.clr, { age: (performance.now() - b.at) / 1000, accent: b.accent || "#ffd166", sub: b.sub, hint: b.wait && !this.live?.watch && m === "result" ? (this.mobile ? "TAP TO CONTINUE" : "CLICK OR SPACE TO CONTINUE") : null }); }
     else if ((m === "result" || m === "final") && this.banner) { const b = stageOf(this.banner); drawBanner(ctx, cam, b.title, b.text, b.sub, teams.user.clr, { age: (performance.now() - b.at) / 1000, accent: b.accent || "#ffd166", hint: b.hint || (this.live && (this.live.watch || this.auto) ? "" : this.mobile ? "TAP TO CONTINUE" : "CLICK OR SPACE TO CONTINUE") }); }
     // the pause button, and the menu
@@ -1373,6 +1381,7 @@ export class ArcadeGame {
     if (m === "pat") { const b = this.cardAt(p, this.buttons); if (b) this.patChoice(b.key); return true; }
     if (m === "result") { const b = this.banner; if (b?.stages && performance.now() - b.at < b.stages[0].dur * 1000) { b.at = performance.now() - b.stages[0].dur * 1000; return true; } this.pendingReplay = null; this.advance(); return true; }
     if (m === "replay") { this.endReplay(); return true; }
+    if (m === "half") { this.endHalf(); return true; }
     if (m === "final") { this.leaveFinal(); return true; }
     if (m === "opp") { this.feed.shown = this.feed.list.length; this.feed.at = 0; return true; }
     return false;
@@ -1655,6 +1664,7 @@ export class ArcadeGame {
     if (k === "t" && this.chips.toLive?.now) { this.timeout(); return; } // (T: the clock running down after the play, stopped)
     if (m === "result" || m === "opp" || m === "ceremony" || m === "replay") { if (k === " " || k === "enter") this.tapUI({ px: -1, py: -1 }); return; }
     if (m === "final") { if (k === " " || k === "enter") this.leaveFinal(); return; }
+    if (m === "half") { if (k === " " || k === "enter") this.endHalf(); return; }
     if(k==="r"&&m==="play"&&this.userCarry(P)){spin(P);return;}
     if (m !== "play" || !P) return;
     if (k === "t" && this.chips.toLive && !this.chips.toLive.now) { this.toQueued = !this.toQueued; sfx.select?.(); return; } // (T during the play, late in a half: the timeout at the whistle)

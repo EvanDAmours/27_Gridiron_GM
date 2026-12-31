@@ -41,18 +41,18 @@ export function flyover(home,away,options={}){
  const c=document.createElement('canvas'),g=c.getContext('2d'),field=document.createElement('canvas');
  field.width=1596;field.height=720;
  const fg=field.getContext('2d'),start=performance.now();
- let frame,skip=quiet,ready=false,closed=false,crews=false,dirty=true,deck,last=-1,release,finished=false;
+ let frame,skip=quiet,ready=false,closed=false,crews=false,dirty=false,art=false,deck,last=-1,release,finished=false,label=null,labelKey='';
  const duration=5.1;
  let progress=0;
  function report(n,total){progress=Math.max(progress,n/Math.max(1,total))}
- function people(){crews=true;dirty=true}
+ function people(){crews=true;if(art)dirty=true}
  function advance(){
   if(!ready||finished)return;
   finished=true;release?.();
  }
  function cancel(){
   if(closed)return;
-  closed=true;cancelAnimationFrame(frame);c.remove();release?.();deck=null;
+  closed=true;cancelAnimationFrame(frame);c.remove();release?.();deck=null;label=null;
   field.width=c.width=1;
  }
  function reveal(){
@@ -63,7 +63,7 @@ export function flyover(home,away,options={}){
   setTimeout(cancel,260);
  }
  function finish(){
-  ready=true;dirty=true;
+  ready=true;
   if(skip||closed||performance.now()-start>=duration*1000){finished=true;return}
   return new Promise(ok=>{release=ok});
  }
@@ -78,6 +78,8 @@ export function flyover(home,away,options={}){
   if(!dirty&&width===c.width&&height===c.height&&(quiet||now-last<14))return;
   last=now;
   if(width!==c.width||height!==c.height){c.width=width;c.height=height}
+  // (the field picture is drawn once its art has decoded, and again only when the crews arrive: drawing it
+  // before would decode images on the spot and stall the flyover)
   if(dirty){
    arrivalField(fg,home,away,{...options,time:t,hype:.35},crews?drawScenePerson:null);
    dirty=false;
@@ -96,26 +98,34 @@ export function flyover(home,away,options={}){
   g.save();g.translate(W/2,H*(portrait?.46:.465));
   g.rotate(angle);g.scale(scale,scale*(.76-.13*u));g.translate(-focusX,-focusY);
   g.imageSmoothingEnabled=true;g.drawImage(deck,-600,-464);
-  g.drawImage(field,-348,-191,696,382);
+  if(art)g.drawImage(field,-348,-191,696,382);
   g.restore();
   const shade=g.createLinearGradient(0,H-92,0,H);
   shade.addColorStop(0,'#06101a00');shade.addColorStop(1,'#06101af4');
   g.fillStyle=shade;g.fillRect(0,H-92,W,92);
-  // (the arcade's block letters, like the scoreboard: no smooth type)
-  const x=Math.round(Math.max(16,W*.05)),big=W>=560?3:2,small=2;
-  pixShadow(g,away.ab+' AT '+home.ab,x,H-28-7*big,big,'#fff','left','#000a');
-  pixShadow(g,ready?'TAP TO SKIP':progress>=1?'PREPARING PLAYERS':progress?'LOADING ROSTERS '+Math.round(progress*100)+'%':'PREGAME - LOADING ROSTERS',x,H-12-7*small,small,'#ffda7d','left','#000a');
-  const nm=String(home.name||'').toUpperCase();let np=big;while(np>1&&pixWidth(nm,np)>W*.4)np--;
-  if(pixWidth(nm,np)<=W*.45)pixShadow(g,nm,W-x,H-28-7*np,np,'#fff','right','#000a');
+  // (the arcade's block letters, like the scoreboard: no smooth type. Plotted once into a strip and reused
+  // until the words or the screen change, not a few thousand little squares every frame)
+  const status=ready?'TAP TO SKIP':progress>=1?'PREPARING PLAYERS':progress?'LOADING ROSTERS '+Math.round(progress*100)+'%':'PREGAME - LOADING ROSTERS';
+  const key=W+'x'+H+'|'+status;
+  if(key!==labelKey){
+   labelKey=key;label??=document.createElement('canvas');label.width=W;label.height=64;
+   const lg=label.getContext('2d'),x=Math.round(Math.max(16,W*.05)),big=W>=560?3:2,small=2,top=H-64;
+   lg.clearRect(0,0,W,64);
+   pixShadow(lg,away.ab+' AT '+home.ab,x,H-28-7*big-top,big,'#fff','left','#000a');
+   pixShadow(lg,status,x,H-12-7*small-top,small,'#ffda7d','left','#000a');
+   const nm=String(home.name||'').toUpperCase();let np=big;while(np>1&&pixWidth(nm,np)>W*.4)np--;
+   if(pixWidth(nm,np)<=W*.45)pixShadow(lg,nm,W-x,H-28-7*np-top,np,'#fff','right','#000a');
+  }
+  g.imageSmoothingEnabled=false;g.drawImage(label,0,H-64);
   g.fillStyle=home.ac||'#edb344';g.fillRect(0,H-3,W*(ready?1:Math.min(.97,.1+.87*progress)),3);
  }
  function safe(now){try{paint(now)}catch(e){console.warn('Arrival camera',e);cancel()}}
  try{
-  arrivalArt(home,away,options.wx).then(()=>{dirty=true});
+  arrivalArt(home,away,options.wx).then(()=>{art=true;dirty=true});
   if(options.original)loadScenePeople([{team:home.ab,kit:'home'},{team:away.ab,kit:'away'}]).then(people,()=>{});
   deck=bowl(home,away,options.night);
   c.style.cssText='position:fixed;inset:0;width:100%;height:100%;background:#081423;z-index:99999;touch-action:manipulation';
-  c.onpointerdown=()=>{skip=true;dirty=true;advance()};
+  c.onpointerdown=()=>{skip=true;advance()};
   document.body.append(c);safe(start);
  }catch(e){console.warn('Arrival camera',e);cancel()}
  return {report,finish,people,reveal,cancel};

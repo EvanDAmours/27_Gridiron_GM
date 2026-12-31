@@ -1,3 +1,6 @@
+import {truckSheet} from './truck42.js';
+import {primeStrides,strideCell,strideStats,strideFamily} from './stride40.js';
+import {supportDistance,DUTY} from './v26/footRig.js';
 import {chooseMove,cells as moveCells,prepareMoves,resetBags,names as moveNames} from './gestures38.js';
 import {signature} from './broadcast37.js';
 import {championSheet} from './champion37.js';
@@ -22,7 +25,7 @@ function stageCast(team,away){
  return {...bank,players};
 }
 import {litCell,resetLight} from './light32.js';
-import {motionSheet} from './motion34.js';
+import {motionSheetAsync} from './motion34.js';
 const details=new Map();
 function register(team,kit,id,atlas,{x,y,names}){
  const poses={};
@@ -94,7 +97,7 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),angle=(a,b)=>Math.abs(wrapAngle(a
 const layer=new FullEngineLayer({canvasFactory:cv,budget:0});
 const rows=new Map(),sideRows=new Map(),motion=new Map(),choreography=new PlayChoreography();
 let identities={},identityOK=true,byId=new Map();
-const metrics={exact:0,approx:0,legacy:0,sideHybrid:0,sideLegacy:0,pair:0,pairedActorFrames:0,workerFrames:0,workerErrors:0,renderErrors:0,decodedMiB:0,atlasLoaded:0,movingFrames:0,staticMoving:0,contactFrames:0,blockFrames:0,receiveFrames:0,postplayFrames:0,missingIdentity:0,specialTeamsFrames:0,specialTeamsHybridFrames:0,specialTeamsFallbackFrames:0,actionCounts:{},missingKeys:{},identityMismatches:0,catchTransitions:0,aerialFrames:0,celebrationFrames:0,breakupFrames:0,diveFrames:0};
+const metrics={stride12:0,stride24:0,exact:0,approx:0,legacy:0,sideHybrid:0,sideLegacy:0,pair:0,pairedActorFrames:0,workerFrames:0,workerErrors:0,renderErrors:0,decodedMiB:0,atlasLoaded:0,movingFrames:0,staticMoving:0,contactFrames:0,blockFrames:0,receiveFrames:0,postplayFrames:0,missingIdentity:0,specialTeamsFrames:0,specialTeamsHybridFrames:0,specialTeamsFallbackFrames:0,actionCounts:{},missingKeys:{},identityMismatches:0,catchTransitions:0,aerialFrames:0,celebrationFrames:0,breakupFrames:0,diveFrames:0};
 let enabled=true,loaded=false,game=null,frame=null,lastState=null,lastTime=null,lastMode='',lastReplay=null,lastVisualAt=0,lastStatus='',worker=null;
 let lastContact=null;
 function logError(e){metrics.renderErrors++;lastStatus=String(e).slice(0,180);if(metrics.renderErrors<=4)console.warn('hybrid',e)}
@@ -118,28 +121,52 @@ async function init(progress,match=[{team:'NYG',kit:'home'},{team:'NYG',kit:'awa
   const groups=Array.from({length:meta.pageSizes.length},()=>[]);meta.cells.forEach((c,i)=>groups[c.page].push(i));
   for(let first=0;first<groups.length;first+=2)await Promise.all(groups.slice(first,first+2).map(async(list,j)=>{const p=first+j,im=await image(dir+'/page-'+p+'.webp?v=30'/* (every page ships as lossless WebP: the same pixels as the PNG handoff, smaller; the metadata still says png) */);for(const i of list)indexFrame(team,meta.keys[i],meta.descriptors[i],{atlas:im,...meta.cells[i]});metrics.atlasLoaded++;metrics.decodedMiB+=im.naturalWidth*im.naturalHeight*4/1048576;progress?.(metrics.atlasLoaded,total)}));
  }
- prepareMoves(byId,cv);activeMatch=key;activeKits=new Set(match.map(({team,kit})=>team+'|'+kit));loaded=true;
+ await loadTrucks(match);
+ prepareMoves(byId,cv);primeStrides(byId,cv);activeMatch=key;activeKits=new Set(match.map(({team,kit})=>team+'|'+kit));loaded=true;
 }
-function addCustom(team,kit,role,num,profile,pack){
+// (the custom pro's extra sheets are drawn a pose at a time with a frame between, so the loading flyover
+// keeps moving; nothing is installed until every picture exists)
+const tick=()=>new Promise(r=>setTimeout(r,0));
+async function addCustom(team,kit,role,num,profile,pack){
  activeMatch='';
- if(role==='QB')stageBanks.set(team+'-'+kit,championSheet({...profile,role},team,kit,cv));
- if(['QB','WR','TE','RB'].includes(role)){
-  const {c,names}=motionSheet(profile,team,kit,cv);
-  register(team,kit,profile.id,c,{x:0,y:0,names});
- }
- customIds.add([team,kit,profile.id].join("|"));substitutes.clear();
+ const champ=role==='QB'?championSheet({...profile,role},team,kit,cv):null;if(champ)await tick();
+ const sheet=['QB','WR','TE','RB'].includes(role)?await motionSheetAsync(profile,team,kit,cv,tick):null;
+ const subs=[];
  if(role==='QB'||role==='WR'||role==='RB'||role==='DB'){
   for(const sign of [-1,1])for(let i=role==='QB'?0:1;i<=(role==='QB'?0:9);i++){
-   const atlas=pose31(profile,team,kit,sign,i,cv);
-   substitutes.set([team,kit,profile.id,sign,i].join('|'),{c:{atlas,x:0,y:0,w:144,h:136,ox:0,oy:0}});
-   metrics.decodedMiB+=144*136*4/1048576;
+   subs.push([[team,kit,profile.id,sign,i].join('|'),{c:{atlas:pose31(profile,team,kit,sign,i,cv),x:0,y:0,w:144,h:136,ox:0,oy:0}}]);
+   await tick();
   }
  }
+ const truck=role==='RB'?await truckSheet(profile,team,kit,cv,tick):null;
+ if(champ)stageBanks.set(team+'-'+kit,champ);
+ if(sheet)register(team,kit,profile.id,sheet.c,{x:0,y:0,names:sheet.names});
+ customIds.add([team,kit,profile.id].join("|"));substitutes.clear();
+ for(const [k,v] of subs){substitutes.set(k,v);metrics.decodedMiB+=144*136*4/1048576}
  // Atomically install only after all baked images exist.
  for(const key of [...rows.keys()])if(key.startsWith([team,role,num,kit].join('|')+'|'))rows.delete(key);
  for(let i=0;i<pack.keys.length;i++){const c=pack.cells[i];indexFrame(team,pack.keys[i],null,{...c,atlas:pack.pages[c.page]})}
  identities[[team,kit,role,num].join('|')]=profile;byId.set([team,kit,profile.id].join('|'),{...profile,bankNumber:num});
- prepareMoves(byId,cv);metrics.decodedMiB+=pack.pages.reduce((n,c)=>n+c.width*c.height*4/1048576,0);
+ if(truck)registerTruck(team,kit,profile,truck);
+ prepareMoves(byId,cv);primeStrides(byId,cv);metrics.decodedMiB+=pack.pages.reduce((n,c)=>n+c.width*c.height*4/1048576,0);
+}
+function registerTruck(team,kit,p,atlas){
+ const num=p.bankNumber??p.number;
+ for(let row=0;row<2;row++)for(let stage=0;stage<8;stage++)indexFrame(team,[p.role,num,kit,'truck',row?75:-75,stage].join('|'),null,{atlas,x:stage*96,y:row*104,w:96,h:104,ox:24,oy:12});
+ metrics.decodedMiB+=atlas.width*atlas.height*4/1048576;
+}
+async function loadTrucks(match){
+ for(const {team,kit}of match){
+  const players=[...byId.values()].filter(p=>p.role==='RB'&&byId.get([team,kit,p.id].join('|'))===p);
+  let bank,atlas;
+  const root=(import.meta.env?.BASE_URL??"/")+'qa/truck42/'+team+'-'+kit;
+   try{const r=await fetch(root+'.json?v=42');if(r.ok){bank=await r.json();atlas=await image(root+'.webp?v=42')}}catch{}
+  for(const p of players){
+   if(bank?.ids.includes(p.id)){
+    const j=bank.ids.indexOf(p.id),c=cv(768,208);c.getContext('2d').drawImage(atlas,0,j*208,768,208,0,0,768,208);registerTruck(team,kit,p,c);
+   }else registerTruck(team,kit,p,await truckSheet(p,team,kit,cv));
+  }
+ }
 }
 function choose(team,role,num,kit,cat,yaw,stage){
  if(cat==='idle'&&Math.abs(yaw)<20&&rows.has([team,role,num,kit,'detail'].join('|')))cat='detail';
@@ -252,7 +279,7 @@ function careerLook(team,kit,p,progress){
   if(!pack){metrics.careerBake='bake';pack=await cs.bakeCareer(team,kit,prof,(n,tot)=>{metrics.careerBake=n+'/'+tot;progress?.(n,tot)})}
   if(!pack||!activeKits.has(team+'|'+kit))return false;
   const num='C'+p.num,keys=pack.keys.map(k=>{const s=k.split('|');s[1]=num;return s.join('|')});
-  const was=activeMatch;addCustom(team,kit,role,num,{...prof,bankNumber:num},{...pack,keys});activeMatch=was;/* (the same matchup needs no reload for it) */
+  const was=activeMatch,truck=addCustom(team,kit,role,num,{...prof,bankNumber:num},{...pack,keys});activeMatch=was;await truck;/* (the same matchup needs no reload for it) */
   for(const k of [...resolved.keys()])if(k.startsWith(team+'|'+kit+'|'))resolved.delete(k);
   metrics.careerBaked=(metrics.careerBaked||0)+1;return true;
  })().catch(e=>{careerJobs.delete(ask);logError(e);return false});
@@ -365,17 +392,19 @@ function actionFor(S,e,r,m){
 function drawFrame(ctx,c,dest){const [x,y,w,h]=dest;ctx.drawImage(c.atlas,c.x,c.y,c.w,c.h,x+c.ox*w/native.width,y+c.oy*h/native.height,c.w*w/native.width,c.h*h/native.height)}
 // Sample actual displacement every paint, independently of the 30 Hz pose controller.
 // Never restart a stride during an outside-foot plant or turn the hips to track a pass.
-function routeStep(S,e,m,cam){
+function routeStep(S,e,m,cam,profile){
  if(S.kind||S.phase!=='live'||!['X','SLOT','Z','TE','RB'].includes(e.key)||S.ball.holder===e.key){m.feet=null;return}
  const f=m.feet??={x:m.x,y:m.y,phase:m.phase,heading:m.heading,pace:0};
  const dx=e.x-f.x,dy=e.y-f.y,d=Math.hypot(dx,dy);f.x=e.x;f.y=e.y;
  if(d>0&&d<2){
   const speed=Math.hypot(e.vx,e.vy);
   const desired=headingOf(dx,dy);
-  f.heading=wrapAngle(f.heading+wrapAngle(desired-f.heading)*Math.min(1,d*6+.38));
+  f.heading=wrapAngle(f.heading+wrapAngle(desired-f.heading)*(1-Math.exp(-d*10)));
   f.pace=speed;
-  const stride=(speed<3.1?2.28:3.34)*Math.max(.8,cam.man||1);
-  f.phase=(f.phase+d/(stride*(.95+.05*m.sig.tempo)))%1;
+  f.run=speed>=(f.run?2.65:3.1);
+  // Convert the rig's stance travel to yards at the current player scale.
+  const stride=supportDistance(f.run?1:.72,0,profile?.build)/DUTY*1.12*Math.sin(75*Math.PI/180)*3.3/1.76*(cam.man||1);
+  f.phase=(f.phase+d/stride)%1;
  }
  if(m.speed<.2&&d===0&&Math.hypot(e.vx,e.vy)<.3)f.pace=0;
  return f;
@@ -385,10 +414,12 @@ function player(ctx,cam,S,e,team,away){
  try{
   const r=layer.states.get(e.key),m=motion.get(e.key);if(!r||!m){metrics.legacy++;return false}
   const kit=away?'away':'home',who=resolve(team.ab,kit,e.p,r.role);if(!who){metrics.legacy++;return false}r.number=who.number;frame.fx=cam.fx||1;const skill=!S.kind&&S.phase!=="done"&&carrierMove(S,e);if(skill){const at=Math.max(S.skillMove?.at??-1,S.move?.at??-1);if(m.moveAt!==at){m.moveAt=at;m.moveHeading=m.heading}}let a=skill?{...skill,heading:m.moveHeading}:(!S.kind&&choreography.highlight(S,e,r))||m.act||(S.kind?specialAction(S,e,r,m):actionFor(S,e,r,m));
-  const feet=routeStep(S,e,m,cam);
+  const bankId=[team.ab,kit,who.bid??e.p?.id].join('|'),routeId=(!S.kind&&S.phase==='live'&&e.side==='off')?bankId:null;
+  const feet=routeStep(S,e,m,cam,byId.get(routeId));
+  let route=false;
   if(feet&&feet.pace>.35&&!a.event&&!a.contact&&['run','look','jog','idle','ready','back'].includes(a.cat)){
-   const run=feet.pace>=3.1,diag=Math.abs(Math.sin(feet.heading*Math.PI/90))>.56;
-   a={cat:run?(a.cat==='look'&&!diag?'look':'run'):'jog',heading:feet.heading,stage:Math.floor(feet.phase*(run?6:4))};
+   route=true;const run=feet.run,diag=Math.abs(Math.sin(feet.heading*Math.PI/90))>.56;
+   a={cat:run?(a.cat==='look'&&!diag?'look':'run'):'jog',heading:feet.heading,stage:Math.floor(feet.phase*(run?6:4))%(run?6:4)};
   }
   let yaw=visualYaw(a.heading*frame.fx),hit=choose(team.ab,r.role,r.number,kit,a.cat,yaw,a.stage);
   if(a.scorer||a.cat==='signal'&&a.elapsed!=null){
@@ -464,7 +495,11 @@ function player(ctx,cam,S,e,team,away){
    else {let dx=cx-ax*gap*scale+sx*flank*scale-e.x,dy=cy-ay*gap*scale+sy*flank*scale-e.y,k=Math.max(1,Math.hypot(dx,dy)/1.65);off=[dx/k,dy/k]}
   }
   const walk=m.shift||[0,0],p=cam.toScreen(e.x+off[0]+walk[0],e.y+off[1]+walk[1]);ctx.imageSmoothingEnabled=false;
-  const cell=litCell(hit.c,e,p,a.cat,(a.heading??m.heading)*frame.fx);
+  // the in-between strides for the others whose legs the eye follows: the ball carrier (on his own stride clock)
+  // and the coverage men chasing, dropping and backpedalling, side-on (where the legs show)
+  const busy=!S.kind&&['live','carry'].includes(S.phase)&&!a.event&&!a.contact&&m.speed>.35&&strideFamily(a.cat)&&(S.ball.holder===e.key||['DB','LB'].includes(r.role))&&(a.cat==='back'||Math.abs(hit.yaw)>45);
+  const sample=route&&(a.cat==='back'||Math.abs(hit.yaw)>45)?strideCell(routeId,a.cat,hit.yaw,feet.phase,hit.c,metrics):busy?strideCell(bankId,a.cat,hit.yaw,m.phase,hit.c,metrics,a.cat==='carry'?6:e.side==='def'?3:2):hit.c;
+  const cell=litCell(sample,e,p,a.cat,(a.heading??m.heading)*frame.fx);
   const bob=a.cat==='ready'&&['WR','RB','TE','DB'].includes(r.role)?Math.sin(m.clock*3.6*m.sig.tempo+6*m.sig.beat)*m.sig.energy*.042:a.cat==='snapReady'?Math.sin(m.clock*4*m.sig.tempo)*.032*m.sig.energy:0;
   drawFrame(ctx,cell,[Math.round(p[0]-native.anchorX*sc),Math.round(p[1]-native.anchorY*sc-((m.lift||0)+bob)*cam.s),Math.round(native.width*sc),Math.round(native.height*sc)]);
   metrics.exact++;metrics.actionCounts[a.cat]=(metrics.actionCounts[a.cat]||0)+1;
@@ -505,5 +540,5 @@ function entranceActor(ctx,cut){
  const hit=choose(cut.team,p.role,p.bankNumber??p.number,cut.kit,cut.pose||'run',cut.yaw,Math.floor(cut.phase*(cut.pose==="jog"?4:6)));if(!hit)return false;
  const sc=cut.height/(1.76*native.scale);drawFrame(ctx,hit.c,[cut.footX-native.anchorX*sc,cut.footY-native.anchorY*sc,native.width*sc,native.height*sc]);return true;
 }
-export const hybrid={stageCast,prepareCareer,prewarmCareer,prepareEntrance,entranceActor,canEnter:(team,kit,pid)=>enabled&&loaded&&byId.has([team,kit,pid].join('|')),scenePerson:(...args)=>enabled&&loaded&&drawScenePerson(...args),snapBall:S=>frame?.S===S?frame.snap:null,kickAge:S=>S&&frame?.S===S&&S.kind==='fg'?motion.get('K')?.exit?.age:0,shift:(S,e)=>frame?.S===S?motion.get(e.key)?.shift:null,init,addCustom,begin,player,sideline,hasTeam:(team,away)=>enabled&&loaded&&activeKits.has(team?.ab+'|'+(away?'away':'home')),attach:g=>{resetBags();resetLight();game=g;layer.reset();motion.clear();choreography.reset();frame=null;lastState=null;lastTime=null;lastMode='';lastVisualAt=0},set(v){enabled=v;frame=null},get enabled(){return enabled},metrics:()=>({...metrics,...scenePeopleMetrics(),actionCounts:{...metrics.actionCounts},missingKeys:{...metrics.missingKeys},decodedMiB:+metrics.decodedMiB.toFixed(2),dynamicFrames:0,pending:0,lastStatus,estimatedDynamicMiB:0})};
+export const hybrid={stageCast,prepareCareer,prewarmCareer,prepareEntrance,entranceActor,canEnter:(team,kit,pid)=>enabled&&loaded&&byId.has([team,kit,pid].join('|')),scenePerson:(...args)=>enabled&&loaded&&drawScenePerson(...args),snapBall:S=>frame?.S===S?frame.snap:null,kickAge:S=>S&&frame?.S===S&&S.kind==='fg'?motion.get('K')?.exit?.age:0,shift:(S,e)=>frame?.S===S?motion.get(e.key)?.shift:null,init,addCustom,begin,player,sideline,hasTeam:(team,away)=>enabled&&loaded&&activeKits.has(team?.ab+'|'+(away?'away':'home')),attach:g=>{resetBags();resetLight();game=g;layer.reset();motion.clear();choreography.reset();frame=null;lastState=null;lastTime=null;lastMode='';lastVisualAt=0},set(v){enabled=v;frame=null},get enabled(){return enabled},metrics:()=>({...metrics,...strideStats(),...scenePeopleMetrics(),actionCounts:{...metrics.actionCounts},missingKeys:{...metrics.missingKeys},decodedMiB:+metrics.decodedMiB.toFixed(2),dynamicFrames:0,pending:0,lastStatus,estimatedDynamicMiB:0})};
 globalThis.__hybridPaint=hybrid;
