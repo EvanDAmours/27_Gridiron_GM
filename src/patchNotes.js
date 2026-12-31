@@ -3531,4 +3531,9 @@ export const PATCH_NOTES = [
     "Day or night: a new Time setting, remembered between games.",
     "The arcade menu's settings now wrap to fit every screen, and the sideways phone gets a compact title so they all fit at a readable size.",
   ] },
+  { v: "10.50", date: "2026-12-31", title: "Back up and move your Hall of Famers", notes: [
+    "My Hall of Fame: Back up saves every player in it as one file. On a phone it opens the share sheet (AirDrop, Messages, Files); on a computer it downloads. This works the same way as moving a franchise save.",
+    "Import, on the other device, opens that file and adds its players to the Hall of Fame there. Nobody already in it is removed. A player who is already there keeps the newer copy, and importing the same file twice changes nothing.",
+    "Each player's page has its own button to send just him, to share one legend with a friend.",
+  ] },
 ];

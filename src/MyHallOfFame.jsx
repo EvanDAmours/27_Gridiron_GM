@@ -1,11 +1,12 @@
 // My Hall of Fame, from the main menu: the retired career players you saved, best legacy first. Tap one
 // for his retirement page (the same page his career ended on: legacy, trophies, every club).
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { MOBILE } from "./mobile.js";
 import { CAREER_POS, ringYears, legacyRating, legacyTier } from "./career.js";
 import { archetypeOf } from "./careerIdentity.js";
 import { appearanceFrom, spriteURL, teamColors } from "./careerAppearance.js";
-import { loadMyHof, removeFromMyHof } from "./myHof.js";
+import { loadMyHof, removeFromMyHof, hofFile, hofFileName, hofFromFile, mergeIntoMyHof } from "./myHof.js";
+import { packSave, sendFile, unpackJson } from "./saveTransfer.js";
 import { LegacyPage } from "./EasyShell.jsx";
 import { SANS, SERIF, BLUE, INK, Pix, Btn } from "./careerUI.jsx";
 
@@ -16,17 +17,37 @@ export default function MyHallOfFame({ TEAMS, onBack }) {
   const page = { minHeight: "var(--vh, 100vh)", background: BLUE, fontFamily: SANS, padding: narrow ? "calc(12px + env(safe-area-inset-top)) 10px calc(16px + env(safe-area-inset-bottom))" : "28px 24px", display: "flex", justifyContent: "center" };
   const panel = { background: "#fff", boxShadow: "0 0 0 4px #0b2a8f, 8px 8px 0 4px #0a1f6b" };
   const cur = open && rows.find((r) => r.e.id === open);
+  // backing them up and moving them between devices: a file shared from a phone (AirDrop, Messages, Files) or
+  // downloaded on a computer; Import on the other device adds them to the hall there
+  const [note, setNote] = useState(null), pickRef = useRef(null);
+  const send = async (entries) => {
+    try { const r = await sendFile(await packSave(hofFile(entries)), hofFileName(entries), { share: MOBILE, title: "My Hall of Fame" }); if (r !== "cancelled") setNote(r === "shared" ? "Sent. Open the file on your other device with Import." : `Saved ${hofFileName(entries)}. Open it on your other device with Import.`); }
+    catch { setNote("That couldn't be saved. Try again."); }
+  };
+  const importFile = async (f) => {
+    if (!f) return;
+    try {
+      const got = hofFromFile(await unpackJson(new Uint8Array(await f.arrayBuffer())));
+      if (!got) { setNote("That file has no Hall of Fame players in it."); return; }
+      const r = mergeIntoMyHof(got); setList(loadMyHof());
+      setNote(r.full ? "There's no room on this device to add them." : r.added || r.updated ? `${r.added ? `Added ${r.added} player${r.added === 1 ? "" : "s"}` : ""}${r.added && r.updated ? ", " : ""}${r.updated ? `updated ${r.updated}` : ""}.` : "Everyone in that file is already here.");
+    } catch { setNote("That isn't a Hall of Fame file."); }
+  };
+  const picker = <input ref={pickRef} type="file" style={{ display: "none" }} onChange={(e) => { importFile(e.target.files?.[0]); e.target.value = ""; }} />;
+  const noteEl = note && <div style={{ fontFamily: SERIF, fontSize: 14, color: "#fff", textAlign: "center", marginTop: 10 }}>{note}</div>;
   if (cur) {
     const c = cur.c, T = TEAMS.find((x) => x.ab === c.retired?.team) || TEAMS[0];
     return (
       <div className="ez" style={page}><div style={{ width: "100%", maxWidth: 980 }}>
         <div style={{ display: "flex", justifyContent: "center", marginBottom: narrow ? 10 : 14 }}><Pix text="MY HALL OF FAME" px={narrow ? 3 : 4} color="#ffb300" shadow="#3a2200" /></div>
         <div style={panel}><LegacyPage career={c} champs={[]} TEAMS={TEAMS} T={T} footer={<div style={{ display: "flex", justifyContent: "center", gap: 10, marginTop: 16, flexWrap: "wrap" }}>
-          <Btn kind="dark" onClick={() => setOpen(null)}>Back to the list</Btn>
+          <Btn kind="dark" onClick={() => { setOpen(null); setNote(null); }}>Back to the list</Btn>
+          <Btn kind="dark" onClick={() => send([cur.e])}>{MOBILE ? "Send him" : "Save him to a file"}</Btn>
           {ask === cur.e.id
             ? <Btn onClick={() => { removeFromMyHof(cur.e.id); setList(loadMyHof()); setOpen(null); setAsk(null); }}>Yes, remove him</Btn>
             : <Btn kind="dark" onClick={() => setAsk(cur.e.id)}>Remove</Btn>}
         </div>} /></div>
+        {noteEl}
       </div></div>);
   }
   return (
@@ -50,6 +71,12 @@ export default function MyHallOfFame({ TEAMS, onBack }) {
             </button>);
         })}
       </div>
-      <div style={{ display: "flex", justifyContent: "center", marginTop: narrow ? 14 : 20 }}><Btn kind="dark" onClick={onBack}>Main menu</Btn></div>
+      <div style={{ display: "flex", justifyContent: "center", gap: narrow ? 8 : 12, flexWrap: "wrap", marginTop: narrow ? 14 : 20 }}>
+        <Btn kind="dark" onClick={onBack} style={narrow ? { fontSize: 15, padding: "12px 16px" } : null}>Main menu</Btn>
+        <Btn kind="dark" disabled={!list.length} onClick={() => send(list)} style={narrow ? { fontSize: 15, padding: "12px 16px" } : null}>{MOBILE ? "Back up / send" : "Back up to a file"}</Btn>
+        <Btn kind="dark" onClick={() => pickRef.current?.click()} style={narrow ? { fontSize: 15, padding: "12px 16px" } : null}>Import</Btn>
+        {picker}
+      </div>
+      {noteEl}
     </div></div>);
 }

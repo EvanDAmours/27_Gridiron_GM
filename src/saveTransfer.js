@@ -17,8 +17,8 @@ export async function packSave(data) {
   return new TextEncoder().encode(LZ_TAG + LZString.compressToBase64(json));
 }
 
-// File bytes (any of the three formats) back to a save. Throws if it isn't one.
-export async function unpackSave(bytes) {
+// File bytes (gzip, LZ text or plain JSON) back to what was packed. Throws if it isn't JSON.
+export async function unpackJson(bytes) {
   const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
   let text;
   if (b[0] === 0x1f && b[1] === 0x8b) {
@@ -28,7 +28,12 @@ export async function unpackSave(bytes) {
     text = new TextDecoder().decode(b);
     if (text.startsWith(LZ_TAG)) text = LZString.decompressFromBase64(text.slice(LZ_TAG.length));
   }
-  const d = JSON.parse(text);
+  return JSON.parse(text);
+}
+
+// File bytes (any of the three formats) back to a save. Throws if it isn't one.
+export async function unpackSave(bytes) {
+  const d = await unpackJson(bytes);
   if (!d?.teams?.length || d.yr == null) throw new Error("Not a Football GM save");
   return d;
 }
@@ -41,11 +46,13 @@ export function saveFileName(d, ab) {
 
 // Share the file (phones: the share sheet) or download it. Resolves to "shared" | "downloaded" | "cancelled".
 export async function sendSaveFile(data, ab, { share = false } = {}) {
-  const bytes = await packSave(data);
-  const name = saveFileName(data, ab);
+  return sendFile(await packSave(data), saveFileName(data, ab), { share, title: "Football GM save" });
+}
+// Any packed file the same way (My Hall of Fame backups use it too)
+export async function sendFile(bytes, name, { share = false, title = "Football GM" } = {}) {
   const file = typeof File === "function" ? new File([bytes], name, { type: "application/octet-stream" }) : null;
   if (share && file && navigator.canShare?.({ files: [file] })) {
-    try { await navigator.share({ files: [file], title: "Football GM save" }); return "shared"; } catch (e) { if (e?.name === "AbortError") return "cancelled"; }
+    try { await navigator.share({ files: [file], title }); return "shared"; } catch (e) { if (e?.name === "AbortError") return "cancelled"; }
   }
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([bytes], { type: "application/octet-stream" }));

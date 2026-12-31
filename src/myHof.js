@@ -22,3 +22,28 @@ export function saveToMyHof(c, champs = []) {
 export function removeFromMyHof(id) {
   try { localStorage.setItem(KEY, JSON.stringify(loadMyHof().filter((e) => e.id !== id))); } catch { /* no storage */ }
 }
+
+// Moving them between devices: the whole hall (or one man) as a file, shared from a phone or downloaded on a
+// computer (saveTransfer.js, as franchise saves move), and imported on the other device. Importing adds to the
+// hall there: a player already in it is kept as the newer of the two, nobody is removed.
+export function hofFileName(entries) {
+  const d = new Date(), day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  return entries.length === 1 ? `Hall-of-Fame-${String(entries[0].career?.name || "player").replace(/[^A-Za-z0-9]+/g, "-")}.gmhof` : `My-Hall-of-Fame-${day}.gmhof`;
+}
+export const hofFile = (entries) => ({ kind: "ggm-my-hof", v: 1, entries });
+// what a file holds: the players in it (a hall file, or a bare list), or null if it holds none
+export function hofFromFile(d) {
+  const list = Array.isArray(d) ? d : d?.kind === "ggm-my-hof" ? d.entries : null;
+  if (!Array.isArray(list)) return null;
+  const ok = list.filter((e) => e?.career?.retired && e.career.name).map((e) => ({ id: e.id || hofId(e.career), savedAt: e.savedAt || Date.now(), career: e.career }));
+  return ok.length ? ok : null;
+}
+// add them: returns { added, updated }
+export function mergeIntoMyHof(entries) {
+  const have = loadMyHof(), byId = new Map(have.map((e) => [e.id, e]));
+  let added = 0, updated = 0;
+  for (const e of entries) { const was = byId.get(e.id); if (!was) { byId.set(e.id, e); added++; } else if ((e.savedAt || 0) > (was.savedAt || 0)) { byId.set(e.id, e); updated++; } }
+  const list = [...byId.values()].sort((a, b) => (b.savedAt || 0) - (a.savedAt || 0));
+  try { localStorage.setItem(KEY, JSON.stringify(list)); } catch { return { added: 0, updated: 0, full: true }; }
+  return { added, updated };
+}
