@@ -37,14 +37,23 @@ function coreLow(p){
  for(const a of p.arms)low=Math.min(low,a.shoulder[2]-.091*p.bulk);
  return low;
 }
-function uprightRig(role,build,kind,actor,u,yaw,xy){
+function uprightRig(role,build,kind,actor,u,yaw,xy,driveAngle=null){
  const stage=Math.min(12,Math.max(1,1+Math.round(u*11))),pose='contact_'+kind+'_'+actor+'_'+stage,raw=rig(pose,build,{role});
  const phase=tacklePhases(u),f=actor==='car'?phase.carFall:phase.defFall,side=kind==='sideleft'?-1:1;
  // The long axis (not merely shoulder tilt) is brought parallel with turf.
  const axial=norm(sub(raw.head,raw.hip)),initial=Math.atan2(axial[1],axial[2])*180/Math.PI;
  const target=actor==='car'?(kind==='front'?-88:kind==='rear'?89:12):72;
  const pitch=(target-initial)*f,roll=actor==='car'&&kind.startsWith('side')?-side*79*f:actor==='def'?(kind.startsWith('side')?side*19:19)*f:0;
- const pr=pitchRot(pitch),br=bankRot(roll),yr=yawRot(yaw),rot=v=>yr(br(pr(v)));
+ const pr=pitchRot(pitch),br=bankRot(roll);
+ // Steer each torso into the same impact vector as its base gives way.
+ // Allow the defender to land slightly across the runner, still wrapping.
+ let steer=0;
+ if(driveAngle!=null&&f>.15){
+  const v=br(pr(axial)),direction=Math.atan2(v[0],v[1])*180/Math.PI;
+  const bias=actor==='def'?(kind==='sideleft'?9:-9):0;
+  steer=(((driveAngle+bias-yaw-direction+540)%360)-180)*sm((f-.15)/.78);
+ }
+ const yr=yawRot(yaw+steer),rot=v=>yr(br(pr(v)));
  let p=moveRig(raw,rot,[xy[0],xy[1],raw.hip[2]]);
  const support=p.hip[2]-coreLow(p)+.003;
  const tuckSupport=actor==='def'?.026*f:0;
@@ -128,18 +137,18 @@ export function solveContactPair(d){
  // This is an animation offset, not a new yardage or gameplay result.
  const spill=.065*phase.impact+.09*phase.drive+.31*phase.carFall;
  const carShift=add(mul(toward,spill),mul(side,.06*phase.carFall));
- const carRes=uprightRig(d.role,d.build,kind,'car',u,0,carShift);
+ const carRes=uprightRig(d.role,d.build,kind,'car',u,0,carShift,angle);
  let car=carRes.p;car.ball=d.ball?car.ball:null;
  const fall=carRes.f;
  // Contact gap closes through impact, then the defender drives his hips
  // through the hit and follows only AFTER the carrier loses his footing.
  // Late offset gives space for the defender to finish beside/on the runner.
  const massGap=.035*(car.bulk-1);
- const gap=(kind==='rear'?.91:kind.startsWith('side')?.85:.88)+massGap-.15*phase.impact-.095*phase.drive+.018*phase.defFall;
- const flank=(kind.startsWith('side')?.07:.14)*phase.drive+(kind.startsWith('side')?.20:.29)*phase.defFall;
+ const gap=(kind==='rear'?.91:kind.startsWith('side')?.85:.88)+massGap-.15*phase.impact-.095*phase.drive-.135*phase.carFall-.055*phase.defFall;
+ const flank=(kind==='sideleft'?-1:1)*(.11*phase.drive+.18*phase.defFall);
  let defXY=add(carShift,add(mul(toward,-gap),mul(side,flank)));
  const dd=c.def;
- let defRes=uprightRig(dd.role,dd.build,kind,'def',u,angle,defXY);
+ let defRes=uprightRig(dd.role,dd.build,kind,'def',u,angle,defXY,angle);
  // Prevent shoulder/hip interpenetration by moving the defender only along
  // the approach axis. The two hands are then re-solved against the garment.
  for(let it=0;it<3;it++){
@@ -149,7 +158,7 @@ export function solveContactPair(d){
    if(sep<radius)shift=Math.max(shift,radius-sep);
   }
   if(shift<.008)break;
-  defXY=add(defXY,mul(toward,-shift*.82));defRes=uprightRig(dd.role,dd.build,kind,'def',u,angle,defXY);
+  defXY=add(defXY,mul(toward,-shift*.82));defRes=uprightRig(dd.role,dd.build,kind,'def',u,angle,defXY,angle);
  }
  const wrapped=wrapArms(defRes.p,car,u,dd.role,kind);
  return {car,def:wrapped.p,handErrors:wrapped.errors,targets:wrapped.targets,fall,u};
@@ -178,3 +187,17 @@ export function buildContactMesh(d){
 export function renderContactPair(d,native){const data=buildContactMesh(d);return renderMesh(data.mesh,{...native,yaw:d.yaw})}
 
 export function buildSoloGround(d){const kind=d.contactKind||(d.ball?'front':'rear'),actor=d.contactActor||(d.ball?'car':'def'),q=uprightRig(d.role,d.build,kind,actor,clamp((d.ground-1)/15),0,[0,0]);if(!d.ball)q.p.ball=null;const a=buildPlayer(lookFor(d),{team:d.team||'NYG',kit:d.kit,pose:q.pose,rigOverride:q.p});groundMesh(a.mesh,q.f);return a.mesh}
+
+// V45 renders each participant from the SAME pair solve. Store the anchor
+// separately so the live renderer can use normal sprite depth sorting.
+export function renderContactActor45(d,native){
+ const base={...d.contact45.carrier,ball:true,pair:{type:d.contact45.kind,angle:d.contact45.angle,stage:d.ground,def:d.contact45.defender}};
+ const pair=solveContactPair(base),p=d.contact45.actor==='car'?pair.car:pair.def;
+ const profile=d.contact45.actor==='car'?base:d.contact45.defender;
+ const {mesh}=buildPlayer(lookFor(profile),{team:profile.team,kit:profile.kit,pose:p.name,rigOverride:p});
+ groundMesh(mesh,pair.fall);
+ const anchor=[p.hip[0],p.hip[1]],points=new Set();
+ for(const t of mesh.tris)for(const v of [t.a,t.b,t.c])points.add(v.p);
+ for(const v of points){v[0]-=anchor[0];v[1]-=anchor[1]}
+ return {...renderMesh(mesh,{...native,yaw:d.yaw}),contactOffset:anchor,handErrors:pair.handErrors};
+}

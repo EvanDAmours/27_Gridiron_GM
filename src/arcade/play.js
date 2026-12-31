@@ -546,6 +546,7 @@ const zoneSkill = (p) => K.skill(p, [["zoneCov", 0.6], ["zoneAwr", 0.5], ["playR
 // a deep safety: range and instincts keep him on top of the deep man; a poor one gives up the cushion
 const safetyRange = (p) => { const r = K.skill(p, [["range", 0.7], ["zoneCov", 0.4], ["instincts", 0.3], ["playRec", 0.3], ["spd", 0.3]], 0.2), u = clamp((r - 55) / 40, 0, 1.1); return { cushion: 0.5 + u * 2.5, anticip: 0.3 + u * 0.6, pace: clamp(0.88 + u * 0.13, 0.86, 1.02), read: u }; };
 
+import {receptionGeometry,landingRecovery} from '../interaction45.js';
 // ---------- movement ----------
 // Accelerate toward a point: velocity bends toward the target at his acceleration, capped at his
 // top speed (`mult` scales it). Returns the distance still to go.
@@ -669,18 +670,29 @@ export function tick(S, dt) {
   // receivers run their routes, then keep going; a settled man waits for the ball
   for (const r of ELIGIBLE) {
     const e = ents[r]; if (!e || e.down > 0) continue;
-    // Career Mode: the receiver you play runs where you steer him (let go and he keeps on that line)
-    if (r === S.userRoute && ball.holder !== r && !over && ["route", "stride", "settle", "user"].includes(e.mode)) {
-      if (S.t < (e.delay || 0)) { brake(e, dt); continue; }
-      if (S.uIn) { if (e.mode !== "user") { e.mode = "user"; e.path = []; } steer(e, S.uIn.x, S.uIn.y, dt, clamp(S.uIn.k ?? 1, 0.3, 1)); continue; }
-      if (e.mode === "user") { const sp = hyp(e.vx, e.vy); if (sp > 1) steer(e, Math.min(107, e.x + (e.vx / sp) * 6), clamp(e.y + (e.vy / sp) * 6, -HALF + 1.5, HALF - 1.5), dt, 1); else brake(e, dt); continue; }
+    // Career Mode: the man you play goes where you steer him, whatever the play asked of him (his route, his
+    // block on a run, staying in to protect). Hands off the stick and he plays it on his own: on a pass he
+    // keeps on the line you put him on; on a run, or once someone else has the ball, he blocks the nearest man.
+    if (r === S.userRoute && ball.holder !== r && !over && ["route", "stride", "settle", "user", "block", "back", "protect", "escort"].includes(e.mode)) {
+      if (S.t < (e.delay || 0) && !S.uIn) { brake(e, dt); continue; }
+      if (S.uIn) {
+        if (e.mode !== "user") { const h = e.blocking && ents[e.blocking]; if (h && h.heldBy === r) h.heldUntil = S.t; e.blocking = null; e.mode = "user"; e.path = []; e.delay = 0; } /* (he lets go of his man) */
+        steer(e, S.uIn.x, S.uIn.y, dt, clamp(S.uIn.k ?? 1, 0.3, 1)); continue;
+      }
+      if (e.mode === "user" && (!isPass || S.phase === "carry")) e.mode = isPass ? "escort" : "block"; /* (from where you took him) */
+      else if (e.mode === "user") { const sp = hyp(e.vx, e.vy); if (sp > 1) steer(e, Math.min(107, e.x + (e.vx / sp) * 6), clamp(e.y + (e.vy / sp) * 6, -HALF + 1.5, HALF - 1.5), dt, 1); else brake(e, dt); continue; }
     }
     if (e.mode === "route") {
       if (S.t < e.delay) { brake(e, dt); continue; }
       if (e.path.length) {
         const burst = e.cutAt != null && S.t - e.cutAt < 0.4 ? 1.3 + (K.routeSkill(e.p) - 50) * 0.016 : 1; // out of his break
+        const a=e.path[0],b=e.path[1],sp=hyp(e.vx,e.vy),left0=hyp(a.x-e.x,a.y-e.y);
+        let corner=1;
+        if(b&&sp>2){const x=b.x-a.x,y=b.y-a.y,n=hyp(x,y)||1,cos=(e.vx*x+e.vy*y)/(sp*n),bend=clamp((1-cos)*.6,0,.7),distance=sp*sp/Math.max(8,e.acc*2);
+          if(left0<distance+.7)corner=1-bend*clamp(1-left0/Math.max(.8,distance+.7),0,1);
+        }
         const acc0 = e.acc; e.acc *= burst;
-        const left = steer(e, e.path[0].x, e.path[0].y, dt, e.deepTop && e.x - S.los > 10 ? e.deepTop / e.top : 1); e.acc = acc0;
+        const left = steer(e, e.path[0].x, e.path[0].y, dt, e.deepTop && e.x - S.los > 10 ? e.deepTop / e.top * corner : corner); e.acc = acc0;
         if (left < 0.7) { e.last = e.path.shift(); e.cutAt = S.t; if (!e.path.length) { e.mode = e.stop ? "settle" : "stride"; e.strideFrom = { x: e.x, y: e.y }; } }
       }
     } else if (e.mode === "stride") {
@@ -741,7 +753,7 @@ export function tick(S, dt) {
   // keep running their routes). A man ahead of the play takes the nearest defender in front of him; one left
   // behind it just trails along. (Not on a scramble: the quarterback may still throw.)
   if (isPass && !over && S.phase === "carry") { const h = ball.holder && ents[ball.holder];
-    if (h && h.side === "off" && h.key !== "QB") for (const r of ELIGIBLE) { const e = ents[r]; if (!e || e === h || e.mode === "protect") continue;
+    if (h && h.side === "off" && h.key !== "QB") for (const r of ELIGIBLE) { const e = ents[r]; if (!e || e === h || e.mode === "protect" || (r === S.userRoute && S.uIn)) continue;
       if (e.mode !== "escort") { e.mode = "escort"; e.blocking = null; continue; } // (from the next frame: his route already moved him on this one)
       if (e.x >= h.x - 2 && hyp(e.x - h.x, e.y - h.y) < 12) seekBlock(S, e, dt, 7); // (a man near the play; one far across the field just runs to it)
       else if (e.x >= h.x - 2) steer(e, h.x + 3, e.y + (h.y - e.y) * 0.4, dt, 0.85); else steer(e, h.x - 1, e.y + (h.y - e.y) * 0.3, dt, 0.8); } }
@@ -940,7 +952,7 @@ export function tick(S, dt) {
     // a loose runner leans away from a tackler in his path when you aren't steering
     const lean = S.steer == null && d && dd < 4 && d.x > carrier.x - 0.5 ? (carrier.y > d.y ? 2 : -2) * clamp((K.vision(carrier.p) - 45) / 40, 0.3, 1.3) : 0;
     // a receiver secures the catch before he's at full stride
-    const fresh = S.catchAt != null && S.t - S.catchAt < 0.35 ? 0.8 : 1, stagger = S.stagger > S.t ? 0.7 : S.recoverUntil>S.t ? 1-Math.min(.18,(S.recoverUntil-S.t)*.57) : 1, burst = S.burstUntil > S.t ? S.burstK ?? 1.12 : 1;
+    const fresh = S.catchAt != null ? Math.min(S.t-S.catchAt<.35?.8:1,landingRecovery(S.catchGeometry,S.t-S.catchAt)) : 1, stagger = S.stagger > S.t ? 0.7 : S.recoverUntil>S.t ? 1-Math.min(.18,(S.recoverUntil-S.t)*.57) : 1, burst = S.burstUntil > S.t ? S.burstK ?? 1.12 : 1;
     { const a0 = carrier.acc; carrier.acc *= cutting ? 3 : 1.35; // (the man with the ball cuts sharper than anyone chasing him)
       // (S.cDir: the thumbstick, which way he goes and how hard; let go and he holds the line he's on)
       const u = !cutting && S.cDir, roll = !u && S.scrambled && carrier.key === "QB" && carrier.x < S.los - 0.5 && Math.abs(wantY - carrier.y) > 2.5; // (a quarterback out of the pocket: across first, then up)
@@ -1312,6 +1324,7 @@ function arrive(S) {
   let uGrade = null, uMiss = false;
   if (tgt && S.userRoute === tgt.key) { const W = catchWindow(S, tgt), arr = f.t0 + f.T, tap = S.catchTap; uGrade = S.catchBar || (tap == null ? "late" : tap < arr - W ? "early" : arr - tap < W * 0.4 ? "perfect" : "good"); S.catchGrade = uGrade; uMiss = uGrade === "early" || uGrade === "late"; } // (catchBar: the catch bar's grade, when it was up)
   const catchR = tgt ? 1.9 + (K.hands(tgt.p) - 70) * 0.015 + clamp(((tgt.p?.ht ?? 73) - 73) * 0.04, -0.2, 0.25) : 0, reachR = tgt ? 1.0 + (K.bodyCtrl(tgt.p) - 70) * 0.012 : 0; // a dive reaches further with body control
+  S.catchGeometry=receptionGeometry(S,tgt,f);
   ball.flight = null; ball.h = 0;
   if (S.booked) { S.callout = { text: "THROWN AWAY", key: null }; endAt(S, S.ev, "fall", 0.8); S.log.push("thrown away"); return; }
   // it came down past the sideline (the wind took it, or it sailed): nobody can catch it in bounds

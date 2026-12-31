@@ -2,7 +2,7 @@ import {runnerMoveRig,runnerMoveCounts} from './runnerMoves.js';
 import {eventRig} from './eventRig.js';
 import {specialTeamsRig} from './specialTeamsRig.js';
 import {rosterAppearance} from './rosterAppearance.js';
-import {solveContactPair,renderContactPair,buildSoloGround,lookFor} from './groundContact.js';
+import {solveContactPair,renderContactPair,renderContactActor45,buildSoloGround,lookFor} from './groundContact.js';
 import {trackingRig} from './ballTracking.js';
 import {contactDirection,contactFrame} from './tackleMotion.js';
 import {liveIndex} from './liveActions.js';
@@ -51,6 +51,7 @@ function rollMesh(mesh,p,angle,roll){
  for(const v of verts)v.p[2]+=-low+.018;
 }
 export function renderDescriptor(d){
+ if(d.contact45)return renderContactActor45(d,native);
  if(d.side)return renderSideline(d,native);
  if(d.pair)return renderContactPair(d,native);
  if(d.event){

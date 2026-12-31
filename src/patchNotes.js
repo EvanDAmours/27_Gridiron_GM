@@ -3558,4 +3558,12 @@ export const PATCH_NOTES = [
     "Career Mode is in full release: the beta tag is gone from its home screen tile.",
     "The card about adding the game to your home screen now shows only for new players, during their first day with the game and before they have any saves. Returning players don't see it.",
   ] },
+  { v: "10.56", date: "2026-12-31", title: "Footwork, catches, tackles and the fight at the line", notes: [
+    "Receivers plant a foot and slow into a sharp break, then burst out of it. Runners brake with real steps, and their strides follow the ground they actually cover.",
+    "Catches: the receiver turns his head and shoulders to the ball, reaches above his helmet for a high one, jumps so the peak lands on the catch, secures it, then turns upfield. Defenders swat, rake or tip passes away with their own motions.",
+    "Tackles: the tackler and the ball carrier move as one, from the same direction and on the same beat, from the front, behind or either side, and both stay down until the whistle. Teammates nearby signal a first down.",
+    "Pass protection: linemen kick-slide, punch and hand-fight. Rushers win with a swim, a spin or a bull rush, and a failed first attempt resets their hands with the pocket still intact.",
+    "Career Mode and Play As: your joystick now overrides the play art. On a run you can leave your block and sprint to block someone else, and a tight end or back can leave protection. Let go of the stick and he plays it on his own again: on a run he blocks the nearest man; on a pass he keeps running the line you set.",
+    "The detailed motions are drawn in the background as you play. Until a motion is ready the game shows its usual animation, so the first plays of a game can show fewer of them.",
+  ] },
 ];

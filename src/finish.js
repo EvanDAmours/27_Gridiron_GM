@@ -142,6 +142,12 @@ export function finish(S,motion,teams,opts,contact,dt,flipped){
 export function reactions(S,motion,states,contact,dt){
  if(S.kind||S.phase!=='done')return;
  const ev=S.result||S.ev;
+ if(ev?.firstDown&&S.ball.holder){
+  const leader=S.ents[S.ball.holder];
+  for(const e of Object.values(S.ents)){const m=motion.get(e.key);if(!m||e===leader||e.side!==leader?.side||e.down>0||m.act&&!['idle','ready'].includes(m.act.cat)||m.speed>.35||Math.hypot(e.x-leader.x,e.y-leader.y)>6)continue;
+   const age=m.postAge||0;if(age>.18&&age<.48)m.act={cat:'signal',stage:Math.min(2,Math.floor((age-.18)*8)),heading:headingOf(leader.x-e.x,leader.y-e.y),event:true};
+  }
+ }
  if(!ev||ev.td||resetPlan(S).bench||ev.turnover||ev.type==='penalty'||S.pickSix)return;
  const key=ev.type==='inc'?S.breakup?.key:ev.firstDown?S.ball.holder:null;
  const m=motion.get(key),role=states.get(key)?.role;

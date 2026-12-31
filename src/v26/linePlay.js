@@ -136,11 +136,40 @@ export function lineRig(d){
   if(swim&&!lead){y=activity.reach*.92;x=.12;z+=.025}
   if(spin){y=.23;x=s*.18;z+=.03}
   if(mode==='set'||mode==='getoff'||mode==='drive_set'){y+=.035*(lead?-1:1);z+=.05}
+  // Attack one shoulder while the opposite hand controls the block.
+  if(d.trench){
+   const {kind,j,def,side}=d.trench,u=clamp((j-11)/8),reach=Math.sin(Math.PI*u);
+   const lead=s===(def?-side:side);
+   if(j<4){x=s*.19;y=.22+.06*j;z=p.hip[2]+(def?.24:.36)}
+   else if(j<7){y=[.38,.57,.61][j-4];z=p.hip[2]+.35;x=s*(def?.205:.132)}
+   else if(j<11){y=active?.38:.565;z=p.hip[2]+(active?.31:.38);x=s*(active?.20:.14)}
+   else if(j<20){
+    if(!def){
+     const power=kind==='bull';
+     y=.56-(power?.115:.17)*reach-(lead?.06:.18)*u;
+     x=s*.14+side*(power?.055:.17)*u;
+     z=p.hip[2]+.34+(power?.065:lead?.09:-.125)*reach;
+    }else if(kind==='swim'){
+     x=lead?-side*(.22-.39*u):side*.14;
+     y=lead?.51-.34*reach:.55-.24*u;
+     z=p.hip[2]+(lead?.33+.64*reach:.34-.16*reach);
+    }else if(kind==='spin'){
+     y=.50-.35*reach;x=s*(.16+.09*reach);z=p.hip[2]+.32+(lead?.12:-.07)*reach;
+    }else{
+     const rip=clamp((j-15)/4);
+     y=.565-.15*rip;x=s*(.13+.09*rip);
+     z=p.hip[2]+.32+(lead?-.18*Math.sin(Math.PI*rip)+.25*rip:-.14*rip);
+    }
+   }
+  }
   const target=[p.hip[0]+x,y,z],pole=[s*.85,-.25,-.55];
   const [elbow,hand]=twoBone(shoulder,target,.315,.275,pole);
   return {...a,elbow,hand,open:!spin&&(!releasing||ease<.55),relaxed:releasing&&ease>.55,activation:releasing?.55:.78,wristFlex:active?-10:0};
  });
  p.ball=null;p.headTurn=0;
+ if(d.trench){const {j,def,side,kind}=d.trench;
+  if(j>=11&&j<20)p.headTurn=(def&&kind==='spin'?32:-15)*side*Math.sin(Math.PI*(j-11)/8);
+ }
  if(releasing&&exit>=2){const to=rig(mode==='shed'?'runaccel_'+(1+Math.floor(phase*3)):'stance_'+d.role,d.build,{role:d.role});p=blendRig(p,to,(exit-1)/5,'line_release',{ball:'none'})}
  if(entry<4){const from=rig('stance_'+(d.role==='DL'?'DL':d.role==='OL'?'OL':d.role),d.build,{role:d.role});p=blendRig(from,p,(entry+1)/4,'line_entry',{ball:'none'})}
  return p;

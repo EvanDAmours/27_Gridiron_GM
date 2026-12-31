@@ -1,3 +1,4 @@
+import {interactionRig45} from './interactionRig45.js';
 // Presentation-only motion clips. Native result and possession remain authoritative.
 import {rig,blendRig,add,sub,mul,norm,lerp,twoBone} from './rig.js';
 const C=x=>Math.max(0,Math.min(1,x)), smooth=x=>C(x)**2*(3-2*C(x));
@@ -12,6 +13,7 @@ const catchHands=(p,high,secure)=>{
  return p;
 };
 export function eventRig(d){
+ if(["catch45","break45","approach45"].includes(d.event))return interactionRig45(d);
  const stage=d.eventStage??0,base=pose=>rig(pose,d.build,{role:d.role}),stride=base('runhuman_'+(1+4*((stage+2)%6))),carry=base('runhuman_ball_'+(1+4*((stage+2)%6)));
  let p,lift=0,pitch=0,roll=0;
  switch(d.event){

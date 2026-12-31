@@ -1,4 +1,5 @@
 import {trailRead,readStage,readTime,pickStage,secureTime} from '../trail.js';
+import {receptionPlan,catchFacing,receptionGeometry,breakupGeometry,catchDurations,breakupDurations} from '../interaction45.js';
 import {catchFrame,lengths,nearby,contestOffset} from '../reception.js';
 // State keyed by exact native event, not by generic receiver state.
 // This module never mutates S, ball, route assignments or randomness.
@@ -8,7 +9,7 @@ const receiverRoles=new Set(['RB','WR','TE','LB','DB']);
 const stage=(age,duration,n=4)=>Math.min(n-1,Math.max(0,Math.floor(age/duration*n)));
 export class PlayChoreography {
  constructor(){this.reset()}
- reset(){this.trail=null;this.duel=null;this.flight=null;this.events=new Map();this.seen=new Set();this.clock=0;this.lastHolder=null;this.lastPhase=null;this.catchEvents=0;this.tdEvents=0;this.breakups=0;this.dives=0;this.picks=0;}
+ reset(){this.approach=null;this.trail=null;this.duel=null;this.flight=null;this.events=new Map();this.seen=new Set();this.clock=0;this.lastHolder=null;this.lastPhase=null;this.catchEvents=0;this.tdEvents=0;this.breakups=0;this.dives=0;this.picks=0;}
  add(key,stamp,cat,heading,duration,kind){if(!key||this.seen.has(stamp))return;this.seen.add(stamp);const prior=this.events.get(key);this.events.set(key,{cat,heading,duration,at:this.clock,kind,prior:kind==='td'&&['catch','pick'].includes(prior?.kind)?prior:null});}
  update(S,dt,motions){
   this.clock+=dt;const p=S.ball.flight,holder=S.ball.holder,e=S.ents[holder],prev=this.flight,over=['fall','done','tackle'].includes(S.phase);
@@ -38,11 +39,20 @@ export class PlayChoreography {
      cat=prev?.bullet?'layout':'pluck';h=heading(e.key,prev?.to);
     }
     this.add(e.key,stamp,cat,h,cat==='trailpick'?secureTime:lengths[cat]??(cat==='layout'?.56:.42),kind);
+    const geom=S.catchGeometry||receptionGeometry(S,e,prev);
+    if(geom&&!interception&&!dive){const clip=this.events.get(e.key);Object.assign(clip,{cat:'catch45',geometry:geom,duration:catchDurations[geom.kind]});}
     const motion=motions.get(e.key);
+    if(geom&&!interception&&!dive){
+     const plan=this.approach?.key===e.key&&this.approach.t0===prev?.t0?this.approach.plan:receptionPlan(geom,motion?.heading??90);
+     this.events.get(e.key).plan=plan;
+    }
     this.events.get(e.key).exit=motion?.speed>.6?motion.heading:(interception?-90:90);
    }
   }
-  if(S.breakup?.key){const b=S.breakup,stamp='breakup:'+b.at;if(!this.seen.has(stamp)){this.breakups++;this.add(b.key,stamp,'breakup',heading(b.key,prev?.to||S.ball),.37,'breakup')}}
+  if(S.breakup?.key){const b=S.breakup,stamp='breakup:'+b.at;if(!this.seen.has(stamp)){
+   this.breakups++;this.add(b.key,stamp,'break45',heading(b.key,prev?.to||S.ball),.42,'breakup');
+   const geom=breakupGeometry(S,S.ents[b.key],prev);Object.assign(this.events.get(b.key),{geometry:geom,duration:breakupDurations[geom.kind]});
+  }}
   // Native missed dive marks the receiver down while ball goes incomplete.
   // Do not synthesize a missed dive simply for any dropped pass.
   if(prev&&!p&&!holder&&over&&prev.target&&S.ents[prev.target]?.down>.30){
@@ -51,14 +61,17 @@ export class PlayChoreography {
   if(over&&e&&(S.result?.td||S.result?.type==='td'||S.pickSix)&&!S.tackler){
    const stamp='td:'+e.key;if(!this.seen.has(stamp)){this.tdEvents++;const hash=String(e.p?.id||e.key).split('').reduce((a,c)=>a+c.charCodeAt(0),0)+Math.round(S.t*20);this.add(e.key,stamp,'celebrate'+(1+hash%3),0,1.0,'td')}
   }
-  if(p&&!p.kick)this.flight={t0:p.t0,T:p.T,target:p.target,to:{...p.to},bullet:p.bullet,from:{...p.from}};
+  if(p&&!p.kick)this.flight={...p,to:{...p.to},from:{...p.from}};
   else if(!p)this.flight=null;
   // Leave the gait phase at the exact stride used by the last secure
   // frame. Ordinary carry continues from that planted-foot sequence.
   const clip=this.events.get(holder),m=motions.get(holder);
   if(m&&clip&&['pick','catch'].includes(clip.kind)){
    const age=this.clock-clip.at;
-   if(age<clip.duration&&age>=clip.duration-.07)m.phase=clip.cat==='gather'?.015:.18;
+   if(age<clip.duration&&age>=clip.duration-.07){
+    m.phase=clip.cat==='catch45'?14/24:clip.cat==='gather'?.015:.18;
+    if(clip.cat==='catch45'){if(m.feet45)m.feet45.phase=m.phase;if(m.feet)m.feet.phase=m.phase}
+   }
   }
   this.lastHolder=holder;this.lastPhase=S.phase;
  }
@@ -86,7 +99,17 @@ export class PlayChoreography {
    if(t<((S.tackler?.key||S.phase==='tackle') ? .19 : secureTime))return {cat:'trailpick',stage:pickStage(t),heading:clip.heading,event:true};
    return null;
   }
-  if(!clip||!['layout','pluck','highpoint','gather'].includes(clip.cat))return null;
+  if(clip?.cat==='catch45'){
+   const age=this.clock-clip.at,plan=clip.plan;
+   if(plan&&age>=clip.duration*.32&&age<clip.duration){
+    const dir=S.cDir;
+    const target=dir?headingOf(dir.x,dir.y):90;
+    if(dir&&Math.abs(wrapAngle(target-plan.exit))>32)plan.exit=Math.round(target/30)*30;
+   }
+   if(age<clip.duration&&!(e.down>0)&&!S.tackler&&S.phase!=='tackle')return {cat:'catch45',variant:clip.geometry.kind,handSide:clip.geometry.away,stage:stage(age,clip.duration,8),plan,heading:plan?catchFacing({source:plan.heading+plan.look},plan.heading,age/clip.duration,false,plan.exit):clip.exit,event:true,fallback:clip.geometry.kind==='jump'||clip.geometry.kind==='high'?'highpoint':'gather'};
+   return null;
+  }
+  if(!clip||!['layout' ,'pluck','highpoint','gather'].includes(clip.cat))return null;
   const age=this.clock-clip.at;
   if(age>=clip.duration)return null;
   if((S.phase==='tackle'||S.tackler&&S.phase==='fall')&&age>(clip.cat==='gather'?.17:.31))return null;
@@ -110,10 +133,11 @@ export class PlayChoreography {
     return {cat:item.cat,stage:stage(Math.max(0,age-.14),item.duration),heading:0,event:true}
    }
    if(item.kind==='miss')return {cat:item.cat,stage:stage(age,item.duration),heading:item.heading,event:true};
-   if(item.kind==='breakup'&&age<item.duration)return {cat:item.cat,stage:stage(age,item.duration),heading:item.heading,event:true};
+   if(item.kind==='breakup'&&age<item.duration&&!(e.down>0))return {cat:item.cat,variant:item.geometry?.kind||'swat',handSide:item.geometry?.away||1,stage:stage(age,item.duration,8),heading:item.heading,event:true,fallback:'breakup'};
    if((item.kind==='catch'||item.kind==='pick')&&holder&&age<item.duration){
     // After the reach, the body tracks its actual displacement. The last
     // stride frame and standard carry share the same gait phase.
+    if(item.cat==='catch45')return null;
     const cat=item.cat,k=cat==='jumpsecure'?1+stage(age,item.duration,3):stage(age,item.duration,cat==='divecatch'?5:4);
     if(cat==='catchrun'&&k===3||cat==='jumpsecure'&&k===3||cat==='divecatch'&&k===4)return {cat:'carry',stage:cat==='divecatch'?0:5,heading:m.heading,event:true};
     return {cat,stage:k,heading:k>=2&&m.speed>.5?m.heading:item.heading,event:true};
@@ -125,10 +149,11 @@ export class PlayChoreography {
   if(eta<-.04||eta>.29||dist(e,f.to)>3.3)return null;
   const explicit=e.leapAt!=null&&S.t-e.leapAt<.36,eligible=e.key===f.target||e.side==='def'&&explicit;
   if(!eligible)return null;
-  if(e.key===f.target&&['WR','RB','TE'].includes(r.role)&&eta<=.17){
-   const covered=Object.values(S.ents).some(d=>d.side!==e.side&&dist(d,f.to)<2.35&&dist(d,e)<3.3);
-   if(!covered)return {cat:'present',stage:catchFrame('present',-eta),heading:f.from.x<e.x?-90:90,event:true};
-   if(eta<=.1)return {cat:'challenge',stage:0,heading:f.from.x<e.x?-90:90,event:true};
+  if(e.key===f.target&&['WR','RB','TE'].includes(r.role)&&eta<=.28){
+   const g=receptionGeometry(S,e,f);
+   if(this.approach?.key!==e.key||this.approach.t0!==f.t0)this.approach={key:e.key,t0:f.t0,plan:receptionPlan(g,m.heading)};
+   const plan=this.approach.plan,u=clamp((.28-eta)/.28,0,1);
+   return {plan,cat:'approach45',variant:g.kind,handSide:g.away,heading:plan?catchFacing({source:plan.heading+plan.look},plan.heading,u,true):m.heading,stage:Math.min(3,Math.floor(u*4)),event:true,fallback:'present'};
   }
   if(!f.bullet||explicit){
    return {cat:'jumpcatch',stage:clamp(Math.floor((.29-eta)/.105),0,2),heading:dist(e,f.to)>.5?headingOf(f.to.x-e.x,f.to.y-e.y):m.heading,event:true};
