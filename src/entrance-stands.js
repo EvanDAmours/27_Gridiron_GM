@@ -62,11 +62,36 @@ function venue(cut){
  if(cached?.key!==key)cached={key,...build(...args)};
  return cached;
 }
-// A row has a fixed height and setback. The four ends expand together at the corners.
+// The sky over the bowl, in the arcade's blocky style: a clear blue with drifting clouds by day, grey and low
+// in rain or snow, dark with stars at night. Under a roof the sky shows through a canopy of thin beams.
+const hashS=(i,k)=>{const v=Math.sin(i*127.1+k*311.7)*43758.5453;return v-Math.floor(v)};
+function sky(ctx,W,h,cut){
+ const wx=cut.dome?{}:cut.wx||{},grey=!!(wx.rain||wx.snow),night=!!cut.night,px=Math.max(2,Math.round(W/240)),age=cut.age||0;
+ const bands=night?['#050a1a','#0a1430','#122046','#1c2c58']:grey?['#5d6774','#6f7985','#838c97','#99a1aa']:['#2d6fc4','#3f83d6','#5698e2','#73afec'];
+ const n=bands.length,bh=Math.ceil(h/n);
+ for(let i=0;i<n;i++){ctx.fillStyle=bands[i];ctx.fillRect(0,i*bh,W,bh+1)} /* (flat bands, not a smooth gradient: retro) */
+ if(night){ctx.fillStyle='#fff';for(let i=0;i<70;i++){if(i%3&&Math.sin(age*3+i)>.85)continue;const s=hashS(i,3)<.15?px*2:px;ctx.fillRect(Math.round(hashS(i,1)*W),Math.round(hashS(i,2)*h*.8),s,s)}}
+ else{ /* clouds: stacked blocks drifting slowly across */
+  const k=grey?9:5,col=grey?['#a7aeb7','#8d959f']:['#ffffff','#dbe8f7'];
+  for(let i=0;i<k;i++){
+   const w=Math.round((grey?.34:.18+hashS(i,4)*.14)*W),y=Math.round((grey?.05:.08)*h+hashS(i,5)*h*(grey?.7:.55)),x=((hashS(i,6)*1.4*W+age*(6+hashS(i,7)*6))%(W*1.4))-W*.2;
+   const u=Math.max(px*2,Math.round(w/12/px)*px);
+   ctx.fillStyle=col[1];ctx.fillRect(Math.round(x),y+u,w,u*2);
+   ctx.fillStyle=col[0];ctx.fillRect(Math.round(x+u),y,w-u*2,u*2);ctx.fillRect(Math.round(x+w*.25),y-u,Math.round(w*.4),u);
+  }
+ }
+ if(cut.dome){ /* the roof canopy: beams fanning out from the middle, a ring, and its lights */
+  ctx.save();ctx.globalAlpha=night?.8:.55;ctx.fillStyle=night?'#3b4c6b':'#1b2433'; /* (lit from below at night) */
+  for(let i=-6;i<=6;i++){const x0=W/2+i*W*.03,x1=W/2+i*W*.16;ctx.beginPath();ctx.moveTo(x0-px,0);ctx.lineTo(x0+px,0);ctx.lineTo(x1+px,h);ctx.lineTo(x1-px,h);ctx.fill()}
+  ctx.fillRect(0,Math.round(h*.42),W,px*2);ctx.fillRect(0,Math.round(h*.78),W,px*2);
+  ctx.restore();ctx.fillStyle='#fff6d8';for(let i=0;i<10;i++)ctx.fillRect(Math.round((i+.5)*W/10),Math.round(h*.42)+px*2,px*2,px*2);
+ }
+}
+// A row has a fixed height and setback. Each row follows the bowl, further out the higher it sits.
 export function stands(ctx,W,H,cam,cut){
  const bank=venue(cut),tile=bank.tile;
  ctx.save();ctx.imageSmoothingEnabled=false;
- ctx.fillStyle='#526b87';ctx.fillRect(0,0,W,cam.horizon);
+ sky(ctx,W,cam.horizon+H*.02,cut);
  const strips=bank.strips??=[];
  if(!strips.length){
   for(let i=0;i<13;i++)strips.push([1+i*5,5,27-i*.94,23-i*.64,1.12]);
@@ -75,9 +100,8 @@ export function stands(ctx,W,H,cam,cut){
   strips.push([168,24,0,2.63,2.63]);
  }
  for(const [src,h,back,high,rise] of strips){
-  for(const [ax,az,bx,bz,count] of walls){
-   const X=ax+Math.sign(ax)*back,Z=az+Math.sign(az-60)*back;
-   const [x0,z0]=cam.local(X,Z),[x1,z1]=cam.local(bx+Math.sign(bx)*back,bz+Math.sign(bz-60)*back);
+  for(const [ax,az,bx,bz,count,nax,naz,nbx,nbz] of walls){
+   const [x0,z0]=cam.local(ax+nax*back,az+naz*back),[x1,z1]=cam.local(bx+nbx*back,bz+nbz*back);
    if(Math.max(z0,z1)<.6||x1*z0<=x0*z1)continue;
    const dx=(x1-x0)/count,dz=(z1-z0)/count;
    for(let i=0;i<count;i++){
@@ -101,7 +125,7 @@ export function stands(ctx,W,H,cam,cut){
   for(const [x,y,skin,phase,towel] of bank.fans){
    if(y<src||y>=src+h)continue;
    for(const [ax,az,bx,bz,count] of walls){
-    for(let col=x/144;col<count;col+=8){
+    for(let col=(x/144)%Math.min(8,count);col<count;col+=Math.min(8,count)){
      const X=(ax+(bx-ax)*col/count)*(1+back/42),Z=60+(az-60+(bz-az)*col/count)*(1+back/78);
      const [lx,d]=cam.local(X,Z);if(d<2)continue;
      const [px,py]=cam.screen([lx,d,high-.28]);if(px<0||px>W||py<0||py>H)continue;
@@ -114,7 +138,20 @@ export function stands(ctx,W,H,cam,cut){
  }
  ctx.restore();
 }
-export const walls=[[-42,138,42,138,6],[42,138,42,-18,12],[42,-18,-42,-18,6],[-42,-18,-42,138,12]];
+// The bowl: four straight runs joined by rounded corners, so the rows sweep round the ends instead of meeting
+// at right angles. Each piece is [ax,az,bx,bz,count, nax,naz,nbx,nbz]: its ends, how many tile columns it spans,
+// and the outward direction at each end (a row set further back moves out along it, so the corners stay round).
+const BOWL_R=24,BOWL_STEPS=5;
+export const walls=(()=>{
+ const X=42,Z0=-18,Z1=138,R=BOWL_R,out=[];
+ const corner=(cx,cz,a0)=>{for(let k=0;k<BOWL_STEPS;k++){const a=a0-k*Math.PI/2/BOWL_STEPS,b=a0-(k+1)*Math.PI/2/BOWL_STEPS;out.push([cx+R*Math.cos(a),cz+R*Math.sin(a),cx+R*Math.cos(b),cz+R*Math.sin(b),1,Math.cos(a),Math.sin(a),Math.cos(b),Math.sin(b)])}};
+ const run=(ax,az,bx,bz,nx,nz)=>out.push([ax,az,bx,bz,Math.max(1,Math.round(Math.hypot(bx-ax,bz-az)/13)),nx,nz,nx,nz]);
+ run(-X+R,Z1,X-R,Z1,0,1);corner(X-R,Z1-R,Math.PI/2);
+ run(X,Z1-R,X,Z0+R,1,0);corner(X-R,Z0+R,0);
+ run(X-R,Z0,-X+R,Z0,0,-1);corner(-X+R,Z0+R,-Math.PI/2);
+ run(-X,Z0+R,-X,Z1-R,-1,0);corner(-X+R,Z1-R,Math.PI);
+ return out;
+})();
 
 // Live side view. The origin is a projected yard marker, never a timer or
 // parallax offset. Each row uses the same home artwork as the entrance.

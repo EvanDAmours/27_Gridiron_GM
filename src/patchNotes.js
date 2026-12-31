@@ -3521,4 +3521,8 @@ export const PATCH_NOTES = [
     "Gear colours: the full set of eleven colours now shows as swatches. Before, some showed as blank tiles.",
     "Weather: new snow and rain. Light snow dusts the field and a blizzard buries it, with wind-driven flakes. Light rain darkens the turf and heavy rain leaves puddles and splashes. The snow and puddles stay fixed to the yard lines as the camera moves, and the weather also falls during the stadium flyover and the player entrance.",
   ] },
+  { v: "10.48", date: "2026-12-31", title: "A rounder bowl and a real sky", notes: [
+    "Player entrance: the stands curve round the corners like a real bowl, instead of four straight walls meeting at right angles.",
+    "A sky over the stadium in place of the flat grey: blue with blocky clouds by day, low grey cloud in rain or snow, and stars at night. In a stadium with a roof, the sky shows through the roof's beams and lights.",
+  ] },
 ];
