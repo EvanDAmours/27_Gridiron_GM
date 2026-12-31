@@ -54,7 +54,8 @@ jobs:
 
   smoke:
     # A full season and off-season played in a real browser, as two different clubs.
-    runs-on: ubuntu-latest
+    # Pinned: ubuntu-latest became 26.04, where `playwright-core install --with-deps` fails.
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
       fail-fast: false
