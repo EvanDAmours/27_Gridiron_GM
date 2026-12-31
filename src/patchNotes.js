@@ -3572,4 +3572,12 @@ export const PATCH_NOTES = [
     "Less hitching during plays: the new player animations are drawn more efficiently in the background, and only one background helper works while a play is live so the phone keeps more power for the game.",
     "A diving or toe-tap touchdown catch now lands, stays down with the ball for a moment, and gets up slowly before the celebration starts.",
   ] },
+  { v: "10.58", date: "2026-12-31", title: "A real pass rush, no end zone slow motion, smoother snaps", notes: [
+    "The pocket collapses: once the rush is into a blocker he walks him back toward the quarterback, so the man who wins is a few steps away, not eight yards.",
+    "A rusher who beats his man runs straight through the quarterback at full speed instead of easing up as he gets close.",
+    "Rushers win their battles sooner on your snaps. Expect pressure in about two and a half seconds; get the ball out or move.",
+    "No more slow motion on runs into the end zone: the play stays at full speed all the way in.",
+    "Your player's walk-out now plays once per game, even if you leave the game and come back to it. The banner now reads TAKING THE FIELD.",
+    "Smoother snaps: the work of matching every player's stride when the ball is snapped is remembered instead of redone, and player shadows are stamped instead of drawn each frame.",
+  ] },
 ];

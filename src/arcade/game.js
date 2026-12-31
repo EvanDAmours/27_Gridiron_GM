@@ -62,6 +62,8 @@ const inside = (p, b) => b && p.px >= b.x && p.px <= b.x + b.w && p.py >= b.y &&
 // (a phone, your snap: the line sits 8 yards further in from the edge, clear of the thumb that aims)
 const THUMB_ROOM = 8;
 const holdX = (cam, P, phone = false) => (P.los ?? P.ball.x) + Math.max(cam.lead, 0.17 * cam.W / cam.s) - (phone && P.userOff && !P.kind ? THUMB_ROOM : 0);
+// Who has already walked out, per game, while the app stays open (a game left and picked up again keeps it).
+const ENTRY_SEEN = new Map();
 export class ArcadeGame {
   // A franchise game (Play in Arcade): game is the prebuilt engine game (your club as "h"), teams
   // the two clubs (user, opp, and userAway when you're the visitors); locked keeps its weather and
@@ -829,7 +831,9 @@ export class ArcadeGame {
     // own; a reserve not in that formation waits for a real substitution.
     const P=this.mode==='pick'?this.lookFor()?.S:this.S;
     if(!source||!P||P.kind||P.phase!=='presnap'||this.paused||this.live?.watch)return;
-    if(this.entryGame!==this.g){this.entryGame=this.g;this.entrySeen=new Set();this.entryS=null}
+    /* (by the game itself, not this screen: leave the game and come back to it and he's already out there) */
+    const gk=this.g?.day?.h&&this.g.day.a?[this.g.day.h.o,this.g.day.a.o,this.g.day.h.d].join('|'):this.g;
+    if(this.entryGame!==gk){this.entryGame=gk;this.entrySeen=ENTRY_SEEN.get(gk)||new Set();ENTRY_SEEN.set(gk,this.entrySeen);if(ENTRY_SEEN.size>40)ENTRY_SEEN.delete(ENTRY_SEEN.keys().next().value);this.entryS=null}
     const pid=String(source.pid??source.id),e=Object.values(P.ents).find(e=>String(e.p?.id)===pid);if(!e||this.entrySeen.has(pid))return;
     /* his walk-out is for his first snap of the game only: if his own frames aren't ready by then (a first bake), not mid-drive later */
     if(this.entryS&&this.entryS!==P){this.entrySeen.add(pid);return}this.entryS=P;
@@ -1019,17 +1023,14 @@ export class ArcadeGame {
       if (im.sp >= 16.6 && !im.sack) { fx.punch(1.05, 0.35); this.cheer("bigHit", "def", P); this.hype = Math.max(this.hype, 0.55); }
     }
     // the ball carrier: past the line to gain (the line lights up, a chime), dust off his heels in the open,
-    // and the last strides into the end zone in slow motion
+    // and full speed all the way into the end zone
     const c = !P.kind && P.phase === "carry" ? P.ents[P.ball.holder] : null;
     if (c && c.side === "off") {
       if (P.firstDown < 100 && P.fdHit == null && c.x >= P.firstDown) { P.fdHit = P.t; sfx.firstDown(); this.cheer("firstDown", "off", P); const [x, y] = at(c); fx.sparkle(x, y - cam.s * 2, "#ffd166"); if (ours) this.hype = Math.max(this.hype, 0.45); }
       const sp = Math.hypot(c.vx, c.vy), near = Object.values(P.ents).reduce((m, d) => (d.side !== c.side && !d.down ? Math.min(m, Math.hypot(d.x - c.x, d.y - c.y)) : m), 99);
       if (sp > 6 && near > 4 && this.time - (this.dustAt || 0) > 0.09) { this.dustAt = this.time; const [x, y] = at(c); fx.burst(x - Math.sign(c.vx || 1) * cam.s * 0.5, y, { n: 3, colors: ["#c9b79c", "#8f7f66", "#5d8a3c"], speed: 35, up: 18, size: 2, life: 0.35, grav: 120 }); }
       if (ours && near > 4) this.hype = Math.max(this.hype, Math.min(0.85, (c.x - P.los) / 35));
-      // (only once the score is sure: no defender can get to him before the line. Slowing the field with a man
-      // still closing felt like it handed the defense time to catch him.)
-      if (!P.tdSlow && c.x >= 95 && c.vx > 2) { const tc = (100 - c.x) / c.vx;
-        if (Object.values(P.ents).every((d) => d.side === c.side || d.down > 0 || Math.hypot(d.x - c.x, d.y - c.y) - (d.top || 8) * tc > 1.4)) { P.tdSlow = true; fx.slow(0.35, 0.9); fx.punch(1.06, 1.1); } }
+      // (no slow motion into the end zone: the run plays at full speed all the way in)
     }
     if (now.phase === "loose" && was.phase !== "loose") { const [x, y] = at({ x: P.ball.x, y: P.ball.y }); sfx.turnover(); fx.hit(1.1); fx.slow(0.45, 0.4); void x; void y; this.tag(P, was.holder, "FUMBLE", "#ff8a7a", 2.4); this.cheer("fumbleRecovery", "def", P, { intensity: 0.85 }); this.hype = Math.max(this.hype, 0.6); }
     if (now.phase === "carry" && was.phase !== "carry") {

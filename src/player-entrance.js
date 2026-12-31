@@ -117,7 +117,7 @@ export function drawPlayerEntrance(ctx,viewport,cut,drawActor){
  // drop shadow, like the scoreboard and the banners (no smooth type, no see-through panel).
  ctx.save();ctx.globalAlpha*=1-smooth((t-2.9)/.3);const pad=Math.max(12,Math.round(W*.035)),plain=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'');
  const clr=cut.color||'#f6bd45',rgb=(clr.match(/^#?([0-9a-f]{6})$/i)?.[1]||'f6bd45').match(/../g).map(h=>parseInt(h,16)),light=rgb[0]*.299+rgb[1]*.587+rgb[2]*.114>150,ink=light?'#111':'#fff',drop=light?'#fff6':'#0008';
- const top=cut.backup?'OFF THE BENCH':'FIRST APPEARANCE',name=plain(cut.name),sub='#'+cut.number+'  '+plain(cut.role),sp=2,maxW=W-pad*2-6;
+ const top=cut.backup?'OFF THE BENCH':'TAKING THE FIELD',name=plain(cut.name),sub='#'+cut.number+'  '+plain(cut.role),sp=2,maxW=W-pad*2-6;
  let np=H>=300?4:3;while(np>2&&pixWidth(name,np)+24>maxW)np--;
  const inner=Math.min(maxW-24,Math.max(pixWidth(top,sp),pixWidth(name,np),pixWidth(sub,sp))),pw=inner+24,stripH=7*sp+10,ph=stripH+7*np+7*sp+26,px0=pad,py0=Math.round(H-bar-ph-Math.max(10,H*.04));
  ctx.fillStyle='#0a1f6b';ctx.fillRect(px0+5,py0+5,pw,ph);ctx.fillStyle='#111';ctx.fillRect(px0-3,py0-3,pw+6,ph+6);ctx.fillStyle=clr;ctx.fillRect(px0,py0,pw,ph);

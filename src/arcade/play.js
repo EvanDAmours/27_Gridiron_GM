@@ -378,7 +378,7 @@ export function snap(S) {
       // (the gap between them: a tenth of a second a point up to 10 points, less after that, so a mismatch on paper
       // is a man who wins quicker, not one who's on the quarterback the instant the ball's snapped every time)
       const gap = blk - rush, gapT = Math.abs(gap) <= 10 ? gap * 0.1 : Math.sign(gap) * (1 + (Math.abs(gap) - 10) * 0.04);
-      S.shed[k] = clamp(1.95 + CAL.rush + dOff(S, "rush") + gapT - K.edge(K.getOff(d.p)) * 0.02 + rnd(S) * 1.8 + (S.dcall === "cover" ? 0.35 : S.dcall === "blitz" ? -0.15 - Math.min(0.8, Math.max(0, rush - 60) * 0.035) : 0), 1.15, 6.5); // (on a blitz a great rusher is on the quarterback much sooner)
+      S.shed[k] = clamp((S.userOff ? 1.65 : 1.85) + CAL.rush + dOff(S, "rush") + gapT - K.edge(K.getOff(d.p)) * 0.02 + rnd(S) * 1.5 + (S.dcall === "cover" ? 0.35 : S.dcall === "blitz" ? -0.15 - Math.min(0.8, Math.max(0, rush - 60) * 0.035) : 0), 1.15, 6.5); // (on a blitz a great rusher is on the quarterback much sooner)
       d.move = label;
     } else {
       // the run: who wins at the point of attack, and by how much: the line drives him back, or he walks it into the backfield
@@ -632,6 +632,13 @@ export const separation = (S, r) => { const e = S.ents[r], c = S.ents[S.cover[r]
 // the nearest defender who could make a play (a lineman still tied up with his blocker can't)
 const nearestDef = (S, x, y, skip = null) => { let best = null, bd = 99; for (const k of Object.keys(S.ents)) { const d = S.ents[k]; if (d.side !== "def" || d.down > 0 || k === skip || (d.mode === "rush" && !d.penetrating) || d.heldUntil > S.t) continue; const dd = hyp(d.x - x, d.y - y); if (dd < bd) { bd = dd; best = d; } } return [best, bd]; };
 
+// The pocket closing: once the rush is into him, a pass blocker gives ground (about two thirds of a yard a second, more
+// to a bull rush, less for a lineman who anchors), so the man who finally beats him is a few steps from the quarterback.
+function pocketPush(S, dl) {
+  if (!dl || dl.mode !== "rush" || S.t < 0.7) return 0;
+  const bull = dl.move === "BULL RUSH" ? 1.3 : 1;
+  return Math.min(3.2, (S.t - 0.7) * 0.65 * bull);
+}
 // A blocker on a defender: he's tied up for a spell set by his run blocking against the
 // defender's shedding, then gets off and can't be caught by the same man again for a moment.
 function block(S, b, d) {
@@ -733,7 +740,7 @@ export function tick(S, dt) {
       const bz = k === "C" && S.slideC && Object.values(ents).find((q) => q.mode === "blitz" && q.key!==S.pickup && !q.pickedUp && !(q.heldUntil > S.t));
       if (bz && hyp(bz.x - o.x, bz.y - o.y) < 1.6) { bz.pickedUp = true; bz.heldUntil = S.t + clamp(0.45 + (K.passBlock(o.p) - K.passRush(bz.p)) * 0.03 + rnd(S) * 0.6, 0.2, 1.6); bz.heldBy = "C"; }
       else if (bz && S.t > 0.2) { steer(o, (bz.x + ents.QB.x) / 2, (bz.y + ents.QB.y) / 2, dt, 0.8); continue; }
-      steer(o, S.los - 2.0 + (k === "C" ? 0.3 : 0), OFF_SPOTS[k][1] * 1.15, dt, 0.6); continue; /* (a short set: he meets the rush a yard and a half off the ball, not three) */
+      steer(o, S.los - 2.0 - pocketPush(S, dl) + (k === "C" ? 0.3 : 0), OFF_SPOTS[k][1] * 1.15, dt, 0.6); continue; /* (a short set: he meets the rush a yard and a half off the ball, not three; then the rush walks him back into the pocket) */
     }
     if (o.assign && !mine) { seekBlock(S, o, dt, 14); continue; }
     // winning at the point of attack: he washes his man out of the play and climbs to the next level
@@ -800,7 +807,12 @@ export function tick(S, dt) {
       else { d.mode = "free"; d.freeAt = S.t; if (isPass && ball.holder === "QB" && d.move) S.flash.push({ key: k, text: d.move, until: S.t + 1.0 }); }
     }
     if (d.mode === "free" && k === S.userDef && S.uIn && !over) { userSteer(S, d, dt); continue; } // (the man you're playing: where you send him)
-    if (d.mode === "free") { const burst = isPass && d.freeAt != null && S.t - d.freeAt < 0.6, a0 = d.acc; if (burst) d.acc *= 1.6; /* (out of his move: he explodes past the blocker) */ if (carrier && !over) steer(d, ...xy(intercept(d, carrier)), dt, clamp(1 + K.edge(K.pursuit(d.p)) * 0.002, 0.95, 1.04)); else brake(d, dt); d.acc = a0; }
+    if (d.mode === "free") {
+      const burst = isPass && d.freeAt != null && S.t - d.freeAt < 0.6, a0 = d.acc; if (burst) d.acc *= 1.6; /* (out of his move: he explodes past the blocker) */
+      // a free rusher on the quarterback runs through him at full tilt: he never eases up as he gets close
+      const onQB = isPass && carrier?.key === "QB" && S.phase === "live";
+      if (carrier && !over) steer(d, ...xy(intercept(d, carrier)), dt, onQB ? clamp(1.08 + K.edge(K.pursuit(d.p)) * 0.002, 1.03, 1.12) : clamp(1 + K.edge(K.pursuit(d.p)) * 0.002, 0.95, 1.04), onQB); else brake(d, dt); d.acc = a0;
+    }
   }
   // the pass rush gets home: a sack
   if (S.phase === "live" && isPass && ball.holder === "QB") {

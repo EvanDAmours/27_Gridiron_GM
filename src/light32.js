@@ -84,9 +84,23 @@ function shadeAt(x,y){
  const {cam,edge,sun}=scene;
  return sun?clamp(.5+(edge+cam.s*(9-18*(y-cam.top)/cam.depth)-x)/(cam.s*2)):0;
 }
+// The two shadow ellipses, drawn once per size and light into a little sprite and stamped from then on (two
+// translucent ellipse fills per player per frame were the biggest single cost of a frame on a phone).
+const shadowSprites=new Map();
+function shadowSprite(s,night){
+ const key=Math.round(s*4)+(night?'n':'d');let sp=shadowSprites.get(key);if(sp)return sp;
+ const q=Math.round(s*4)/4,a=night?.48:.26,rx=q*(.69+a*.94),pad=2;
+ const left=Math.ceil(q)+pad,w=Math.ceil(left+q*1.6)+pad,top=Math.ceil(q*.5)+pad,h=Math.ceil(top+q*.7)+pad; /* (room for the long ellipse, rotated, at night) */
+ const cv=document.createElement('canvas');cv.width=Math.max(1,w);cv.height=Math.max(1,h);const g=cv.getContext('2d');
+ g.fillStyle=night?'rgba(0,7,25,.25)':'rgba(5,18,29,.22)';
+ g.beginPath();g.ellipse(left+q*a*.8,top+q*.13,rx,q*.29,.16,0,Math.PI*2);g.fill();
+ g.fillStyle='rgba(5,16,23,.21)';g.beginPath();g.ellipse(left,top,q*.64,q*.19,0,0,Math.PI*2);g.fill();
+ sp={cv,ox:left,oy:top};if(shadowSprites.size>24)shadowSprites.clear();shadowSprites.set(key,sp);return sp;
+}
 export function castShadow(ctx,cam,x,y){
  const [sx,sy]=cam.toScreen(x,y),s=cam.s*(cam.man||1);
  if(sx< -4*s||sx>cam.W+4*s)return;
+ if(typeof document!=='undefined'){const sp=shadowSprite(s,!!scene.night);ctx.drawImage(sp.cv,Math.round(sx-sp.ox),Math.round(sy-sp.oy));return}
  const a=scene.night?.48:.26;
  ctx.fillStyle=scene.night?'rgba(0,7,25,.25)':'rgba(5,18,29,.22)';
  ctx.beginPath();ctx.ellipse(sx+s*a*.8,sy+s*.13,s*(.69+a*.94),s*.29,.16,0,Math.PI*2);ctx.fill();

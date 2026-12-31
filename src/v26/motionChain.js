@@ -34,9 +34,14 @@ export function poseDistance(a,b){
  d+=.65*pointDist(a.arms[i].elbow,b.arms[i].elbow)+.8*pointDist(a.arms[i].hand,b.arms[i].hand)}
  return d
 }
+// (the answer depends only on the two poses and the build: worked out once, then remembered. A snap turns
+// every player into a new gait at once, and building every frame of every cycle again then was a dropped frame)
+const phaseMemo=new Map();
 function bestPhase(from,cycle,build){
+ const key=from+'|'+cycle.group+'|'+cycle.n+'|'+build;const hit=phaseMemo.get(key);if(hit!=null)return hit;
  const a=rig(from,build);let min=Infinity,best=cycle.i;
  for(let j=0;j<cycle.n;j++){const b=rig(cycle.group+'_'+(j+1),build),score=poseDistance(a,b);if(score<min){min=score;best=j}}
+ if(phaseMemo.size>2000)phaseMemo.clear();phaseMemo.set(key,best);
  return best
 }
 function duration(from,to){
