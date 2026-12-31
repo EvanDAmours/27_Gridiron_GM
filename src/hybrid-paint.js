@@ -1,3 +1,57 @@
+import {litCell,resetLight} from './light32.js';
+import {motionSheet} from './motion34.js';
+const details=new Map();
+function register(team,kit,id,atlas,{x,y,names}){
+ const poses={};
+ names.forEach((name,i)=>{
+  poses[name]=[0,1].map(j=>({c:{atlas,x:x+96*i,y:y+104*j,w:96,h:104,ox:24,oy:12}}));
+ });
+ details.set([team,kit,id].join('|'),poses);
+}
+async function loadDetails({team,kit}){
+ const base=(import.meta.env?.BASE_URL??"/")+'qa/motion34/'+team+'-'+kit;
+ const [atlas,meta]=await Promise.all([image(base+'.webp?v=34'),fetch(base+'.json?v=34').then(r=>r.json())]);
+ for(const id in meta)register(team,kit,id,atlas,meta[id]);
+ metrics.decodedMiB+=atlas.naturalWidth*atlas.naturalHeight*4/1048576;
+}
+function detailAction(S,e,m){
+ const t=S.t,has=e.key===S.ball.holder;
+ if(e.key==='QB'){
+  if(S.phase==='presnap'){
+   const beat=m.clock%3.3;
+   if(['blitz','allout'].includes(S.scheme)&&beat>.28&&beat<.91)return 'point';
+   if(beat>1.22&&beat<1.70)return beat>1.34&&beat<1.51?'clap':'open';
+  }
+  if(S.phase==='live'&&has&&e.mode==='set')return e.braced?'brace':e.readSide<0?'readLeft':'readRight';
+  if(S.platform&&S.platform!=='set'&&S.phase==='live'&&t-S.thrownAt<.24)return S.platform;
+ }
+ if(has&&S.phase==='carry'&&!S.wrap){
+  if(S.move?.key===e.key&&S.move.kind==='stiff'&&t-S.move.at<.25)return 'extend';
+  if(t<S.recoverUntil&&t>S.recoverUntil-.19)return 'balance';
+  if(S.toeAt!=null&&t-S.toeAt<.24)return 'toe';
+ }
+}
+import {pose31} from './stance31.js';
+const stances=new Map(),substitutes=new Map();
+async function loadStances({team,kit}){
+ const root=(import.meta.env?.BASE_URL??"/")+'qa/stances/'+team+'-'+kit;
+ const [ids,atlas]=await Promise.all([fetch(root+'.json?v=34').then(r=>r.json()),image(root+'.webp?v=34')]);
+ stances.set(team+'|'+kit,{ids,atlas});
+}
+function stanceCell(team,kit,id,sign,index){
+ const bank=stances.get(team+'|'+kit);if(!bank||id==null)return null;const j=bank.ids.indexOf(id);
+ const c={x:0,y:0,w:144,h:136,ox:0,oy:0};
+ if((index?j>0:j===0)&&!customIds.has([team,kit,id].join('|'))){
+  const cache=bank.cells??=new Map(),k=j*100+index*2+Number(sign>0);
+  if(!cache.has(k))cache.set(k,{c:{...c,x:144*Math.max(0,index-1),y:136*(2*j+(sign>0?1:0)),atlas:bank.atlas}});
+  return cache.get(k);
+ }
+ const key=[team,kit,id,sign,index].join('|'),profile=byId.get([team,kit,id].join('|'));
+ if(!profile)return null;
+ if(!substitutes.has(key))substitutes.set(key,{c:{...c,atlas:pose31(profile,team,kit,sign,index,cv)}});
+ return substitutes.get(key);
+}
+const customIds=new Set();
 import {paintRear} from './run-in.js';
 import {carrierMove} from './v26/runnerMoves.js';
 import {expandAtlasMeta} from './atlas-meta.js';
@@ -33,7 +87,8 @@ async function init(progress,match=[{team:'NYG',kit:'home'},{team:'NYG',kit:'awa
  const key=JSON.stringify(match);if(loaded&&activeMatch===key)return;
  loaded=false;frame=null;activeMatch='';activeKits.clear();banked.clear();resolved.clear();careerJobs.clear();rows.clear();sideRows.clear();layer.cache.clear();identities={};byId.clear();metrics.atlasLoaded=0;metrics.decodedMiB=0;
  const packs=(await Promise.all(match.flatMap(({team,kit})=>['','-special','-moves'].map(async suffix=>{const dir=(import.meta.env?.BASE_URL??"/")+"qa/teams/"+team+'/'+kit+suffix;const res=await fetch(dir+'/meta.json?v=30');if(!res.ok){if(suffix)return null;throw Error(team+' '+kit+' bank unavailable')}return {team,kit,dir,meta:expandAtlasMeta(await res.json())}})))).filter(Boolean);
- await loadScenePeople(match);
+ details.clear();stances.clear();substitutes.clear();customIds.clear();
+ await Promise.all([loadScenePeople(match),...match.map(loadStances),...match.map(loadDetails)]);
  const total=packs.reduce((n,p)=>n+p.meta.pageSizes.length,0);
  for(const {team,kit,dir,meta} of packs){
   for(const [id,profile] of Object.entries(meta.profiles)){identities[[team,kit,id].join('|')]=profile;byId.set([team,kit,profile.id].join('|'),{...profile,bankNumber:id.split('|')[1]});const [role,num]=id.split('|');(banked.get(team+'|'+kit)||banked.set(team+'|'+kit,[]).get(team+'|'+kit)).push({role,num,name:profile.name,id:profile.id})}
@@ -44,6 +99,18 @@ async function init(progress,match=[{team:'NYG',kit:'home'},{team:'NYG',kit:'awa
 }
 function addCustom(team,kit,role,num,profile,pack){
  activeMatch='';
+ if(['QB','WR','TE','RB'].includes(role)){
+  const {c,names}=motionSheet(profile,team,kit,cv);
+  register(team,kit,profile.id,c,{x:0,y:0,names});
+ }
+ customIds.add([team,kit,profile.id].join("|"));substitutes.clear();
+ if(role==='QB'||role==='WR'||role==='RB'||role==='DB'){
+  for(const sign of [-1,1])for(let i=role==='QB'?0:1;i<=(role==='QB'?0:9);i++){
+   const atlas=pose31(profile,team,kit,sign,i,cv);
+   substitutes.set([team,kit,profile.id,sign,i].join('|'),{c:{atlas,x:0,y:0,w:144,h:136,ox:0,oy:0}});
+   metrics.decodedMiB+=144*136*4/1048576;
+  }
+ }
  // Atomically install only after all baked images exist.
  for(const key of [...rows.keys()])if(key.startsWith([team,role,num,kit].join('|')+'|'))rows.delete(key);
  for(let i=0;i<pack.keys.length;i++){const c=pack.cells[i];indexFrame(team,pack.keys[i],null,{...c,atlas:pack.pages[c.page]})}
@@ -77,6 +144,29 @@ function stepMotion(S,dt,replay){
   }
   if(over){if(m.whistle==null){m.whistle=m.clock;m.post=m.heading}m.postAge=m.clock-m.whistle}else{m.whistle=null;m.postAge=0}
   m.shift=null;m.act=null;m.lift=0;
+  if(!S.kind&&e.plant>0&&sp>1)m.phase=e.outside<0?.02:.52;
+  if(!S.kind&&S.phase==='live'&&e.jam&&S.t<e.jam.until){
+   const rival=S.ents[e.jam.other];
+   if(rival&&Math.hypot(e.x-rival.x,e.y-rival.y)<2.75){
+    m.act={cat:'block',heading:e.side==='off'?90:-90,stage:Math.floor(S.t*16)%3};
+    m.shift=[(e.side==='off'?1:-1)*.33*Math.sin(S.t/e.jam.until*Math.PI),0];
+   }
+  }
+  if(!S.kind&&S.phase==='carry'&&S.wrap&&e===S.wrap.d)m.act={cat:'contact_def',heading:headingOf(holder.x-e.x,holder.y-e.y),stage:0,contact:true};
+  if(!S.kind&&S.phase==='tackle'&&e.key===S.assist?.key&&holder){
+   const dt=Math.max(0,S.t-S.endAt+1);
+   m.act={cat:'contact_def',heading:headingOf(holder.x-e.x,holder.y-e.y),stage:dt<.2?0:dt<.5?1:2,contact:true};
+  }
+  if(e.down>0&&e.recoil&&e.recoil!=='down')m.act={cat:'back',heading:e.side==='off'?90:-90,stage:Math.floor(m.clock*11)%4};
+  if(S.phase==='fall'&&S.dropPick?.key===e.key&&S.t-S.dropPick.at>.14)m.act=S.t-S.dropPick.at<.42?{cat:'breakup',heading:0,stage:2,event:true}:{cat:'idle',heading:0,stage:1};
+  const grab=S.result?.pen;
+  if(S.phase==='fall'&&grab?.kind==='dpi'&&grab.player?.id===e.p?.id&&e.side==='def'&&S.t<S.endAt-.44)m.act={cat:'block',heading:-90,stage:1};
+  const f=S.ball.flight;
+  if(f&&!S.kind&&f.target&&f.T>.8&&f.t0+f.T-S.t>.31){
+   if(e.key===f.target&&f.comeback)m.act={cat:'look',heading:-90,stage:Math.floor(m.phase*6)};
+   if(e.side==='def'&&S.cover[f.target]===e.key&&S.t>f.t0+.24&&S.t<f.t0+.75&&e.key.startsWith('CB'))
+    m.act={cat:'trailread',heading:m.heading,stage:Math.min(2,Math.floor((S.t-f.t0-.24)*5)),event:true};
+  }
 
  }
 }
@@ -152,10 +242,10 @@ async function prewarmCareer(team,p){
 function resolve(team,kit,p,role){
  if(!p||!team)return null;const k=[team,kit,p.id??p.name,role||''].join('|');if(resolved.has(k))return resolved.get(k);
  const list=banked.get(team+'|'+kit)||[],own=byId.get([team,kit,p.id].join('|'));let out=null;
- if(own&&(!role||own.role===role))out={role:own.role,number:own.bankNumber??own.number,exact:true};
- if(!out){const named=list.find(x=>x.name===p.name&&String(x.num)===String(p.num)&&(!role||x.role===role))||list.find(x=>x.name===p.name&&(!role||x.role===role));if(named)out={role:named.role,number:named.num,exact:true}}
+ if(own&&(!role||own.role===role))out={role:own.role,number:own.bankNumber??own.number,exact:true,bid:own.id};
+ if(!out){const named=list.find(x=>x.name===p.name&&String(x.num)===String(p.num)&&(!role||x.role===role))||list.find(x=>x.name===p.name&&(!role||x.role===role));if(named)out={role:named.role,number:named.num,exact:true,bid:named.id}}
  const want=role||POS_ROLE(p.pos);
- if(!out&&want){const same=list.filter(x=>x.role===want);if(same.length){const x=same[fnv(p.id??p.name)%same.length];out={role:want,number:x.num,exact:false}}}
+ if(!out&&want){const same=list.filter(x=>x.role===want);if(same.length){const x=same[fnv(p.id??p.name)%same.length];out={role:want,number:x.num,exact:false,bid:x.id}}}
  if(out){metrics.exactIds??=0;metrics.standIns??=0;if(out.exact)metrics.exactIds++;else metrics.standIns++}
  resolved.set(k,out);return out;
 }
@@ -251,7 +341,28 @@ function player(ctx,cam,S,e,team,away){
  if(!frame||frame.S!==S||!team?.ab)return false;
  try{
   const r=layer.states.get(e.key),m=motion.get(e.key);if(!r||!m){metrics.legacy++;return false}
-  const kit=away?'away':'home',who=resolve(team.ab,kit,e.p,r.role);if(!who){metrics.legacy++;return false}r.number=who.number;frame.fx=cam.fx||1;const skill=!S.kind&&carrierMove(S,e);if(skill){const at=Math.max(S.skillMove?.at??-1,S.move?.at??-1);if(m.moveAt!==at){m.moveAt=at;m.moveHeading=m.heading}}let a=skill?{...skill,heading:m.moveHeading}:(!S.kind&&choreography.highlight(S,e,r))||m.act||(S.kind?specialAction(S,e,r,m):actionFor(S,e,r,m)),yaw=visualYaw(a.heading*frame.fx),hit=choose(team.ab,r.role,r.number,kit,a.cat,yaw,a.stage);
+  const kit=away?'away':'home',who=resolve(team.ab,kit,e.p,r.role);if(!who){metrics.legacy++;return false}r.number=who.number;frame.fx=cam.fx||1;const skill=!S.kind&&S.phase!=="done"&&carrierMove(S,e);if(skill){const at=Math.max(S.skillMove?.at??-1,S.move?.at??-1);if(m.moveAt!==at){m.moveAt=at;m.moveHeading=m.heading}}let a=skill?{...skill,heading:m.moveHeading}:(!S.kind&&choreography.highlight(S,e,r))||m.act||(S.kind?specialAction(S,e,r,m):actionFor(S,e,r,m)),yaw=visualYaw(a.heading*frame.fx),hit=choose(team.ab,r.role,r.number,kit,a.cat,yaw,a.stage);
+  if(!S.kind&&S.phase==='presnap'&&e.key==='QB'){
+   hit=stanceCell(team.ab,kit,who.bid,Math.sign(frame.fx),0)||hit;
+   a={cat:'snapReady'};
+  }else if(S.kind&&S.fair&&e.key==='S0'&&S.phase==='live'&&S.t>=S.fairAt){
+   const f=S.ball.flight,remaining=f.t0+f.T-S.t;
+   const index=S.landed?(S.t-S.caughtAt<.14?8:9):remaining<.24?7:1+Math.floor((S.t-S.fairAt)*10)%6;
+   hit=stanceCell(team.ab,kit,who.bid,-Math.sign(frame.fx),index)||hit;
+   a={cat:'fairCatch'};
+  }else if(S.dived&&!S.tackler&&S.phase==='fall'&&S.ball.holder===e.key&&!S.result?.td){
+   const t=S.t-S.endAt+(S.slid?.9:1.1),stage=t<.09?0:t<.18?3:t<.29?1:t<.42?4:2;
+   const pose=S.slid?'contact_car':'contact_car_rear';
+   hit=choose(team.ab,r.role,r.number,kit,pose,72*frame.fx,stage)||choose(team.ab,r.role,r.number,kit,'contact_car',72*frame.fx,stage)||hit;
+   a={cat:S.slid?'slide':'dive'};
+  }
+  if(!S.kind){
+   const name=detailAction(S,e,m);
+   if(name){
+    const cell=details.get([team.ab,kit,who.bid].join('|'))?.[name]?.[frame.fx>0?1:0];
+    if(cell){hit=cell;a={cat:name,heading:90}}
+   }
+  }
   // There are no cross-family approximations. If coverage art is not needed
   // for this role, choose a matching locomotion cycle, never a static frame.
   if(!hit&&a.party){a={...a,cat:'jog',stage:Math.floor(m.clock*7)%4};hit=choose(team.ab,r.role,r.number,kit,a.cat,yaw,a.stage)}
@@ -267,8 +378,13 @@ function player(ctx,cam,S,e,team,away){
   // Pair spacing is solved in actual world space by the existing contact
   // controller. Only the drawing anchor is corrected; native physics and ball
   // spot remain untouched. Grounded frames already have floor collision.
-  let off=r.offset||[0,0];const ct=layer.contact;
-  if(ct&&!['signal','challenge','highpoint'].includes(a.cat)&&(ct.def===e.key||ct.car===e.key)){
+  let off=r.offset||[0,0];
+  if(a.cat==='dive'||a.cat==='slide'){
+   const progress=clamp(1-(S.endAt-S.t-(S.slid?.9:1.1)+.4)/.4,0,1);
+   off=[-(S.slid?.4:1.5)*(1-progress)**2,0];
+  }
+  const ct=layer.contact;
+  if(ct&&!m.stoodUp&&!['signal','challenge','highpoint'].includes(a.cat)&&(ct.def===e.key||ct.car===e.key)){
    // Match the V34 grounded-contact spacing, not the old one-yard overlap.
    // Both anchors follow the same carrier/approach and timed weight transfer.
    const u=clamp((ct.stage-1)/15,0,1),ph=tacklePhases(u),rad=ct.approach*Math.PI/180,ax=Math.sin(rad),ay=Math.cos(rad),sx=Math.cos(rad),sy=-Math.sin(rad),carrier=S.ents[ct.car];
@@ -280,7 +396,9 @@ function player(ctx,cam,S,e,team,away){
    else {let dx=cx-ax*gap*scale+sx*flank*scale-e.x,dy=cy-ay*gap*scale+sy*flank*scale-e.y,k=Math.max(1,Math.hypot(dx,dy)/1.65);off=[dx/k,dy/k]}
   }
   const walk=m.shift||[0,0],p=cam.toScreen(e.x+off[0]+walk[0],e.y+off[1]+walk[1]);ctx.imageSmoothingEnabled=false;
-  drawFrame(ctx,hit.c,[Math.round(p[0]-native.anchorX*sc),Math.round(p[1]-native.anchorY*sc-(m.lift||0)*cam.s),Math.round(native.width*sc),Math.round(native.height*sc)]);
+  const cell=litCell(hit.c,e,p,a.cat,(a.heading??m.heading)*frame.fx);
+  const bob=a.cat==='snapReady'?Math.sin(m.clock*4)*.024:0;
+  drawFrame(ctx,cell,[Math.round(p[0]-native.anchorX*sc),Math.round(p[1]-native.anchorY*sc-((m.lift||0)+bob)*cam.s),Math.round(native.width*sc),Math.round(native.height*sc)]);
   metrics.exact++;metrics.actionCounts[a.cat]=(metrics.actionCounts[a.cat]||0)+1;
   if(m.speed>.5){metrics.movingFrames++;if(a.cat==='idle'||a.cat==='ready')metrics.staticMoving++}
   if(a.contact){metrics.contactFrames++;if(layer.contact)metrics.pairedActorFrames++}
@@ -316,5 +434,5 @@ function entranceActor(ctx,cut){
  const hit=choose(cut.team,p.role,p.bankNumber??p.number,cut.kit,cut.pose||'run',cut.yaw,Math.floor(cut.phase*(cut.pose==="jog"?4:6)));if(!hit)return false;
  const sc=cut.height/(1.76*native.scale);drawFrame(ctx,hit.c,[cut.footX-native.anchorX*sc,cut.footY-native.anchorY*sc,native.width*sc,native.height*sc]);return true;
 }
-export const hybrid={prepareCareer,prewarmCareer,prepareEntrance,entranceActor,canEnter:(team,kit,pid)=>enabled&&loaded&&byId.has([team,kit,pid].join('|')),scenePerson:(...args)=>enabled&&loaded&&drawScenePerson(...args),snapBall:S=>frame?.S===S?frame.snap:null,kickAge:S=>S&&frame?.S===S&&S.kind==='fg'?motion.get('K')?.exit?.age:0,shift:(S,e)=>frame?.S===S?motion.get(e.key)?.shift:null,init,addCustom,begin,player,sideline,hasTeam:(team,away)=>enabled&&loaded&&activeKits.has(team?.ab+'|'+(away?'away':'home')),attach:g=>{game=g;layer.reset();motion.clear();choreography.reset();frame=null;lastState=null;lastTime=null;lastMode='';lastVisualAt=0},set(v){enabled=v;frame=null},get enabled(){return enabled},metrics:()=>({...metrics,...scenePeopleMetrics(),actionCounts:{...metrics.actionCounts},missingKeys:{...metrics.missingKeys},decodedMiB:+metrics.decodedMiB.toFixed(2),dynamicFrames:0,pending:0,lastStatus,estimatedDynamicMiB:0})};
+export const hybrid={prepareCareer,prewarmCareer,prepareEntrance,entranceActor,canEnter:(team,kit,pid)=>enabled&&loaded&&byId.has([team,kit,pid].join('|')),scenePerson:(...args)=>enabled&&loaded&&drawScenePerson(...args),snapBall:S=>frame?.S===S?frame.snap:null,kickAge:S=>S&&frame?.S===S&&S.kind==='fg'?motion.get('K')?.exit?.age:0,shift:(S,e)=>frame?.S===S?motion.get(e.key)?.shift:null,init,addCustom,begin,player,sideline,hasTeam:(team,away)=>enabled&&loaded&&activeKits.has(team?.ab+'|'+(away?'away':'home')),attach:g=>{resetLight();game=g;layer.reset();motion.clear();choreography.reset();frame=null;lastState=null;lastTime=null;lastMode='';lastVisualAt=0},set(v){enabled=v;frame=null},get enabled(){return enabled},metrics:()=>({...metrics,...scenePeopleMetrics(),actionCounts:{...metrics.actionCounts},missingKeys:{...metrics.missingKeys},decodedMiB:+metrics.decodedMiB.toFixed(2),dynamicFrames:0,pending:0,lastStatus,estimatedDynamicMiB:0})};
 globalThis.__hybridPaint=hybrid;

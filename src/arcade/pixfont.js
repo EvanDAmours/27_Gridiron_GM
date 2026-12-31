@@ -9,12 +9,40 @@ const GL = {
 };
 // (the yard numbers' zero is round, the way it's painted on a field, not slashed like a scoreboard's)
 export const FIELD_GL = { "0": "01110 10001 10001 10001 10001 10001 01110" };
+const runs=new Map(), labels=new Map();
 export function pixText(ctx, text, x, y, px, color = "#fff", align = "left", font = null) {
   const t = String(text).toUpperCase(), w = t.length * 6 * px - px;
   let cx = align === "center" ? x - w / 2 : align === "right" ? x - w : x;
   ctx.fillStyle = color;
+  if(!font&&Number.isInteger(px)&&px>=1&&px<=5&&t.length>=2&&t.length<=90&&typeof color==='string'&&typeof document!=='undefined'&&ctx.drawImage){
+    const id=color+'|'+t;
+    let tile=labels.get(id);
+    if(!tile){
+      const surface=typeof OffscreenCanvas!=='undefined'?new OffscreenCanvas(t.length*6-1,7):Object.assign(document.createElement('canvas'),{width:t.length*6-1,height:7});
+      const g=surface.getContext('2d');
+      pixText(g,t,0,0,1,color,'left',GL);
+      tile=surface.transferToImageBitmap?.()??surface;
+      if(labels.size>=192){const k=labels.keys().next().value;labels.get(k).close?.();labels.delete(k)}
+      labels.set(id,tile);
+    }
+    const smooth=ctx.imageSmoothingEnabled;ctx.imageSmoothingEnabled=false;
+    ctx.drawImage(tile,Math.round(cx),Math.round(y),w,7*px);
+    ctx.imageSmoothingEnabled=smooth;
+    return w;
+  }
   for (const ch of t) {
-    const rows = ((font && font[ch]) || GL[ch] || GL[" "]).split(" ");
+    const bits=(font && font[ch]) || GL[ch] || GL[" "];
+    if(Number.isInteger(px)){
+      let cells=runs.get(bits);
+      if(!cells){
+        cells=[];
+        bits.split(" ").forEach((row,j)=>{for(const group of row.matchAll(/1+/g))cells.push(group.index,j,group[0].length)});
+        runs.set(bits,cells);
+      }
+      for(let k=0;k<cells.length;k+=3)ctx.fillRect(Math.round(cx)+cells[k]*px,Math.round(y)+cells[k+1]*px,cells[k+2]*px,px);
+      cx+=6*px;continue;
+    }
+    const rows=bits.split(" ");
     rows.forEach((r, ry) => { for (let rx = 0; rx < 5; rx++) if (r[rx] === "1") ctx.fillRect(Math.round(cx + rx * px), Math.round(y + ry * px), px, px); });
     cx += 6 * px;
   }

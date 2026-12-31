@@ -587,10 +587,18 @@ function returnTD(g, ev, recv, p, l, ydsKey, tdKey, yds, what, depth) {
 // A kickoff the arcade returned by hand: the engine booked the kick and its own return; this sets the return to
 // where the returner was brought down on the field (spot: the receiving team's yard line), fixing his line, the
 // spot and the text. All the way back scores (and the scoring team kicks off).
-export function rebookKickoff(g, ev, spot) {
-  const ko = ev?.ko; if (!ko || ev.type !== "kickoff" || ko.tb || ko.onside || ko.muff || ko.td || ko.squib || g.done || ko.spot == null) return ev;
+export function rebookKickoff(g, ev, spot, { fair = false } = {}) {
+  const ko = ev?.ko; if (!ko || ev.type !== "kickoff" || ko.tb || ko.onside || ko.muff || ko.td || ko.squib || ko.fair || g.done || ko.spot == null) return ev;
   const kick = ko.side, recv = other(kick), p = ko.kr, l = line(g, recv, p);
   add(l, "krYds", -(ko.spot - ko.catchAt)); // (the engine's own return, taken back)
+  if (fair) {
+    add(l, "kr", -1);
+    ev.fair = ko.fair = true;
+    ko.spot = g.yard = ko.catchAt <= 0 ? 35 : clamp(Math.round(ko.catchAt), 1, 99);
+    g.down = 1; g.toGo = 10;
+    ev.text = `${sideName(g, kick)} kick off. Fair catch by ${p?.name || "the returner"} at the ${ko.spot}.`;
+    return ev;
+  }
   spot = Math.round(spot); ev.text = `${sideName(g, kick)} kick off.`;
   if (spot >= 100) { ko.td = true; ko.spot = 100; returnTD(g, ev, recv, p, l, "krYds", "krTD", 100 - ko.catchAt, "kickoff", 0); return ev; }
   spot = clamp(spot, 1, 99); add(l, "krYds", spot - ko.catchAt); ko.spot = spot;
@@ -898,6 +906,7 @@ function stepPlay(g, call, bonus = 1, pick = null) {
     }
     const recvYard = 100 - spot + ret;
     if (pinned && !ret) ev.downed = true;
+    if (!ev.returned && !ev.downed && recvYard > 10) ev.fair = true;
     if (pl && recvYard <= 20) add(pl, "in20", 1);
     ev.text = ret >= 20 ? `Punt, ${gross} yards. ${p?.name || "The returner"} brings it back ${ret} yards!` : ret > 0 ? `Punt, ${gross} yards, returned ${ret}${p?.name ? ` by ${p.name}` : ""}.` : `Punt, ${gross} yards${pinned || recvYard <= 10 ? `, downed at the ${recvYard}` : ", fair catch"}.`;
     if (!g.done) newPossession(g, recvYard);

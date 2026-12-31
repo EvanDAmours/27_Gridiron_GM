@@ -45,9 +45,9 @@ export function renderSideline(d,native){
  const {mesh}=buildPlayer(look,opts);
  if(d.helmetless){
   const Z=p.headAxis||norm(lerp(p.up,[0,0,1],p.headUpright??.62)),raw=norm(add(mul(p.X,Math.cos(deg(p.headTurn))),mul(p.F,Math.sin(deg(p.headTurn))))),X=norm(sub(raw,mul(Z,dot(raw,Z)))),F=norm(cross(Z,X)),H=(x,y,z)=>add(p.head,add(add(mul(X,x*1.12),mul(F,y*1.12)),mul(Z,z*1.12))),color=HAIR_COLORS[d.hairColor]||'#211c21',hair=material(color);
-  if(/braids|dreadlocks|twists|long/.test(d.hair))for(let i=0;i<9;i++){
-   const a=(i/8)*Math.PI*1.45+.85,xx=Math.cos(a)*.096,yy=Math.sin(a)*.09;
-   tube(mesh,[H(xx,yy,.10),H(xx*1.10,yy*1.15,.035),H(xx*1.07,yy*1.22,-.09-(i%3)*.025)],.010,hair,6);
+  if(/braids|dreadlocks|twists|long/.test(d.hair))for(let i=0;i<13;i++){
+   const a=Math.PI*(.78+i/12*1.44),xx=Math.cos(a)*.096,yy=Math.sin(a)*.09;
+   tube(mesh,[H(xx,yy,.10),H(xx*1.10,yy*1.15,.035),H(xx*1.07,yy*1.22,-.09-(i%3)*.025)],d.hair==='dreadlocks'?.016:.013,hair,6);
   }
   if(d.hair==='curly-top')for(let i=0;i<10;i++){const a=i*Math.PI*.763;ellipsoid(mesh,H(Math.cos(a)*.07,Math.sin(a)*.065,.115+(i%2)*.016),X,F,Z,.027,.027,.028,hair,8,6)}
   if(d.portrait?.facialHair&&!['none','stubble'].includes(d.portrait.facialHair)){

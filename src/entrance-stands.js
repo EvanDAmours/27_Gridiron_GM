@@ -51,7 +51,10 @@ function build(home,accent,away,label){
   g.fillStyle='#ffffffce';g.fillText(label,x,185,114);
   rect(x+79,179,130,3,accent);rect(x+79,182,130,1,'#ffffffbb');
  }
- return {tile:tile.transferToImageBitmap?.()??tile,fans};
+ const out={tile:tile.transferToImageBitmap?.()??tile,fans};
+ if(out.tile===tile&&typeof createImageBitmap==='function')
+  createImageBitmap(tile).then(image=>{out.tile=image}).catch(()=>{});
+ return out;
 }
 function venue(cut){
  const args=[cut.homeColor||cut.color||'#164887',cut.accent||'#c73541',cut.awayColor||'#dde1ef',cut.homeName||cut.team||'HOME'];

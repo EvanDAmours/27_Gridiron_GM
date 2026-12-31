@@ -32,6 +32,8 @@ export class PlayChoreography {
      cat='highpoint';
      h=other.x===e.x?(interception?-90:90):Math.sign(other.x-e.x)*90;
      this.duel={winner:e.key,other:other.key,heading:h,at:this.clock};
+    }else if(!interception&&S.shoulderCatch){
+     cat='gather';h=-90;
     }else if(interception||contested&&!prev?.bullet){
      cat=prev?.bullet?'layout':'pluck';h=heading(e.key,prev?.to);
     }
@@ -88,7 +90,7 @@ export class PlayChoreography {
   const age=this.clock-clip.at;
   if(age>=clip.duration)return null;
   if((S.phase==='tackle'||S.tackler&&S.phase==='fall')&&age>(clip.cat==='gather'?.17:.31))return null;
-  const turn=clip.cat==='gather'?.196:clip.cat==='highpoint'?.355:Infinity;
+  const turn=clip.cat==='gather'?(S.shoulderCatch?.25:.196):clip.cat==='highpoint'?.355:Infinity;
   if(age>=turn&&Math.sign(clip.heading)!==Math.sign(clip.exit)){
    if(age<turn+.06)return {cat:'catchrun',stage:2,heading:0,event:true};
    return {cat:'carry',stage:1,heading:clip.exit,event:true};

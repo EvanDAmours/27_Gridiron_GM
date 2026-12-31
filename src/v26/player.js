@@ -54,6 +54,7 @@ export function buildPlayer(appearance={},opts={}){
  const badge=(dx,z)=>loc(dx/W,chestSurface(p,z,dx,waist)+.009,z);
  if(!opts.personnel){patch(mesh,badge(-.012,.470),badge(.012,.470),badge(.010,.492),badge(-.010,.492),label);
  patch(mesh,badge(-.006,.478),badge(.006,.478),badge(.006,.488),badge(-.006,.488),labelDark);}
+ if(opts.portraitHead)mesh.tris.length=0;
  // Head and helmet. A custom open-face shell, cheek protection and cage, never
  // a painted-on visor. Actual face sits behind the bars.
  const hc=p.head,Zh=p.headAxis||norm(lerp(up,unitZ,p.headUpright??.62)),rawX=norm(add(mul(X,Math.cos(deg(p.headTurn))),mul(F,Math.sin(deg(p.headTurn))))),Xh=(p.headAxis||(p.headUpright??.62)>.62)?norm(sub(rawX,mul(Zh,dot(rawX,Zh)))):rawX,Fh=norm(cross(Zh,Xh));
@@ -68,7 +69,18 @@ export function buildPlayer(appearance={},opts={}){
  E(H(0,.111,-.050),.025,.008,.006,skinShade,[Xh,Fh,Zh],12,6);
  if(a.eyeBlack)for(const side of [-1,1])E(H(side*.040,.113,.003),.022,.009,.008,c('#282221'),[Xh,Fh,Zh],10,6);
  if(a.fieldJewellery==='on'&&a.grill!=='none'){const metal=c(a.grill.includes('gold')?'#d3aa53':'#dce9ed','metal');for(const j of [-2,-1,0,1,2])E(H(j*.008,.119,-.049),.004,.005,.004,metal,[Xh,Fh,Zh],6,4)}
- if(opts.helmetless){const hair=c(HAIR_COLORS[a.hairColor]||'#272024');if(a.hairStyle!=='shaved')E(H(0,-.012,.075),.102,.104,.073,hair,[Xh,Fh,Zh]);
+ if(opts.helmetless){const hair=c(HAIR_COLORS[a.hairColor]||'#272024');if(a.hairStyle!=='shaved'){
+   if(opts.personnel)E(H(0,-.012,.075),.102,.104,.073,hair,[Xh,Fh,Zh]);
+   else {
+    const full=/curly-top|afro|twists|braids|dreadlocks|long/.test(a.hairStyle);
+    // Wrap the crown over the temples and back without covering the brow.
+    E(H(0,-.009,.068),full?.117:.108,.124,full?.088:.069,hair,[Xh,Fh,Zh],24,16);
+    E(H(0,-.059,.025),.096,.073,.101,hair,[Xh,Fh,Zh]);
+    if(full)for(const side of [-1,1])E(H(.085*side,-.015,.041),.021,.073,.061,hair,[Xh,Fh,Zh]);
+    if(a.hairStyle==='afro')E(H(0,-.02,.086),.143,.145,.112,hair,[Xh,Fh,Zh]);
+    if(a.hairStyle==='mohawk')E(H(0,-.015,.104),.039,.13,.079,hair,[Xh,Fh,Zh]);
+   }
+  }
   if(a.fieldJewellery==='on'){for(const [side,key] of [[-1,'rightEarring'],[1,'leftEarring']]){const type=earring(a,key==='rightEarring'?'right':'left');if(type==='none')continue;const gem=c('#f4ffff','diamond'),metal=c('#c8d6dd','metal'),P=H(side*.099,.014,-.035);E(P,.009,.009,.011,metal,[Xh,Fh,Zh],10,6);if(type==='hoop'){const pts=[];for(let i=0;i<=14;i++){const t=i/14*Math.PI*2;pts.push(H(side*.107,.014+.010*Math.sin(t),-.047+.015*Math.cos(t)))}tube(mesh,pts,.0035,metal,6)}else if(type==='cross'){tube(mesh,[H(side*.110,.014,-.036),H(side*.110,.014,-.065)],.004,gem,6);tube(mesh,[H(side*.110,.004,-.047),H(side*.110,.024,-.047)],.004,metal,6)}else E(H(side*.106,.014,-.035),.0065,.007,.007,gem,[Xh,Fh,Zh],type==='princess'?4:8,5);}}
  }
  else{
@@ -78,6 +90,7 @@ export function buildPlayer(appearance={},opts={}){
   if(a.mouthguard!=='none'){const mg=col(a,a.mouthguard,u,'jersey');E(H(0,.113,-.051),.022,.010,.007,mg,[Xh,Fh,Zh],12,8)}
   if(a.visor!=='none')helmetVisor(mesh,{H,Xh,Fh,Zh,profile:equipment.helmet,style:a.visor});
  }
+ if(opts.portraitHead)return {mesh,rig:p};
  // A sleeve is a material on a continuous arm mesh; there is no skin-painted
  // underlay to peek through. Joint material follows the sleeve coverage.
  const armTopologies=[],handArt=[],footArt=[],armRanges=[];

@@ -16,6 +16,7 @@ import { traitWin, inPackage, PACKAGES } from "../career.js";
 import { TEAMS, newGame, franchiseGame, lineups, runPlay, simOpponentDrive, situation, snapshot, restore, patWaiting, bookPat, flipSides } from "./bridge.js";
 import { autoState, autoStep, autoCall } from "./autopilot.js";
 import { backForSnap, defStyle, callTimeout } from "../playsim.js";
+import {monitorFrame,renderLimit} from "../light32.js";
 import { setupPlay, snap, tick, catchWindow, throwTo, juke, spin, dive, qbDown, lunge, scramble, canScramble, flipPlay, applyScheme, pickScheme, disguiseFor, lookText, DEF_SCHEMES, SCHEME_KEYS, windNow, conceptChoices, playName, CONCEPTS, PLAY_NAMES, PASS_KINDS, passPlan, routeAhead, BULLET_RANGE, ELIGIBLE } from "./play.js";
 import { setupKick, setupKickoff, kickFlick, tickKick, kickPlan, POSTS_X, kickMeter, kickAuto, meterZones, outOfRange } from "./kick.js";
 import { sbName, sbNumber } from "../data/superbowls.js";
@@ -138,7 +139,8 @@ export class ArcadeGame {
     // laptop window, 1.15 on a big monitor): the field is laid out in the page's units but shown at the
     // scaled size, so the picture is drawn for the size it's really shown at (sharp, not resampled)
     const zr = wrap.getBoundingClientRect(), z = wrap.offsetWidth > 0 && zr.width > 0 ? zr.width / wrap.offsetWidth : 1;
-    const dpr = Math.min(2.5, Math.min(2, window.devicePixelRatio || 1) * (Math.abs(z - 1) < 0.01 ? 1 : z));
+    this.renderCap=renderLimit();
+    const dpr = Math.min(this.renderCap, Math.min(2, window.devicePixelRatio || 1) * (Math.abs(z - 1) < 0.01 ? 1 : z));
     // the box the game may use: its parent, less any padding (the arcade page pads round the iPhone's
     // notch and rounded corners in landscape, so nothing the game draws ends up under them)
     const cs = getComputedStyle(wrap), px = (k) => parseFloat(cs[k]) || 0;
@@ -760,7 +762,10 @@ export class ArcadeGame {
 
   get perf() { return perfStats; }
   tryPlayerEntrance(){
-    const P=this.S,source=this.live?.presentationPlayer||this.career;
+    const source=this.live?.presentationPlayer||this.career;
+    if(!source||this.playerEntrance||this.live?.watch||this.paused)return;
+    // Reuse the exact formation drawn under the play picker. Reserves wait for a real substitution.
+    const P=this.mode==='pick'&&!this.career&&source.role!=='backup'?this.lookFor()?.S:this.S;
     if(!source||!P||P.kind||P.phase!=='presnap'||this.paused||this.live?.watch)return;
     if(this.entryGame!==this.g){this.entryGame=this.g;this.entrySeen=new Set();this.entryS=null}
     const pid=String(source.pid??source.id),e=Object.values(P.ents).find(e=>String(e.p?.id)===pid);if(!e||this.entrySeen.has(pid))return;
@@ -781,6 +786,7 @@ export class ArcadeGame {
     const t0 = performance.now();
     const held = this.intro && performance.now() < this.intro; // (under the drone shot: nothing moves, nothing shows)
     try { if (!held) this.advanceTime(dt, now); this.draw(); } catch (e) { this.recover(e); } // (one bad frame never freezes the field)
+    if(!held&&!this.paused&&!document.hidden&&this.S)monitorFrame(dt*1000,performance.now()-t0);
     (this.frameMs ||= []).push(performance.now() - t0); if (this.frameMs.length > 600) this.frameMs.shift();
     this.raf = requestAnimationFrame((t) => this.loop(t));
   }
@@ -979,10 +985,12 @@ export class ArcadeGame {
 
   // ---- drawing ----
   draw() {
+    if(this.cam&&this.renderCap!==renderLimit())this.fit();
     const cv = this.cv, cam = this.cam; if (!cv || !cam) return;
     const ctx = cv.getContext("2d"); ctx.setTransform(cv.width / cam.W, 0, 0, cv.height / cam.H, 0, 0); ctx.imageSmoothingEnabled = false;
     this.fx.k = uiPx(cam); // effects scale with the screen
     this.buttons = []; this.chips = {};
+    this.tryPlayerEntrance();
     if(this.playerEntrance?.age<=3.55){drawPlayerEntrance(ctx,cam,this.playerEntrance,(ctx,cut)=>globalThis.__hybridPaint?.entranceActor?.(ctx,cut));return;}
     if (this.intro && performance.now() < this.intro) { ctx.fillStyle = "#0b0e14"; ctx.fillRect(0, 0, cam.W, cam.H); return; }
     if (this.mode === "menu") { // (inside the safe box, like the scoreboard: nothing under the notch)
@@ -1234,7 +1242,7 @@ export class ArcadeGame {
   drawKick(ctx, P, hintY) {
     const cam = this.cam, px = uiPx(cam);
     // just after the kick, the meter stays up a moment where you stopped it
-    if (P.userRet && P.phase === "live") { drawHint(ctx, cam, P.fair ? "FAIR CATCH" : P.ball.holder === "S0" ? (this.mobile ? "DRAG TO STEER THE RETURN" : "W / S OR THE MOUSE TO STEER") : P.kind === "ko" ? "YOUR RETURN - STEER HIM ONCE HE HAS IT" : (this.mobile ? "TAP FOR A FAIR CATCH - OR LET HIM FIELD IT" : "SPACE OR CLICK FOR A FAIR CATCH"), hintY); return; }
+    if (P.userRet && P.phase === "live") { drawHint(ctx, cam, P.fair ? "FAIR CATCH" : P.ball.holder === "S0" ? (this.mobile ? "DRAG TO STEER THE RETURN" : "W / S OR THE MOUSE TO STEER") : (this.mobile ? "TAP FOR A FAIR CATCH - OR LET HIM FIELD IT" : "SPACE OR CLICK FOR A FAIR CATCH"), hintY); return; }
     if (P.phase !== "presnap") { if (this.meter?.stop != null && this.time - (this.meter.at || 0) < 0.9) drawKickMeter(ctx, cam, px, this.meter.zones, this.meter.stop, true, hintY, this); return; }
     drawDownBox(ctx, cam, P.pat ? "EXTRA POINT" : P.kind === "fg" ? `${P.dist} YARD FIELD GOAL` : "PUNT", "#fff", { left: !!this.live && !(document.fullscreenElement || document.webkitFullscreenElement || this.live.fill) });
     // the kick meter (yours): a pixel arc, red at the ends, orange, then green in the middle as wide as his accuracy
@@ -1361,19 +1369,19 @@ export class ArcadeGame {
     if (this.input === "mouse") return this.mouseDown(P, e, p);
     // touch: one finger plays; a second finger only taps buttons
     if (this.touch && this.touch.id !== e.pointerId) { if (!P.kind && P.phase === "carry" && P.ents[P.ball.holder]?.side === "off" && !this.cpuCarry(P)) qbDown(P); return; } // (a second finger as you run: dive for it; a quarterback on the run: slide or dive)
-    if ((P.kind === "punt" || P.kind === "ko") && P.userRet) { if (P.kind === "punt" && this.fairCatch(P)) return; this.touch = { id: e.pointerId, ...p, moved: 0, at: performance.now() }; if (P.ball.holder === "S0") this.grabRunner(P); return; } // your return
+    if ((P.kind === "punt" || P.kind === "ko") && P.userRet) { if (this.fairCatch(P)) return; this.touch = { id: e.pointerId, ...p, moved: 0, at: performance.now() }; if (P.ball.holder === "S0") this.grabRunner(P); return; } // your return
     if (P.kind) { this.fireKick(P); return; } // a kick: tap to stop the meter
     const snapped = P.phase === "presnap"; if (snapped) snap(P);
     this.touch = { id: e.pointerId, ...p, moved: 0, snapped, at: performance.now() }; // (the touch that snapped it isn't also a throw)
     if (P.phase === "carry" && !this.cpuCarry(P)) this.grabRunner(P);
   }
   // your punt return: a tap (Space, a click) while the ball's in the air calls the fair catch
-  fairCatch(P) { if (P.fair || P.landed || P.ball.holder === "S0" || !P.ball.flight || P.t < P.ball.flight.t0) return false; P.fair = true; sfx.select?.(); return true; }
+  fairCatch(P) { if (!P.userRet || P.phase!=="live" || P.g?.done || P.fair || P.landed || P.ball.holder === "S0" || !P.ball.flight || P.t < P.ball.flight.t0) return false; P.fair = true; P.fairAt=P.t; sfx.select?.(); return true; }
   // the runner's line when a finger goes down: drags move him from there
   grabRunner(P) { const c = P.ents[P.ball.holder], t = this.touch; if (!c || !t) return; t.ry = P.steer ?? c.y; t.ay = t.cy ?? t.py; }
   mouseDown(P, e, p) {
     const lob = e.button === 2 || e.shiftKey;
-    if (P.kind === "punt" && P.userRet) { this.fairCatch(P); return; }
+    if (P.userRet && (P.kind === "punt" || P.kind === "ko")) { this.fairCatch(P); return; }
     if (P.kind) { this.fireKick(P); return; }
     if (P.phase === "presnap") { snap(P); return; }
     if (P.phase === "live" && P.ball.holder === "QB" && P.call?.startsWith("pass")) { const f = this.cam.toField(p.px, p.py), qb = P.ents.QB; throwTo(P, { x: Math.max(qb.x - 1, f.x), y: f.y }, null, lob ? "lob" : this.passKind); P.aim = null; return; }
@@ -1584,6 +1592,7 @@ export class ArcadeGame {
     if (k !== "w" && k !== "s" && !k.startsWith("arrow")) this.input = this.input === "touch" && !e.repeat ? "mouse" : this.input;
     if (k === "escape" || k === "p") { if (this.live && !this.live.solo) return; if (this.mode !== "menu") this.paused = !this.paused; return; } // (a live game: the app's own Pause)
     if (k === "m") { toggleMute(); return; }
+    if (k === "f" && this.S?.userRet && this.S.phase==="live" && !this.S.landed) { if(!this.paused)this.fairCatch(this.S); return; }
     if (k === "f") { this.fullscreen(this.fsState !== "on"); return; }
     if (this.tut) { if (k === "enter" || k === " ") this.tutDone(); return; }
     if (this.paused) { if ((!this.live || this.live.solo) && (k === "enter" || k === " ")) this.paused = false; return; }
@@ -1621,7 +1630,7 @@ export class ArcadeGame {
     if (k === "r" && !P.kind && P.phase === "presnap") { if (flipPlay(P)) sfx.select?.(); return; }
     if (k === "e" && !P.kind && P.phase === "carry" && !this.cpuCarry(P)) { qbDown(P); return; }
     if (k === "x" && canScramble(P)) { if (scramble(P)) sfx.select?.(); return; }
-    if (P.kind === "punt" && P.userRet) { if (k === " " || k === "enter" || k === "f") this.fairCatch(P); return; }
+    if ((P.kind === "ko" || P.kind === "punt") && P.userRet) { if (k === " " || k === "enter") this.fairCatch(P); return; }
     if (P.kind) { if (k === " " || k === "enter") this.fireKick(P); return; } // (a kick: stop the meter)
     if (k === " " || k === "enter") {
       if (P.phase === "presnap") snap(P);

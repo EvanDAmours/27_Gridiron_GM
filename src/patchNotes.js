@@ -3433,4 +3433,14 @@ export const PATCH_NOTES = [
     "Career Mode: his field art is now made ahead of time, quietly, while you're on the career home screen, and kept, so games start right away. If it isn't ready when you press play, the loading bar at kickoff ('Suiting up' and his name) finishes it first; that only happens once, or after you change his look or number.",
     "Live games on a phone: the list under the field opens on Scoring instead of every play, so the screen stays clean. Plays is still one tap away.",
   ] },
+  { v: "10.36", date: "2026-12-31", title: "Lighting, contact and passing on the field", notes: [
+    "Live games: new lighting. Afternoon shade falls across the field, players cast shadows, night games have pools of stadium light, rain leaves the turf shining, helmets catch the light, and the grass picks up marks where the hits happen. On a slower phone the game quietly turns the lighting down to keep things smooth.",
+    "Live games: quarterbacks look like quarterbacks before the snap. They settle into a proper stance, call out protections, point out blitzers and clap for the snap, then read the field left and right and brace when the rush closes in.",
+    "Live games: passing feels more real. Throws on the move and across the body are less accurate than throws from a set base, cornerbacks press and run with deep routes, and back-shoulder throws make the receiver adjust.",
+    "Live games: running feels heavier. Players speed up, brake and plant more realistically, stiff-arms push back, a second tackler helps finish the play, and a runner who's wrapped up can still stretch the ball over the goal line. Sideline catches depend on the receiver keeping his feet in.",
+    "Live games: fair catches. While a punt or kickoff is in the air and you're the returner, tap the screen (or press Space, Enter or F) to signal for a fair catch. The returner waves, catches it, and the ball is placed there with no return.",
+    "Live games: on a keyboard, E makes your runner dive for extra yards, or makes a scrambling quarterback slide.",
+    "Live games: after the whistle, players walk to the new spot, and after a turnover or a failed fourth down the units jog off to their own sidelines. A player who gets the first down signals it and gets up properly.",
+    "Live games: new sideline benches for every club.",
+  ] },
 ];

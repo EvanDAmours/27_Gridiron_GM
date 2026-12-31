@@ -1,3 +1,4 @@
+import {fieldLight,castShadow,lightingTier} from '../light32.js';
 import {goalPost,pitch,endBowl} from './venue27.js';
 import {figures,arrow,ink} from '../field-type.js';
 import {liveCrowd} from '../entrance-stands.js';
@@ -1051,7 +1052,7 @@ function paintGround(ctx, cam, teams, opts, { apron, apronTop, nearEdge, wallTop
   }
 }
 function groundLayer(ctx, cam, teams, opts, geo, yardAt) {
-  const { s, top, H } = cam, WX = opts.wx || {}, dpr = opts.dpr || 1; // (the canvas's pixels to the camera's: not the transform, which carries the zoom)
+  const { s, top, H } = cam, WX = opts.wx || {}, dpr = Math.min(2,globalThis.devicePixelRatio||opts.dpr||1); // (the canvas's pixels to the camera's: not the transform, which carries the zoom)
   const y0 = Math.floor(geo.wallTop - 2), y1 = Math.ceil(geo.nearEdge + s * 0.5 + 2), Wc = Math.ceil(GROUND_YDS * s);
   const ready = (ab) => { const im = clubArt.has(ab) && logo(ab); return im && im.complete && im.naturalWidth ? 1 : 0; };
   const gk = WX.snow ? (WX.snow === 2 ? "heavySnow" : "lightSnow") : WX.rain ? (WX.rain === 2 ? "heavyRain" : "lightRain") : null, gimg = gk && groundImg(gk);
@@ -1066,7 +1067,15 @@ function groundLayer(ctx, cam, teams, opts, geo, yardAt) {
     // (painted the same way round as the field it's laid on, so its words and logos still read the right way)
     const fc = { ...cam, W: Wc, camX: c0, toScreen(x, y) { const u = Wc * 0.42 + (x - c0) * s; return [(cam.fx || 1) > 0 ? u : Wc - u, top + (y + HALF) * (cam.sq ?? SQUASH) * s]; } };
     paintGround(c, fc, teams, opts, geo); perfStats.groundBuilds++;
-    gc = { cv, y0, y1, Wc }; groundCache.set(key, gc); if (groundCache.size > 4) groundCache.delete(groundCache.keys().next().value);
+    gc={cv,y0,y1,Wc};groundCache.set(key,gc);
+    if(cv.transferToImageBitmap)gc.cv=cv.transferToImageBitmap();
+    else if(typeof createImageBitmap==='function')createImageBitmap(cv).then(image=>{
+      if(groundCache.get(key)===gc)gc.cv=image;else image.close?.();
+    }).catch(()=>{});
+    if(groundCache.size>4){
+      const first=groundCache.keys().next().value;
+      groundCache.get(first).cv.close?.();groundCache.delete(first);
+    }
   }
   const g = gc, dx = Math.round(yardAt((cam.fx || 1) > 0 ? GROUND_X0 : GROUND_X0 + Wc / s) * dpr) / dpr; // (its left edge on screen: the far end of it when the field runs right to left)
   ctx.drawImage(g.cv, dx, g.y0, g.Wc, g.y1 - g.y0);
@@ -1104,7 +1113,8 @@ export function drawRetro(ctx, cam, S, teams, g, opts = {}) {
   const yardAt = (x) => cam.toScreen(x, 0)[0]; // (the screen x of a yard line, either way round)
   groundLayer(ctx, cam, teams, opts, { apron, apronTop, nearEdge, wallTop, px }, yardAt);
   endStands(ctx, cam, teams, yardAt, { px, wallTop, nearEdge, cheer, time, night: opts.night });
-  stadiumLight(ctx, cam, opts.night);
+  if(lightingTier())stadiumLight(ctx, cam, opts.night);
+  fieldLight(ctx,cam,S,g,opts);
   // what's around each end zone (pylons, photographers, the net, the camera riser), then the goalposts on each end line
   endZoneLife(ctx, cam, S, teams, opts);
   for (const [ex, back, pad] of [[110, 1, teams.opp], [-10, -1, teams.user]]) goalPost(ctx, cam, ex, back, pad,time);
@@ -1152,7 +1162,7 @@ export function drawRetro(ctx, cam, S, teams, g, opts = {}) {
     else if (Math.abs(e.vx) > Math.max(1.0, Math.abs(e.vy) * 0.5) && Math.sign(e.vx) !== e._face) { e._turn = (e._turn || 0) + 1; if (e._turn >= (Math.abs(e.vx) > 2.4 ? 2 : 6) || Math.abs(e.vx) > 4.5) { e._face = Math.sign(e.vx); e._turn = 0; } } else e._turn = 0; // (a real run the other way turns him at once: no running backwards)
     const facing = e._face;
     const delta=globalThis.__hybridPaint?.shift?.(S,e);
-    shadow(ctx, cam, e.x+(delta?.[0]||0), e.y+(delta?.[1]||0));
+    castShadow(ctx, cam, e.x+(delta?.[0]||0), e.y+(delta?.[1]||0));
     const [pose, act, face1] = poseFor(S, e, S.t), p2 = pose2(S, e, S.t), f1 = face1 ?? facing;
     // Renderer-only swap. Still resolve original frame availability and facing exactly as before.
     const hybridDrawn = !!globalThis.__hybridPaint?.player(ctx, cam, S, e, t, away);
@@ -1181,7 +1191,7 @@ export function drawRetro(ctx, cam, S, teams, g, opts = {}) {
         const R = R0 + Math.max(0, left) * k; ctx.strokeStyle = "#ffd166"; ctx.lineWidth = Math.max(2, Math.round(s * 0.16)); ctx.beginPath(); ctx.ellipse(sx, sy, R, R * sq, 0, 0, Math.PI * 2); ctx.stroke();
       }
     }
-    if (!snap && opts.ring && S.ball.holder === e.key && S.phase !== "presnap") { const [sx, sy] = cam.toScreen(e.x, e.y); ctx.strokeStyle = "#fff"; ctx.lineWidth = Math.max(1, s * 0.08); ctx.beginPath(); ctx.ellipse(sx, sy, s * 1.1, s * 1.1 * (cam.sq ?? SQUASH), 0, 0, Math.PI * 2); ctx.stroke(); }
+    if (!snap && opts.ring && S.ball.holder === e.key && S.phase !== "presnap") { const [sx, sy] = cam.toScreen(e.x+(delta?.[0]||0), e.y+(delta?.[1]||0)); ctx.strokeStyle = "#fff"; ctx.lineWidth = Math.max(1, s * 0.08); ctx.beginPath(); ctx.ellipse(sx, sy, s * 1.1, s * 1.1 * (cam.sq ?? SQUASH), 0, 0, Math.PI * 2); ctx.stroke(); }
   }
   if (!refDrawn) sceneSprite(ctx, cam, null, false, ref.pose, ref.x, ref.y, ref.face, 0.95);
   drawSidelines(ctx, cam, teams, { ...sideOpts, side: "near" });

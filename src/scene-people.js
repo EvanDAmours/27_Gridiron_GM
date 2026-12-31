@@ -6,8 +6,8 @@ const isBench=n=>/^(stand_helmet|cheer_|sit_)/.test(n);
 const slotFor=(name,x)=>Math.max(0,Math.min(name.startsWith('sit_')?5:8,Math.round((x-(name.startsWith('sit_')?37:35.2))/(name.startsWith('sit_')?5.2:3.6))));
 async function load(key){
  const walk=key.startsWith('walk/'),path=(import.meta.env?.BASE_URL??"/")+"qa/"+(key==='chain'?'chain':(walk?'':'people/')+key);
- const res=key==="chain"?{ok:true,json:()=>({width:384,height:450,cells:{}})}:walk?{ok:true,json:()=>({width:384,height:360,cells:{}})}:await fetch(path+'.json?v=30');if(!res.ok)throw Error('Sideline people unavailable '+key);
- const meta=await res.json(),atlas=await new Promise((ok,no)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=()=>no(Error(path));im.src=path+'.webp?v=30'});
+ const res=key==="chain"?{ok:true,json:()=>({width:384,height:450,cells:{}})}:walk?{ok:true,json:()=>({width:384,height:360,cells:{}})}:await fetch(path+'.json?v=34');if(!res.ok)throw Error('Sideline people unavailable '+key);
+ const meta=await res.json(),atlas=await new Promise((ok,no)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=()=>no(Error(path));im.src=path+'.webp?v=34'});
  return {meta,atlas};
 }
 export async function loadScenePeople(match){

@@ -119,6 +119,7 @@ export function kickFlick(S, dxYd, dyYd, opt = {}) {
   // a punt: the engine's distance; the flick's side sends it toward that sideline
   const r = resolvePlay(S.g, "punt", { types: ["punt"] }, null, 4);
   S.ev = S.result = r.ev; S.text = r.ev?.text || "";
+  if (!S.userRet && r.ev?.fair) { S.fair=true; S.fairAt=0.9; }
   const gross = r.ev?.gross ?? 42, land = Math.min(109, S.los + gross);
   const endY = clamp(S.ball.y + Math.tan(angle) * gross * 0.5, -HALF + 1, HALF - 1);
   S.flick = { angle, power: plan.len };
@@ -176,6 +177,7 @@ export function tickKick(S, dt) {
     // (on him: where he'll be a beat from now, so they meet him rather than run to where he was)
     const lead = ball.holder === "S0" ? clamp(Math.hypot(ret.x - e.x, ret.y - e.y) / 14, 0.1, 0.6) : 0;
     const tx = ball.holder === "S0" ? ret.x + (ret.vx || 0) * lead : f.to.x, ty = ball.holder === "S0" ? ret.y + (ret.vy || 0) * lead + ((e.y > ret.y ? 1 : -1) * 0.3) : f.to.y + lane + (e.y - f.to.y - lane) * 0.35;
+    if (S.fair && Math.hypot(e.x-ret.x,e.y-ret.y)<2.7) { e.vx=e.vy=0; continue; }
     move(e, tx + (S.arrived == null ? 0.6 : 0), ty, (e.top || 7) * (S.kind === "ko" ? 0.92 : 1.15) * (e.held > S.t ? 0.3 : 1));
   }
   // nobody runs through a team-mate: men converging on the returner keep a body's width apart
@@ -221,7 +223,9 @@ function puntBlocks(S, dt, move) {
 function userReturn(S, dt) {
   const { ents, ball } = S, ret = ents.S0, f = S.flightRef || (S.flightRef = ball.flight);
   if (S.retDone) return false;
-  if (S.fair && S.landed && !S.retDone) { S.retDone = true; ret.vx = 0; ret.vy = 0; rebookPunt(S.g, S.ev, 0, { fair: true }); S.result = S.ev; S.text = S.ev?.text || ""; S.endAt = S.t + 0.9; return true; }
+  if (S.fair && S.landed && !S.retDone) { S.retDone = true; ret.vx = 0; ret.vy = 0; if (S.kind==="ko") rebookKickoff(S.g,S.ev,S.ev.ko.catchAt,{fair:true});
+    else rebookPunt(S.g, S.ev, 0, { fair: true });
+    ball.x=ret.x; ball.y=ret.y; ball.h=0; S.result = S.ev; S.text = S.ev?.text || ""; S.endAt = S.t + 0.9; return true; }
   if (ball.holder !== "S0") return false;
   S.catchX ??= ret.x;
   const top = topSpeed(ret.p) * (S.t - (S.caughtAt ?? S.t) < 0.35 ? 0.6 : 1), wantY = S.steer ?? ret.y;
