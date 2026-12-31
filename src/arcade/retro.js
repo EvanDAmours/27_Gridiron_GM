@@ -1,3 +1,4 @@
+import {pulse,crowdLights} from '../broadcast37.js';
 import {fieldLight,castShadow,lightingTier} from '../light32.js';
 import {goalPost,pitch,endBowl} from './venue27.js';
 import {figures,arrow,ink} from '../field-type.js';
@@ -65,6 +66,7 @@ function teamProp(team, name) {
 // one frame, its feet on (x, y): from the club's sheet (team given) or the shared one (team null).
 // The sheets are drawn at the action sheets' scale: a standing man is about one player tall.
 function sceneSprite(ctx, cam, team, away, name, x, y, facing = 1, scale = 1) {
+  if(cam.arrival?.(ctx,cam,team,away,name,x,y,facing,scale))return true;
   if(globalThis.__hybridPaint?.scenePerson?.(ctx,cam,team,away,name,x,y,facing,scale))return true;
   if(name.startsWith("ref_step_")) name="referee_idle";
   else if(name.startsWith("coach_step_")) name="coach_idle_1";
@@ -211,7 +213,7 @@ function yardStamp(value,direction){
 }
 const clubArt=new Set(["ARI", "ATL", "BAL", "BUF", "CAR", "CHI", "CIN", "CLE", "DAL", "DEN", "DET", "GB", "HOU", "IND", "JAX", "KC", "LAC", "LAR", "LV", "MIA", "MIN", "NE", "NO", "NYG", "NYJ", "PHI", "PIT", "SEA", "SF", "TB", "TEN", "WAS"]);
 const pixLogos = new Map();
-function pixLogo(ab, res = 32) {
+export function pixLogo(ab, res = 32) {
   const key = `${ab}|${res}`; if (!clubArt.has(ab)) return null; if (pixLogos.has(key)) return pixLogos.get(key);
   const im = logo(ab); if (!im.complete || !im.naturalWidth) return null;
   if (typeof document === "undefined") return null;
@@ -694,7 +696,7 @@ function sideScene(ctx, cam, team, away, near, opts) {
   if (cold) { put(44, 2.1, "heater"); put(56, 2.1, "heater"); }
   // the players along the line, standing or cheering
   for (let i = 0; i < 9; i++) {
-    const x = 35.2 + i * 3.6 + (hash(i, near ? 11 : 12) - 0.5) * 1.2, d = 1.2 + hash(i, 13) * 0.5, up = hype > 0.3 && hash(i, 14) < 0.85;
+    const x = 35.2 + i * 3.6 + (hash(i, near ? 11 : 12) - 0.5) * 1.2, d = 1.2 + hash(i, 13) * 0.5, up = hype > 0.3 && hash(i, 14) < .44+hype*.54 && (!opts.reaction||opts.reaction.age>.025*Math.abs(i-4));
     put(x, d, up ? two("cheer_1", "cheer_2", 5, i) : two("stand_helmet_1", "stand_helmet_2", 0.7, i), ballX >= x ? 1 : -1);
   }
   // the staff
@@ -732,6 +734,9 @@ function pace(cam,key,target,t,speed,hold){
  return a;
 }
 function sideTeam(ctx, cam, team, away, near, opts) {
+  if(cam.arrival)return sideScene(ctx,cam,team,away,near,opts);
+  const r=opts.reaction;
+  if(r)opts={...opts,hype:r.ab===team.ab&&!r.third?r.power:0};
   if ((hasScene(team, away) && sceneImg(`${teamKey(team)}_${away ? "away" : "home"}`).complete) || globalThis.__hybridPaint?.hasTeam?.(team,away)) return sideScene(ctx, cam, team, away, near, opts);
   const s = cam.s, dir = near ? 1 : -1, at = (d) => (near ? HALF + d : -HALF - d), t = opts.time || 0, cold = opts.wx?.snow || opts.wx?.cold;
   // the bench: a long team-coloured back with the club's name on it, a grey seat in front of it. On
@@ -1101,13 +1106,14 @@ export function drawRetro(ctx, cam, S, teams, g, opts = {}) {
   const apron = 3 * (cam.sq ?? SQUASH) * s, apronTop = top - apron, px = Math.max(2, Math.round(s * 0.18)), nearEdge = top + depth + apron + s * 0.1, wallTop = apronTop - s * 0.45;
   const time = opts.time || 0, hype = opts.hype || 0;
   // calm until something happens; then the crowd is up, arms in the air, bouncing
-  const cheer = hype > 0.15 ? 1 + (Math.floor(time * 8) % 2) : 0;
+  const reaction=pulse(S,teams,g),cheer=reaction?(reaction.quiet?0:reaction.power):hype>.15?1:0;
   const home=HOME_OF(teams),visitor=home===teams.user?teams.opp:teams.user;
   const origin=cam.toScreen(50,0)[0];
   liveCrowd(ctx,home,visitor,origin,0,W,0,wallTop,s,time,cheer);
   if(H-nearEdge>px)liveCrowd(ctx,home,visitor,origin,0,W,nearEdge,H,s,time,cheer);
   if (opts.night) { ctx.fillStyle = "rgba(2,4,14,.45)"; ctx.fillRect(0, 0, W, Math.max(0, Math.round(wallTop))); if (H > nearEdge) ctx.fillRect(0, Math.round(nearEdge), W, Math.round(H - nearEdge)); } // (a night game: the crowd in the dark beyond the lights)
 
+  crowdLights(ctx,cam,wallTop,time,reaction);
   // the ground (turf, weather on it, lines, numbers, the painted end zones): painted once into a strip
   // covering the whole field and slid under the camera, so a frame copies it instead of repainting it
   const yardAt = (x) => cam.toScreen(x, 0)[0]; // (the screen x of a yard line, either way round)
@@ -1120,6 +1126,14 @@ export function drawRetro(ctx, cam, S, teams, g, opts = {}) {
   for (const [ex, back, pad] of [[110, 1, teams.opp], [-10, -1, teams.user]]) goalPost(ctx, cam, ex, back, pad,time);
   // no play on the field (between plays, a kick the engine ran): the sidelines, the crews and the
   // scoreboard are still there, the crews where the last snap was
+  if(opts.awards){
+    const b=opts.bench;
+    for(const near of [false,true]){
+      const team=near?b.near:b.far;
+      if(team?.ab===opts.awards)sideTeam(ctx,cam,team,!!team.isAway,near,{...opts,ballX:50});
+    }
+    return;
+  }
   if (!S) { const so = { ...opts, los: g?.yard??lastLos, toGain: g?.koNext?null:g?.yard+g?.toGo, down: g?.down }; drawSidelines(ctx, cam, teams, { ...so, side: "far" }); if (lastLos != null) sceneSprite(ctx, cam, null, false, "ref_hips", lastLos - 11, -6.5, 1, 0.95); if (!opts.noBoard) stadiumBoard(ctx, cam, opts.board || g, opts.boardTeams || teams, (x) => cam.toScreen(x, 0)[0], wallTop); drawSidelines(ctx, cam, teams, { ...so, side: "near" }); return; }
   if (!S.kind) lastLos = S.los;
   // the line of scrimmage and the line to gain
@@ -1145,7 +1159,7 @@ export function drawRetro(ctx, cam, S, teams, g, opts = {}) {
   // and how far off it might be; in AUTO, a faint ring shows where it changes from bullet to lob
   if (S.aim && S.phase === "live" && S.ball.holder === "QB") drawAim(ctx, cam, S, opts.passKind || "auto");
   // the team areas along both sidelines: benches, coolers, the cup table and the players watching
-  const sideOpts = { ...opts, ballX: S.ball?.x, los: S.kind ? null : S.los, toGain: S.kind ? null : S.firstDown, down: g?.down, phase: S.phase, td: !!S.result?.td };
+  const sideOpts = { ...opts,reaction, ballX: S.ball?.x, los: S.kind ? null : S.los, toGain: S.kind ? null : S.firstDown, down: g?.down, phase: S.phase, td: !!S.result?.td };
   drawSidelines(ctx, cam, teams, { ...sideOpts, side: "far" });
   if (!opts.noBoard) stadiumBoard(ctx, cam, opts.board || g, opts.boardTeams || teams, (x) => cam.toScreen(x, 0)[0], wallTop); // (at the 50, in front of the far bench)
   // players, far to near so the near ones overlap the far ones; the man with the ball on top
@@ -1819,4 +1833,27 @@ export function drawSbCard(ctx, cam, name, teams, age) {
   pixShadow(ctx, String(name).toUpperCase(), W / 2, y + px * 6, Math.round(px * 2.2), "#fde68a", "center", "#5a3d00");
   pixShadow(ctx, `${teams.user?.name || ""}  VS  ${teams.opp?.name || ""}`.toUpperCase(), W / 2, y + px * 26, px, "#fff", "center");
   ctx.restore();
+}
+
+// One full-field render for the pregame camera. Keep it out of the live ground cache.
+export function arrivalArt(home,away,wx={}){
+ const art=[logo(home.ab),logo(away.ab),sceneImg('common')];
+ for(const [t,kit] of [[home,'home'],[away,'away']])if(hasScene(t,kit==='away'))art.push(sceneImg(teamKey(t)+'_'+kit));
+ if(wx.snow||wx.rain)art.push(groundImg(wx.snow?(wx.snow===2?'heavySnow':'lightSnow'):(wx.rain===2?'heavyRain':'lightRain')));
+ return Promise.allSettled(art.map(im=>im.decode?.()));
+}
+export function arrivalField(ctx,home,away,opts,people){
+ const W=ctx.canvas.width,H=ctx.canvas.height,s=W/133,sq=.93,depth=2*HALF*sq*s,top=(H-depth)/2;
+ const cam={W,H,s,sq,top,depth,camX:50,man:1,fx:1,arrival:people,
+  toScreen(x,y){return [W*.5+(x-50)*s,H*.5+y*sq*s]}};
+ const teams={user:home,opp:away},apron=3*sq*s,apronTop=top-apron;
+ ctx.imageSmoothingEnabled=false;
+ ctx.fillStyle='#253a40';ctx.fillRect(0,0,W,H);
+ paintGround(ctx,cam,teams,opts,{apron,apronTop,nearEdge:top+depth+apron+s*.1,wallTop:apronTop-s*.45,px:2});
+ if(people){
+  endZoneLife(ctx,cam,null,teams,opts);
+  drawSidelines(ctx,cam,teams,{...opts,los:35,toGain:45,down:1,ballX:35,bench:{near:home,far:away}});
+ }
+ for(const [x,d,team] of [[110,1,away],[-10,-1,home]])goalPost(ctx,cam,x,d,team,opts.time);
+ if(opts.night&&lightingTier())stadiumLight(ctx,cam,true);
 }

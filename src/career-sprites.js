@@ -26,8 +26,8 @@ export function teamAppearance(a){
  return app;
 }
 export function applyCareer(target){
- const {p,a,r}=target;p.name=a.name;p.num=a.number;p.appearance=teamAppearance(a);
- return {id:p.id,name:p.name,number:p.num,role:r,build:a.build,appearance:rosterAppearance(p,r),portrait:rosterAppearance(p,r,'portrait'),signature:fieldSignature(p,r)}
+ const {p,a,r}=target;p.personality=a.personality||"Leader";p.name=a.name;p.num=a.number;p.appearance=teamAppearance(a);
+ return {personality:p.personality,id:p.id,name:p.name,number:p.num,role:r,build:a.build,appearance:rosterAppearance(p,r),portrait:rosterAppearance(p,r,'portrait'),signature:fieldSignature(p,r)}
 }
 const cv=(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h});
 const loadImage=blob=>new Promise((resolve,reject)=>{const url=URL.createObjectURL(blob),im=new Image();im.onload=()=>{URL.revokeObjectURL(url);resolve(im)};im.onerror=()=>{URL.revokeObjectURL(url);reject(Error('Cached frame page could not decode'))};im.src=url});

@@ -36,17 +36,21 @@ export default function LiveArcade({ g, userSide, watch, moments = false, onCloc
   const live = useRef({}); live.current = { speed, paused, watch, moments };
   const [loading, setLoading] = useState(null), [ready, setReady] = useState(0);
   useEffect(() => {
-    let a = null, dead = false;
+    let a = null, dead = false, intro = null, look = 0;
     (async () => {
+      /* the pregame flyover (fly38.js, V39): the stadium, the teams' field and crews while the art loads; it lifts
+         once the walk-out or the field is on screen. Not for a watched game or the trophy ceremony. */
+      if (!watch && !ceremony) { try { const { flyover } = await import("../fly38.js"); if (!dead) intro = flyover(teams.h, teams.a, { wx: g?.wxE || {}, night: !!night }); } catch { intro = null; } }
       /* the two clubs' player art (hybrid-paint.js, V30), in the kits they wear today, before the first frame; if it can't load (offline, say) the game plays with the classic sprites */
-      try { hybrid.set(true); setLoading([0, 1]); await hybrid.init((n, tot) => { if (!dead) setLoading([n, tot]); }, [{ team: teams.h.ab, kit: "home" }, { team: teams.a.ab, kit: "away" }]); }
+      try { hybrid.set(true); setLoading([0, 1]); await hybrid.init((n, tot) => { intro?.report(n, tot); if (!dead) setLoading([n, tot]); }, [{ team: teams.h.ab, kit: "home" }, { team: teams.a.ab, kit: "away" }], () => intro?.people()); }
       catch (e) { hybrid.set(false); console.warn("V30 art unavailable, classic sprites", e); }
       /* Career Mode: your player's own frames (from the look you designed) before the first snap, so his walk-out is
          ready whenever he first gets in, even in the fourth quarter. Loaded from the browser in a moment; only the
          very first time (or a new look or number) are they made here, with the bar showing it. */
       const me = career?.player;
       if (!dead && me) { try { setLoading([0, 1, me.name]); await hybrid.prepareCareer(teams[userSide].ab, userSide === "h" ? "home" : "away", me, (n, tot) => { if (!dead) setLoading([n, tot, me.name]); }); } catch { /* he plays as a stand-in */ } }
-      if (dead) return; setLoading(null);
+      try { await intro?.finish(); } catch { intro?.cancel(); intro = null; }
+      if (dead) { intro?.cancel(); return; } setLoading(null);
       const L = live.current;
       a = new ArcadeGame(ref.current, { skipMenu: true, live: { g, userSide, watch: L.watch, moments: L.moments, teams, night, fill, career, onCareer: (d, why) => cc.current?.(d, why), onEvent: (ev, off) => cb.current?.(ev, off), onClock: (c) => clk.current?.(c) } });
       hybrid.attach(a);
@@ -55,8 +59,9 @@ export default function LiveArcade({ g, userSide, watch, moments = false, onCloc
       game.current = a; if (apiRef) apiRef.current = a;
       if (typeof window !== "undefined") window.arcadeGame = a; // (for playtesting)
       setReady((r) => r + 1);
+      if (intro) { const watchFor = () => { if (dead || !intro) return; if (a.mode !== "loading" && (a.playerEntrance ? a.playerEntrance.age >= 0.34 : a.fade < 0.28)) { intro.reveal(); intro = null; return; } look = requestAnimationFrame(watchFor); }; look = requestAnimationFrame(watchFor); }
     })();
-    return () => { dead = true; if (!a) return; a.release(); a.destroy(); game.current = null; if (apiRef && apiRef.current === a) apiRef.current = null; };
+    return () => { dead = true; cancelAnimationFrame(look); intro?.cancel(); intro = null; if (!a) return; a.release(); a.destroy(); game.current = null; if (apiRef && apiRef.current === a) apiRef.current = null; };
   }, [g]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { game.current?.setWatch(watch); }, [watch, ready]);
   useEffect(() => { game.current?.setMoments(moments); }, [moments, ready]); // (play the moments: a few drives a quarter are yours)

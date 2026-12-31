@@ -2,6 +2,7 @@
 // look step lists its items as chips and shows every option of the chosen one at once, as a tile drawn on him,
 // so nothing hides behind arrows. The preview (portrait and full body, Randomize, Reset) stays in view. A phone
 // and a desktop each get their own layout, both on one screen with no scrolling.
+import { styles as STYLES, names as MOVES } from "./gestures38.js";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { CAREER_POS, CAREER_KEYS } from "./career.js";
 import { PlayerSpriteRenderer as R, STARTER, appearanceFrom, spriteURL } from "./careerAppearance.js";
@@ -53,6 +54,9 @@ const BLING = [
   { k: "grill", f: 0.49, l: "Grill", thumb: "face" },
   { k: "grillCoverage", f: 0.49, l: "Grill fit", thumb: "face", hide: (a) => a.grill === "none" },
 ];
+// his personality: the celebrations he picks (gestures38.js): one move on a first down, one on a touchdown
+const STYLE_SAYS = { Steady: "Calm and classy", Leader: "Fires up the team", Showboat: "All eyes on him", Spark: "Pure energy" };
+BLING.push({ k: "personality", l: "Celebrations", thumb: "text", opts: (a) => Object.keys(STYLES).map((s) => ({ v: s, patch: { personality: s }, label: s, sel: (a.personality || "Leader") === s, sub: [STYLE_SAYS[s], "1st down: " + MOVES[STYLES[s][0]], "TD: " + MOVES[STYLES[s][1]]] })) });
 const SECTIONS = [{ id: "player", n: "Player" }, { id: "face", n: "Face", cats: FACE }, { id: "gear", n: "Gear", cats: GEAR }, { id: "bling", n: "Bling", cats: BLING }];
 const optsOf = (c, a) => c.opts ? c.opts(a) : optList(c.k).map((v) => ({ v, patch: { [c.k]: v }, label: label(c.k, v), sel: String(a[c.k]) === String(v) }));
 // columns for n tiles: a phone held upright, a phone on its side, a desktop
@@ -106,6 +110,8 @@ const CSS = `
 .cc .tile[aria-pressed=true]{background:var(--blue);border-color:var(--gold);color:#fff;box-shadow:0 0 0 2px var(--border)}
 .cc .tile .th{flex:1;min-height:0;position:relative;display:block;overflow:hidden;background:#0877b4;border:1px solid #182c46}
 .cc .tile .th.body{background:#123ca7}.cc .tile .th.swatch{background:transparent;border:0}
+.cc .tile .th.txt{display:flex;flex-direction:column;justify-content:center;gap:.35em;padding:0 .55em;background:#102b79;color:#fff;text-align:left;font-size:11.5px}
+.cc .tile .th.txt .tx{font-size:1em;font-weight:800;line-height:1.15;overflow-wrap:break-word}.cc .tile .th.txt .say{color:#ffd166;font-size:1.08em}
 .cc .tile .th img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;image-rendering:pixelated}
 .cc .tile .th .sw{position:absolute;inset:4px;border:3px solid #fff;box-shadow:0 0 0 2px #182c46}
 .cc .tile .tl{flex:none;height:2.3em;display:flex;align-items:center;justify-content:center;text-align:center;font-size:11px;font-weight:800;line-height:1.1}
@@ -267,6 +273,7 @@ export default function CareerDesigner({ app, setApp, first, setFirst, last, set
   const tile = (c, o, L) => {
     let th;
     if (c.thumb === "swatch") th = <span className="th swatch"><span className="sw" style={{ background: PALETTES[c.k][o.v] }} /></span>;
+    else if (c.thumb === "text") th = <span className="th txt" style={L?.pw ? { fontSize: Math.round(Math.max(11.5, Math.min(L.pw * 0.068, (L.ph - (L.cap || 0)) * 0.1, 21))) } : undefined}>{(o.sub || []).map((s, i) => <span key={i} className={i ? "tx" : "tx say"}>{s}</span>)}</span>;
     else {
       const kind = c.thumb === "body" ? "full" : "portrait", src = spriteURL(c.thumb === "bare" ? { ...a, ...BARE, ...o.patch } : { ...a, ...o.patch }, colors, kind);
       let st;

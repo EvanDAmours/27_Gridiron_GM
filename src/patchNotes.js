@@ -3467,4 +3467,12 @@ export const PATCH_NOTES = [
     "Career Mode: the name card during your player's walk-out now matches the rest of the game: the arcade's block lettering on a solid plate in your club's colours, with a hard border and drop shadow. The skip box matches too.",
     "Career Mode: the card stays up for most of the walk-out instead of fading after a second.",
   ] },
+  { v: "10.40", date: "2026-12-31", title: "Pregame flyover, halftime highlights and celebrations", notes: [
+    "While a game loads you now get a flyover of the stadium: the field, both end zones, the benches and the crews. Tap to skip it.",
+    "At halftime the game replays the best three plays of the first half before the second half kicks off.",
+    "Players celebrate first downs and touchdowns with their own moves, and the benches and the crowd react to big plays.",
+    "Receivers, tight ends and backs use proper footwork on their routes.",
+    "The Super Bowl ceremony was reworked: a stage across the field, the commissioner, the trophy handed to the winning quarterback, and the game MVP. It works whichever team wins.",
+    "Career mode: a new Celebrations choice in the creator (Bling step) picks your pro's moves. Steady, Leader, Showboat or Spark, each showing his first-down and touchdown celebration.",
+  ] },
 ];

@@ -16,6 +16,8 @@ import { traitWin, inPackage, PACKAGES } from "../career.js";
 import { TEAMS, newGame, franchiseGame, lineups, runPlay, simOpponentDrive, situation, snapshot, restore, patWaiting, bookPat, flipSides } from "./bridge.js";
 import { autoState, autoStep, autoCall } from "./autopilot.js";
 import { backForSnap, defStyle, callTimeout } from "../playsim.js";
+import {record,interlude,nextClip,strip} from '../broadcast37.js';
+import {finale} from '../finals37.js';
 import {monitorFrame,renderLimit} from "../light32.js";
 import { setupPlay, snap, tick, catchWindow, throwTo, juke, spin, dive, qbDown, lunge, scramble, canScramble, flipPlay, applyScheme, pickScheme, disguiseFor, lookText, DEF_SCHEMES, SCHEME_KEYS, windNow, conceptChoices, playName, CONCEPTS, PLAY_NAMES, PASS_KINDS, passPlan, routeAhead, BULLET_RANGE, ELIGIBLE } from "./play.js";
 import { setupKick, setupKickoff, kickFlick, tickKick, kickPlan, POSTS_X, kickMeter, kickAuto, meterZones, outOfRange } from "./kick.js";
@@ -29,7 +31,7 @@ import { FX } from "./fx.js";
 import * as K from "./ratings.js";
 import { rollWeather, WX, wxOf } from "../weather.js";
 import { teamKey } from "../teamUniforms.js";
-import { makeCamera, drawRetro, drawCatchBar, drawCallCard, drawLowerThird, drawNotice, NOTICE_LEN, drawHud, drawDownBox, drawBanner, drawPlayCards, drawChip, drawTags, chipSize, drawSwitch, drawHint, drawWeather, drawWxChip, drawBoxScore, pixWidth, drawMenu, drawReplayTag, drawCeremony, drawSbCard, perfStats, drawPause, preload, pixText, KIND_COLOR, uiPx } from "./retro.js";
+import { pixLogo, makeCamera, drawRetro, drawCatchBar, drawCallCard, drawLowerThird, drawNotice, NOTICE_LEN, drawHud, drawDownBox, drawBanner, drawPlayCards, drawChip, drawTags, chipSize, drawSwitch, drawHint, drawWeather, drawWxChip, drawBoxScore, pixWidth, drawMenu, drawReplayTag, drawCeremony, drawSbCard, perfStats, drawPause, preload, pixText, KIND_COLOR, uiPx } from "./retro.js";
 
 const PULL = 3.2, SQUASH_ = 0.42; // (the field's depth on screen, as retro.js draws it) // touch: the throw goes this many times the pull-back, the other way, on the screen
 const spotOf = (yard) => (yard === 50 ? "MIDFIELD" : yard < 50 ? `OWN ${yard}` : `OPP ${100 - yard}`);
@@ -182,15 +184,15 @@ export class ArcadeGame {
   startReplay() { const r = this.pendingReplay; this.pendingReplay = null; if (!r) return this.advance(); const end = r.frames[r.frames.length - 1].time, frames = r.frames.filter((f) => f.time >= end - 3.6); this.replay = { ...r, frames, i: 0, clock: 0, t0: frames[0].time }; /* (the end of the play: the catch and the run, the score) */ this.banner = null; this.mode = "replay"; this.fade = Math.max(this.fade, 0.5); }
   stepReplay(dt) {
     const rp = this.replay; if (!rp) return this.endReplay();
-    rp.clock += dt * 0.6; const fr = rp.frames;
+    rp.clock += dt * (this.halfReel?1:0.6); const fr = rp.frames;
     while (rp.i < fr.length - 1 && fr[rp.i + 1].time - rp.t0 <= rp.clock) rp.i++;
     if (rp.i >= fr.length - 1 && rp.clock > fr[fr.length - 1].time - rp.t0 + 0.7) this.endReplay();
   }
-  endReplay() { this.replay = null; this.pendingReplay = null; if (this.mode === "replay") { this.mode = "result"; this.fade = Math.max(this.fade, 0.5); this.advance(); } }
+  endReplay() { this.replay = null; this.pendingReplay = null; if(this.halfReel&&nextClip(this))return; if (this.mode === "replay") { this.mode = "result"; this.fade = Math.max(this.fade, 0.5); this.advance(); } }
   // ---- the trophy ceremony (the app asks for it when you win the Super Bowl) ----
   startCeremony(c) { if (this.ceremony || this.cerNext) return; this.cerNext = c; this.cerAt = this.time + 2.4; }
   beginCeremony() {
-    const c = this.cerNext; this.cerNext = null; this.held = false;
+    const c = this.cerNext; this.cerNext = null; this.held = false;this.playerEntrance=null;
     this.S = null; this.auto = null; this.replay = null; this.pendingReplay = null; this.rec = null; this.banner = null; this.unflip();
     this.ceremony = { ...c, t0: this.time, team: c.team || this.live.teams[c.winner], away: c.away ?? c.winner === "a", last: -1, handed: false };
     this.mode = "ceremony"; this.fade = 1; this.cam.camX = 50 - (this.cam.W * 0.08) / this.cam.s; this.push = 1;
@@ -199,6 +201,10 @@ export class ArcadeGame {
   }
   stepCeremony(dt) {
     const c = this.ceremony, t = this.time - c.t0, cam = this.cam; this.hype = 1;
+    if(c.cast){
+      if(t>=8.2&&!c.handed){c.handed=true;sfx.touchdown()}
+      return;
+    }
     const colors = [c.team.clr || "#1e3a8a", c.team.ac || "#ffffff", "#fbbf24", "#fde68a", "#ffffff"];
     const beat = Math.floor(t / 0.7); if (beat !== c.last && this.fx.parts.length < 1400) { c.last = beat; this.fx.confetti(cam.W, colors); }
     // the stage's cannons fire gold and white streamers every couple of seconds (screen space: through the
@@ -212,6 +218,7 @@ export class ArcadeGame {
 
   // ---- the flow ----
   start() {
+    this.bestHalf=[];this.halfShown=false;this.halfReel=null;
     if (this.live) { const L = this.live; preload(L.teams.h); preload(L.teams.a); this.g = L.g; this.flipped = false; this.teams = this.viewTeams(); this.sit = situation(this.g); this.fade = 1; this.advance(); return; }
     if (this.franchise) { preload(this.teams.user); preload(this.teams.opp); this.g = this.franchise; this.sit = situation(this.g); this.fade = 1; this.advance(); return; }
     this.teams = { user: TEAMS[this.userTi], opp: TEAMS[this.oppTi] };
@@ -231,6 +238,7 @@ export class ArcadeGame {
   }
   // what happens next: the other team's drive (and any kickoff), or your next call
   advance() {
+    if(interlude(this))return;
     if (this.live) return this.liveNext();
     const g = this.g; this.banner = null;
     if (this.onPlay && !this.two) try { this.onPlay(g); } catch { /* saving is best effort */ }
@@ -263,10 +271,11 @@ export class ArcadeGame {
   unflip() { if (this.flipped) this.flip(); if (this.g) { this.g.patDefer = null; this.g.koDefer = null; } }
   emit(ev, off) { if (ev) try { this.live.onEvent?.(ev, off); } catch (e) { console.error(e); } }
   liveNext() {
+    if(interlude(this))return;
     if (this.mode === "ceremony" || this.cerNext) { if (this.cerNext && this.g?.done) { this.S = null; this.mode = "idle"; } return; }
     const g = this.g, L = this.live; this.banner = null; this.auto = null;
     if (!g || this.held) return;
-    if (g.done) { this.unflip(); this.S = null; this.mode = "idle"; this.refresh(); if (L.solo) this.finishSolo(); return; }
+    if (g.done) { this.unflip(); this.S = null; this.mode = "idle"; this.refresh(); if (L.solo||L.titleGame) this.finishSolo(); return; }
     if (patWaiting(g)) { this.offReal = g.patPending.off; if (g.patPending.off !== "h") this.flip(); this.S = null; this.mode = "pat"; this.fade = Math.max(this.fade, 0.6); this.refresh(); return; } // your try after your touchdown
     this.unflip(); this.applyDef();
     // the side you're playing calls its own timeouts (the engine's coach still calls the other side's), and
@@ -749,15 +758,23 @@ export class ArcadeGame {
     this.S = null; let n = 0;
     while (!g.done && n++ < 900) runPlay(g);
     this.onPlay?.(g); this.refresh();
+    if(this.live&&this.sb){this.finishSolo();this.onSimRest?.(g);return}
     if (this.sb && this.sit.score.h > this.sit.score.a && !this.ceremony) { this.cerNext = { winner: "h", name: this.sb, team: this.teams.user, away: false }; this.beginCeremony(); } else { this.mode = "final"; this.endBanner(); }
     this.onSimRest?.(g);
   }
   finishSolo() {
-    if (this.sb && this.sit.score.h > this.sit.score.a && !this.ceremony) { this.cerNext = { winner: "h", name: this.sb, team: this.live.teams.h, away: false }; this.beginCeremony(); return; }
+    if(this.sb&&this.sit.score.h!==this.sit.score.a&&!this.ceremony){
+      const winner=this.sit.score.h>this.sit.score.a?'h':'a';
+      const value=p=>(p.passTD||0)*4+(p.recTD||0)*6+(p.rushTD||0)*6+(p.ints||0)*6+(p.sacks||0)*3+(p.passYds||0)/45+((p.recYds||0)+(p.rushYds||0))/19;
+      const star=Object.values(this.g.box?.[winner]||{}).sort((a,b)=>value(b)-value(a))[0];
+      this.cerNext={winner,name:this.sb,team:this.live.teams[winner],away:winner==='a',mvp:star&&value(star)>0?star.name:null};
+      this.beginCeremony();return;
+    }
+
     this.mode = "final"; this.endBanner();
   }
   // out of the ceremony (the standalone arcade): the box score, as after any game
-  leaveCeremony() { if ((this.live && !this.live.solo) || this.mode !== "ceremony") return; this.mode = "final"; this.refresh(); this.endBanner(); this.banner.title = "WORLD CHAMPIONS!"; }
+  leaveCeremony() { if(this.ceremony?.preview){this.ceremony.preview();return} if ((this.live && !this.live.solo&&!this.live.playtest) || this.mode !== "ceremony") return; this.mode = "final"; this.refresh(); this.endBanner(); this.banner.title = (this.ceremony.team.ab||"")+" WORLD CHAMPIONS!"; }
   endBanner() { this.makeBox(); const st = this.sit, lead = st.score.h - st.score.a; this.banner = { title: lead > 0 ? "YOU WIN!" : lead < 0 ? "YOU LOSE" : "TIE GAME", text: `${this.teams.user.name} ${st.score.h}, ${this.teams.opp.name} ${st.score.a}`, sub: null, at: performance.now(), hint: this.endHint() }; if (lead > 0) { this.fx.confetti(this.cam.W, [this.teams.user.clr, this.teams.user.ac, "#ffd166", "#fff"]); sfx.touchdown(); } }
 
   get perf() { return perfStats; }
@@ -801,7 +818,7 @@ export class ArcadeGame {
     const t0 = performance.now();
     const held = this.intro && performance.now() < this.intro; // (under the drone shot: nothing moves, nothing shows)
     try { if (!held) this.advanceTime(dt, now); this.draw(); } catch (e) { this.recover(e); } // (one bad frame never freezes the field)
-    if(!held&&!this.paused&&!document.hidden&&this.S)monitorFrame(dt*1000,performance.now()-t0);
+    if(!held&&!this.paused&&!document.hidden&&(this.S||this.mode==="ceremony"))monitorFrame(dt*1000,performance.now()-t0);
     (this.frameMs ||= []).push(performance.now() - t0); if (this.frameMs.length > 600) this.frameMs.shift();
     this.raf = requestAnimationFrame((t) => this.loop(t));
   }
@@ -824,6 +841,15 @@ export class ArcadeGame {
     if (this.career && !this.tut && !this.tutChecked && this.S?.careerKey && this.S.phase === "presnap") this.tutCheck();
     if (this.tut) { this.time -= dt; this.fx.step(dt); return; } // (the clock holds while the how-to card is up: the snap and its timing ring wait for it)
     if (this.paused || this.mode === "menu" || this.mode === "loading") { this.fx.step(dt); return; }
+    // Keep the turnover in the broadcast shot. Only ease sideways when the
+    // passer would otherwise be outside the middle two thirds of the frame.
+    if(this.mode==='result'&&this.S?.phase==='done'&&this.S.ents?.QB){
+      const play=this.S,ev=play.result||play.ev;
+      if((ev?.type==='int'||ev?.k==='int')&&!ev.pen?.accepted&&!play.pickSix){
+        const camera=this.cam,dx=play.ents.QB.x-camera.camX,limit=camera.W*.24/camera.s;
+        camera.camX+=Math.sign(dx)*Math.min(dt*5,Math.max(0,Math.abs(dx)-limit)*dt*2.3);
+      }
+    }
     if (this.mode === "replay") { this.fx.step(dt); this.stepReplay(dt); return; }
     if (this.cerNext && this.time >= this.cerAt) this.beginCeremony();
     if (this.mode === "ceremony") { this.fx.step(dt); this.stepCeremony(dt); return; }
@@ -861,6 +887,7 @@ export class ArcadeGame {
         // a two-point try was played on a scratch copy of the game from the 2: put the game back and book the try
         if (this.two) { const good = !!ev?.td; restore(this.g, this.two.snap); this.two = null; ev = bookPat(this.g, true, good); P.text = ev?.text; P.pick = null; this.refresh(); }
         this.banner = this.flagged({ wait: false, title: resultTitle(ev), text: P.text || ev?.text || "", sub: [P.fumNote || (/^BROKEN UP BY /.test(whyNote(ev)) && /broken up by/i.test(P.text || ev?.text || "") ? null : whyNote(ev)), ev?.note ? String(ev.note).toUpperCase() : P.kind ? kickNote(P) : P.fumNote ? null : P.pick ? pickNote(P.pick, ev) : null].filter(Boolean).join(" - ").split(" - ").filter((x, i, all) => x && all.indexOf(x) === i).join(" - ") || null, at: now, accent: ev?.td || ev?.type === "fg" ? "#ffd166" : ev?.turnover || ev?.type === "int" || ev?.type === "fumble" ? "#ff8a7a" : ev?.firstDown ? "#ffd166" : "#fff" }, ev);
+        record(this,P,ev);
         this.tipsDone(); this.startRunoff(); // (the clock: only the play's own seconds now; the rest runs off till the snap, or stops on a timeout)
         this.mode = "result"; this.refresh();
         // saved the moment it's booked, so leaving now can't take the play back
@@ -1005,6 +1032,7 @@ export class ArcadeGame {
     const ctx = cv.getContext("2d"); ctx.setTransform(cv.width / cam.W, 0, 0, cv.height / cam.H, 0, 0); ctx.imageSmoothingEnabled = false;
     this.fx.k = uiPx(cam); // effects scale with the screen
     this.buttons = []; this.chips = {};
+    if(this.mode==='ceremony'&&this.ceremony&&finale(ctx,cam,this.ceremony,this.time-this.ceremony.t0,pixLogo(this.ceremony.team.ab,38),!this.live||this.live.solo||this.live.playtest,this.g?.score,this))return;
     this.tryPlayerEntrance();
     if(this.playerEntrance?.age<=3.55){drawPlayerEntrance(ctx,cam,this.playerEntrance,(ctx,cut)=>globalThis.__hybridPaint?.entranceActor?.(ctx,cut));return;}
     if(this.entryHold()){ctx.fillStyle="#0b0e14";ctx.fillRect(0,0,cam.W,cam.H);if(this.mode==="opp"&&this.feed?.list?.length)this.drawDrive(ctx);else{const px=uiPx(cam);pixText(ctx,`${this.live.teams.a.ab} AT ${this.live.teams.h.ab}`,cam.W/2,cam.H/2-px*6,px*1.5,"#ffd166","center");pixText(ctx,"PREGAME",cam.W/2,cam.H/2+px*4,px,"rgba(255,255,255,.7)","center")}return;}
@@ -1047,6 +1075,7 @@ export class ArcadeGame {
     const hc = this.hudCam(cam), L = cam.bleedL || 0; ctx.save(); ctx.translate(L, 0); this.cam = hc;
     try { this.drawLayer(ctx, hc, { m, P, st, teams, full, fr, cer }); } finally { this.cam = cam; ctx.restore(); }
     if (L) { const seen = new Set(); for (const o of [...(this.buttons || []), ...Object.values(this.chips), ...Object.values(this.chips.kinds || {})]) if (o && typeof o.x === "number" && !seen.has(o)) { seen.add(o); o.x += L; if (o.hit && typeof o.hit.x === "number") o.hit.x += L; } } // (and a button's wider tap area with it)
+    if(fr&&this.halfReel)strip(ctx,cam.W,cam.H,'HALFTIME   /   Q'+rp.q+'   /   '+this.halfIndex+' OF '+this.halfReel.length,rp.name);
     if (this.fade > 0) { ctx.globalAlpha = this.fade; ctx.fillStyle = "#0b0e14"; ctx.fillRect(0, 0, cam.W, cam.H); ctx.globalAlpha = 1; }
   }
   // The how-to lines under the play: each shows on your first few snaps that need it, then goes (kept on
@@ -1337,7 +1366,7 @@ export class ArcadeGame {
     if (inside(p, this.chips.playD)) { this.togglePlayD(); return true; }
     const m = this.mode;
     if (m === "menu") { const b = this.buttons.find((b) => inside(p, b)); if (b) this.menuAction(b.key); return true; }
-    if (m === "ceremony" && (!this.live || this.live.solo)) { if (this.time - this.ceremony.t0 > 2) this.leaveCeremony(); return true; }
+    if (m === "ceremony" && (!this.live || this.live.solo||this.live.playtest)) { if (this.time - this.ceremony.t0 > 2) this.leaveCeremony(); return true; }
     if (m === "ceremony") { if (this.time - this.ceremony.t0 > 2) this.onCeremonyDone?.(); return true; } // (a live game: the app takes it from here, out of full screen to the final)
     if (m === "pick") { const b = this.cardAt(p, this.buttons); if (b) this.call(b.key); return true; }
     if (m === "dpick") { const b = this.cardAt(p, this.buttons); if (b) this.callDef(b.key); else if (this.S && this.playD) { const k = this.manAt(this.S, p, "def"); if (k) this.setDefPick(this.S, k); } return true; } // (off the cards: a tap on one of your men picks him while you call it)
@@ -1624,7 +1653,7 @@ export class ArcadeGame {
     if (m === "pick") { const cards = this.buttons.filter((b) => !b.clock), n = +k; if (n >= 1 && n <= cards.length) this.call(cards[n - 1].key); else if (k === "t") this.call("timeout"); else if (k === "h") this.call("hurry"); return; }
     if (m === "pat") { const n = +k; if (n >= 1 && n <= this.buttons.length) this.patChoice(this.buttons[n - 1].key); return; }
     if (k === "t" && this.chips.toLive?.now) { this.timeout(); return; } // (T: the clock running down after the play, stopped)
-    if (m === "result" || m === "opp" || m === "ceremony") { if (k === " " || k === "enter") this.tapUI({ px: -1, py: -1 }); return; }
+    if (m === "result" || m === "opp" || m === "ceremony" || m === "replay") { if (k === " " || k === "enter") this.tapUI({ px: -1, py: -1 }); return; }
     if (m === "final") { if (k === " " || k === "enter") this.leaveFinal(); return; }
     if(k==="r"&&m==="play"&&this.userCarry(P)){spin(P);return;}
     if (m !== "play" || !P) return;

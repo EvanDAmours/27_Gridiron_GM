@@ -1,3 +1,26 @@
+import {chooseMove,cells as moveCells,prepareMoves,resetBags,names as moveNames} from './gestures38.js';
+import {signature} from './broadcast37.js';
+import {championSheet} from './champion37.js';
+const stageBanks=new Map();
+async function loadStage({team,kit}){
+ const key=team+'-'+kit,path=(import.meta.env?.BASE_URL??"/")+'qa/champs37/'+key;
+ const [sheet,meta]=await Promise.all([image(path+'.webp?v=39'),fetch(path+'.json?v=39').then(r=>r.json())]);
+ stageBanks.set(key,{sheet,...meta});
+ metrics.decodedMiB+=616*308*4/1048576;
+}
+function stageCast(team,away){
+ const kit=away?'away':'home',key=team.ab+'-'+kit;
+ const bank=stageBanks.get(key);if(!bank||!enabled||!loaded)return;
+ const players=[];
+ for(const [id,p] of byId){
+  if(!id.startsWith(team.ab+'|'+kit+'|')||p.role==='QB')continue;
+  const poses=['celebrate1','celebrate2','celebrate3','cheer','idle'].map(cat=>rows.get([team.ab,p.role,p.bankNumber,kit,cat].join('|'))).filter(Boolean);
+  if(!poses.length)continue;
+  const sig=signature(p),frames=poses[(Math.floor(sig.beat*10))%Math.min(3,poses.length)];
+  players.push({p,sig,frames:frames.filter(f=>f.yaw===frames[0].yaw).sort((a,b)=>a.stage-b.stage)});
+ }
+ return {...bank,players};
+}
 import {litCell,resetLight} from './light32.js';
 import {motionSheet} from './motion34.js';
 const details=new Map();
@@ -18,7 +41,7 @@ function detailAction(S,e,m){
  const t=S.t,has=e.key===S.ball.holder;
  if(e.key==='QB'){
   if(S.phase==='presnap'){
-   const beat=m.clock%3.3;
+   const beat=(m.clock*m.sig.tempo+m.sig.beat)%3.3;
    if(['blitz','allout'].includes(S.scheme)&&beat>.28&&beat<.91)return 'point';
    if(beat>1.22&&beat<1.70)return beat>1.34&&beat<1.51?'clap':'open';
   }
@@ -83,22 +106,23 @@ function indexFrame(team,k,d,c){
 // Only the two uniforms in this match remain decoded. The old combined
 // The same team/kit banks are used by the equipment review.
 let activeMatch='',activeKits=new Set();
-async function init(progress,match=[{team:'NYG',kit:'home'},{team:'NYG',kit:'away'}]){
- const key=JSON.stringify(match);if(loaded&&activeMatch===key)return;
+async function init(progress,match=[{team:'NYG',kit:'home'},{team:'NYG',kit:'away'}],onPeople){
+ const key=JSON.stringify(match);if(loaded&&activeMatch===key){onPeople?.();return}
  loaded=false;frame=null;activeMatch='';activeKits.clear();banked.clear();resolved.clear();careerJobs.clear();rows.clear();sideRows.clear();layer.cache.clear();identities={};byId.clear();metrics.atlasLoaded=0;metrics.decodedMiB=0;
  const packs=(await Promise.all(match.flatMap(({team,kit})=>['','-special','-moves'].map(async suffix=>{const dir=(import.meta.env?.BASE_URL??"/")+"qa/teams/"+team+'/'+kit+suffix;const res=await fetch(dir+'/meta.json?v=30');if(!res.ok){if(suffix)return null;throw Error(team+' '+kit+' bank unavailable')}return {team,kit,dir,meta:expandAtlasMeta(await res.json())}})))).filter(Boolean);
- details.clear();stances.clear();substitutes.clear();customIds.clear();
- await Promise.all([loadScenePeople(match),...match.map(loadStances),...match.map(loadDetails)]);
+ stageBanks.clear();details.clear();stances.clear();substitutes.clear();customIds.clear();
+ await Promise.all([loadScenePeople(match).then(()=>onPeople?.()),...match.map(loadStances),...match.map(loadDetails),...match.map(loadStage)]);
  const total=packs.reduce((n,p)=>n+p.meta.pageSizes.length,0);
  for(const {team,kit,dir,meta} of packs){
   for(const [id,profile] of Object.entries(meta.profiles)){identities[[team,kit,id].join('|')]=profile;byId.set([team,kit,profile.id].join('|'),{...profile,bankNumber:id.split('|')[1]});const [role,num]=id.split('|');(banked.get(team+'|'+kit)||banked.set(team+'|'+kit,[]).get(team+'|'+kit)).push({role,num,name:profile.name,id:profile.id})}
   const groups=Array.from({length:meta.pageSizes.length},()=>[]);meta.cells.forEach((c,i)=>groups[c.page].push(i));
   for(let first=0;first<groups.length;first+=2)await Promise.all(groups.slice(first,first+2).map(async(list,j)=>{const p=first+j,im=await image(dir+'/page-'+p+'.webp?v=30'/* (every page ships as lossless WebP: the same pixels as the PNG handoff, smaller; the metadata still says png) */);for(const i of list)indexFrame(team,meta.keys[i],meta.descriptors[i],{atlas:im,...meta.cells[i]});metrics.atlasLoaded++;metrics.decodedMiB+=im.naturalWidth*im.naturalHeight*4/1048576;progress?.(metrics.atlasLoaded,total)}));
  }
- activeMatch=key;activeKits=new Set(match.map(({team,kit})=>team+'|'+kit));loaded=true;
+ prepareMoves(byId,cv);activeMatch=key;activeKits=new Set(match.map(({team,kit})=>team+'|'+kit));loaded=true;
 }
 function addCustom(team,kit,role,num,profile,pack){
  activeMatch='';
+ if(role==='QB')stageBanks.set(team+'-'+kit,championSheet({...profile,role},team,kit,cv));
  if(['QB','WR','TE','RB'].includes(role)){
   const {c,names}=motionSheet(profile,team,kit,cv);
   register(team,kit,profile.id,c,{x:0,y:0,names});
@@ -115,18 +139,20 @@ function addCustom(team,kit,role,num,profile,pack){
  for(const key of [...rows.keys()])if(key.startsWith([team,role,num,kit].join('|')+'|'))rows.delete(key);
  for(let i=0;i<pack.keys.length;i++){const c=pack.cells[i];indexFrame(team,pack.keys[i],null,{...c,atlas:pack.pages[c.page]})}
  identities[[team,kit,role,num].join('|')]=profile;byId.set([team,kit,profile.id].join('|'),{...profile,bankNumber:num});
- metrics.decodedMiB+=pack.pages.reduce((n,c)=>n+c.width*c.height*4/1048576,0);
+ prepareMoves(byId,cv);metrics.decodedMiB+=pack.pages.reduce((n,c)=>n+c.width*c.height*4/1048576,0);
 }
 function choose(team,role,num,kit,cat,yaw,stage){
  if(cat==='idle'&&Math.abs(yaw)<20&&rows.has([team,role,num,kit,'detail'].join('|')))cat='detail';
  const list=rows.get([team,role,num,kit,cat].join('|'));if(!list?.length)return null;
- const order=cat.startsWith('contact_')?[0,2,4,1,3]:null;let best=null,cost=Infinity;for(const f of list){const score=Math.abs((order?.[stage]??stage)-(order?.[f.stage]??f.stage))*500+angle(yaw,f.yaw);if(score<cost){best=f;cost=score}}
- return best;
+ // Exact stage plus quantized view selects one stable directional pose.
+ const bucket=stage*361+Math.round(yaw+180);
+ if(list.hits?.has(bucket))return list.hits.get(bucket);
+ const order=cat.startsWith('contact_')?[0,2,4,1,3]:null;let best=null,cost=Infinity;for(const f of list){const score=Math.abs((order?.[stage]??stage)-(order?.[f.stage]??f.stage))*500+angle(yaw,f.yaw);if(score<cost){best=f;cost=score}}if(Number.isFinite(bucket)&&!(list.hits?.size>=180))(list.hits??=new Map()).set(bucket,best);return best;
 }
 function stepMotion(S,dt,replay){
  const over=['tackle','fall','done'].includes(S.phase), qb=S.ents.QB, holder=S.ents[S.ball.holder], focus=holder||S.ball;
  for(const e of Object.values(S.ents)){
-  let m=motion.get(e.key);if(!m){m={x:e.x,y:e.y,phase:(Object.keys(S.ents).indexOf(e.key)*.173)%1,heading:e.side==='off'?90:-90,clock:0,speed:0,post:0};motion.set(e.key,m)}
+  let m=motion.get(e.key);if(!m){m={sig:signature(e.p),x:e.x,y:e.y,phase:(Object.keys(S.ents).indexOf(e.key)*.173)%1,heading:e.side==='off'?90:-90,clock:0,speed:0,post:0};motion.set(e.key,m)}
   let dx=e.x-m.x,dy=e.y-m.y,ds=Math.hypot(dx,dy),sp=ds/Math.max(.016,dt);
   // Movement follows the actual world displacement, including slide-to-spot,
   // not a lingering engine velocity after the simulation stops ticking.
@@ -144,7 +170,7 @@ function stepMotion(S,dt,replay){
   }
   if(over){if(m.whistle==null){m.whistle=m.clock;m.post=m.heading}m.postAge=m.clock-m.whistle}else{m.whistle=null;m.postAge=0}
   m.shift=null;m.act=null;m.lift=0;
-  if(!S.kind&&e.plant>0&&sp>1)m.phase=e.outside<0?.02:.52;
+  if(!S.kind&&e.plant>0&&sp>1&&!['X','SLOT','Z','TE','RB'].includes(e.key))m.phase=e.outside<0?.02:.52;
   if(!S.kind&&S.phase==='live'&&e.jam&&S.t<e.jam.until){
    const rival=S.ents[e.jam.other];
    if(rival&&Math.hypot(e.x-rival.x,e.y-rival.y)<2.75){
@@ -214,7 +240,7 @@ async function careerProfile(p){
  const look=p?.face?.career,role=POS_ROLE(p?.pos);if(!look||!role||role==='K'||role==='P')return null;
  const [cs,{normalize},{appearanceFrom}]=await Promise.all([import('./career-sprites.js'),import('./v26/appearance.js'),import('./careerAppearance.js')]);
  const a=normalize({...appearanceFrom(look),name:p.name,number:p.num,position:role}),q={...p,appearance:cs.teamAppearance(a)};
- return {cs,prof:{id:p.id,name:p.name,number:p.num,role,build:a.build,appearance:rosterAppearance(q,role),portrait:rosterAppearance(q,role,'portrait'),signature:fieldSignature(q,role)}};
+ return {cs,prof:{personality:look.personality||'Leader',id:p.id,name:p.name,number:p.num,role,build:a.build,appearance:rosterAppearance(q,role),portrait:rosterAppearance(q,role,'portrait'),signature:fieldSignature(q,role)}};
 }
 function careerLook(team,kit,p,progress){
  if(!p?.face?.career||!team)return Promise.resolve(false);
@@ -337,11 +363,53 @@ function actionFor(S,e,r,m){
  return {cat,stage,heading};
 }
 function drawFrame(ctx,c,dest){const [x,y,w,h]=dest;ctx.drawImage(c.atlas,c.x,c.y,c.w,c.h,x+c.ox*w/native.width,y+c.oy*h/native.height,c.w*w/native.width,c.h*h/native.height)}
+// Sample actual displacement every paint, independently of the 30 Hz pose controller.
+// Never restart a stride during an outside-foot plant or turn the hips to track a pass.
+function routeStep(S,e,m,cam){
+ if(S.kind||S.phase!=='live'||!['X','SLOT','Z','TE','RB'].includes(e.key)||S.ball.holder===e.key){m.feet=null;return}
+ const f=m.feet??={x:m.x,y:m.y,phase:m.phase,heading:m.heading,pace:0};
+ const dx=e.x-f.x,dy=e.y-f.y,d=Math.hypot(dx,dy);f.x=e.x;f.y=e.y;
+ if(d>0&&d<2){
+  const speed=Math.hypot(e.vx,e.vy);
+  const desired=headingOf(dx,dy);
+  f.heading=wrapAngle(f.heading+wrapAngle(desired-f.heading)*Math.min(1,d*6+.38));
+  f.pace=speed;
+  const stride=(speed<3.1?2.28:3.34)*Math.max(.8,cam.man||1);
+  f.phase=(f.phase+d/(stride*(.95+.05*m.sig.tempo)))%1;
+ }
+ if(m.speed<.2&&d===0&&Math.hypot(e.vx,e.vy)<.3)f.pace=0;
+ return f;
+}
 function player(ctx,cam,S,e,team,away){
  if(!frame||frame.S!==S||!team?.ab)return false;
  try{
   const r=layer.states.get(e.key),m=motion.get(e.key);if(!r||!m){metrics.legacy++;return false}
-  const kit=away?'away':'home',who=resolve(team.ab,kit,e.p,r.role);if(!who){metrics.legacy++;return false}r.number=who.number;frame.fx=cam.fx||1;const skill=!S.kind&&S.phase!=="done"&&carrierMove(S,e);if(skill){const at=Math.max(S.skillMove?.at??-1,S.move?.at??-1);if(m.moveAt!==at){m.moveAt=at;m.moveHeading=m.heading}}let a=skill?{...skill,heading:m.moveHeading}:(!S.kind&&choreography.highlight(S,e,r))||m.act||(S.kind?specialAction(S,e,r,m):actionFor(S,e,r,m)),yaw=visualYaw(a.heading*frame.fx),hit=choose(team.ab,r.role,r.number,kit,a.cat,yaw,a.stage);
+  const kit=away?'away':'home',who=resolve(team.ab,kit,e.p,r.role);if(!who){metrics.legacy++;return false}r.number=who.number;frame.fx=cam.fx||1;const skill=!S.kind&&S.phase!=="done"&&carrierMove(S,e);if(skill){const at=Math.max(S.skillMove?.at??-1,S.move?.at??-1);if(m.moveAt!==at){m.moveAt=at;m.moveHeading=m.heading}}let a=skill?{...skill,heading:m.moveHeading}:(!S.kind&&choreography.highlight(S,e,r))||m.act||(S.kind?specialAction(S,e,r,m):actionFor(S,e,r,m));
+  const feet=routeStep(S,e,m,cam);
+  if(feet&&feet.pace>.35&&!a.event&&!a.contact&&['run','look','jog','idle','ready','back'].includes(a.cat)){
+   const run=feet.pace>=3.1,diag=Math.abs(Math.sin(feet.heading*Math.PI/90))>.56;
+   a={cat:run?(a.cat==='look'&&!diag?'look':'run'):'jog',heading:feet.heading,stage:Math.floor(feet.phase*(run?6:4))};
+  }
+  let yaw=visualYaw(a.heading*frame.fx),hit=choose(team.ab,r.role,r.number,kit,a.cat,yaw,a.stage);
+  if(a.scorer||a.cat==='signal'&&a.elapsed!=null){
+   const id=[team.ab,kit,e.p.id].join('|'),dir=Math.sign(frame.fx);
+   const choice=m[a.scorer?'scoreStyle':'downStyle']??=(()=>{
+    const move=chooseMove(id,m.sig,!!a.scorer,dir);
+    return {move,frames:moveCells(id,move,dir)};
+   })();
+   const move=choice.move;
+   if(typeof move==='number'){
+    const step=Math.floor(a.elapsed*m.sig.tempo*(a.scorer?7:13));
+    hit=choice.frames?.[a.scorer?step%6:Math.min(5,step)]||hit;
+    m.lift=0;
+    metrics.lastCelebration=moveNames[move];
+   }else if(a.scorer){
+    const fresh=move==='bow'||move==='flex';
+    if(fresh)m.lift=0;
+    const stage=fresh?Math.min(4,Math.floor(a.elapsed*m.sig.tempo%1.15*5)):a.stage;
+    hit=choose(team.ab,r.role,r.number,kit,move,yaw,stage)||hit;
+   }
+  }
   if(!S.kind&&S.phase==='presnap'&&e.key==='QB'){
    hit=stanceCell(team.ab,kit,who.bid,Math.sign(frame.fx),0)||hit;
    a={cat:'snapReady'};
@@ -378,7 +446,7 @@ function player(ctx,cam,S,e,team,away){
   // Pair spacing is solved in actual world space by the existing contact
   // controller. Only the drawing anchor is corrected; native physics and ball
   // spot remain untouched. Grounded frames already have floor collision.
-  let off=r.offset||[0,0];
+  let off=feet&&['jog','look','run'].includes(a.cat)?[0,0]:r.offset||[0,0];
   if(a.cat==='dive'||a.cat==='slide'){
    const progress=clamp(1-(S.endAt-S.t-(S.slid?.9:1.1)+.4)/.4,0,1);
    off=[-(S.slid?.4:1.5)*(1-progress)**2,0];
@@ -397,7 +465,7 @@ function player(ctx,cam,S,e,team,away){
   }
   const walk=m.shift||[0,0],p=cam.toScreen(e.x+off[0]+walk[0],e.y+off[1]+walk[1]);ctx.imageSmoothingEnabled=false;
   const cell=litCell(hit.c,e,p,a.cat,(a.heading??m.heading)*frame.fx);
-  const bob=a.cat==='snapReady'?Math.sin(m.clock*4)*.024:0;
+  const bob=a.cat==='ready'&&['WR','RB','TE','DB'].includes(r.role)?Math.sin(m.clock*3.6*m.sig.tempo+6*m.sig.beat)*m.sig.energy*.042:a.cat==='snapReady'?Math.sin(m.clock*4*m.sig.tempo)*.032*m.sig.energy:0;
   drawFrame(ctx,cell,[Math.round(p[0]-native.anchorX*sc),Math.round(p[1]-native.anchorY*sc-((m.lift||0)+bob)*cam.s),Math.round(native.width*sc),Math.round(native.height*sc)]);
   metrics.exact++;metrics.actionCounts[a.cat]=(metrics.actionCounts[a.cat]||0)+1;
   if(m.speed>.5){metrics.movingFrames++;if(a.cat==='idle'||a.cat==='ready')metrics.staticMoving++}
@@ -437,5 +505,5 @@ function entranceActor(ctx,cut){
  const hit=choose(cut.team,p.role,p.bankNumber??p.number,cut.kit,cut.pose||'run',cut.yaw,Math.floor(cut.phase*(cut.pose==="jog"?4:6)));if(!hit)return false;
  const sc=cut.height/(1.76*native.scale);drawFrame(ctx,hit.c,[cut.footX-native.anchorX*sc,cut.footY-native.anchorY*sc,native.width*sc,native.height*sc]);return true;
 }
-export const hybrid={prepareCareer,prewarmCareer,prepareEntrance,entranceActor,canEnter:(team,kit,pid)=>enabled&&loaded&&byId.has([team,kit,pid].join('|')),scenePerson:(...args)=>enabled&&loaded&&drawScenePerson(...args),snapBall:S=>frame?.S===S?frame.snap:null,kickAge:S=>S&&frame?.S===S&&S.kind==='fg'?motion.get('K')?.exit?.age:0,shift:(S,e)=>frame?.S===S?motion.get(e.key)?.shift:null,init,addCustom,begin,player,sideline,hasTeam:(team,away)=>enabled&&loaded&&activeKits.has(team?.ab+'|'+(away?'away':'home')),attach:g=>{resetLight();game=g;layer.reset();motion.clear();choreography.reset();frame=null;lastState=null;lastTime=null;lastMode='';lastVisualAt=0},set(v){enabled=v;frame=null},get enabled(){return enabled},metrics:()=>({...metrics,...scenePeopleMetrics(),actionCounts:{...metrics.actionCounts},missingKeys:{...metrics.missingKeys},decodedMiB:+metrics.decodedMiB.toFixed(2),dynamicFrames:0,pending:0,lastStatus,estimatedDynamicMiB:0})};
+export const hybrid={stageCast,prepareCareer,prewarmCareer,prepareEntrance,entranceActor,canEnter:(team,kit,pid)=>enabled&&loaded&&byId.has([team,kit,pid].join('|')),scenePerson:(...args)=>enabled&&loaded&&drawScenePerson(...args),snapBall:S=>frame?.S===S?frame.snap:null,kickAge:S=>S&&frame?.S===S&&S.kind==='fg'?motion.get('K')?.exit?.age:0,shift:(S,e)=>frame?.S===S?motion.get(e.key)?.shift:null,init,addCustom,begin,player,sideline,hasTeam:(team,away)=>enabled&&loaded&&activeKits.has(team?.ab+'|'+(away?'away':'home')),attach:g=>{resetBags();resetLight();game=g;layer.reset();motion.clear();choreography.reset();frame=null;lastState=null;lastTime=null;lastMode='';lastVisualAt=0},set(v){enabled=v;frame=null},get enabled(){return enabled},metrics:()=>({...metrics,...scenePeopleMetrics(),actionCounts:{...metrics.actionCounts},missingKeys:{...metrics.missingKeys},decodedMiB:+metrics.decodedMiB.toFixed(2),dynamicFrames:0,pending:0,lastStatus,estimatedDynamicMiB:0})};
 globalThis.__hybridPaint=hybrid;

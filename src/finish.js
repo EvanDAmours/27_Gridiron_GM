@@ -94,18 +94,19 @@ export function finish(S,motion,teams,opts,contact,dt,flipped){
   }
   tx=Math.max(-8,Math.min(108,tx));ty=Math.max(-26,Math.min(26,ty));
   const dx=tx-e.x-w.x,dy=ty-e.y-w.y,d=Math.hypot(dx,dy);
-  const speed=(join?6.3:fg?4.7:bench?2.55:3.15)*(.8+.05*(i%5))*ease((t+(fg?.22:0))/.27)*Math.min(1,d/.65);
+  const leavingQB=bench&&e.key==='QB'&&(ev?.type==='int'||ev?.k==='int');
+  const speed=(leavingQB?1.88:join?6.3:fg?4.7:bench?2.55:3.15)*(.8+.05*(i%5))*ease((t+(fg?.22:0))/.27)*Math.min(1,d/.65);
   const step=hero?0:Math.min(d,speed*dt);
   if(d>.001){w.x+=dx*step/d;w.y+=dy*step/d}
-  w.phase=(w.phase+step*(bench?.46:.39))%1;
+  w.phase=(w.phase+step*(leavingQB?.59:bench?.46:.39))%1;
   m.shift=[w.x,w.y];m.speed=step/dt;
   if(hero||join&&d<.35){
-   const beat=(t+i*.09)%1.15;
-   m.lift=(winner?.56:.32)*Math.sin(Math.PI*sat((beat-.13)/.48));
-   const cat=hero&&td?(w.dance??=['flex','bow','celebrate1','celebrate2','celebrate3'][Math.abs((Number(e.p?.num)||i)+Math.floor(g.clock||0)+Math.round(S.t*20))%5]):'cheer';
+   const beat=(t*(m.sig?.tempo||1)+i*.09)%1.15;
+   m.lift=(winner?.56:.32)*(m.sig?.energy??1)*Math.sin(Math.PI*sat((beat-.13)/.48));
+   const cat=hero&&td?'celebrate1':'cheer';
    const fresh=cat==='bow'||cat==='flex';
    if(fresh)m.lift=0;
-   m.act={cat,stage:fresh?Math.min(4,Math.floor(t%1.15*5)):Math.min(3,Math.floor(beat*6)),heading:hero?0:headingOf(lead.x-e.x-w.x,lead.y-e.y-w.y),party:true};
+   m.act={cat,stage:fresh?Math.min(4,Math.floor((t*(m.sig?.tempo||1))%1.15*5)):Math.min(3,Math.floor(beat*6)),heading:hero?0:headingOf(lead.x-e.x-w.x,lead.y-e.y-w.y),party:true,scorer:hero&&td,elapsed:t};
   }else{
    const carrying=e===ball&&!S.kind&&['X','Z','TE','SLOT','RB','QB'].includes(e.key);
    const moving=m.speed>.15;
@@ -122,7 +123,7 @@ export function reactions(S,motion,states,contact,dt){
  const key=ev.type==='inc'?S.breakup?.key:ev.firstDown?S.ball.holder:null;
  const m=motion.get(key),role=states.get(key)?.role;
  if(!m)return;
- const belt=ev.type==='inc'&&role==='DB',point=ev.firstDown&&['WR','TE','RB'].includes(role)&&S.ents[key]?.side==='off';
+ const belt=ev.type==='inc'&&role==='DB',point=ev.firstDown&&['WR','TE','RB','QB'].includes(role)&&S.ents[key]?.side==='off';
  if(!belt&&!point){m.gestureAge=1;return}
  m.gestureAge=(m.gestureAge||0)+dt;
  const age=m.gestureAge-(contact?.car===key ? .19 : .025);
@@ -139,6 +140,6 @@ export function reactions(S,motion,states,contact,dt){
  }
  if(point)m.stoodUp=true;
  const t=age-(point&&contact?.car===key ? .14 : 0);
- m.act={cat:belt?'belt':'signal',heading:belt?0:60,stage:Math.min(7,Math.floor(t*10)),event:true};
- if(point)m.lastSignal=m.act;
+ m.act={cat:belt?'belt':'signal',heading:belt?0:60,stage:Math.min(7,Math.floor(t*10*(m.sig?.tempo||1))),event:true};
+ if(point){m.act.elapsed=t;m.lastSignal=m.act}
 }
