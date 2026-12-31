@@ -182,7 +182,7 @@ try {
   console.log(`Smoke test on ${url} as the ${TEAM}`);
   await page.goto(url);
   await page.waitForTimeout(1200);
-  await must("NEW GAME");
+  await must("FRANCHISE MODE");
   await page.locator("button", { hasText: TEAM }).first().click(); // SMOKE_TEAM=Chiefs npm run smoke: any club
   await page.locator("button", { hasText: "START YOUR" }).first().click(); // the career setup: Week 1, injuries on
   await page.waitForTimeout(1200);
@@ -259,7 +259,7 @@ try {
     phone.on("pageerror", (e) => perr.push(e.message));
     await phone.addInitScript(() => { localStorage.setItem("gm_intro_shown", "1"); sessionStorage.setItem("gm_preview", "1"); });
     await phone.goto(`${url}?mobile=1`); await phone.waitForTimeout(1200);
-    await phone.locator("button", { hasText: "NEW GAME" }).first().click(); await phone.waitForTimeout(600);
+    await phone.locator("button", { hasText: "FRANCHISE MODE" }).first().click(); await phone.waitForTimeout(600);
     // phones list one conference at a time: switch if the team is in the other one
     if (!(await phone.locator("button", { hasText: TEAM }).count())) await phone.locator("button", { hasText: /^NFC$/ }).first().click();
     await phone.locator("button", { hasText: TEAM }).first().click();

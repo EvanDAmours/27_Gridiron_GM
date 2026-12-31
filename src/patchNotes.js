@@ -3540,4 +3540,11 @@ export const PATCH_NOTES = [
     "The main menu's My Hall of Fame button is always there now, even before you've saved anyone on this device. Before, it only appeared once a player was saved, so there was nowhere to import a backup from.",
     "Import a save file on the main menu also accepts a Hall of Fame backup. It adds the players to My Hall of Fame and opens it.",
   ] },
+  { v: "10.52", date: "2026-12-31", title: "A retro home screen", notes: [
+    "The home screen takes on Career Mode's retro look: pixel lettering, chunky tiles, and 8-bit versions of the NFL shield and the Lombardi Trophy.",
+    "The tiles are Continue (your career and your franchise each get their own), Franchise Mode, Career Mode, My Hall of Fame, Arcade (quick play, with your Hall of Famers) and Import a Save File, which now has a full tile. Import takes a franchise, a career or a Hall of Fame backup.",
+    "Owner can fire you, and real or generated draft classes, moved from the home screen to the new franchise setup page. They only ever applied to a new franchise.",
+    "On a phone in the browser, a card explains how to add the game to your home screen, for full screen and offline play. On Android it can install the game directly. It goes away once you close it, and never shows when the game is opened from the home screen.",
+    "Sideways on a phone, the home screen splits into two columns so everything fits without scrolling.",
+  ] },
 ];

@@ -36,7 +36,7 @@ async function newFranchise(page, phone) {
   const clickT = async (t, w = 700) => { const b = page.locator("button:visible", { hasText: t }); if (await b.count()) { await b.first().dispatchEvent("click"); await page.waitForTimeout(w); return true; } return false; };
   await page.addInitScript(() => { localStorage.setItem("gm_intro_shown", "1"); sessionStorage.setItem("gm_preview", "1"); });
   await page.goto(url + (phone ? "?mobile" : "")); await page.waitForTimeout(1400);
-  await clickT("NEW GAME", 1200); if (phone) await clickT("NFC", 600);
+  await clickT("FRANCHISE MODE", 1200); if (phone) await clickT("NFC", 600);
   await page.locator("button", { hasText: "Giants" }).first().click(); await page.waitForTimeout(600);
   // Start today: injuries and snap shares in play, the realistic case
   await clickT("Start today", 800); await clickT("START YOUR", 4000);
