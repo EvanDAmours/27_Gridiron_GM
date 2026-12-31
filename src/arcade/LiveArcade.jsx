@@ -41,6 +41,11 @@ export default function LiveArcade({ g, userSide, watch, moments = false, onCloc
       /* the two clubs' player art (hybrid-paint.js, V30), in the kits they wear today, before the first frame; if it can't load (offline, say) the game plays with the classic sprites */
       try { hybrid.set(true); setLoading([0, 1]); await hybrid.init((n, tot) => { if (!dead) setLoading([n, tot]); }, [{ team: teams.h.ab, kit: "home" }, { team: teams.a.ab, kit: "away" }]); }
       catch (e) { hybrid.set(false); console.warn("V30 art unavailable, classic sprites", e); }
+      /* Career Mode: your player's own frames (from the look you designed) before the first snap, so his walk-out is
+         ready whenever he first gets in, even in the fourth quarter. Loaded from the browser in a moment; only the
+         very first time (or a new look or number) are they made here, with the bar showing it. */
+      const me = career?.player;
+      if (!dead && me) { try { setLoading([0, 1, me.name]); await hybrid.prepareCareer(teams[userSide].ab, userSide === "h" ? "home" : "away", me, (n, tot) => { if (!dead) setLoading([n, tot, me.name]); }); } catch { /* he plays as a stand-in */ } }
       if (dead) return; setLoading(null);
       const L = live.current;
       a = new ArcadeGame(ref.current, { skipMenu: true, live: { g, userSide, watch: L.watch, moments: L.moments, teams, night, fill, career, onCareer: (d, why) => cc.current?.(d, why), onEvent: (ev, off) => cb.current?.(ev, off), onClock: (c) => clk.current?.(c) } });
@@ -102,7 +107,7 @@ export default function LiveArcade({ g, userSide, watch, moments = false, onCloc
       {loading && <div aria-live="polite" style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 10, background: "#0b1220", pointerEvents: "none" }}>
         <Pix text={`${teams.a.ab} AT ${teams.h.ab}`} color="#ffd166" />
         <div style={{ width: 160, height: 8, background: "#1f2a3d", boxShadow: "inset 0 0 0 2px #3b4656" }}><div style={{ width: `${Math.round(100 * loading[0] / Math.max(1, loading[1]))}%`, height: "100%", background: "#9be29b" }} /></div>
-        <Pix text="SUITING UP" color="#cbd5e1" />
+        <Pix text={loading[2] ? `SUITING UP ${String(loading[2]).split(/\s+/).filter((w) => !/^(jr|sr|ii|iii|iv|v)\.?$/i.test(w)).pop().toUpperCase()}` : "SUITING UP"} color="#cbd5e1" />
       </div>}
       {/* the menu (from the MENU chip the game draws in its score strip, so nothing sits on the field):
           your defense's call, sim the rest of the game out (a second tap to be sure), full screen */}

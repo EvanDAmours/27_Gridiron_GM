@@ -3428,4 +3428,9 @@ export const PATCH_NOTES = [
     "New team logos for 24 clubs, redrawn as pixel art to match the game.",
     "Live games: a blocker who's been shed lets go of his man properly again, so the defender is free for a moment instead of staying stuck to him.",
   ] },
+  { v: "10.35", date: "2026-12-31", title: "Career: the walk-out, every time", notes: [
+    "Career Mode: your player's walk-out onto the field now plays on his first snap of every game, whenever it comes, even if he only gets in late in the fourth quarter. Before, it could be skipped if his field art wasn't ready yet.",
+    "Career Mode: his field art is now made ahead of time, quietly, while you're on the career home screen, and kept, so games start right away. If it isn't ready when you press play, the loading bar at kickoff ('Suiting up' and his name) finishes it first; that only happens once, or after you change his look or number.",
+    "Live games on a phone: the list under the field opens on Scoring instead of every play, so the screen stays clean. Plays is still one tap away.",
+  ] },
 ];

@@ -1814,7 +1814,7 @@ export default function EasyShell({ onCareerPaper = null, legacy = null, draftCl
 const clockOf = (s) => `${Math.floor((s || 0) / 60)}:${String((s || 0) % 60).padStart(2, "0")}`;
 const ORD = ["", "1st", "2nd", "3rd", "4th"];
 export function EasyLive({ TEAMS, ui, live, log, field, paused, onPause, speed, onSpeed, onFinish, onBack, onDone, callMode = "watch", onCallMode, onSimQuarter, box = null, fullLog = null, career = false, sbMvp = null }) {
-  const [tab, setTab] = useState("plays"), [boxOpen, setBoxOpen] = useState(false);
+  const [tab, setTab] = useState(MOBILE ? "scoring" : "plays"), [boxOpen, setBoxOpen] = useState(false); // (on a phone the scoring opens first: every play fills the screen; Plays is a tap away)
   const narrow = MOBILE, INK = "#151515";
   // Full screen (a phone): the field's own box grows to cover the screen (the game inside isn't moved or
   // restarted; it fits itself to the box), turn the phone for the wide view. Where the browser has real

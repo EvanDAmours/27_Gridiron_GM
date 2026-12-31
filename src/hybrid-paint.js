@@ -31,7 +31,7 @@ function indexFrame(team,k,d,c){
 let activeMatch='',activeKits=new Set();
 async function init(progress,match=[{team:'NYG',kit:'home'},{team:'NYG',kit:'away'}]){
  const key=JSON.stringify(match);if(loaded&&activeMatch===key)return;
- loaded=false;frame=null;activeMatch='';activeKits.clear();banked.clear();resolved.clear();careerAsk.clear();rows.clear();sideRows.clear();layer.cache.clear();identities={};byId.clear();metrics.atlasLoaded=0;metrics.decodedMiB=0;
+ loaded=false;frame=null;activeMatch='';activeKits.clear();banked.clear();resolved.clear();careerJobs.clear();rows.clear();sideRows.clear();layer.cache.clear();identities={};byId.clear();metrics.atlasLoaded=0;metrics.decodedMiB=0;
  const packs=(await Promise.all(match.flatMap(({team,kit})=>['','-special','-moves'].map(async suffix=>{const dir=(import.meta.env?.BASE_URL??"/")+"qa/teams/"+team+'/'+kit+suffix;const res=await fetch(dir+'/meta.json?v=30');if(!res.ok){if(suffix)return null;throw Error(team+' '+kit+' bank unavailable')}return {team,kit,dir,meta:expandAtlasMeta(await res.json())}})))).filter(Boolean);
  await loadScenePeople(match);
  const total=packs.reduce((n,p)=>n+p.meta.pageSizes.length,0);
@@ -114,24 +114,40 @@ let lastPhase='';
 const banked=new Map(),resolved=new Map();
 const fnv=s=>{let h=2166136261;for(const ch of String(s))h=Math.imul(h^ch.charCodeAt(0),16777619);return h>>>0};
 const POS_ROLE=p=>{const s=String(p||'').toUpperCase();return s==='QB'?'QB':/^(RB|HB|FB)$/.test(s)?'RB':s==='TE'?'TE':/^(WR|X|Z|SLOT)$/.test(s)?'WR':/^(LT|LG|C|RG|RT|OL|OT|OG|G|T)$/.test(s)?'OL':/^(DL|DE|DT|NT|EDGE)$/.test(s)?'DL':/^(LB|ILB|OLB|MLB)$/.test(s)?'LB':/^(CB|S|FS|SS|DB|NB)$/.test(s)?'DB':s==='K'?'K':s==='P'?'P':null};
-// A career player you designed (his look rides on p.face.career): his own frames, from the browser's cache if
-// they were baked before, else baked in the background (two workers) while he plays as a stand-in; he switches
-// to his own look the moment they're ready. Baked under his own key so no banked teammate's frames are touched.
-const careerAsk=new Set();
-async function careerLook(team,kit,p){
- const look=p?.face?.career,role=POS_ROLE(p?.pos);if(!look||!team||!role||role==='K'||role==='P')return false;
- const ask=[team,kit,p.id].join('|');if(careerAsk.has(ask))return false;careerAsk.add(ask);metrics.careerBake='start';
- try{
-  const [{bakeCareer,teamAppearance},{normalize},{appearanceFrom}]=await Promise.all([import('./career-sprites.js'),import('./v26/appearance.js'),import('./careerAppearance.js')]);
-  const a=normalize({...appearanceFrom(look),name:p.name,number:p.num,position:role}),q={...p,appearance:teamAppearance(a)};
-  const prof={id:p.id,name:p.name,number:p.num,role,build:a.build,appearance:rosterAppearance(q,role),portrait:rosterAppearance(q,role,'portrait'),signature:fieldSignature(q,role)};
-  metrics.careerBake='cache';let pack=await bakeCareer(team,kit,prof,null,true);if(!pack){metrics.careerBake='bake';pack=await bakeCareer(team,kit,prof,(n,tot)=>{metrics.careerBake=n+'/'+tot})}
+// A career player you designed (his look rides on p.face.career): his own frames, baked from that look once and
+// kept in the browser (career-sprites.js). The game loads them behind the kickoff loading bar (prepareCareer), so
+// his walk-out is ready for his first snap whenever it comes; the career home screen bakes them ahead of time
+// (prewarmCareer). If they're still missing on the field he plays as a stand-in and switches when they land.
+// Installed under his own key so no banked teammate's frames are touched.
+const careerJobs=new Map();
+async function careerProfile(p){
+ const look=p?.face?.career,role=POS_ROLE(p?.pos);if(!look||!role||role==='K'||role==='P')return null;
+ const [cs,{normalize},{appearanceFrom}]=await Promise.all([import('./career-sprites.js'),import('./v26/appearance.js'),import('./careerAppearance.js')]);
+ const a=normalize({...appearanceFrom(look),name:p.name,number:p.num,position:role}),q={...p,appearance:cs.teamAppearance(a)};
+ return {cs,prof:{id:p.id,name:p.name,number:p.num,role,build:a.build,appearance:rosterAppearance(q,role),portrait:rosterAppearance(q,role,'portrait'),signature:fieldSignature(q,role)}};
+}
+function careerLook(team,kit,p,progress){
+ if(!p?.face?.career||!team)return Promise.resolve(false);
+ const ask=[team,kit,p.id].join('|');if(careerJobs.has(ask))return careerJobs.get(ask);
+ metrics.careerBake='start';
+ const job=(async()=>{
+  const c=await careerProfile(p);if(!c)return false;const {cs,prof}=c,role=prof.role;
+  metrics.careerBake='cache';let pack=await cs.bakeCareer(team,kit,prof,null,true);
+  if(!pack){metrics.careerBake='bake';pack=await cs.bakeCareer(team,kit,prof,(n,tot)=>{metrics.careerBake=n+'/'+tot;progress?.(n,tot)})}
   if(!pack||!activeKits.has(team+'|'+kit))return false;
   const num='C'+p.num,keys=pack.keys.map(k=>{const s=k.split('|');s[1]=num;return s.join('|')});
   const was=activeMatch;addCustom(team,kit,role,num,{...prof,bankNumber:num},{...pack,keys});activeMatch=was;/* (the same matchup needs no reload for it) */
   for(const k of [...resolved.keys()])if(k.startsWith(team+'|'+kit+'|'))resolved.delete(k);
   metrics.careerBaked=(metrics.careerBaked||0)+1;return true;
- }catch(e){careerAsk.delete(ask);logError(e);return false}
+ })().catch(e=>{careerJobs.delete(ask);logError(e);return false});
+ careerJobs.set(ask,job);return job;
+}
+// before kickoff, after init: his frames for today's kit, installed (a first bake reports its progress)
+const prepareCareer=(team,kit,p,progress)=>enabled&&loaded?careerLook(team,kit,p,progress):Promise.resolve(false);
+// off the field (the career home screen): bake his home and away frames into the browser's store, one after the
+// other, if they aren't there already; nothing is loaded into the game
+async function prewarmCareer(team,p){
+ try{const c=await careerProfile(p);if(!c||!team)return;for(const kit of ['home','away'])await c.cs.ensureBaked(team,kit,c.prof)}catch{/* the game bakes it at kickoff instead */}
 }
 function resolve(team,kit,p,role){
  if(!p||!team)return null;const k=[team,kit,p.id??p.name,role||''].join('|');if(resolved.has(k))return resolved.get(k);
@@ -300,5 +316,5 @@ function entranceActor(ctx,cut){
  const hit=choose(cut.team,p.role,p.bankNumber??p.number,cut.kit,cut.pose||'run',cut.yaw,Math.floor(cut.phase*(cut.pose==="jog"?4:6)));if(!hit)return false;
  const sc=cut.height/(1.76*native.scale);drawFrame(ctx,hit.c,[cut.footX-native.anchorX*sc,cut.footY-native.anchorY*sc,native.width*sc,native.height*sc]);return true;
 }
-export const hybrid={prepareEntrance,entranceActor,canEnter:(team,kit,pid)=>enabled&&loaded&&byId.has([team,kit,pid].join('|')),scenePerson:(...args)=>enabled&&loaded&&drawScenePerson(...args),snapBall:S=>frame?.S===S?frame.snap:null,kickAge:S=>S&&frame?.S===S&&S.kind==='fg'?motion.get('K')?.exit?.age:0,shift:(S,e)=>frame?.S===S?motion.get(e.key)?.shift:null,init,addCustom,begin,player,sideline,hasTeam:(team,away)=>enabled&&loaded&&activeKits.has(team?.ab+'|'+(away?'away':'home')),attach:g=>{game=g;layer.reset();motion.clear();choreography.reset();frame=null;lastState=null;lastTime=null;lastMode='';lastVisualAt=0},set(v){enabled=v;frame=null},get enabled(){return enabled},metrics:()=>({...metrics,...scenePeopleMetrics(),actionCounts:{...metrics.actionCounts},missingKeys:{...metrics.missingKeys},decodedMiB:+metrics.decodedMiB.toFixed(2),dynamicFrames:0,pending:0,lastStatus,estimatedDynamicMiB:0})};
+export const hybrid={prepareCareer,prewarmCareer,prepareEntrance,entranceActor,canEnter:(team,kit,pid)=>enabled&&loaded&&byId.has([team,kit,pid].join('|')),scenePerson:(...args)=>enabled&&loaded&&drawScenePerson(...args),snapBall:S=>frame?.S===S?frame.snap:null,kickAge:S=>S&&frame?.S===S&&S.kind==='fg'?motion.get('K')?.exit?.age:0,shift:(S,e)=>frame?.S===S?motion.get(e.key)?.shift:null,init,addCustom,begin,player,sideline,hasTeam:(team,away)=>enabled&&loaded&&activeKits.has(team?.ab+'|'+(away?'away':'home')),attach:g=>{game=g;layer.reset();motion.clear();choreography.reset();frame=null;lastState=null;lastTime=null;lastMode='';lastVisualAt=0},set(v){enabled=v;frame=null},get enabled(){return enabled},metrics:()=>({...metrics,...scenePeopleMetrics(),actionCounts:{...metrics.actionCounts},missingKeys:{...metrics.missingKeys},decodedMiB:+metrics.decodedMiB.toFixed(2),dynamicFrames:0,pending:0,lastStatus,estimatedDynamicMiB:0})};
 globalThis.__hybridPaint=hybrid;
