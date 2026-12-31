@@ -1,3 +1,4 @@
+import {drawEntranceWeather} from './weather44.js';
 // Repeatable grass grain in ground coordinates. Only the near field needs
 // individual blades. Project a scan band at a time instead of per blade.
 let grass,ready;
@@ -67,6 +68,7 @@ export function field(ctx,cam,W,H,cut,polygon,line){
   }
  }
 
+ drawEntranceWeather(ctx,cam,W,H,cut.wx);
  const shade=ctx.createLinearGradient(0,cam.horizon,0,H);
  shade.addColorStop(0,'#0e253e68');shade.addColorStop(.45,'#152c3100');shade.addColorStop(1,'#021e3052');
  ctx.fillStyle=shade;ctx.fillRect(0,0,W,H);

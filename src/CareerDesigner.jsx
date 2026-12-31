@@ -8,7 +8,7 @@ import { CAREER_POS, CAREER_KEYS } from "./career.js";
 import { PlayerSpriteRenderer as R, STARTER, appearanceFrom } from "./careerAppearance.js";
 import Sparkles from "./Sparkles.jsx";
 import { creatorURL, creatorGems } from "./creatorSprite.js";
-import { options as V26 } from "./v26/appearance.js";
+import { options as V26, EQUIPMENT_COLORS as V26_EQ } from "./v26/appearance.js";
 import { ARCHETYPES, archetypeOf } from "./careerIdentity.js";
 import { BODY, HOMETOWNS, htText, bodyNote, homeClubs } from "./careerBody.js";
 import { PA_LABELS } from "./ui.jsx";
@@ -16,7 +16,10 @@ import { PA_LABELS } from "./ui.jsx";
 // ---- the creator's labels ----
 const LABELS = { darkBrown: "Dark brown", detroit: "Honolulu blue", royal: "Royal blue", none: "None", on: "On", shaved: "Shaved", "short-fade": "Short fade", "buzz-cut": "Buzz cut", "crew-cut": "Crew cut", "curly-top": "Curly top", "side-part": "Side part", "diamond-left": "Left stud", "diamond-right": "Right stud", "diamond-pair": "Both studs", diamond: "Diamond chain", silver: "Silver", tennis: "Diamond tennis", cuban: "Iced Cuban", "gold-cuban": "Gold Cuban", rope: "Gold rope", "gold-tennis": "Gold tennis", round: "Round diamond", princess: "Princess-cut diamond", hoop: "Diamond hoop", cross: "Cross", false: "Off", true: "On" };
 const label = (k, v) => v === "legacy" ? "Use stud preset" : k === "pendant" && v === "diamond" ? "Diamond pendant" : k === "facialHair" && v === "none" ? "Clean shaven" : k === "build" && v === "balanced" ? "Balanced" : (LABELS[v] || String(v).replaceAll("-", " ").replace(/^./, (s) => s.toUpperCase()));
-const PALETTES = { skinTone: R.palettes.SKIN_TONES, hairColor: R.palettes.HAIR_COLORS, facialHairColor: R.palettes.HAIR_COLORS, jerseyColor: R.palettes.JERSEY_COLORS, pantsColor: R.palettes.PANTS_COLORS, headbandColor: R.palettes.EQUIPMENT_COLORS, wristbandColor: R.palettes.EQUIPMENT_COLORS };
+// (gear colours: the field renderer's full set; "team" is his club's colour, "original" the kit's own)
+const GEAR_SW = { team: "linear-gradient(135deg,#1d48c8 50%,#ffbf13 50%)", original: "repeating-linear-gradient(135deg,#f4f4f0 0 6px,#ced1cc 6px 12px)", ...V26_EQ };
+const PALETTES = { skinTone: R.palettes.SKIN_TONES, hairColor: R.palettes.HAIR_COLORS, facialHairColor: R.palettes.HAIR_COLORS, jerseyColor: R.palettes.JERSEY_COLORS, pantsColor: R.palettes.PANTS_COLORS, headbandColor: { ...V26_EQ, ...R.palettes.EQUIPMENT_COLORS } };
+for (const k of ["wristbandColor", "armBandColor", "armSleeveColorLeft", "armSleeveColorRight", "elbowBandColor", "legSleeveColor", "sockColor", "cleatColor", "towelColor", "handWarmerColor"]) PALETTES[k] = GEAR_SW;
 const values = (k) => k === "eyeBlack" ? [false, true] : k === "headband" ? ["none", "on"] : R.options[k] || V26[k];
 const RANDOM_KEYS = ["build", "skinTone", "faceShape", "hairStyle", "hairColor", "facialHair", "facialHairColor", "headband", "headbandColor", "wristbands", "wristbandColor", "necklace", "necklace2", "necklace3", "pendant", "earrings", "leftEarring", "rightEarring", "grill", "grillCoverage", "gloves", "eyeBlack"];
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -41,8 +44,6 @@ const FACE = [
 ];
 const GEAR = [
   { k: "headband", f: 0.25, l: "Headband", thumb: "face", opts: (a) => [{ v: "none", patch: { headband: "none" }, label: "None", sel: a.headband === "none" }, ...Object.keys(R.palettes.EQUIPMENT_COLORS).map((c) => ({ v: c, patch: { headband: "on", headbandColor: c }, label: label("headbandColor", c), sel: a.headband !== "none" && a.headbandColor === c }))] },
-  { k: "wristbands", f: 0.52, l: "Wristbands", thumb: "body" },
-  { k: "wristbandColor", l: "Wrist colour", thumb: "swatch", hide: (a) => a.wristbands === "none" },
   { k: "gloves", f: 0.54, l: "Gloves", thumb: "body" },
   { k: "eyeBlack", f: 0.38, l: "Eye black", thumb: "face" },
   // (in the helmet: his tiles show it on, and picking one puts the preview's helmet on)
@@ -50,6 +51,29 @@ const GEAR = [
   { k: "mouthguard", f: 0.33, l: "Mouthguard", thumb: "face", helmet: true },
   { k: "jerseyColor", l: "Jersey", thumb: "swatch", career: true, note: "Your club's colours replace these on draft day." },
   { k: "pantsColor", l: "Pants", thumb: "swatch", career: true, note: "Your club's colours replace these on draft day." },
+];
+// sleeves, bands, socks, cleats and the rest of what he wears on the field (each shows on his game frames)
+const off = (k) => (a) => !a[k] || a[k] === "none";
+const KIT = [
+  { k: "wristbands", f: 0.52, l: "Wristbands", s: "Wrist", thumb: "body" },
+  { k: "wristbandColor", l: "Wrist colour", s: "Wrist col.", thumb: "swatch", hide: off("wristbands") },
+  { k: "armBands", f: 0.4, l: "Arm bands", s: "Bands", thumb: "body" },
+  { k: "armBandColor", l: "Band colour", s: "Band col.", thumb: "swatch", hide: off("armBands") },
+  { k: "armSleeveLeft", f: 0.44, l: "Left sleeve", s: "L sleeve", thumb: "body" },
+  { k: "armSleeveColorLeft", l: "Left sleeve colour", s: "L sl. col.", thumb: "swatch", hide: off("armSleeveLeft") },
+  { k: "armSleeveRight", f: 0.44, l: "Right sleeve", s: "R sleeve", thumb: "body" },
+  { k: "armSleeveColorRight", l: "Right sleeve colour", s: "R sl. col.", thumb: "swatch", hide: off("armSleeveRight") },
+  { k: "elbowBands", f: 0.46, l: "Elbow bands", s: "Elbow", thumb: "body" },
+  { k: "elbowBandColor", l: "Elbow colour", s: "Elbow col.", thumb: "swatch", hide: off("elbowBands") },
+  { k: "legSleeves", f: 0.74, l: "Leg sleeves", s: "Legs", thumb: "body" },
+  { k: "legSleeveColor", l: "Leg sleeve colour", s: "Leg col.", thumb: "swatch", hide: off("legSleeves") },
+  { k: "sockLength", f: 0.86, l: "Socks", thumb: "body" },
+  { k: "sockColor", l: "Sock colour", s: "Sock col.", thumb: "swatch" },
+  { k: "cleatColor", l: "Cleats", thumb: "swatch" },
+  { k: "towel", f: 0.6, l: "Towel", thumb: "body" },
+  { k: "towelColor", l: "Towel colour", s: "Towel col.", thumb: "swatch", hide: off("towel") },
+  { k: "handWarmer", f: 0.58, l: "Hand warmer", s: "Warmer", thumb: "body" },
+  { k: "handWarmerColor", l: "Warmer colour", s: "Warm. col.", thumb: "swatch", hide: off("handWarmer") },
 ];
 const BLING = [
   { k: "necklace", f: 0.6, l: "Chain 1", thumb: "face" },
@@ -60,11 +84,12 @@ const BLING = [
   { k: "rightEarring", f: 0.43, l: "Right ear", thumb: "face" },
   { k: "grill", f: 0.49, l: "Grill", thumb: "face" },
   { k: "grillCoverage", f: 0.49, l: "Grill fit", thumb: "face", hide: (a) => a.grill === "none" },
+  { k: "fieldJewellery", f: 0.6, l: "Bling on field", thumb: "body" },
 ];
 // his personality: the celebrations he picks (gestures38.js): one move on a first down, one on a touchdown
 const STYLE_SAYS = { Steady: "Calm and classy", Leader: "Fires up the team", Showboat: "All eyes on him", Spark: "Pure energy" };
 BLING.push({ k: "personality", l: "Celebrations", thumb: "text", opts: (a) => Object.keys(STYLES).map((s) => ({ v: s, patch: { personality: s }, label: s, sel: (a.personality || "Leader") === s, sub: [STYLE_SAYS[s], "1st down: " + MOVES[STYLES[s][0]], "TD: " + MOVES[STYLES[s][1]]] })) });
-const SECTIONS = [{ id: "player", n: "Player" }, { id: "face", n: "Face", cats: FACE }, { id: "gear", n: "Gear", cats: GEAR }, { id: "bling", n: "Bling", cats: BLING }];
+const SECTIONS = [{ id: "player", n: "Player" }, { id: "face", n: "Face", cats: FACE }, { id: "gear", n: "Gear", cats: GEAR }, { id: "kit", n: "Kit", cats: KIT }, { id: "bling", n: "Bling", cats: BLING }];
 const optsOf = (c, a) => c.opts ? c.opts(a) : optList(c.k).map((v) => ({ v, patch: { [c.k]: v }, label: label(c.k, v), sel: String(a[c.k]) === String(v) }));
 // columns for n tiles: a phone held upright, a phone on its side, a desktop
 const colsFor = (n, mode) => mode === "phone" ? (n <= 3 ? n : n === 4 ? 2 : n <= 9 ? 3 : 4) : mode === "land" ? (n <= 7 ? n : n <= 8 ? 4 : n <= 10 ? 5 : 7) : (n <= 4 ? n : n <= 6 ? 3 : n <= 8 ? 4 : 5);
@@ -346,7 +371,7 @@ export default function CareerDesigner({ app, setApp, first, setFirst, last, set
         <div className="opane">{head}{grid(cat, list)}{note}</div>
       </div>
     : <>
-        <div className="chips" role="tablist" aria-label={`${S.n} items`} style={{ "--c": mode === "land" ? cats.length : cats.length <= 6 ? 3 : 4 }}>{cats.map((c) => <button key={c.k} type="button" role="tab" aria-selected={c === cat} aria-current={c === cat ? "true" : undefined} onClick={() => pickCat(c.k)}>{c.l}</button>)}</div>
+        <div className="chips" role="tablist" aria-label={`${S.n} items`} style={{ "--c": mode === "land" ? (cats.length > 9 ? Math.ceil(cats.length / 2) : cats.length) : cats.length <= 6 ? 3 : 4 }}>{cats.map((c) => <button key={c.k} type="button" role="tab" aria-selected={c === cat} aria-label={c.l} aria-current={c === cat ? "true" : undefined} onClick={() => pickCat(c.k)}>{mode === "land" && c.s ? c.s : c.l}</button>)}</div>
         {head}{grid(cat, list)}{note}
       </>);
   const steps = <nav className={secs.length > 4 ? "steps five" : "steps"} aria-label="Creator steps" style={{ "--n": secs.length }}>{secs.map((s, i) => <button key={s.id} type="button" aria-current={s.id === S.id ? "step" : undefined} onClick={() => setSec(s.id)}><b>{i + 1}</b>{s.n}</button>)}</nav>;

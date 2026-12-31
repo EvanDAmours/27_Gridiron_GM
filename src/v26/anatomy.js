@@ -155,7 +155,7 @@ export function lowerBody(mesh,p,{pants,stripe,socksFor,waistScale=1,pantsStyle=
 // One connected surface for pads, sleeve, biceps, elbow, forearm and wrist.
 // This also makes mixed sleeve settings safe, because material assignment is
 // performed on the surface itself and cannot reveal an underlying skin tube.
-export function armSurface(mesh,p,r,{jersey,stripe,upper,fore,wristMat,elbowMat=null,sleeveStyle=null,shoulderNumber=null,numberInk=null,capProfile={id:"hybrid",width:.96,depth:.90,rise:.93,follow:.31}}){
+export function armSurface(mesh,p,r,{jersey,stripe,upper,fore,wristMat,bicepMat=null,elbowMat=null,sleeveStyle=null,shoulderNumber=null,numberInk=null,capProfile={id:"hybrid",width:.96,depth:.90,rise:.93,follow:.31}}){
  const {X,F,up,bulk:K}=p;
  const U=norm(sub(r.elbow,r.shoulder)),A=norm(sub(r.hand,r.elbow)),B=norm(add(U,A)),s=r.side==='right'?-1:1,mid=len(B)<.1?U:B;
  const surf=new Surface(),load=armLoads(r);
@@ -211,7 +211,7 @@ export function armSurface(mesh,p,r,{jersey,stripe,upper,fore,wristMat,elbowMat=
   [top(.117,.069,.069),jersey],
   [top(.128,.063,.068),upper],
   [top(.155,p.ball?.067:.065,p.ball?.072:.070),upper],
-  [top(.195,p.ball?.064:.063,p.ball?.069:.068),upper],
+  [top(.195,p.ball?.064:.063,p.ball?.069:.068),bicepMat||upper],
   [top(.235,.060,.064),upper],
   [top(.275,.051,.054),upper],
   [top(.298,.047,.053),upper],

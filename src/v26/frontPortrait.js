@@ -134,6 +134,12 @@ function render(ctx,raw,{team='NYG',kit='home',customKit=false,helmetOn=false}={
    Q([[17,108],[20,109],[19,119],[17,124],[16,124]],shade(eq,25));
    Q([[24,110],[27,110],[26,125],[23,125],[23,119]],shade(eq,-30));
   }
+  if(c.armBands==='both'||c.armBands===side){
+   const ink=c.armBandColor==='team'?jersey:EQUIPMENT_COLORS[c.armBandColor];
+   Q([[18,88],[34,91],[32,97],[17,94]],shade(ink,-34));
+   Q([[18,89],[32,92],[31,96],[17,93]],ink);
+   Q([[19,89],[22,90],[21,94],[18,93]],shade(ink,26));
+  }
   if(c.elbowBands==='both'||c.elbowBands===side){
    Q([[16,102],[29,105],[27,111],[16,108]],shade(band,-30));
    Q([[17,103],[28,106],[27,109],[17,107]],band);

@@ -1,3 +1,4 @@
+import {drawPrecipitation} from './weather44.js';
 import {stadiumCast} from "./entrance-life.js";
 import {field} from './entrance-turf.js';
 // A short presentation camera. Simulation coordinates and clocks stay frozen.
@@ -108,6 +109,7 @@ export function drawPlayerEntrance(ctx,viewport,cut,drawActor){
   const [footX,footY]=actor.hero?cleat(ctx,cam,px,py,h):[px,py];
   drawActor(ctx,{...actor,rearRun:actor.hero&&!cam.shot,footX,footY,height:h,phase:actor.hero?cam.phase:0,pose:actor.hero?cam.pose:'ready',yaw:actor.hero?cam.heading:cam.yaw(0,actor.side==='off'?1:-1)});
  }
+ drawPrecipitation(ctx,{W,H,fx:1},{wx:cut.wx,time:t,wind:cut.wind});
  // Letterboxing and a broadcast-style lower third identify the entering player.
  const bar=Math.max(18,H*.075);ctx.fillStyle='#080e17';ctx.fillRect(0,0,W,bar);ctx.fillRect(0,H-bar,W,bar);
  // The name card: the arcade's own block letters on a solid club-coloured plate, hard edges and the chunky

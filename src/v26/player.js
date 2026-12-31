@@ -117,8 +117,9 @@ export function buildPlayer(appearance={},opts={}){
   const upper=sleeve==='full'||sleeve==='upper'?sleeveMat:skin,fore=sleeve==='full'||sleeve==='forearm'?sleeveMat:skin;
   const U=norm(sub(r.elbow,r.shoulder)),A=norm(sub(r.hand,r.elbow)),s=r.side==='right'?-1:1;
   const wrist=sideOn(a.wristbands,r.side),wm=wrist?col(a,a.wristbandColor,u,'jersey'):fore;
+  const bicepMat=sideOn(a.armBands,r.side)?col(a,a.armBandColor,u,'jersey'):null;
   const elbowMat=sideOn(a.elbowBands,r.side)?col(a,a.elbowBandColor,u,'jersey'):null;
-  const armStart=mesh.tris.length;armTopologies.push(armSurface(mesh,p,r,{jersey,stripe,upper,fore,wristMat:wm,elbowMat,sleeveStyle:u.sleeveStyle,shoulderNumber:(opts.fieldNumbers??a.fieldNumbers)==='off'?null:a.number,numberInk:number,capProfile:equipment.cap}));armRanges.push([armStart,mesh.tris.length]);
+  const armStart=mesh.tris.length;armTopologies.push(armSurface(mesh,p,r,{jersey,stripe,upper,fore,wristMat:wm,bicepMat,elbowMat,sleeveStyle:u.sleeveStyle,shoulderNumber:(opts.fieldNumbers??a.fieldNumbers)==='off'?null:a.number,numberInk:number,capProfile:equipment.cap}));armRanges.push([armStart,mesh.tris.length]);
   const glove=a.gloves==='none'?skin:a.gloves==='white'||a.gloves==='original'?c(WHITE,'glove'):c(EQUIPMENT_COLORS[a.gloves]||WHITE,'glove');
   // Use the hand-authored 2D silhouette extruded onto the wrist. Closed grip,
   // relaxed hands and true open catching/blocking hands are distinct forms.

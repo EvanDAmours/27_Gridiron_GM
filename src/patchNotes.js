@@ -3514,4 +3514,11 @@ export const PATCH_NOTES = [
     "Each time you change a punt setting, it flashes in big letters over the chips: LEFT CORNER, BACKSPIN ON, PLACE IT and so on.",
     "Punt coverage and the return team stay on the field. On a corner punt that goes out of bounds, they stop at the sideline instead of running into the stands, and so does the returner.",
   ] },
+  { v: "10.47", date: "2026-12-31", title: "Full player kit and new weather", notes: [
+    "Career creator: a new Kit step with everything he wears on the field. That's wristbands, upper-arm bands, left and right arm sleeves (full, upper or forearm), elbow bands, leg sleeves, sock length and colour, cleat colour, a towel and a hand warmer, each with its own colour, including his team's colour.",
+    "Bling now has a Jewellery on field switch, to wear or leave off his chains and studs during games.",
+    "Everything you pick shows on your player on the field, in every animation, not only in the creator.",
+    "Gear colours: the full set of eleven colours now shows as swatches. Before, some showed as blank tiles.",
+    "Weather: new snow and rain. Light snow dusts the field and a blizzard buries it, with wind-driven flakes. Light rain darkens the turf and heavy rain leaves puddles and splashes. The snow and puddles stay fixed to the yard lines as the camera moves, and the weather also falls during the stadium flyover and the player entrance.",
+  ] },
 ];

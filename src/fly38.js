@@ -1,3 +1,4 @@
+import {drawPrecipitation} from './weather44.js';
 import {stadiumTile} from './entrance-stands.js';
 function bowl(home,away,night){
  const c=document.createElement('canvas');c.width=1200;c.height=928;
@@ -103,6 +104,7 @@ export function flyover(home,away,options={}){
   const shade=g.createLinearGradient(0,H-92,0,H);
   shade.addColorStop(0,'#06101a00');shade.addColorStop(1,'#06101af4');
   g.fillStyle=shade;g.fillRect(0,H-92,W,92);
+  drawPrecipitation(g,{W,H,fx:1},{wx:options.wx,time:t,reducedMotion:quiet}); // (V44 weather: falling over the stadium, under the labels)
   // (the arcade's block letters, like the scoreboard: no smooth type. Plotted once into a strip and reused
   // until the words or the screen change, not a few thousand little squares every frame)
   const status=ready?'TAP TO SKIP':progress>=1?'PREPARING PLAYERS':progress?'LOADING ROSTERS '+Math.round(progress*100)+'%':'PREGAME - LOADING ROSTERS';

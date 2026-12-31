@@ -1,3 +1,4 @@
+import {drawWeatherSurface,drawWeatherSplashes,drawPrecipitation,prepareWeather,weatherMetrics} from '../weather44.js';
 import {pulse,crowdLights} from '../broadcast37.js';
 import {fieldLight,castShadow,lightingTier} from '../light32.js';
 import {goalPost,pitch,endBowl} from './venue27.js';
@@ -33,8 +34,6 @@ const load = (k, act) => {
   if (imgs[key]) return imgs[key];
   const im = new Image(); im.src = `${BASE}${key}.webp`; imgs[key] = im; return im;
 };
-const grounds = {};
-const groundImg = (k) => grounds[k] || (grounds[k] = Object.assign(new Image(), { src: `${import.meta.env?.BASE_URL ?? "/"}weather/${k}.webp` }));
 export const preload = (team) => { const k = teamKey(team); if (k) { load(k); load(k, true); if (ACTS2[k]) load(k, 2); if (SCENE.teams[k]) { sceneImg(`${k}_home`); sceneImg(`${k}_away`); } } sceneImg("common"); if (globalThis.__hybridPaint?.enabled && !SCENE.teams[k]) sceneImg("NYG_home"); };
 // ---- the scene sheets: the ceremony and sideline people and props (sceneSprites.json) ----
 const sceneImgs = {};
@@ -581,32 +580,8 @@ function standsTile(u, needH, teams, pose) {
 // ---- the weather ----
 // Falling rain or snow over the whole picture (screen space, so no state: each drop's place is a
 // function of its index and the time), blown by the wind.
-export function drawWeather(ctx, cam, { wx, time = 0, wind } = {}) {
-  if (!wx || !(wx.rain || wx.snow)) return;
-  const { W, H } = cam, k = Math.max(1, Math.round(uiPx(cam) / 2)), wx_ = (wind?.x || 0) * 6 * (cam.fx || 1), wy_ = (wind?.y || 0) * 2;
-  if (wx.rain) {
-    const n = 90 * wx.rain, len = 9 * k; ctx.strokeStyle = `rgba(190,215,240,${0.28 + 0.1 * wx.rain})`; ctx.lineWidth = k; ctx.beginPath();
-    for (let i = 0; i < n; i++) { const sp = 520 + hash(i, 1) * 260, x = ((hash(i, 2) * (W + 200) + (wx_ + 60) * time) % (W + 200) + W + 200) % (W + 200) - 100, y = ((hash(i, 3) * H + sp * time) % H); ctx.moveTo(x, y); ctx.lineTo(x - (wx_ + 60) * 0.03 * k, y + len); }
-    ctx.stroke();
-    ctx.fillStyle = `rgba(20,30,45,${0.08 * wx.rain})`; ctx.fillRect(0, 0, W, H); // a grey day
-  }
-  if (wx.snow) {
-    // like the sim's field: light snow is gentle flurries; heavy snow a thick blizzard driven by the
-    // wind, with big soft flakes close to the camera
-    const heavy = wx.snow === 2, n = heavy ? 260 : 70, drift = heavy ? -70 + wx_ * 0.6 : wx_ * 0.6;
-    for (let i = 0; i < n; i++) {
-      const big = i % 7 === 0, sz = Math.max(1, Math.round(k * (big ? (heavy ? 4 : 3) : 1 + hash(i, 5) * (heavy ? 1.6 : 1.2))));
-      const fall = (big ? 90 : 45) + hash(i, 4) * (heavy ? 70 : 35), sway = Math.sin(time * (0.7 + hash(i, 9)) + i) * (heavy ? 10 : 16);
-      const x = (((hash(i, 6) * (W + 200) + drift * time + sway) % (W + 200)) + W + 200) % (W + 200) - 100, y = (hash(i, 7) * (H + 20) + fall * time) % (H + 20) - 10;
-      ctx.globalAlpha = big ? 0.55 : 0.75 + hash(i, 15) * 0.25; ctx.fillStyle = "#fff";
-      ctx.fillRect(Math.round(x - sz / 2), Math.round(y - sz / 2), sz, sz);
-      if (sz >= 3) { ctx.fillRect(Math.round(x - sz / 2 - 1), Math.round(y - sz / 2 + 1), sz + 2, Math.max(1, sz - 2)); ctx.fillRect(Math.round(x - sz / 2 + 1), Math.round(y - sz / 2 - 1), Math.max(1, sz - 2), sz + 2); } // (rounded)
-    }
-    ctx.globalAlpha = 1;
-    if (heavy) { ctx.fillStyle = "rgba(226,232,240,.07)"; ctx.fillRect(0, 0, W, H); } // the white-out haze
-  }
+export function drawWeather(ctx,cam,options={}){drawPrecipitation(ctx,cam,options)} // (V44: three depths of rain or snow, blown by the wind)
 
-}
 // The conditions under the scoreboard: the sky and the wind (its speed, and an arrow for which way
 // it blows relative to your drive: > at your back, < in your face).
 export function drawWxChip(ctx, cam, wx, wind) {
@@ -1009,22 +984,14 @@ function paintGround(ctx, cam, teams, opts, { apron, apronTop, nearEdge, wallTop
   }
   // the paint goes down first, so the snow lies over it and the rain pools on it
   paintField(ctx, cam, teams, yardAt, opts.sb);
-  // the weather on the turf: the same illustrated ground as the sim's live field (snow lying deep with
-  // cleared lanes, or in drifts; puddles and mud in the rain), laid on the field under the paint
-  const WX = opts.wx || {};
-  if (WX.rain) { ctx.fillStyle = `rgba(4,16,8,${WX.rain === 2 ? 0.24 : 0.14})`; ctx.fillRect(0, Math.round(top), W, Math.round(depth)); }
-  if (WX.rain || WX.snow) {
-    const kind = WX.snow ? (WX.snow === 2 ? "heavySnow" : "lightSnow") : WX.rain === 2 ? "heavyRain" : "lightRain", im = groundImg(kind);
-    if (im.complete && im.naturalWidth) {
-      // (the art is drawn for a 120 x 53.3-yard field; heavy snow's on a slightly bigger canvas)
-      const [gx, gy, gw, gh] = kind === "heavySnow" ? [-11.9, -HALF, 123.75, HALF * 2] : [-10, -HALF, 120, HALF * 2];
-      const [sx0, sy0] = cam.toScreen(gx, gy), [sx1, sy1] = cam.toScreen(gx + gw, gy + gh);
-      ctx.save(); ctx.beginPath(); ctx.rect(0, Math.round(top), W, Math.round(depth)); ctx.clip(); ctx.imageSmoothingEnabled = true;
-      ctx.drawImage(im, Math.round(sx0), Math.round(sy0), Math.round(sx1 - sx0), Math.round(sy1 - sy0)); ctx.restore(); ctx.imageSmoothingEnabled = false;
-    }
-    if (WX.snow) { ctx.fillStyle = "rgba(235,242,250,.35)"; ctx.fillRect(0, Math.round(apronTop), W, Math.round(apron)); ctx.fillRect(0, Math.round(top + depth), W, Math.round(nearEdge - top - depth)); } // snow on the team areas too
-    // the paint still shows through the drifts here and there: a faint second coat over the weather
-    ctx.save(); ctx.globalAlpha = WX.snow ? (WX.snow === 2 ? 0.32 : 0.45) : 0.55; paintField(ctx, cam, teams, yardAt, opts.sb); ctx.restore();
+  // the weather on the turf (V44, weather44.js): snow lying or puddles, fixed to the yard lines, with the paint
+  // showing through
+  const WX=opts.wx||{};
+  if(WX.rain||WX.snow){
+    ctx.save();ctx.beginPath();ctx.rect(0,apronTop,W,nearEdge-apronTop);ctx.clip();
+    drawWeatherSurface(ctx,cam,WX);ctx.restore();
+    ctx.save();ctx.globalAlpha=WX.snow?(WX.snow===2?.28:.42):.22;
+    paintField(ctx,cam,teams,yardAt,opts.sb);ctx.restore();
   }
   // the near sideline and the strip below it
   // both sidelines: the white boundary, and the dashed line of each team area
@@ -1062,8 +1029,7 @@ function groundLayer(ctx, cam, teams, opts, geo, yardAt) {
   const { s, top, H } = cam, WX = opts.wx || {}, dpr = Math.min(2,globalThis.devicePixelRatio||opts.dpr||1); // (the canvas's pixels to the camera's: not the transform, which carries the zoom)
   const y0 = Math.floor(geo.wallTop - 2), y1 = Math.ceil(geo.nearEdge + s * 0.5 + 2), Wc = Math.ceil(GROUND_YDS * s);
   const ready = (ab) => { const im = clubArt.has(ab) && logo(ab); return im && im.complete && im.naturalWidth ? 1 : 0; };
-  const gk = WX.snow ? (WX.snow === 2 ? "heavySnow" : "lightSnow") : WX.rain ? (WX.rain === 2 ? "heavyRain" : "lightRain") : null, gimg = gk && groundImg(gk);
-  const key = [cam.W, H, s, cam.sq, top, dpr, cam.fx || 1, teams.user?.ab, teams.user?.clr, teams.opp?.ab, teams.opp?.clr, HOME_OF(teams)?.ab, opts.sb || "", WX.rain || 0, WX.snow || 0, ready(teams.user?.ab), ready(teams.opp?.ab), ready(HOME_OF(teams)?.ab), gimg ? (gimg.complete && gimg.naturalWidth ? 1 : 0) : 2].join("|");
+  const key = [cam.W, H, s, cam.sq, top, dpr, cam.fx || 1, teams.user?.ab, teams.user?.clr, teams.opp?.ab, teams.opp?.clr, HOME_OF(teams)?.ab, opts.sb || "", WX.rain || 0, WX.snow || 0, weatherMetrics().weatherTextureBuilds, ready(teams.user?.ab), ready(teams.opp?.ab), ready(HOME_OF(teams)?.ab)].join("|"); // (a newly built weather surface repaints the cached ground)
   const mk = (w, h) => (typeof OffscreenCanvas !== "undefined" ? new OffscreenCanvas(w, h) : typeof document !== "undefined" && document.createElement ? Object.assign(document.createElement("canvas"), { width: w, height: h }) : null);
   let gc = groundCache.get(key);
   if (!gc) {
@@ -1120,6 +1086,7 @@ export function drawRetro(ctx, cam, S, teams, g, opts = {}) {
   // covering the whole field and slid under the camera, so a frame copies it instead of repainting it
   const yardAt = (x) => cam.toScreen(x, 0)[0]; // (the screen x of a yard line, either way round)
   groundLayer(ctx, cam, teams, opts, { apron, apronTop, nearEdge, wallTop, px }, yardAt);
+  drawWeatherSplashes(ctx,cam,{wx:opts.wx,time:opts.time||0});
   endStands(ctx, cam, teams, yardAt, { px, wallTop, nearEdge, cheer, time, night: opts.night });
   if(lightingTier())stadiumLight(ctx, cam, opts.night);
   fieldLight(ctx,cam,S,g,opts);
@@ -1841,8 +1808,8 @@ export function drawSbCard(ctx, cam, name, teams, age) {
 export function arrivalArt(home,away,wx={}){
  const art=[logo(home.ab),logo(away.ab),sceneImg('common')];
  for(const [t,kit] of [[home,'home'],[away,'away']])if(hasScene(t,kit==='away'))art.push(sceneImg(teamKey(t)+'_'+kit));
- if(wx.snow||wx.rain)art.push(groundImg(wx.snow?(wx.snow===2?'heavySnow':'lightSnow'):(wx.rain===2?'heavyRain':'lightRain')));
- return Promise.allSettled(art.map(im=>im.decode?.()));
+ art.push(prepareWeather(wx)); // (the weather surface, built off the main thread)
+ return Promise.allSettled(art.map(im=>im.decode?im.decode():im));
 }
 export function arrivalField(ctx,home,away,opts,people){
  const W=ctx.canvas.width,H=ctx.canvas.height,s=W/133,sq=.93,depth=2*HALF*sq*s,top=(H-depth)/2;
