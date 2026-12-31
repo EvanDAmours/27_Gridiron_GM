@@ -3451,4 +3451,16 @@ export const PATCH_NOTES = [
     "Career Mode: if you reach the end without naming him, the button takes you back to the name boxes.",
     "Career Mode: the locker room, where you change his look mid-career, uses the same new layout in your club's colours.",
   ] },
+  { v: "10.38", date: "2026-12-31", title: "Walk-outs before kickoff, cleaner games", notes: [
+    "Career Mode: your player's walk-out now plays before you see the field, including when you switch to full screen on a phone. While his walk-out is waiting, the game shows the sideline read-out instead of the field.",
+    "Career Mode: both teams are now drawn in the walk-out. Before, he ran out among shadows.",
+    "Career Mode: a backup's walk-out now plays when his drive comes up, before the play cards appear.",
+    "Live games: the confetti after a touchdown and the burst when a pass is caught are gone. The new player animations show the moment on their own.",
+    "Live games: stadium shading is off. It flickered on some phones and some player models didn't take it well.",
+    "Career Mode: the Development and Money tabs are gone, and the depth chart is read-only. The general manager and coaching staff make those calls; play well and earn their trust to move up.",
+    "Easy Mode and Career Mode: News has moved from the bottom of the home screen to its own tab under League.",
+    "Playoffs: club logos in the bracket are bigger and sharp on phones and desktop.",
+    "Career Mode: the veteran storylines now change your player when they happen, and the card says exactly what changed (for example: +2 OVR, +2 Read Def, +3 coach trust). Working with a veteran raises his weakest reads and technique skills, winning a cold one over raises them more, and a locker-room fight costs ratings and the coaches' trust.",
+    "Small phones: the main tabs and the six League tabs fit without cutting off any labels.",
+  ] },
 ];

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mentorFor, mentorDue, mentorMood, mentorBeat, beatDue, mentorGains, sameName, offerText } from "../src/careerMentor.js";
+import { mentorFor, mentorDue, mentorMood, mentorBeat, beatDue, mentorGains, sameName, offerText, beatEffect, effectLine } from "../src/careerMentor.js";
 
 const me = { id: 1, name: "Darren Goff", age: 22, ovr: 70, pos: "QB", posAttrs: { readDef: 60, decisions: 62, pocketAwr: 64, armStr: 80 } };
 const vet = { id: 2, name: "Jared Goff", age: 32, ovr: 86, pos: "QB" };
@@ -47,4 +47,17 @@ test("what he learned shows at the birthday, more if he won a cold one over", ()
   assert.equal(mentorGains({ yr: 2026, status: "feud", beat: true }, me, skills, 2026), null);
   assert.equal(mentorGains({ yr: 2026, status: "on" }, me, skills, 2026), null, "never got to the moment (cut, traded)");
   assert.equal(mentorGains({ yr: 2025, status: "on", beat: true }, me, skills, 2026), null);
+});
+
+test("the moment pays out there and then, and says what it did", () => {
+  const skills = ["readDef", "decisions", "pocketAwr"];
+  const warm = beatEffect("on", me, skills, fixed(0)), won = beatEffect("turned", me, skills, fixed(0)), feud = beatEffect("feud", me, skills, fixed(0)), off = beatEffect("off", me, skills);
+  assert.deepEqual(Object.keys(warm.attrs), ["readDef", "decisions"]); assert.ok(warm.ovr > 0 && warm.trust > 0);
+  assert.ok(won.ovr > warm.ovr && Object.keys(won.attrs).length === 3 && won.attrs.readDef > warm.attrs.readDef);
+  assert.ok(feud.ovr < 0 && feud.trust < 0 && Object.values(feud.attrs).every((d) => d < 0));
+  assert.deepEqual(off, { trust: 0, ovr: 0, attrs: {} });
+  assert.equal(effectLine(warm, (k) => ({ readDef: "Read Def", decisions: "Decisions" })[k]), "+2 OVR, +2 Read Def, +2 Decisions, +3 coach trust");
+  assert.match(effectLine(feud), /^-1 OVR, -2 readDef, -2 decisions, -8 coach trust$/);
+  assert.match(effectLine(off), /No change/);
+  assert.equal(mentorGains({ yr: 2026, name: "Jared Goff", status: "on", beat: true, paid: true }, me, skills, 2026), null, "not paid twice at the birthday");
 });

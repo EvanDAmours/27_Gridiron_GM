@@ -355,7 +355,7 @@ export default function EasyShell({ onCareerPaper = null, legacy = null, draftCl
   // Team and League, in the Playoffs tab's look: a page's views (and a stat pick) on one slim strip of equal
   // cells, the one you're on filled (a phone gets the short labels); a section's title on a ruled line;
   // a help note as one quiet line.
-  const Seg = ({ items, on, set, mb = 12 }) => <div role="tablist" style={{ display: "grid", gridTemplateColumns: `repeat(${items.length}, minmax(0,1fr))`, background: "#f6f4ea", boxShadow: "inset 0 0 0 2px #1a1a1a, 3px 3px 0 #0a1f6b", marginBottom: mb }}>{items.map(([k, l, s], i) => { const a = on === k; return <button key={k} role="tab" aria-selected={a} title={l} className="ez-btn" onClick={() => set(k)} style={{ ...PH, fontSize: narrow ? 12 : 14, fontWeight: 700, padding: narrow ? "8px 1px" : "9px 6px", border: 0, minWidth: 0, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", background: a ? "#1d4ed8" : "transparent", color: a ? "#fff" : INK, boxShadow: [i ? "inset 2px 0 0 #1a1a1a" : "", a ? "inset 0 -3px 0 #0b2a8f, inset 0 2px 0 #1a1a1a" : ""].filter(Boolean).join(", ") || "none", cursor: "pointer" }}>{narrow && s ? s : l}</button>; })}</div>;
+  const Seg = ({ items, on, set, mb = 12 }) => <div role="tablist" style={{ display: "grid", gridTemplateColumns: items.length > 5 ? items.map(() => "minmax(min-content,auto)").join(" ") : `repeat(${items.length}, minmax(0,1fr))`, background: "#f6f4ea", boxShadow: "inset 0 0 0 2px #1a1a1a, 3px 3px 0 #0a1f6b", marginBottom: mb }}>{items.map(([k, l, s], i) => { const a = on === k; return <button key={k} role="tab" aria-selected={a} title={l} className="ez-btn" onClick={() => set(k)} style={{ ...PH, fontSize: narrow ? 12 : 14, fontWeight: 700, padding: narrow ? "8px 1px" : "9px 6px", border: 0, minWidth: 0, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", background: a ? "#1d4ed8" : "transparent", color: a ? "#fff" : INK, boxShadow: [i ? "inset 2px 0 0 #1a1a1a" : "", a ? "inset 0 -3px 0 #0b2a8f, inset 0 2px 0 #1a1a1a" : ""].filter(Boolean).join(", ") || "none", cursor: "pointer" }}>{narrow && s ? s : l}</button>; })}</div>;
   const Sec = ({ children, right = null, mt = 0 }) => <div style={{ display: "flex", alignItems: "center", gap: 8, margin: `${mt}px 0 6px` }}><span style={{ ...PH, fontSize: 12, fontWeight: 700, letterSpacing: 1, color: "#444", textTransform: "uppercase", whiteSpace: "nowrap" }}>{children}</span><span style={{ flex: 1, height: 2, background: "#d6cc9c", minWidth: 12 }} />{right}</div>;
   const Hint = ({ children }) => <div style={{ ...SERIF, fontSize: 13, color: "#666", lineHeight: 1.4, margin: "0 0 8px" }}>{children}</div>;
   const Chips = ({ items, on, set }) => <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 12 }}>{items.map(([k, l]) => <button key={k} className="ez-btn" onClick={() => set(k)} style={{ fontSize: 14, padding: "6px 12px", background: on === k ? "#1d4ed8" : "#e8ecf5", color: on === k ? "#fff" : INK, boxShadow: on === k ? "0 3px 0 #0b2a8f" : "0 3px 0 #c5ccdc" }}>{l}</button>)}</div>;
@@ -837,8 +837,6 @@ export default function EasyShell({ onCareerPaper = null, legacy = null, draftCl
           {me && upgrades(me)}
           {business()}
           {one && recent}
-          <div style={{ marginTop: 14, marginBottom: 4, fontSize: 16 }}><Mark>News</Mark></div>
-          {(log || []).filter((l) => career || !/INJUR|injur|placed on IR/.test(String(l))).slice(0, one ? 4 : 5).map((l, i) => <div key={i} style={{ ...SERIF, fontSize: 14, lineHeight: 1.35, padding: "4px 2px", borderBottom: "2px solid #e4e4dc", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{String(l)}</div>)}
     </>;
     /* a phone held sideways: one screen, no scrolling. Left, his card in short (name, ratings, the two bars, his
        line this year and for his career in one table, the Hall of Fame bar) and as many recent games as fit; right,
@@ -855,7 +853,7 @@ export default function EasyShell({ onCareerPaper = null, legacy = null, draftCl
       const td = { ...NUM, fontSize: 14, textAlign: "right", padding: "1px 0 1px 4px", whiteSpace: "nowrap" }, th = { ...PH, fontSize: 10, color: "#666", textAlign: "right", fontWeight: 600, padding: "0 0 1px 4px", whiteSpace: "nowrap" };
       const lineRow = (label, L) => <tr><td style={{ ...PH, fontSize: 11, color: "#555", padding: "1px 0", whiteSpace: "nowrap" }}>{label}</td><td style={td}>{(L.gp || 0).toLocaleString()}</td>{cols.map(([k]) => <td key={k} style={td}>{(L[k] || 0).toLocaleString()}</td>)}</tr>;
       const head = (s) => <div style={{ marginTop: 8, marginBottom: 2, fontSize: 15 }}><Mark>{s}</Mark></div>;
-      const news = (log || []).filter((l) => career || !/INJUR|injur|placed on IR/.test(String(l))).slice(0, 8), small = typeof window !== "undefined" && window.innerWidth < 760; // (an SE on its side: the club's logo makes room for the opponent)
+      const small = typeof window !== "undefined" && window.innerWidth < 760; // (an SE on its side: the club's logo makes room for the opponent)
       return (
         <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)", gap: 14, height: "100%" }}>
           <div style={{ display: "flex", flexDirection: "column", minHeight: 0 }}>
@@ -920,7 +918,6 @@ export default function EasyShell({ onCareerPaper = null, legacy = null, draftCl
               {upgrades(me, true)}
               {business()}
             </div>
-            <FitList items={news} rowH={27} headH={27} head={head("News")} render={(l) => <div style={{ ...SERIF, fontSize: 13.5, lineHeight: "25px", padding: "0 2px", borderBottom: "2px solid #e4e4dc", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{String(l)}</div>} />
           </div>
         </div>);
     }
@@ -1000,8 +997,6 @@ export default function EasyShell({ onCareerPaper = null, legacy = null, draftCl
           {!narrow && recapCard()}
           <div style={{ marginBottom: 6, fontSize: 16 }}><Mark>Recent games</Mark></div>
           {games.length ? games.slice(0, narrow ? 3 : 4).map(gameRow) : <div style={{ ...SERIF, fontSize: 16, padding: "6px 2px" }}>No games played yet.</div>}
-          <div style={{ margin: "16px 0 6px", fontSize: 16 }}><Mark>News</Mark></div>
-          {(log || []).filter((l) => career || !/INJUR|injur|placed on IR/.test(String(l))).slice(0, narrow ? 4 : 5).map((l, i) => <div key={i} style={{ ...SERIF, fontSize: 15, lineHeight: 1.4, padding: "5px 2px", borderBottom: "2px solid #e4e4dc", overflow: "hidden", textOverflow: "ellipsis", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical" }}>{String(l)}</div>)}
         </div>
       </div>
     );
@@ -1036,20 +1031,20 @@ export default function EasyShell({ onCareerPaper = null, legacy = null, draftCl
       <div style={{ maxWidth: 260 }}><Seg items={[["offense", "Offense"], ["defense", "Defense"]]} on={side} set={(v) => { setS("lineup", v); setSlot(null); }} /></div>
       <div style={{ display: "grid", gridTemplateColumns: narrow ? "minmax(0,1fr)" : "minmax(0,1.2fr) minmax(0,1fr)", gap: narrow ? 16 : 30, alignItems: "start" }}>
         <div>
-          <Sec right={<span style={{ ...SERIF, fontSize: 13, color: "#666" }}>tap a spot to change it</span>}>Your starters</Sec>
-          {list.map(([label, pos, i]) => { const p = starterAt(pos, i); const on = slot && slot[0] === label; return (
-            <Row key={label} onClick={() => setSlot(on ? null : [label, pos, i])} style={{ gap: 12, background: on ? "#fff6c2" : undefined }}>
+          <Sec right={career ? <span style={{ ...SERIF, fontSize: 13, color: "#666" }}>set by the coaching staff</span> : <span style={{ ...SERIF, fontSize: 13, color: "#666" }}>tap a spot to change it</span>}>{career ? "Starters" : "Your starters"}</Sec>
+          {list.map(([label, pos, i]) => { const p = starterAt(pos, i); const on = !career && slot && slot[0] === label; return (
+            <Row key={label} onClick={career ? undefined : () => setSlot(on ? null : [label, pos, i])} style={{ gap: 12, background: on ? "#fff6c2" : career && p?.id === career.pid ? "#e6f6e9" : undefined }}>
               <span style={{ ...NUM, fontSize: 15, width: 48, color: "#1d4ed8" }}>{label}</span>
               {p ? <><Face p={p} size={38} /><span style={{ ...CLUB, fontSize: 16, flex: 1, minWidth: 0, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{p.name}</span><span style={{ ...NUM, fontSize: 16 }}>{p.ovr}</span></> : <span style={{ ...SERIF, flex: 1, color: "#888" }}>Nobody</span>}
-              <span style={{ ...PH, fontSize: 13, color: "#1d4ed8", width: 54, textAlign: "right" }}>{on ? "Close" : "Change"}</span>
+              {!career && <span style={{ ...PH, fontSize: 13, color: "#1d4ed8", width: 54, textAlign: "right" }}>{on ? "Close" : "Change"}</span>}
             </Row>); })}
           <Sec mt={14} right={<span style={{ ...SERIF, fontSize: 13, color: "#666" }}>best rating at each spot</span>}>Set by the staff</Sec>
           {auto.map(([label, poses, idx]) => { const ps = idx ? poses.flatMap((pos, k) => (poses.length > 1 ? [starterAt(pos, idx[k])] : idx.map((j) => starterAt(pos, j)))).filter(Boolean) : poses.map((pos) => starterAt(pos, 0)).filter(Boolean); return (
             <div key={label} style={{ ...SERIF, fontSize: 15, padding: "6px 4px", borderBottom: "2px solid #e4e4dc" }}><b>{label}:</b> {ps.map((p) => `${p.name} (${p.ovr})`).join(", ")}</div>); })}
-          <div style={{ marginTop: 12 }}><button className="ez-btn" onClick={() => { setEzPicks({}); setSlot(null); }} style={{ fontSize: 14, padding: "7px 12px", background: "#e8ecf5", color: INK, boxShadow: "0 3px 0 #c5ccdc" }}>Let the staff pick everyone</button></div>
+          {!career && <div style={{ marginTop: 12 }}><button className="ez-btn" onClick={() => { setEzPicks({}); setSlot(null); }} style={{ fontSize: 14, padding: "7px 12px", background: "#e8ecf5", color: INK, boxShadow: "0 3px 0 #c5ccdc" }}>Let the staff pick everyone</button></div>}
         </div>
         <div>
-          {slot ? <>
+          {career ? <Hint>The coaching staff set the depth chart from who's playing best in practice and on Sundays. Play well and earn their trust to move up it.</Hint> : slot ? <>
             <Sec>Pick your {slot[0]}</Sec>
             {roster.filter((p) => p.pos === slot[1]).sort((a, b) => b.ovr - a.ovr).map((p) => { const now = starterAt(slot[1], slot[2])?.id === p.id; return playerRow(p, <><span style={{ ...NUM, fontSize: 16 }}>{p.ovr}</span>{now && <span style={{ ...PH, fontSize: 12, color: "#22a447" }}>Starting</span>}</>, () => choose(slot[1], slot[2], p.id)); })}
           </> : <Hint>{side === "offense" ? "You pick the QB, RB, two outside receivers, the slot and the TE. The staff set the line: the five best linemen, each where he helps most." : "You pick both ends, the middle linebacker, three corners (CB3 is the nickel, inside on passing downs) and a safety. The staff set the rest by rating."}</Hint>}
@@ -1303,9 +1298,9 @@ export default function EasyShell({ onCareerPaper = null, legacy = null, draftCl
       if (!g) return <div key={key} style={{ ...wrap, border: "2px dashed #9ca3af", boxShadow: "none", background: "#f6f6f1", ...PH, fontSize: 13, color: "#888", textAlign: "center", padding: narrow ? "16px 4px" : "17px 4px" }}>TBD</div>;
       const played = g.hs != null && g.as != null, open = played && (g.boxH || g.boxA);
       const row = (id, pts) => { const won = played && g.w === id, lost = played && g.w !== id, me = id === ui;
-        return <div style={{ display: "flex", alignItems: "center", gap: narrow ? 4 : 5, padding: narrow ? "4px 5px" : "5px 6px", background: me ? "#fff9c4" : undefined, opacity: lost ? 0.55 : 1 }}>
+        return <div style={{ display: "flex", alignItems: "center", gap: narrow ? 4 : 5, padding: narrow ? "2px 5px" : "3px 6px", background: me ? "#fff9c4" : undefined, opacity: lost ? 0.55 : 1 }}>
           <span style={{ ...NUM, fontSize: 11, color: "#888", width: 9, textAlign: "right", flexShrink: 0 }}>{seedNo(id) || ""}</span>
-          <Logo ab={TEAMS[id]?.ab} size={narrow ? 20 : 22} />
+          <Logo ab={TEAMS[id]?.ab} size={narrow ? 24 : 26} />
           <span style={{ ...CLUB, flex: 1, minWidth: 0, fontSize: narrow ? 13.5 : 14.5, color: me ? INK : LINK, fontWeight: won ? 800 : 700, whiteSpace: "nowrap" }}>{TEAMS[id]?.ab}</span>
           {played && <span style={{ ...NUM, fontSize: narrow ? 15 : 16, color: won ? INK : "#888", minWidth: 20, textAlign: "right", flexShrink: 0, marginLeft: 3 }}>{pts}</span>}
         </div>; };
@@ -1313,8 +1308,8 @@ export default function EasyShell({ onCareerPaper = null, legacy = null, draftCl
         {row(g.a, g.as)}<div style={{ height: 2, background: "#e4e4dc" }} />{row(g.h, g.hs)}
       </div>;
     };
-    const bye = (c) => { const id = B.seeds[c][0], me = id === ui; return <div style={{ display: "flex", alignItems: "center", gap: narrow ? 4 : 6, padding: narrow ? "5px 5px" : "6px 7px", background: me ? "#fff9c4" : "#f6f6f1", border: "2px solid #111", boxShadow: "3px 3px 0 #0a1f6b" }}>
-      {!narrow && <span style={{ ...NUM, fontSize: 11, color: "#888", width: 11, textAlign: "right" }}>1</span>}<Logo ab={TEAMS[id]?.ab} size={narrow ? 20 : 24} />
+    const bye = (c) => { const id = B.seeds[c][0], me = id === ui; return <div style={{ display: "flex", alignItems: "center", gap: narrow ? 4 : 6, padding: narrow ? "3px 5px" : "4px 7px", background: me ? "#fff9c4" : "#f6f6f1", border: "2px solid #111", boxShadow: "3px 3px 0 #0a1f6b" }}>
+      {!narrow && <span style={{ ...NUM, fontSize: 11, color: "#888", width: 11, textAlign: "right" }}>1</span>}<Logo ab={TEAMS[id]?.ab} size={narrow ? 24 : 28} />
       <span style={{ ...CLUB, flex: 1, minWidth: 0, fontSize: narrow ? 13.5 : 15, color: me ? INK : LINK, whiteSpace: "nowrap" }}>{TEAMS[id]?.ab}</span>
       <span style={{ ...PH, fontSize: 10, color: "#7a5600", background: "#ffe08a", padding: "1px 3px", flexShrink: 0 }}>BYE</span></div>; };
     // ---- the tree: a column per round, joined by lines; AFC feeds right, NFC feeds left ----
@@ -1455,9 +1450,13 @@ export default function EasyShell({ onCareerPaper = null, legacy = null, draftCl
       </div>
     </>);
   };
+  // ---- League > News: the league's wire (it used to sit at the foot of Home) ----
+  const newsView = () => { const list = (log || []).filter((l) => career || !/INJUR|injur|placed on IR/.test(String(l))).slice(0, 40); return list.length
+    ? <div>{list.map((l, i) => <div key={i} style={{ ...SERIF, fontSize: 15, lineHeight: 1.4, padding: "6px 2px", borderBottom: "2px solid #e4e4dc" }}>{String(l)}</div>)}</div>
+    : <div style={{ ...SERIF, fontSize: 16, padding: "6px 2px" }}>No news yet. It comes in as the season goes.</div>; };
   const leagueView = () => (<>
-    <Seg items={[["leaders", "Leaders"], ["standings", "Standings"], ["power", "Power rankings", "Power"], ["scores", "Scores"], ["history", "History"]]} on={sub.league} set={(v) => setS("league", v)} />
-    {{ leaders: leadersView, standings: standingsView, power: powerView, scores: scoresView, history: leagueHistoryView }[sub.league]()}
+    <Seg items={[["news", "News"], ["leaders", "Leaders"], ["standings", "Standings"], ["power", "Power rankings", "Power"], ["scores", "Scores"], ["history", "History", "Past"]]} on={sub.league} set={(v) => setS("league", v)} />
+    {{ news: newsView, leaders: leadersView, standings: standingsView, power: powerView, scores: scoresView, history: leagueHistoryView }[sub.league]()}
   </>);
 
   // ---- Team > Stats: your players, and where your club ranks ----
@@ -1554,10 +1553,12 @@ export default function EasyShell({ onCareerPaper = null, legacy = null, draftCl
       </Row> : null; })}
     </div>);
   };
-  const teamView = () => (<>
-    <Seg items={[["roster", "Roster"], ["lineup", "Lineup"], ["stats", "Stats"], ["dev", "Development", "Dev"], ["money", "Contracts", "Money"], ["staff", "Staff"], ["history", "History", "Past"]]} on={sub.team} set={(v) => { setS("team", v); setSlot(null); setDevPick(null); }} />
-    {{ roster: rosterView, lineup: lineupView, stats: teamStatsView, dev: devView, money: contractsView, staff: staffView, history: franchiseView }[sub.team]()}
-  </>);
+  // (Career Mode: the GM and the staff run development, contracts and the depth chart, so a career shows the
+  // depth chart read-only and no Dev or Money tabs)
+  const teamView = () => { const t0 = career && (sub.team === "dev" || sub.team === "money") ? "roster" : sub.team; return (<>
+    <Seg items={[["roster", "Roster"], ["lineup", career ? "Depth chart" : "Lineup", career ? "Depth" : "Lineup"], ["stats", "Stats"], ...(career ? [] : [["dev", "Development", "Dev"], ["money", "Contracts", "Money"]]), ["staff", "Staff"], ["history", "History", "Past"]]} on={t0} set={(v) => { setS("team", v); setSlot(null); setDevPick(null); }} />
+    {{ roster: rosterView, lineup: lineupView, stats: teamStatsView, dev: devView, money: contractsView, staff: staffView, history: franchiseView }[t0]()}
+  </>); };
 
   // ---- Moves > Trade block: shop a player, answer the offers ----
   const tradeBlockView = () => {
@@ -1792,7 +1793,7 @@ export default function EasyShell({ onCareerPaper = null, legacy = null, draftCl
       </div>
       <div style={{ position: "relative", zIndex: 3, flex: 1, minHeight: 0, width: "100%", maxWidth: 1120, margin: "0 auto", padding: narrow ? "0 8px" : "0 24px", display: "flex", flexDirection: "column" }}>
         <nav style={{ display: "flex", alignItems: "flex-end" }}>
-          {tabs.map(([k, l], i) => { const on = view === k, dot = k === "moves" && (sp === "freeagency" || myCall || (shop?.cur?.list?.length > 0)); return <button key={k} onClick={() => { setView(k); setCard(null); if (k === "moves") setS("moves", sp === "draft" ? "draft" : sp === "freeagency" ? "fa" : sub.moves); }} aria-current={on ? "page" : undefined} style={{ flex: narrow ? "1 1 auto" : "0 0 auto", minWidth: 0, whiteSpace: "nowrap", cursor: "pointer", fontFamily: SANS, fontWeight: 800, fontSize: narrow ? (tabs.length > 6 ? 11.5 : 13) : (tabs.length > 6 ? 17 : 18), color: INK, padding: narrow ? (tabs.length > 6 ? "9px 2px 7px" : "9px 3px 7px") : (tabs.length > 6 ? "10px 18px 8px" : "10px 22px 8px"), background: on ? "#fbfbf8" : "linear-gradient(180deg,#6fa0cf,#4a7fb0)", border: "3px solid #111", borderBottom: on ? "3px solid #fbfbf8" : "3px solid #111", marginLeft: i ? -3 : 0, marginBottom: -3, position: "relative", zIndex: on ? 2 : 1, boxShadow: on ? "none" : "inset 0 2px 0 #ffffff55, inset 0 -3px 0 #0000002a" }}>{l}{dot && <span aria-label="needs you" style={{ display: "inline-block", width: 9, height: 9, background: "#ffb300", boxShadow: "0 0 0 2px #111", marginLeft: 6, verticalAlign: "middle" }} />}</button>; })}
+          {tabs.map(([k, l], i) => { const on = view === k, dot = k === "moves" && (sp === "freeagency" || myCall || (shop?.cur?.list?.length > 0)), tinyW = typeof window !== "undefined" && window.innerWidth < 360; /* (an SE: six tabs fit only in the smaller type) */ return <button key={k} onClick={() => { setView(k); setCard(null); if (k === "moves") setS("moves", sp === "draft" ? "draft" : sp === "freeagency" ? "fa" : sub.moves); }} aria-current={on ? "page" : undefined} style={{ flex: narrow ? "1 1 auto" : "0 0 auto", minWidth: 0, whiteSpace: "nowrap", cursor: "pointer", fontFamily: SANS, fontWeight: 800, fontSize: narrow ? (tabs.length > 6 || tinyW ? 11 : 13) : (tabs.length > 6 ? 17 : 18), color: INK, padding: narrow ? (tabs.length > 6 || tinyW ? "9px 1px 7px" : "9px 3px 7px") : (tabs.length > 6 ? "10px 18px 8px" : "10px 22px 8px"), background: on ? "#fbfbf8" : "linear-gradient(180deg,#6fa0cf,#4a7fb0)", border: "3px solid #111", borderBottom: on ? "3px solid #fbfbf8" : "3px solid #111", marginLeft: i ? -3 : 0, marginBottom: -3, position: "relative", zIndex: on ? 2 : 1, boxShadow: on ? "none" : "inset 0 2px 0 #ffffff55, inset 0 -3px 0 #0000002a" }}>{l}{dot && <span aria-label="needs you" style={{ display: "inline-block", width: 9, height: 9, background: "#ffb300", boxShadow: "0 0 0 2px #111", marginLeft: 6, verticalAlign: "middle" }} />}</button>; })}
         </nav>
         <main style={{ flex: 1, minHeight: 0, overflowY: "auto", background: "#fbfbf8", border: "3px solid #111", boxShadow: "6px 6px 0 #0a1f6b, inset 0 0 40px #0000000d", padding: narrow ? "14px 12px 16px" : "20px 28px 20px" }}>
           {page}

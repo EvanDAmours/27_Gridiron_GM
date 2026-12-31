@@ -51,10 +51,32 @@ export function mentorBeat(m, choice, me, rand = Math.random) {
 // the moment the season brings: once he's accepted, week seven (or later) of the regular season
 export const beatDue = (c, yr, sp, wk) => !!c?.mentor && c.mentor.yr === yr && c.mentor.status === "on" && !c.mentor.beat && sp === "regular" && wk >= MENTOR_WEEK;
 
-// what a season with him taught (at the birthday): the reads and technique of the position (the
+// What the moment does to him, there and then (and the card says so): { trust, ovr, attrs: { key: +/-n } }.
+// Warm: the extra work shows in his weakest reads-and-technique skills. Won over: more. A feud: the coaches
+// pull his reps, and it costs him. Head down: nothing either way. skills: his film skills, weakest first.
+export function beatEffect(status, me, skills = [], rand = Math.random) {
+  const young = (me?.age || 0) <= 23, attrs = {}, n = status === "turned" ? 3 : status === "on" || status === "feud" ? 2 : 0;
+  for (const k of skills.slice(0, n)) {
+    const v = me?.posAttrs?.[k]; if (typeof v !== "number") continue;
+    if (status === "feud") { if (v > 30) attrs[k] = -Math.min(v - 30, 2); }
+    else if (v < 99) attrs[k] = Math.min(99 - v, (status === "turned" ? 3 : 2) + Math.floor(rand() * 2));
+  }
+  const ovr = status === "turned" ? (young ? 3 : 2) : status === "on" ? (young ? 2 : 1) : status === "feud" ? -1 : 0;
+  return { trust: { on: 3, turned: 4, off: 0, feud: -8 }[status] ?? 0, ovr, attrs };
+}
+// the effect in words: "+2 OVR, +3 Read Def, +3 coach trust" (label: a skill key's name)
+export function effectLine(e, label = (k) => k) {
+  const sg = (d) => (d > 0 ? `+${d}` : `${d}`), bits = [];
+  if (e?.ovr) bits.push(`${sg(e.ovr)} OVR`);
+  for (const [k, d] of Object.entries(e?.attrs || {})) if (d) bits.push(`${sg(d)} ${label(k)}`);
+  if (e?.trust) bits.push(`${sg(e.trust)} coach trust`);
+  return bits.length ? bits.join(", ") : "No change to his ratings or the coaches' trust.";
+}
+
+// what a season with him taught (at the birthday; not when the moment already paid it out, as it does now): the reads and technique of the position (the
 // skills keys), more when a cold one was won over. Returns { ovr, attrs, name } or null.
 export function mentorGains(m, me, skills = [], yr, rand = Math.random) {
-  if (!m || m.yr !== yr || !["on", "turned"].includes(m.status) || !m.beat) return null;
+  if (!m || m.paid || m.yr !== yr || !["on", "turned"].includes(m.status) || !m.beat) return null;
   const big = m.status === "turned", young = (me.age || 0) <= 23;
   const ovr = (young ? 2 : 1) + (big ? 1 : 0);
   const attrs = {};

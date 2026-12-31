@@ -5,7 +5,7 @@ import React, { useState } from "react";
 import { MOBILE } from "./mobile.js";
 import { milestoneLabel, presserLines } from "./career.js";
 import { CAMPS, campOf, campScale, staffCamp } from "./careerCamp.js";
-import { offerText } from "./careerMentor.js";
+import { offerText, effectLine } from "./careerMentor.js";
 import { PA_LABELS } from "./ui.jsx";
 import { appearanceFrom, spriteURL, teamColors } from "./careerAppearance.js";
 import PixelLogo from "./PixelLogo.jsx";
@@ -263,7 +263,11 @@ export function MentorCard({ career, m, beat = false, team, num, me, vetPic = nu
         <div style={{ padding: narrow ? "12px 14px 14px" : "16px 20px 18px" }}>
           <div style={{ fontWeight: 700, fontSize: 13, color: "#666" }}>{sub}{m.mood && mode !== "offer" ? (m.status === "feud" ? " · a feud" : m.status === "turned" || m.mood === "warm" ? " · in his corner" : " · cold") : ""}</div>
           <div style={{ fontFamily: SERIF, fontSize: narrow ? 15 : 16, color: "#222", lineHeight: 1.45, marginTop: 6 }}>{body}</div>
-          {mode === "offer" && <div style={{ fontSize: 13, color: "#555", marginTop: 6 }}>A season learning from him helps his reads and technique when the off-season comes.</div>}
+          {mode === "offer" && <div style={{ fontSize: 13, color: "#555", marginTop: 6 }}>Midseason decides it. If the work takes, his reads and technique go up right then. If it turns into a fight, it costs him ratings and the coaches' trust.</div>}
+          {mode === "reply" && m.effect && (() => { const e = m.effect, net = (e.ovr || 0) + (e.trust || 0) + Object.values(e.attrs || {}).reduce((a, b) => a + b, 0), clr = net > 0 ? "#15803d" : net < 0 ? "#b91c1c" : "#555";
+            return <div style={{ marginTop: 10, padding: "7px 9px", background: net > 0 ? "#ecfdf3" : net < 0 ? "#fef2f2" : "#f4f4f0", boxShadow: `inset 0 0 0 2px ${clr}` }}>
+              <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: 0.5, color: clr }}>WHAT IT DID</div>
+              <div style={{ fontSize: 15, fontWeight: 700, color: "#222", lineHeight: 1.35, marginTop: 2 }}>{effectLine(e, (k) => PA_LABELS[k] || k)}</div></div>; })()}
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 14 }}>
             {mode === "reply" ? <Btn onClick={() => onAct("close")} style={{ flex: "1 1 160px" }}>Continue</Btn>
               : mode === "offer" ? <><Btn onClick={() => onAct("accept")} style={{ flex: "1 1 160px" }}>Learn from him</Btn><Btn kind="dark" onClick={() => onAct("decline")} style={{ flex: "1 1 160px" }}>Go my own way</Btn></>

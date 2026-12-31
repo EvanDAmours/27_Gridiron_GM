@@ -647,7 +647,7 @@ export class ArcadeGame {
     const key = `${g.plays}|${this.two ? 2 : 0}|${g.yard}|${g.down}|${g.toGo}|${this.snapRB?.id ?? ""}`;
     if (this.look?.key === key && this.look.g === g) return this.look;
     const keep = this.look?.g === g && this.look?.base === `${g.plays}|${this.two ? 2 : 0}|${g.yard}|${g.down}|${g.toGo}` ? this.look.scheme : null; // (a different back in: the same call)
-    let S = null; try { S = setupPlay(g, lineups(g, { rb: this.snapRB }), "run_inside", { scheme: keep || pickScheme({ g, tend: g.tendU }) }); } catch (e) { console.error(e); return null; }
+    let S = null; try { S = setupPlay(g, this.careerLineup(lineups(g, { rb: this.snapRB })), "run_inside", { scheme: keep || pickScheme({ g, tend: g.tendU }) }); } catch (e) { console.error(e); return null; }
     S.view = this.teams; S.userOff = !this.live?.watch;
     this.look = { g, key, base: key.split("|").slice(0, 5).join("|"), scheme: S.scheme, S, text: lookText(S) };
     if (this.cam) this.cam.camX = holdX(this.cam, S, this.mobile);
@@ -764,8 +764,9 @@ export class ArcadeGame {
   tryPlayerEntrance(){
     const source=this.live?.presentationPlayer||this.career;
     if(!source||this.playerEntrance||this.live?.watch||this.paused)return;
-    // Reuse the exact formation drawn under the play picker. Reserves wait for a real substitution.
-    const P=this.mode==='pick'&&!this.career&&source.role!=='backup'?this.lookFor()?.S:this.S;
+    // Reuse the exact formation drawn under the play picker (he walks out before the cards show), or the snap's
+    // own; a reserve not in that formation waits for a real substitution.
+    const P=this.mode==='pick'?this.lookFor()?.S:this.S;
     if(!source||!P||P.kind||P.phase!=='presnap'||this.paused||this.live?.watch)return;
     if(this.entryGame!==this.g){this.entryGame=this.g;this.entrySeen=new Set();this.entryS=null}
     const pid=String(source.pid??source.id),e=Object.values(P.ents).find(e=>String(e.p?.id)===pid);if(!e||this.entrySeen.has(pid))return;
@@ -775,7 +776,21 @@ export class ArcadeGame {
     if(!globalThis.__hybridPaint?.canEnter?.(team.ab,kit,pid))return;
     this.entrySeen.add(pid);
     if(typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches)return;
-    this.playerEntrance={pid,team:team.ab,kit,name:e.p.name,number:e.p.num,role:source.key||source.role||e.p.pos||'WR',backup:source.role==='backup'||source.share<1,age:0,target:[e.y,e.x+10],side:e.side,homeName:this.live?.teams?.h?.name?.toUpperCase(),homeColor:this.live?.teams?.h?.clr,accent:this.live?.teams?.h?.ac,awayColor:this.live?.teams?.a?.clr,color:team.clr||'#e4ac43',homeSide:team.isAway?-1:1,los:P.los+10,cast:Object.values(P.ents).filter(a=>a!==e).map(a=>{const t=a.side==='off'?this.teams.user:this.teams.opp;return{pid:String(a.p.id),team:t.ab,kit:t.isAway?'away':'home',side:a.side,position:[a.y,a.x+10]}})};
+    this.playerEntrance={pid,team:team.ab,kit,name:e.p.name,number:e.p.num,role:source.key||source.role||e.p.pos||'WR',backup:source.role==='backup'||source.share<1,age:0,target:[e.y,e.x+10],side:e.side,homeName:this.live?.teams?.h?.name?.toUpperCase(),homeColor:this.live?.teams?.h?.clr,accent:this.live?.teams?.h?.ac,awayColor:this.live?.teams?.a?.clr,color:team.clr||'#e4ac43',homeSide:team.isAway?-1:1,los:P.los+10,p:e.p,key:e.key,cast:Object.values(P.ents).filter(a=>a!==e).map(a=>{const t=a.side==='off'?this.teams.user:this.teams.opp;return{pid:String(a.p.id),p:a.p,key:a.key,team:t.ab,kit:t.isAway?'away':'home',side:a.side,position:[a.y,a.x+10]}})};
+  }
+  // His walk-out is the first look at the field: until it plays, the sideline read-out (every drive he isn't in)
+  // runs on a dark screen, so the first field you see is him running onto it. Only while his own frames are
+  // ready (the walk-out can start), never once it has played or been passed over, never over a snap he's in,
+  // and only over the read-out (a play-call screen or a snap with him in it starts the walk-out itself).
+  entryHold(){
+    const source=this.live?.presentationPlayer||this.career,L=this.live;
+    if(!source||!L||L.watch||this.playerEntrance)return false;
+    if(this.mode!=='opp'||this.g?.done)return false;
+    const pid=String(source.pid??source.id);
+    if(this.entryGame===this.g&&this.entrySeen?.has(pid))return false;
+    const hp=globalThis.__hybridPaint;if(!hp?.canEnter||!['h','a'].some(s=>L.teams?.[s]&&hp.canEnter(L.teams[s].ab,s==='h'?'home':'away',pid)))return false;
+    if(this.S&&Object.values(this.S.ents||{}).some(e=>String(e.p?.id)===pid))return false;
+    return this.mode==='opp';
   }
   // ---- the loop ----
   loop(now) {
@@ -952,7 +967,7 @@ export class ArcadeGame {
       if (h.side === "def") { sfx.turnover(); fx.flashScreen(ours ? "#ff5a4a" : "#7fe3ff", 0.25); fx.hit(0.8); fx.slow(0.4, 0.5); this.tag(P, now.holder, "INTERCEPTED BY", ours ? "#ff8a7a" : "#7fe3ff", 2.6); this.cheer("interception", "def", P); this.hype = ours ? 0 : 0.8; }
       else if (P.scrambled && now.holder === "QB") { /* (the quarterback taking off: no catch to call; his flash says SCRAMBLE) */ }
       else if (P.call?.startsWith("pass")) {
-        sfx.catch(); fx.sparkle(x, y - cam.s * 2, "#fff");
+        sfx.catch(); void x; void y; /* (no burst on the catch: the new frames show it) */
         const air = h.x - (this.throwX ?? h.x), tight = Object.values(P.ents).some((d) => d.side === "def" && !d.down && Math.hypot(d.x - h.x, d.y - h.y) < 1.6);
         if (air >= 22 || (tight && air >= 8) || P.catchKind === "dive") { fx.slow(0.45, 0.45); fx.punch(1.05, 0.4); this.cheer("bigCatch", "off", P, { intensity: air >= 22 ? 1 : 0.85 }); if (ours) this.hype = Math.max(this.hype, 0.6); }
         this.tag(P, now.holder, P.catchKind === "dive" ? "DIVING CATCH" : tight && P.catchKind === "contested" ? "TOUGH CATCH" : "CATCH", "#9be29b");
@@ -961,7 +976,7 @@ export class ArcadeGame {
     if (now.broke > was.broke) { const h = P.ents[now.holder]; if (h) { const [x, y] = at(h); fx.burst(x, y, { n: 10, colors: ["#6aa84f", "#c9b79c", "#3f7f2f"], speed: 90 }); this.tag(P, now.holder, P.log[P.log.length - 1]?.includes("juked") ? "JUKE" : P.log[P.log.length - 1]?.includes("spins") ? "SPIN" : P.log[P.log.length - 1]?.includes("stiff-arms") ? "STIFF ARM" : "BROKEN TACKLE", "#7fe3ff", 1.4); } sfx.juke(); this.hype = Math.max(this.hype, 0.4); }
     if ((now.phase === "tackle" || now.phase === "fall") && was.phase !== now.phase) {
       const ev = P.result, h = P.ents[P.ball.holder] || P.ents.QB, [x, y] = at(h), gain = ev?.yards;
-      if (ev?.td) { sfx.touchdown(); fx.punch(1.07, 1.2); fx.flashScreen("#fff", 0.3); this.cheer("touchdown", "off", P); if (ours) { fx.confetti(cam.W, ["#ffd166", "#ffffff", "#7fe3ff", "#ff8a7a", "#9be29b"]); this.hype = 1; } else { this.hype = 0; } }
+      if (ev?.td) { sfx.touchdown(); fx.punch(1.07, 1.2); fx.flashScreen("#fff", 0.3); this.cheer("touchdown", "off", P); if (ours) { this.hype = 1; } else { this.hype = 0; } }
       else if (ev?.type === "fg") { sfx.good(); this.cheer("fieldGoal", "off", P); fx.sparkle(x, y, "#ffd166"); this.hype = 0.7; }
       else if (ev?.type === "fumble") { sfx.turnover(); fx.hit(1); }
       else if (now.phase === "tackle") {
@@ -992,6 +1007,7 @@ export class ArcadeGame {
     this.buttons = []; this.chips = {};
     this.tryPlayerEntrance();
     if(this.playerEntrance?.age<=3.55){drawPlayerEntrance(ctx,cam,this.playerEntrance,(ctx,cut)=>globalThis.__hybridPaint?.entranceActor?.(ctx,cut));return;}
+    if(this.entryHold()){ctx.fillStyle="#0b0e14";ctx.fillRect(0,0,cam.W,cam.H);if(this.mode==="opp"&&this.feed?.list?.length)this.drawDrive(ctx);else{const px=uiPx(cam);pixText(ctx,`${this.live.teams.a.ab} AT ${this.live.teams.h.ab}`,cam.W/2,cam.H/2-px*6,px*1.5,"#ffd166","center");pixText(ctx,"PREGAME",cam.W/2,cam.H/2+px*4,px,"rgba(255,255,255,.7)","center")}return;}
     if (this.intro && performance.now() < this.intro) { ctx.fillStyle = "#0b0e14"; ctx.fillRect(0, 0, cam.W, cam.H); return; }
     if (this.mode === "menu") { // (inside the safe box, like the scoreboard: nothing under the notch)
       const hc = this.hudCam(cam), L = cam.bleedL || 0; if (L) { ctx.fillStyle = "#0b0e14"; ctx.fillRect(0, 0, cam.W, cam.H); } ctx.save(); ctx.translate(L, 0); this.buttons = drawMenu(ctx, hc, { teams: TEAMS, user: this.userTi, opp: this.oppTi, time: this.time, focus: this.menuFocus, mobile: this.mobile, fs: this.fsState, qMin: this.qMin, wxPick: wxName(this.wxPick), diff: DIFF_NAME[this.diff], sb: this.sbMode ? sbTitle() : null }); ctx.restore(); if (L) for (const b of this.buttons) b.x += L; this.fx.draw(ctx, cam.W, cam.H, pixText); return; }

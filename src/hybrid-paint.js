@@ -425,7 +425,10 @@ async function prepareEntrance(team,kit,pid){
  try{p.rear=await image((import.meta.env?.BASE_URL??"/")+"qa/entrance/"+pid+".webp?v=30")}catch{ /* Retain the regular stride when offline. */ }
 }
 function entranceActor(ctx,cut){
- const p=byId.get([cut.team,cut.kit,cut.pid].join('|'));if(!p)return false;
+ /* his own baked frames, or (every teammate and opponent around him) the bank figure the roster resolver picks, as on the field */
+ let p=byId.get([cut.team,cut.kit,cut.pid].join('|'));
+ if(!p&&cut.p){const who=resolve(cut.team,cut.kit,cut.p,layer?.states?.get(cut.key)?.role);if(who)p={role:who.role,number:who.number}}
+ if(!p){metrics.entranceMissing=(metrics.entranceMissing||0)+1;return false}
  if(cut.rearRun){
   if(p.rear){paintRear(ctx,p.rear,cut);return true}
   const rear=choose(cut.team,p.role,p.bankNumber??p.number,cut.kit,'rear',180,Math.round(cut.phase*24)%24);

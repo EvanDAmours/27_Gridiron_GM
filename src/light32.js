@@ -1,6 +1,8 @@
 // Field coordinates remain fixed as the camera follows the ball and possession reverses.
 let cap=2.5;
-export function lightingTier(){return tier}
+/* Stadium shading is off (it read as glitchy on phones, and players flickered as their shading changed): the
+   effects' tier is pinned at 0, so the field and the players are drawn flat; the resolution cap still adapts. */
+export function lightingTier(){return 0}
 export function renderLimit(){return cap}
 let tier=2,slow=0,stable=0,samples=0,misses=0,limited=0;
 const wear=new Map(),seen=new WeakSet();
@@ -48,7 +50,7 @@ export function fieldLight(ctx,cam,S,g,opts){
  const l=Math.max(0,origin-60*s),r=Math.min(W,origin+60*s);
  if(r<=l)return;
  ctx.save();ctx.beginPath();ctx.rect(l,top,r-l,depth);ctx.clip();
- if(sun){
+ if(sun&&lightingTier()){
   // The far upper deck casts a diagonal shadow with two narrow roof ribs.
   for(let i=0;i<3;i++){
    const x=edge-i*s*.5;
@@ -58,7 +60,7 @@ export function fieldLight(ctx,cam,S,g,opts){
   }
  }else if(night||roof){
   ctx.fillStyle='rgba(14,32,74,.135)';ctx.fillRect(l,top,r-l,depth);
-  if(tier)for(const x of [-36,0,36]){
+  if(lightingTier())for(const x of [-36,0,36]){
    const cx=origin+x*s,cy=top+depth*.5;
    if(cx+32*s<l||cx-32*s>r)continue;
    const glow=ctx.createRadialGradient(cx,cy,0,cx,cy,32*s);
@@ -66,7 +68,7 @@ export function fieldLight(ctx,cam,S,g,opts){
    ctx.fillStyle=glow;ctx.fillRect(cx-32*s,top,64*s,depth);
   }
  }
- if(wet&&tier){
+ if(wet&&lightingTier()){
   ctx.fillStyle=night?'rgba(190,225,255,.22)':'rgba(194,219,231,.16)';
   for(let j=0;j<106;j++){
    const x=origin+((j*47.37)%119-59)*s;
@@ -85,14 +87,14 @@ function shadeAt(x,y){
 export function castShadow(ctx,cam,x,y){
  const [sx,sy]=cam.toScreen(x,y),s=cam.s*(cam.man||1);
  if(sx< -4*s||sx>cam.W+4*s)return;
- const a=scene.night?.48:scene.sun?1-.81*shadeAt(sx,sy):.26;
+ const a=scene.night?.48:.26;
  ctx.fillStyle=scene.night?'rgba(0,7,25,.25)':'rgba(5,18,29,.22)';
  ctx.beginPath();ctx.ellipse(sx+s*a*.8,sy+s*.13,s*(.69+a*.94),s*.29,.16,0,Math.PI*2);ctx.fill();
- if(tier){ctx.fillStyle='rgba(5,16,23,.21)';ctx.beginPath();ctx.ellipse(sx,sy,s*.64,s*.19,0,0,Math.PI*2);ctx.fill()}
+ {ctx.fillStyle='rgba(5,16,23,.21)';ctx.beginPath();ctx.ellipse(sx,sy,s*.64,s*.19,0,0,Math.PI*2);ctx.fill()}
 }
 // Cache small transparent sprite variants. No framebuffer reads, filters or pixel loops.
 export function litCell(c,e,screen,action,heading){
- if(!tier||!scene||!c.atlas||!c.w||typeof document==='undefined')return c;
+ if(!lightingTier()||!scene||!c.atlas||!c.w||typeof document==='undefined')return c;
  const [x,y]=screen;
  const shade=Math.round(shadeAt(x,y)*2),dirty=wear.get(e.p?.id)||0;
  const upright=!/contact|dive|slide|layout|block|snapper|holder/.test(action);

@@ -118,7 +118,7 @@ import { updateNflCareer, newMilestones } from "./careerRecords.js";
 import { legacyRows, legacyEvents, recordLines } from "./careerLegacy.js";
 import { stampStints } from "./stints.js";
 import { campResult, applyCamp as applyCareerCamp, campReport, staffCamp, skillsOfKind } from "./careerCamp.js";
-import { mentorFor, mentorDue, mentorMood, mentorBeat, beatDue, mentorGains } from "./careerMentor.js";
+import { mentorFor, mentorDue, mentorMood, mentorBeat, beatDue, mentorGains, beatEffect } from "./careerMentor.js";
 import { bodyCaps, capBody, clampBody, isHometown, capOf } from "./careerBody.js";
 import { injuryRisk, injuryScar, applyScar, cutCheck, landChance, callChance, whyText } from "./careerDurability.js";
 import { everyone, newRecordBook, loadRecordBook, updateRecords, recordWatch, recordStories, recordValue, updateFranchiseRecords, franchiseWatch } from "./records.js";
@@ -1582,8 +1582,8 @@ const _def=defaultSaveState();Object.keys(_def).forEach(k=>{if(d[k]===undefined)
   useEffect(()=>{if(!easy||phase!=="main"||!ut)return;
     const mv=bestLine(ut.roster);
     if(mv.length){const moved=mv.map(m=>{const p=ut.roster.find(x=>x.id===m.id),np=movePlayer(p,m.to);return`LINE: the staff move ${p.name} from ${p.pos} to ${np.pos} (${np.ovr} OVR there)`;});setTeams(ts=>ts.map((t,i)=>i!==ui?t:{...t,roster:t.roster.map(p=>{const m=mv.find(x=>x.id===p.id);if(!m)return p;const np={...movePlayer(p,m.to)};np.tradeVal=tradeValue(np);return np;})}));setPlayingTime(s=>{const n={...s};mv.forEach(m=>delete n[m.id]);return n;});setLog(l=>[...moved,...l].slice(0,150));return;}
-    const d=easyDepth(ut.roster,ezPicks);if(JSON.stringify(d)!==JSON.stringify(depthOrder))setDepthOrder(d);
-  },[easy,phase,ut,ezPicks]);// eslint-disable-line react-hooks/exhaustive-deps
+    const d=easyDepth(ut.roster,career?{}:ezPicks);/* (Career Mode: the staff set the depth chart; no picks of yours) */if(JSON.stringify(d)!==JSON.stringify(depthOrder))setDepthOrder(d);
+  },[easy,phase,ut,ezPicks,!!career]);// eslint-disable-line react-hooks/exhaustive-deps
   useEffect(()=>{if(easy&&scoutCheck)setScoutCheck(null);},[easy,scoutCheck]);
   /* Easy Mode: the staff pick the development focus players you haven't (Team, Development) */
   useEffect(()=>{if(!easy||phase!=="main"||!ut)return;const ids=new Set((ut.roster||[]).map(p=>String(p.id)));const miss=["off","def"].filter(k=>devFocus?.[k]==null||!ids.has(String(devFocus[k])));if(!miss.length)return;const a=autoFocus(ut.roster,focusChance,DEV_OFF,DEV_DEF);setDevFocus(d=>({...d,...Object.fromEntries(miss.map(k=>[k,a[k]]))}));},[easy,phase,ut,devFocus]);// eslint-disable-line react-hooks/exhaustive-deps
@@ -1657,9 +1657,11 @@ const _def=defaultSaveState();Object.keys(_def).forEach(k=>{if(d[k]===undefined)
     if(a.kind==="mentor"){const m=career.mentor;if(!m||m.yr!==yr)return;const vf=String(m.name).split(" ")[0];
       if(a.act==="close"){setCareer({...career,mentor:{...m,reply:null}});return;}
       if(m.status==="offered"){const yes=a.act==="accept";const _h=yes?`Took ${m.name} up on his offer to mentor him`:`Turned down ${m.name}'s offer to mentor him`;const reply=yes?(m.mood==="warm"?`${vf} grins. "Six a.m. Don't be late."`:`${vf} shrugs. "Your funeral."`):(m.mood==="warm"?`"Door's open if you change your mind," ${vf} says.`:`"Suits me fine," ${vf} says.`);
-        setCareer(withNews({...career,mentor:{...m,status:yes?"on":"declined",reply},...(!yes&&m.mood==="warm"?{trust:Math.max(0,trustOf(career)-2)}:{}),log:[...(career.log||[]),{yr,text:_h}]},[_h],{yr,wk,sp}));return;}
+        setCareer(withNews({...career,mentor:{...m,status:yes?"on":"declined",reply,...(yes?{}:{effect:{trust:m.mood==="warm"?-2:0,ovr:0,attrs:{}}})},...(!yes&&m.mood==="warm"?{trust:Math.max(0,trustOf(career)-2)}:{}),log:[...(career.log||[]),{yr,text:_h}]},[_h],{yr,wk,sp}));return;}
       if(m.status==="on"&&!m.beat){const r=mentorBeat(m,a.act,me);const _h=r.status==="feud"?`A locker-room fight with ${m.name} makes the papers`:r.status==="turned"?`Had it out with ${m.name}, and won him over`:r.status==="off"?`${m.name} freezes him out; he keeps his head down`:`${m.name} keeps working with him after practice`;
-        setCareer(withNews({...career,trust:Math.round(Math.max(0,Math.min(100,trustOf(career)+r.trust))*10)/10,mentor:{...m,status:r.status,beat:true,reply:r.text},log:[...(career.log||[]),{yr,text:_h}]},[_h],{yr,wk,sp}));return;}
+        /* (and what it does to him, now, stated on the card: careerMentor.js beatEffect) */const _fx=beatEffect(r.status,me,skillsOfKind(me.posAttrs,"film").sort((x,y)=>(me.posAttrs[x]||0)-(me.posAttrs[y]||0)));
+        if(_fx.ovr||Object.keys(_fx.attrs).length)setTeams(prev=>prev.map((t,i)=>i!==ti?t:{...t,roster:t.roster.map(q=>{if(q.id!==me.id)return q;const pa={...(q.posAttrs||{})};for(const[k,d]of Object.entries(_fx.attrs))pa[k]=cl((pa[k]||0)+d,30,99);const nq={...q,posAttrs:pa,ovr:cl(q.ovr+_fx.ovr,30,99)};nq.tradeVal=tradeValue(nq);return nq;})}));
+        setCareer(withNews({...career,trust:Math.round(Math.max(0,Math.min(100,trustOf(career)+_fx.trust))*10)/10,mentor:{...m,status:r.status,beat:true,paid:true,effect:_fx,reply:r.text},log:[...(career.log||[]),{yr,text:_h}]},[_h],{yr,wk,sp}));return;}
       return;}
     if(a.kind==="agentDone"){setCareer({...career,agentCall:career.agentCall?{...career.agentCall,done:true}:null});return;}
     if(a.kind==="stay"){setCareer({...career,suitors:null});return;}
