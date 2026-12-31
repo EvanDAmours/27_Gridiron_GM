@@ -1,3 +1,7 @@
+import {goalPost,pitch,endBowl} from './venue27.js';
+import {figures,arrow,ink} from '../field-type.js';
+import {liveCrowd} from '../entrance-stands.js';
+import {football} from './football.js';
 // The Retro Bowl look: a side-on pixel field that scrolls as the offense drives right, the clubs'
 // own pixel sprites (public/sprites, the sheets the live field uses), a bitmap scoreboard and the
 // pull-back throw's dotted arc. Everything is drawn on one canvas with smoothing off so the pixels
@@ -29,19 +33,45 @@ const load = (k, act) => {
 };
 const grounds = {};
 const groundImg = (k) => grounds[k] || (grounds[k] = Object.assign(new Image(), { src: `${import.meta.env?.BASE_URL ?? "/"}weather/${k}.webp` }));
-export const preload = (team) => { const k = teamKey(team); if (k) { load(k); load(k, true); if (ACTS2[k]) load(k, 2); if (SCENE.teams[k]) { sceneImg(`${k}_home`); sceneImg(`${k}_away`); } } sceneImg("common"); };
+export const preload = (team) => { const k = teamKey(team); if (k) { load(k); load(k, true); if (ACTS2[k]) load(k, 2); if (SCENE.teams[k]) { sceneImg(`${k}_home`); sceneImg(`${k}_away`); } } sceneImg("common"); if (globalThis.__hybridPaint?.enabled && !SCENE.teams[k]) sceneImg("NYG_home"); };
 // ---- the scene sheets: the ceremony and sideline people and props (sceneSprites.json) ----
 const sceneImgs = {};
 const sceneImg = (key) => sceneImgs[key] || (sceneImgs[key] = Object.assign(new Image(), { src: `${BASE}scene/${key}.webp` }));
 // does this club have its own sideline and ceremony people (in this uniform)?
 const hasScene = (team, away) => { const k = teamKey(team); return !!SCENE.teams[k]?.[away ? "away" : "home"]; };
+// Hybrid reserves are rendered for every banked team. For clubs without
+// original scene sheets, use the existing Giants prop and staff silhouettes
+// with a team palette (not player or helmet artwork). Cache only the tiny crops.
+const hybridProps = new Map();
+const isReserveProp = n => /^(bench|drinks_table|cup_bin|helmet_rack|tablet_cart|kicking_net|heater|coordinator_|position_coach_|trainer_|water_carry|coach_)/.test(n);
+function teamProp(team, name) {
+  const k = teamKey(team), key = k + "|" + name;
+  if (hybridProps.has(key)) return hybridProps.get(key);
+  const r = SCENE.teams.NYG.home.f[name], im = sceneImg("NYG_home");
+  if (!r || !im.complete || !im.naturalWidth) return null;
+  const [x,y,w,h,ax,ay] = r, c = document.createElement("canvas"); c.width=w;c.height=h;
+  const p=c.getContext("2d",{willReadFrequently:true});p.drawImage(im,x,y,w,h,0,0,w,h);
+  const d=p.getImageData(0,0,w,h), parse=s=>{const n=parseInt((s||"#ffffff").slice(1),16);return [(n>>16)&255,(n>>8)&255,n&255]},primary=parse(team.clr),secondary=parse(team.ac);
+  for(let i=0;i<d.data.length;i+=4){const [r,g,b]=[d.data[i],d.data[i+1],d.data[i+2]];
+    if(!d.data[i+3])continue;
+    let col=null,shade=1;
+    if(b>r*1.28+12 && b>g*1.12+9){col=primary;shade=Math.max(.28,Math.min(1.38,b/170))}
+    else if(r>g*1.65+25 && r>b*1.4+15 && g<95 && b<105){col=secondary;shade=Math.max(.36,Math.min(1.25,r/192))}
+    if(col)for(let j=0;j<3;j++)d.data[i+j]=Math.min(255,Math.round(col[j]*shade));
+  }
+  p.putImageData(d,0,0);const v={im:c,r:[0,0,w,h,ax,ay]};hybridProps.set(key,v);return v;
+}
 // one frame, its feet on (x, y): from the club's sheet (team given) or the shared one (team null).
 // The sheets are drawn at the action sheets' scale: a standing man is about one player tall.
 function sceneSprite(ctx, cam, team, away, name, x, y, facing = 1, scale = 1) {
+  if(globalThis.__hybridPaint?.scenePerson?.(ctx,cam,team,away,name,x,y,facing,scale))return true;
+  if(name.startsWith("ref_step_")) name="referee_idle";
+  else if(name.startsWith("coach_step_")) name="coach_idle_1";
+  else if(name.startsWith("water_step_")) name="water_carry";
   let r, im;
-  if (team) { const k = teamKey(team), kit = away ? "away" : "home"; r = SCENE.teams[k]?.[kit]?.f[name]; if (!r) return false; im = sceneImg(`${k}_${kit}`); }
+  if (team) { const k = teamKey(team), kit = away ? "away" : "home"; r = SCENE.teams[k]?.[kit]?.f[name]; if (!r) { if (!globalThis.__hybridPaint?.hasTeam?.(team,away) || !isReserveProp(name)) return false; const v=teamProp(team,name);if(!v)return false;im=v.im;r=v.r; } else im = sceneImg(`${k}_${kit}`); }
   else { r = SCENE.common.f[name]; if (!r) return false; im = sceneImg("common"); }
-  if (!im.complete || !im.naturalWidth) return false;
+  if ("complete" in im && (!im.complete || !im.naturalWidth)) return false;
   const [cx, cy, cw, ch, ax, ay] = r, sc = ((PH(cam) * cam.s) / 160) * scale, [sx, sy] = cam.toScreen(x, y);
   ctx.save(); ctx.translate(Math.round(sx), Math.round(sy)); if (facing * (cam.fx || 1) < 0) ctx.scale(-1, 1);
   ctx.drawImage(im, cx, cy, cw, ch, Math.round(-ax * sc), Math.round(-ay * sc), Math.round(cw * sc), Math.round(ch * sc));
@@ -51,19 +81,6 @@ function sceneSprite(ctx, cam, team, away, name, x, y, facing = 1, scale = 1) {
 // ---- the 5x7 bitmap font: pixfont.js (shared with the screens outside the field) ----
 export { pixText, pixWidth, pixShadow };
 
-// the football, 9x5 (about the size of a ball next to the men, so where it is reads true): o outline, b
-// leather, h highlight, w stripes and laces
-const BALL = ["..ooooo..", ".obhwhbo.", "obwbbbwbo", ".obbbbbo.", "..ooooo.."];
-const BALL_C = { o: "#2a1206", b: "#8a4a22", h: "#b06a36", w: "#f4efe4" };
-// A pass in the air spirals: the laces come round the ball (over the top, down the near side, underneath,
-// then round the back out of sight) while the stripes at the ends, rings round the ball, stay put. These
-// are the ball's frames through one turn; the laces are the two stitches in the middle of the top row.
-const LACE_ROWS = [1, 2, 3, -1];
-const BALL_SPIN = LACE_ROWS.map((lr) => BALL.map((row, r) => row.split("").map((ch, c) => {
-  if (r === 1 && c === 4) ch = "h"; // (the laces off the top row: they move)
-  if (r === lr && c === 4 && ch !== "." && ch !== "o") ch = "w";
-  return ch;
-}).join("")));
 const TURNS = { pass: 6, kick: 2.2 }; // (turns a second: a tight spiral; a kick tumbling end over end)
 
 // ---- the camera ----
@@ -76,18 +93,14 @@ export function makeCamera(W, H, { span = 66, mirror = false, fill = false } = {
   // the whole width of the field fits under the scoreboard, and no more than ~40 yards show across
   // (fill: the score strip is one row, and all of it is above the field: nothing of the far sideline under it)
   const hud = Math.max(2, Math.round(Math.min(W / 380, H / 215))) * (fill ? 14 : 11);
-  // A phone held upright looks down on the field more steeply (sq: a yard across the field is more of the screen),
-  // so the field fills the screen instead of the stands, and shows more of it: ~46 yards across, where it used to
-  // be 34 (the receivers downfield are on the screen). A wide screen: ~66 yards across, the usual tilt.
-  // A phone on its side (fill): framed like a handheld football game, the field from sideline to sideline
-  // filling the screen under the score strip (a flatter look down on it), ~48 yards across; no stands.
-  const tall = H > W, sq = tall ? 0.62 : fill ? 0.34 : SQUASH;
-  // (fill: room above the far sideline for a whole man standing on it, a catch or a pick there is never cut off
-  // under the score strip, and a strip of the near sideline and the bench below)
-  const man = fill ? 0.72 : 1; // (zoomed in: the men drawn smaller against the field, their size on the screen as before)
-  const s = fill ? Math.min(W / 42, (H - hud - 4) / (53.3 * sq + PLAYER_H * man * 1.1 + 1.2)) : Math.min(tall ? W / 46 : W / span, (H - hud - 8) / (53.3 * sq + 1.4));
-  // the field sits low on a wide screen (stands above it) and in the middle of a tall one
-  const depth = 53.3 * sq * s, room = H - hud - depth - s * 1.2, top = fill ? hud + PLAYER_H * man * 1.1 * s + Math.max(0, H - hud - depth - (PLAYER_H * man * 1.1 + 1.2) * s) * 0.5 : hud + (H > W ? room * 0.5 : Math.min(room, s * 4.5)) + s * 0.2;
+  // Reserve a view of the lower bowl below the scoreboard. Preserve the
+  // horizontal scale and actor size, and invert the same field projection for touch.
+  const tall=H>W,base=tall?.62:fill?.34:SQUASH,man=fill?.72:1;
+  const s=fill?Math.min(W/42,(H-hud-4)/(53.3*base+PLAYER_H*man*1.1+1.2)):Math.min(tall?W/46:W/span,(H-hud-8)/(53.3*base+1.4));
+  const bar=fill?hud:uiPx({W,H})*13+7*Math.max(1,Math.round(uiPx({W,H})*.7));
+  const bowl=Math.min(H*.18,5*s),goal=bar+bowl+s*1.4;
+  const sq=Math.min(base,Math.max(base*.80,(H-goal-s*1.35)/(53.3*s)));
+  const depth=53.3*sq*s,top=tall?Math.max(bar,(H+bar-depth)/2):Math.min(H-depth-s*1.35,goal);
   const fx = mirror ? -1 : 1;
   return { W, H, s, sq, man, fill, depth, top, camX: 50, lead: 5, fx, toScreen(x, y) { const u = W * 0.42 + (x - this.camX) * s; return [fx > 0 ? u : W - u, top + (y + HALF) * sq * s]; }, toField(px, py) { const u = fx > 0 ? px : W - px; return { x: this.camX + (u - W * 0.42) / s, y: (py - top) / (sq * s) - HALF }; } };
 }
@@ -164,60 +177,90 @@ const lighten = (hex) => shade(hex, 0.45);
 // takes the field's foreshortening.
 const HOME_OF = (teams) => (teams.user?.isAway != null ? (teams.user.isAway ? teams.opp : teams.user) : teams.user);
 // A club's end zone wordmark, rendered once at a small size (so it pixelates when it's drawn large)
-const WM_SIZE = 24, wmCache = new Map();
-function wordmark(name, clr, ac) {
-  const key = `${name}|${clr}|${ac}`; if (wmCache.has(key)) return wmCache.get(key);
-  if (typeof document === "undefined" && typeof OffscreenCanvas === "undefined") return null;
-  const mk = (w, h) => (typeof OffscreenCanvas !== "undefined" ? new OffscreenCanvas(w, h) : Object.assign(document.createElement("canvas"), { width: w, height: h }));
-  const font = `italic 900 ${WM_SIZE}px "Arial Black", "Arial", sans-serif`, probe = mk(4, 4).getContext("2d"); if (!probe) return null;
-  probe.font = font; const w = Math.ceil(probe.measureText(name).width || name.length * WM_SIZE * 0.8), pad = Math.ceil(WM_SIZE * 0.3);
-  const cv = mk(w + pad * 2, Math.ceil(WM_SIZE * 1.5)), c = cv.getContext("2d");
-  c.font = font; c.textAlign = "center"; c.textBaseline = "middle"; const cx = cv.width / 2, cy = cv.height / 2;
-  c.lineJoin = "round"; c.lineWidth = WM_SIZE * 0.16; c.strokeStyle = "rgba(244,244,236,.95)"; c.strokeText(name, cx, cy);
-  c.lineWidth = WM_SIZE * 0.06; c.strokeStyle = ac && ac !== clr ? ac : "rgba(0,0,0,.35)"; c.strokeText(name, cx, cy);
-  c.fillStyle = clr || "#334155"; c.fillText(name, cx, cy);
-  wear(c, cv.width, cv.height);
-  const out = { cv, w: w + pad * 2 }; wmCache.set(key, out); return out;
+const WM_SIZE=20,wmCache=new Map(),yardCache=new Map();
+function bitmap(w,h){
+ if(typeof OffscreenCanvas!=='undefined')return new OffscreenCanvas(w,h);
+ if(typeof document!=='undefined')return Object.assign(document.createElement('canvas'),{width:w,height:h});
 }
-// Paint on grass is never solid: blades poke through it and it wears thin in spots. A fixed scatter of
-// pixels, some faded and some gone, so the paint reads as painted onto the turf (not a sticker on it).
-function wear(c, w, h) {
-  try { const d = c.getImageData(0, 0, w, h), a = d.data; for (let i = 0; i < w * h; i++) { const o = i * 4 + 3; if (!a[o]) continue; const r = hash(i % w, Math.floor(i / w)); if (r < 0.07) a[o] = 0; else if (r < 0.2) a[o] = Math.round(a[o] * 0.45); else if (r < 0.32) a[o] = Math.round(a[o] * 0.75); } c.putImageData(d, 0, 0); } catch { /* a canvas we can't read: leave it whole */ }
+function wordmark(name,clr,ac){
+ const key=[name,clr,ac].join('|');
+ if(wmCache.has(key))return wmCache.get(key);
+ const w=pixWidth(name,3)+11,cv=bitmap(w,27);
+ if(!cv)return null;
+ const c=cv.getContext('2d');
+ // Shear one pixel every five rows, keeping all edges on the pixel grid.
+ for(let j=0;j<5;j++){
+  c.save();c.beginPath();c.rect(0,j*5,w,j===4?7:5);c.clip();
+  for(const [radius,color] of [[2,'#091933'],[1,ac||'#172643'],[0,clr]]){
+   for(let dx=-radius;dx<=radius;dx++)for(let dy=-radius;dy<=radius;dy++)
+    pixText(c,name,7-j+dx,3+dy,3,color,'left',FIELD_GL);
+  }
+  c.restore();
+ }
+ const result={cv,w};wmCache.set(key,result);return result;
 }
-// A club's logo for the turf: shrunk to a few dozen pixels with hard edges (it comes out in chunky
-// pixels like the rest of the field), then worn like the paint. Made once per club, when its logo has loaded.
+function yardStamp(value,direction){
+ const key=value*10+direction;
+ if(yardCache.has(key))return yardCache.get(key);
+ const cv=bitmap(23,9);if(!cv)return null;
+ const c=cv.getContext('2d');c.fillStyle=ink;
+ for(const [x,y,w] of figures.get(value))c.fillRect(x+(x>=7?6:4),y,w,1);
+ if(direction)arrow.forEach((w,r)=>c.fillRect(direction>0?20:3-w,2+r,w,1));
+ yardCache.set(key,cv);return cv;
+}
+const clubArt=new Set(["ARI", "ATL", "BAL", "BUF", "CAR", "CHI", "CIN", "CLE", "DAL", "DEN", "DET", "GB", "HOU", "IND", "JAX", "KC", "LAC", "LAR", "LV", "MIA", "MIN", "NE", "NO", "NYG", "NYJ", "PHI", "PIT", "SEA", "SF", "TB", "TEN", "WAS"]);
 const pixLogos = new Map();
-function pixLogo(ab, res = 30, worn = true) { // (worn: scuffed like paint on grass; off for a clean sign)
-  const key = `${ab}|${res}|${worn ? 1 : 0}`; if (pixLogos.has(key)) return pixLogos.get(key);
+function pixLogo(ab, res = 32) {
+  const key = `${ab}|${res}`; if (!clubArt.has(ab)) return null; if (pixLogos.has(key)) return pixLogos.get(key);
   const im = logo(ab); if (!im.complete || !im.naturalWidth) return null;
   if (typeof document === "undefined") return null;
   const cv = document.createElement("canvas"); cv.width = cv.height = res; const c = cv.getContext("2d"); if (!c) return null;
   const r = im.naturalWidth / im.naturalHeight, w = r >= 1 ? res : res * r, h = r >= 1 ? res / r : res;
   c.imageSmoothingEnabled = true; c.drawImage(im, (res - w) / 2, (res - h) / 2, w, h);
   try { const d = c.getImageData(0, 0, res, res); for (let i = 3; i < d.data.length; i += 4) d.data[i] = d.data[i] > 110 ? 255 : 0; c.putImageData(d, 0, 0); } catch { /* tainted: keep it smooth */ }
-  if (worn) wear(c, res, res); pixLogos.set(key, cv); return cv;
+  // A one-cell paint border keeps dark marks legible over team colours.
+  if(res!==22){
+    const outlined=bitmap(res+2,res+2),g=outlined.getContext('2d');
+    for(const [x,y] of [[0,1],[2,1],[1,0],[1,2]])g.drawImage(cv,x,y);
+    g.globalCompositeOperation='source-in';g.fillStyle=ink;g.fillRect(0,0,res+2,res+2);
+    g.globalCompositeOperation='source-over';g.drawImage(cv,1,1);
+    pixLogos.set(key,outlined);return outlined;
+  }
+  pixLogos.set(key, cv); return cv;
 }
 function paintField(ctx, cam, teams, yardAt, sb = null) {
   const { W, s, top, depth } = cam, cy = top + depth / 2;
   const flat = (x, y, fn) => { ctx.save(); ctx.translate(x, y); ctx.scale(1, cam.sq ?? SQUASH); fn(); ctx.restore(); };
   const A = ctx.globalAlpha; // (a second, faint coat over the snow comes through here at a lower alpha)
-  const logoAt = (ab, x, y, size, alpha, rot = 0) => { const pl = pixLogo(ab); if (!pl) return; flat(x, y, () => { ctx.rotate(rot); ctx.globalAlpha = A * alpha; const sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false; ctx.drawImage(pl, -size / 2, -size / 2, size, size); ctx.imageSmoothingEnabled = sm; ctx.globalAlpha = A; }); };
+  const logoAt=(club,x,y,size,alpha)=>{
+    const small=size<6*s,pl=pixLogo(club.ab,small?24:32);
+    const mark=pl?null:wordmark(club.ab,ink,club.ac);
+    if(!pl&&!mark)return;
+    flat(x,y,()=>{
+      ctx.imageSmoothingEnabled=false;ctx.globalAlpha=A*alpha;
+      if(pl)ctx.drawImage(pl,-size/2,-size/2,size,size);
+      else {
+        const h=size*.54;
+        ctx.drawImage(mark.cv,-size/2,-h/2,size,h);
+      }
+    });
+  };
   // midfield: the home club's logo
   const home = HOME_OF(teams), mx = yardAt(50);
   if (sb && mx > -s * 14 && mx < W + s * 14) { const num = String(sb).replace(/^SUPER BOWL\s*/i, "") || "SB", wm = wordmark(num, "#d4a72c", "#7a5a10"); if (wm) { ctx.save(); ctx.translate(mx, cy); ctx.scale(1, cam.sq ?? SQUASH); const sc = (s * 6) / WM_SIZE; ctx.scale(sc, sc); ctx.globalAlpha = A * 0.85; const sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false; ctx.drawImage(wm.cv, -wm.cv.width / 2, -wm.cv.height / 2); ctx.imageSmoothingEnabled = sm; ctx.restore(); } }
-  else if (home?.ab && mx > -s * 12 && mx < W + s * 12) logoAt(home.ab, mx, cy, s * 11, 0.28);
+  else if (home?.ab && mx > -s * 12 && mx < W + s * 12) logoAt(home, mx, cy, s * 12, 0.87);
   for (const [yd, t, rot] of [[-5, teams.user, -Math.PI / 2], [105, teams.opp, Math.PI / 2]]) {
     const x = yardAt(yd); if (x < -s * 8 || x > W + s * 8 || !t) continue;
     // the wordmark: the club's name across the width of the field, heavy italic in its colour with a
     // white outline, drawn small and blown up so it comes out in chunky pixels like the rest of the field
-    const name = String(t.name || t.ab || "").toUpperCase(), len = 53.3 * 0.7 * s, fs = s * 4.6, wm = wordmark(name, t.clr, t.ac);
+    const name = String(t.name || t.ab || "").toUpperCase(), len = 53.3 * 0.7 * s, fs = s * 4.55, wm = wordmark(name, "#fcf9e9", t.ac);
     if (wm) flat(x, cy, () => {
-      ctx.rotate(rot); const sc = fs / WM_SIZE, k = Math.min(1.6, len / (wm.w * sc));
+      ctx.rotate(rot*(cam.fx||1)); const sc = fs / WM_SIZE, k = Math.min(1.6, len / (wm.w * sc));
       ctx.scale(k * sc, sc); const sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false; ctx.globalAlpha = A * 0.9;
       ctx.drawImage(wm.cv, -wm.cv.width / 2, -wm.cv.height / 2); ctx.imageSmoothingEnabled = sm; ctx.globalAlpha = A;
     });
     // the club's logo at each end of its end zone, faded into the grass
-    for (const yy of [-HALF + 4.5, HALF - 4.5]) { const [, ly] = cam.toScreen(0, yy); logoAt(t.ab, x, ly, s * 4.6, 0.62); } // (upright, lying flat)
+    for (const yy of [-HALF + 4.5, HALF - 4.5]) { const [, ly] = cam.toScreen(0, yy); logoAt(t, x, ly, s * 4.6, 0.82); } // (upright, lying flat)
   }
 }
 
@@ -641,7 +684,7 @@ function rect(ctx, cam, x, y, wYd, hPx, color) { const [a, b] = cam.toScreen(x, 
 // and it's at home. Everything is sorted far to near so it overlaps the right way.
 function sideScene(ctx, cam, team, away, near, opts) {
   const at = (d) => (near ? HALF + d : -HALF - d), t = opts.time || 0, cold = opts.wx?.snow || opts.wx?.cold, hype = opts.hype || 0, ballX = opts.ballX ?? 50, SC = 0.86, items = [];
-  const put = (x, d, name, face = 1, scale = SC, shared = false) => items.push({ x, y: at(d), name, face, scale, shared });
+  const put = (x, d, name, face = 1, scale = SC, shared = false) => items.push({ x, y: at(d), name, face, scale:scale*(near?.86:.73), shared });
   const two = (a, b, rate, i) => (Math.floor(t * rate + i * 0.37) % 2 ? b : a); // (an idle pair, each man on his own beat)
   // the back row: benches, and the players sitting on them
   const sit = cold ? ["sit_parka", "sit_1", "sit_parka", "sit_2", "sit_towel", "sit_parka"] : ["sit_1", "sit_2", "sit_1", "sit_towel", "sit_2", "sit_1"];
@@ -657,12 +700,11 @@ function sideScene(ctx, cam, team, away, near, opts) {
   put(44.6, 1.0, two("coordinator_idle", "coordinator_point", 0.45, 1), 1);
   put(57.2, 0.95, hype > 0.3 ? "position_coach_clap" : "position_coach_idle", -1);
   put(61.4, 1.05, "trainer_stand", -1);
-  { const span = 6, u = (t * 0.35) % 2, w = u < 1 ? u : 2 - u, wx = 63 + w * span; put(wx, 2.2, "water_carry", u < 1 ? 1 : -1); }
-  // the head coach, staying level with the ball
-  { const want = Math.max(33, Math.min(67, ballX + (near ? -2.5 : 2.5))), key = near ? "near" : "far", prev = coachAt[key] ?? want;
-    const x = (coachAt[key] = Math.abs(want - prev) > 15 ? want : prev + (want - prev) * 0.04), walking = Math.abs(want - x) > 0.4;
-    const name = hype > 0.3 ? "coach_fistpump" : walking ? two("coach_walk_1", "coach_walk_2", 3.2, 0) : opts.phase === "presnap" ? "coach_call" : opts.phase === "live" || opts.phase === "carry" ? "coach_signal" : two("coach_idle_1", "coach_idle_2", 0.6, 0);
-    put(x, 0.6, name, walking ? Math.sign(want - x) : ballX >= x ? 1 : -1); }
+  const u=(t*.25)%2,wx=63+6*(u<1?u:2-u);
+  put(wx,2.2,stepName('water',t*1.5,cam,near?.86:.73),u<1?1:-1);
+  const want=Math.max(33,Math.min(67,ballX+(near?-2.5:2.5)));
+  const a=pace(cam,near?'near':'far',want,t,2.3,hype>.3);
+  put(a.x,.6,a.moving?stepName('coach',a.distance,cam,near?.86:.73):hype>.3?'coach_fistpump':opts.phase==='presnap'?'coach_call':opts.phase==='live'||opts.phase==='carry'?'coach_signal':two('coach_idle_1','coach_idle_2',.6,0),a.moving?a.face:ballX>=a.x?1:-1);
   // cheerleaders, outside the team area toward the end zone, at a home game
   if (!away && SCENE.teams[teamKey(team)]?.home?.f.cl_idle_1) for (let i = 0; i < 4; i++) {
     const x = 16.4 + i * 2.6, beat = (t * 1.1 + i * 0.25) % 6, name = hype > 0.3 ? two("cl_poms_up_1", "cl_poms_up_2", 6, i) : beat < 3 ? two("cl_idle_1", "cl_idle_2", 1.2, i) : beat < 4.5 ? two("cl_kick_1", "cl_kick_2", 3, i) : two("cl_poms_up_1", "cl_poms_up_2", 4, i);
@@ -671,11 +713,25 @@ function sideScene(ctx, cam, team, away, near, opts) {
   items.sort((a, b) => a.y - b.y);
   // (the near sideline is seen from in front: its back row sits below the field edge on the screen, so
   // it's squeezed into the strip of turf there; the far side's back row is up against the wall)
-  for (const it of items) sceneSprite(ctx, cam, it.shared ? null : team, away, it.name, it.x, it.y, it.face, it.scale);
+  for (const it of items) if (!globalThis.__hybridPaint?.sideline(ctx, cam, team, away, it, near)) sceneSprite(ctx, cam, it.shared ? null : team, away, it.name, it.x, it.y, it.face, it.scale);
 }
-const coachAt = { near: null, far: null };
+const paths=new WeakMap();
+function stepName(role,distance,cam,ratio=1){
+ const cycle=ratio*.66*3.3*(cam.man||1)*.86/1.76;
+ return role+'_step_'+Math.floor(distance/cycle*12)%12;
+}
+function pace(cam,key,target,t,speed,hold){
+ // Share motion across temporary camera copies, never across games.
+ if(!paths.has(cam.toScreen))paths.set(cam.toScreen,{});
+ const all=paths.get(cam.toScreen),a=all[key]??={x:target,time:t,distance:0,face:1};
+ if(t===a.time&&a.moving!==undefined)return a;
+ const dt=Math.max(0,Math.min(.12,t-a.time)),dx=target-a.x;
+ const step=hold?0:Math.min(Math.abs(dx),dt*speed);
+ a.time=t;a.moving=step>0;a.face=Math.sign(dx)||a.face;a.distance+=step;a.x+=step*a.face;
+ return a;
+}
 function sideTeam(ctx, cam, team, away, near, opts) {
-  if (hasScene(team, away) && sceneImg(`${teamKey(team)}_${away ? "away" : "home"}`).complete) return sideScene(ctx, cam, team, away, near, opts);
+  if ((hasScene(team, away) && sceneImg(`${teamKey(team)}_${away ? "away" : "home"}`).complete) || globalThis.__hybridPaint?.hasTeam?.(team,away)) return sideScene(ctx, cam, team, away, near, opts);
   const s = cam.s, dir = near ? 1 : -1, at = (d) => (near ? HALF + d : -HALF - d), t = opts.time || 0, cold = opts.wx?.snow || opts.wx?.cold;
   // the bench: a long team-coloured back with the club's name on it, a grey seat in front of it. On
   // the far side it's behind the players; on the near side it's between them and the camera
@@ -710,15 +766,43 @@ function sideTeam(ctx, cam, team, away, near, opts) {
 }
 // the chain crew on the far sideline: the down marker at the line of scrimmage (its number on top),
 // the two chain poles ten yards apart with the chain between, three men in orange vests
-function chains(ctx, cam, los, toGain, down) {
-  if (los == null || toGain == null || toGain > 100) return;
-  const s = cam.s, y = -HALF - 0.45, start = toGain - 10, vest = { c: "#1b1b1b", k: SKIN[1], h: "#111", p: "#f07a14", w: "#f4f4f0", t: "#2b2f3a", s: "#111" };
-  const pole = (x, top) => { const [px_, py] = cam.toScreen(x, y); ctx.fillStyle = "#e9e3d4"; ctx.fillRect(Math.round(px_ - s * 0.07), Math.round(py - s * 2.4), Math.max(1, Math.round(s * 0.14)), Math.round(s * 2.4)); top(px_, py - s * 2.4); };
-  // the chain, sagging a little between the poles
-  const [c0x, c0y] = cam.toScreen(start, y), [c1x] = cam.toScreen(toGain, y); ctx.fillStyle = "#c9c3b0"; for (let x = c0x; x < c1x; x += Math.max(2, s * 0.25)) { const u = (x - c0x) / Math.max(1, c1x - c0x); ctx.fillRect(Math.round(x), Math.round(c0y - s * 1.2 + Math.sin(u * Math.PI) * s * 0.35), Math.max(1, Math.round(s * 0.12)), Math.max(1, Math.round(s * 0.12))); }
-  for (const x of [start, toGain]) pole(x, (tx, ty) => { ctx.fillStyle = "#f07a14"; ctx.fillRect(Math.round(tx - s * 0.32), Math.round(ty - s * 0.25), Math.round(s * 0.64), Math.round(s * 0.35)); });
-  pole(los, (tx, ty) => { const b = Math.round(s * 0.8); ctx.fillStyle = "#f07a14"; ctx.fillRect(Math.round(tx - b / 2), Math.round(ty - b), b, b); pixText(ctx, String(down || 1), Math.round(tx), Math.round(ty - b + b * 0.18), Math.max(1, Math.round(b / 9)), "#111", "center"); });
-  for (const [x, f] of [[start, 1], [toGain, -1], [los, 1]]) person(ctx, cam, x + f * 0.45, y - 0.15, f, vest, 0.62, { headset: false, sheet: false, cap: true });
+function chains(ctx,cam,{los,toGain,down,time=0,phase}){
+ if(!Number.isFinite(los)||!Number.isFinite(toGain)||toGain>100)return;
+ const {s}=cam,y=-HALF-1.47,sc=.65,unit=s*(cam.man||1)*sc*3.3/1.76;
+ const carry=(key,target)=>{
+  const a=pace(cam,key,target,time,3.55,false);
+  // Once the ball is snapped every marker must be at the official spot.
+  if(phase==='live'||Math.abs(target-a.x)>18){a.x=target;a.moving=false}
+  return a;
+ };
+ const pair=carry('sticks',toGain),box=carry('box',los);
+ const pole=(a,x,f,number)=>{
+  const y=-HALF-(number?.28:1.47);
+  const [px,py]=cam.toScreen(x,y),lift=a.moving?.15*unit:0;
+  const i=a.moving?Math.floor(a.distance/(.66*unit/s)*12)%12:12;
+  const grip=x-f*.48*unit/s;
+  if(!sceneSprite(ctx,cam,null,false,'chain_step_'+i,grip,y,f,sc))
+    sceneSprite(ctx,cam,null,false,'chain_crew',grip,y,f,sc);
+  const top=py-lift-(number?2.27:1.98)*unit,w=Math.max(1,Math.round(.09*unit));
+  ctx.fillStyle='#f4e5ba';ctx.fillRect(Math.round(px-w/2),top,w,py-lift-top);
+  ctx.fillStyle='#663b24';
+  for(const h of [1.27,.98])ctx.fillRect(px-.07*unit,py-h*unit,.14*unit,.1*unit);
+  const b=Math.max(5,Math.round(unit*(number?.84:.49)));
+  ctx.fillStyle='#ff741c';ctx.fillRect(px-b/2,top-b,b,b);
+  ctx.fillStyle='#282229';ctx.fillRect(px-b*.39,top-b*.89,b*.78,b*.78);
+  if(number)pixText(ctx,String(down||1),Math.round(px),Math.round(top-b*.85),Math.max(1,Math.floor(b/9)),'#fff','center');
+  else {ctx.fillStyle='#ff741c';ctx.fillRect(px-b*.19,top-b*.69,b*.38,b*.38)}
+ };
+ if(toGain<100){
+  const [x0,base]=cam.toScreen(pair.x-10,y),[x1]=cam.toScreen(pair.x,y);
+  ctx.fillStyle='#e5ccb0';
+  for(let i=0;i<=44;i++){
+   const u=i/44;
+   ctx.fillRect(Math.round(x0+(x1-x0)*u),Math.round(base-unit*((pair.moving?.68:.5)-.36*Math.sin(u*Math.PI))),Math.max(1,s*.15),Math.max(1,s*.068));
+  }
+  pole(pair,pair.x-10,1,false);pole(pair,pair.x,-1,false);
+ }
+ pole(box,box.x,box.x<pair.x-5?-1:1,true);
 }
 export function drawSidelines(ctx, cam, teams, opts = {}) {
   if (!teams?.user || !teams?.opp) return;
@@ -726,10 +810,13 @@ export function drawSidelines(ctx, cam, teams, opts = {}) {
   // its own uniform for the day (opts.bench: the real clubs, not the field's way round for this snap,
   // which turns with every change of possession)
   const B = opts.bench || { near: teams.user, far: teams.opp }, awayOf = (t, d) => (t?.isAway != null ? !!t.isAway : d);
-  if (opts.side !== "near") { sideTeam(ctx, cam, B.far, awayOf(B.far, true), false, opts); drawCrews(ctx, cam, false, opts); chains(ctx, cam, opts.los, opts.toGain, opts.down); } // theirs, across the field (behind the play)
+  if (opts.side !== "near") { sideTeam(ctx, cam, B.far, awayOf(B.far, true), false, opts); drawCrews(ctx, cam, false, opts); chains(ctx, cam, opts); } // theirs, across the field (behind the play)
   if (opts.side !== "far") { sideTeam(ctx, cam, B.near, awayOf(B.near, false), true, opts);
     // the line judge, on the sideline at the line of scrimmage: arms up for a touchdown
-    if (opts.los != null) { const lj = (crewAt.judge = crewAt.judge == null || Math.abs(crewAt.judge - opts.los) > 30 ? opts.los : crewAt.judge + (opts.los - crewAt.judge) * 0.05); sceneSprite(ctx, cam, null, false, opts.td && opts.phase !== "live" ? "referee_td" : "referee_idle", lj, HALF + 0.35, -1, 0.86); }
+    if(opts.los!=null){
+     const signal=opts.td&&opts.phase!=='live',a=pace(cam,'judge',opts.los,opts.time||0,3.2,signal);
+     sceneSprite(ctx,cam,null,false,signal?'referee_td':a.moving?stepName('ref',a.distance,cam,.86):'referee_idle',a.x,HALF+.35,a.moving?a.face:-1,.74);
+    }
     drawCrews(ctx, cam, true, opts); } // yours, on the near sideline (in front of it)
 }
 
@@ -738,36 +825,6 @@ export function drawSidelines(ctx, cam, teams, opts = {}) {
 // a padded base two yards behind the end line, the gooseneck curving forward over the end line, the
 // crossbar 10 ft up and 18 ft 6 in wide (it runs across the field, so it's tilted up the screen),
 // and the uprights 30 ft above it. The far upright is drawn first, then the bar, then the near one.
-function goalPost(ctx, cam, ex, back, padClr) {
-  // Side on, the classic way: the padded base stands behind the end line in the middle of the field,
-  // the gooseneck curves forward up over the line, and the uprights rise from the crossbar (from the
-  // side the two of them line up as one). back: +1 at the right end, -1 at the left.
-  const s = cam.s, P = (x, h) => { const [sx, sy] = cam.toScreen(x, 0); return [sx, sy - h * s * 0.95]; };
-  const [cx] = P(ex, 0); if (cx < -s * 12 || cx > cam.W + s * 12) return;
-  const gold = "#f5c518", lite = "#ffe680", dark = "#7a5f08", bar = 3.33, top = bar + 6.4, base = ex + 2.0 * back;
-  const w = Math.max(3, Math.round(s * 0.34)), pw = Math.max(5, Math.round(s * 0.7)), padH = 2.2;
-  const line = (a, b, wd, c, cap = "butt") => { ctx.strokeStyle = c; ctx.lineWidth = wd; ctx.lineCap = cap; ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke(); };
-  // its shadow on the turf, off to the side
-  { const [bx, by] = P(base, 0); ctx.fillStyle = "rgba(0,0,0,.25)"; ctx.beginPath(); ctx.ellipse(bx + back * (cam.fx || 1) * s * 0.2, by, s * 0.9, s * 0.28, 0, 0, Math.PI * 2); ctx.fill(); }
-  // the post up out of the pad, then the gooseneck curving forward to the crossbar over the end line
-  const p0 = P(base, padH - 0.1), p1 = P(base, bar - 0.9), g = P(ex, bar), gc = P(base, bar + 0.25);
-  ctx.lineCap = "butt"; ctx.lineJoin = "round";
-  for (const [wd, c] of [[w + 3, dark], [w, gold]]) { ctx.strokeStyle = c; ctx.lineWidth = wd; ctx.beginPath(); ctx.moveTo(...p0); ctx.lineTo(...p1); ctx.quadraticCurveTo(...gc, ...g); ctx.stroke(); }
-  // the upright (the far one just peeking out behind the near), and the crossbar end-on
-  const u0 = P(ex, bar), u1 = P(ex, top);
-  line([u0[0] + back * 2, u0[1]], [u1[0] + back * 2, u1[1]], Math.max(2, w - 1), dark);
-  line(u0, u1, w + 2, dark); line(u0, u1, w, gold); line([u0[0] - w * 0.25, u0[1]], [u1[0] - w * 0.25, u1[1]], Math.max(1, Math.round(w * 0.3)), lite);
-  { const k = Math.max(4, Math.round(s * 0.55)); ctx.fillStyle = dark; ctx.fillRect(Math.round(g[0] - k / 2) - 1, Math.round(g[1] - k / 2) - 1, k + 2, k + 2); ctx.fillStyle = gold; ctx.fillRect(Math.round(g[0] - k / 2), Math.round(g[1] - k / 2), k, k); }
-  // the wind ribbon on top
-  { const [fx, fy] = u1; ctx.fillStyle = "#e23b3b"; ctx.fillRect(Math.round(fx), Math.round(fy - s * 0.1), Math.round(s * 0.7 * -back * (cam.fx || 1)), Math.max(2, Math.round(s * 0.28))); }
-  // the pad round the base, in the home club's colour with a dark outline
-  { const [bx, by] = P(base, 0), [, ty] = P(base, padH), x0 = Math.round(bx - pw / 2), y0 = Math.round(ty), h = Math.round(by - ty);
-    ctx.fillStyle = "#0b0e14"; ctx.fillRect(x0 - 1, y0 - 1, pw + 2, h + 2);
-    ctx.fillStyle = padClr || "#1d4ed8"; ctx.fillRect(x0, y0, pw, h);
-    ctx.fillStyle = "rgba(255,255,255,.22)"; ctx.fillRect(x0 + 1, y0 + 1, Math.max(1, Math.round(pw * 0.25)), h - 2);
-    ctx.fillStyle = "rgba(0,0,0,.18)"; for (let k = 1; k < 4; k++) ctx.fillRect(x0, y0 + Math.round((h * k) / 4), pw, 1); }
-}
-
 // ---- the camera crews: real broadcasts have them all along the field ----
 // A handheld cameraman on the near sideline and a camera cart on the far one, both tracking the line
 // of scrimmage (they glide to the new spot between plays), and one behind each end zone.
@@ -807,7 +864,7 @@ function drawCrews(ctx, cam, near, opts) {
   // one camera on each sideline (turned toward the ball), and the people who work a sideline: security,
   // a marshal, a cable runner; each facing the play (the branded art has its own left-facing version)
   const ball = opts.ballX ?? opts.los ?? 50, y = near ? HALF + 1.4 : -HALF - 1.5;
-  const put = (n, x, yy = y) => { const right = ball >= x; if (!sceneSprite(ctx, cam, null, false, right ? n : `${n}_l`, x, yy, 1, 0.9)) sceneSprite(ctx, cam, null, false, n, x, yy, right ? 1 : -1, 0.9); };
+  const put = (n, x, yy = y) => { const right = ball >= x; if (!sceneSprite(ctx, cam, null, false, right ? n : `${n}_l`, x, yy, 1, (near?.75:.62))) sceneSprite(ctx, cam, null, false, n, x, yy, right ? 1 : -1, (near?.75:.62)); };
   if (near) { put("cam_stand", 27.4); put("cable_tech", 31.2); put("marshal", 73.2); }
   else { put("cam_kneel", 73.2); put("sec_jacket", 27.4); }
 }
@@ -847,30 +904,34 @@ function endZoneLife(ctx, cam, S, teams, opts) {
   for (const [ex, dir] of [[110, 1], [-10, -1]]) {
     if (!on(ex + dir * 3)) continue;
     const back = (d) => ex + dir * d, face = -dir;
-    // the end-zone camera on its riser, dead centre behind the post
-    { const [rx, ry] = up(back(5.2), -1.5, 0), rw = Math.round(s * 2.6), rh = Math.round(s * 1.5);
-      ctx.fillStyle = "#1e2430"; ctx.fillRect(rx - rw / 2, ry - rh, rw, rh); ctx.fillStyle = "#2c3446"; ctx.fillRect(rx - rw / 2, ry - rh, rw, Math.max(1, Math.round(s * 0.2)));
-      ctx.fillStyle = "rgba(255,255,255,.12)"; for (let i = 1; i < 4; i++) ctx.fillRect(rx - rw / 2 + Math.round((rw * i) / 4), ry - rh, 1, rh);
-      ctx.save(); ctx.translate(0, -rh); sceneSprite(ctx, cam, null, false, dir > 0 ? "cam_stand_l" : "cam_stand", back(5.2), -1.5, 1, 0.86) || sceneSprite(ctx, cam, null, false, "tv_camera_1", back(5.2), -1.5, face, 0.82); ctx.restore(); }
+    ctx.save();
+    const edge=cam.toScreen(back(6.32),0)[0],inside=cam.toScreen(ex,0)[0];
+    ctx.beginPath();ctx.rect(Math.min(edge,inside),-cam.H,Math.abs(edge-inside),cam.H*3);ctx.clip();
+    const rh=1.59*s*(cam.man||1)*.64;
+    sceneSprite(ctx,cam,null,false,"camera_deck",back(4.66),1.4,face,.64);
+    ctx.save();ctx.translate(0,-rh);
+    sceneSprite(ctx,cam,null,false,"tv_camera_1",back(4.66),1.4,face,.60);ctx.restore();
     // the kicking net: two tall poles behind the uprights with the net strung between; up for a kick at this end
     { const raised = kicking && dir > 0, h = raised ? 9.5 : 2.2, x = back(2.6), [ax, ay] = up(x, -4.4, 0), [bx, by] = up(x, 4.4, 0), [, aT] = up(x, -4.4, h), [, bT] = up(x, 4.4, h);
       ctx.fillStyle = "rgba(20,24,30,.28)"; const cols = 10; for (let i = 0; i <= cols; i++) { const u = i / cols, xx = Math.round(ax + (bx - ax) * u), yb = ay + (by - ay) * u, yt = aT + (bT - aT) * u; ctx.fillRect(xx, Math.round(yt), 1, Math.round(yb - yt)); }
       const rows = raised ? 8 : 2; for (let j = 0; j <= rows; j++) { const v = j / rows; ctx.beginPath(); ctx.strokeStyle = "rgba(20,24,30,.3)"; ctx.lineWidth = 1; ctx.moveTo(ax, ay + (aT - ay) * v); ctx.lineTo(bx, by + (bT - by) * v); ctx.stroke(); }
       ctx.fillStyle = "#3a404c"; const pw = Math.max(2, Math.round(s * 0.18)); ctx.fillRect(ax - pw / 2, aT, pw, ay - aT); ctx.fillRect(bx - pw / 2, bT, pw, by - bT); }
-    // a few photographers back toward the wall (kneeling either side of the post, one standing), a ball
-    // attendant, security in the corners: all turned toward the field, well clear of the end line
-    const L = dir > 0 ? "_l" : "", at = (n, d, y) => sceneSprite(ctx, cam, null, false, n + L, back(d), y, 1, 0.86) || sceneSprite(ctx, cam, null, false, n, back(d), y, face, 0.86);
-    // the whole width of it is busy, the way an NFL end line is: photographers in a loose row either
-    // side of the posts, a reporter, the cable man feeding the camera, the league's coordinator, a field
-    // marshal, the ball attendant, security at the corners (drawn back to front, so nearer ones overlap)
-    const crew = [
-      ["sec_jacket", 5.2, -HALF + 1.6], ["cam_stand", 4.6, -20.5], ["photographer_kneel", 2.3, -17.5], ["reporter", 5.4, -14.5],
-      ["cam_kneel", 3.2, -11.5], ["cable_tech", 5.6, -7.6], ["photographer_stand", 3.6, -5.4], ["coordinator", 5.4, 6.8],
-      ["ballboy", 3.8, 5.6, 0.8], ["cam_kneel", 3.2, 10.4], ["photographer_kneel", 2.3, 13.6], ["cam_stand", 4.6, 16.8],
-      ["marshal", 5.4, 20.2], ["sec_vest", 5.2, HALF - 1.6],
-    ].sort((a, b) => a[2] - b[2]);
-    for (const [n, d, y, sc] of crew) { if (sc) sceneSprite(ctx, cam, null, false, n, back(d), y, face, sc); else at(n, d, y); }
-    void t; void home;
+    // A marked photo lane with the long lenses up front, video and utility
+    // operators behind them. Leave a clear gap for the goal and catching net.
+    const crew=[
+     ['sec_jacket',5.32,-21.8,.88],['photographer_kneel',2.7,-20,.97],
+     ['cam_stand',4.9,-17.3,.96],['photographer_kneel',2.6,-12,.97],
+     ['road_case',5.25,-13.4,.92],['cable_tech',5.24,-9.6,.82],
+     ['photographer_stand',3.39,-6.3,.93],
+     ['ballboy',4.85,8.2,.82],['cam_kneel',2.84,9.9,1],
+     ['road_case',5.13,12.7,.88],['photographer_kneel',2.75,16,.98],
+     ['cam_stand',5.05,19,.91],['sec_vest',5.35,25,.86]
+    ];
+    for(const [name,d,y,sc] of crew){
+     shadow(ctx,cam,back(d),y,name==='road_case'?.32:.44);
+     sceneSprite(ctx,cam,null,false,name,back(d),y,face,sc*(.65+.0025*y));
+    }
+    ctx.restore();
   }
 }
 
@@ -879,25 +940,34 @@ function endZoneLife(ctx, cam, S, teams, opts) {
 // then the seats packed to the top, fans who jump with the rest of the stadium when something happens.
 // The rows run away from the field, so the far ones fall into shadow toward the screen's edge.
 export const END_WALL = 16.5; // yards past the goal line (6.5 past the end line: room for the photographers, the net and the camera)
-function endStands(ctx, cam, teams, yardAt, { px, wallTop, nearEdge, cheer, night }) {
+function endStands(ctx, cam, teams, yardAt, { px, wallTop, nearEdge, cheer, night, time }) {
   const { W, s } = cam, home = HOME_OF(teams), y0 = Math.max(0, Math.round(wallTop)), y1 = Math.round(nearEdge + s * 0.5), hgt = y1 - y0;
   for (const side of [-1, 1]) {
     const left = side * (cam.fx || 1) < 0, wx = Math.round(yardAt(side < 0 ? -END_WALL : 100 + END_WALL)), x0 = left ? 0 : wx, x1 = left ? wx : W;
     if (x1 - x0 < 1 || hgt < 4) continue;
-    const tile = standsTile(px, hgt, teams, cheer);
+
     ctx.save(); ctx.beginPath(); ctx.rect(x0, y0, x1 - x0, hgt); ctx.clip();
     ctx.fillStyle = "#121620"; ctx.fillRect(x0, y0, x1 - x0, hgt);
-    if (tile) { const ox = -(((cam.camX * s * 0.5 * (cam.fx || 1)) % tile.width) + tile.width) % tile.width; for (let x = ox; x < W; x += tile.width) ctx.drawImage(tile, Math.round(x), y0); }
+    endBowl(ctx,cam,home,home===teams.user?teams.opp:teams.user,wx,left,y0,y1,time,cheer);
     // the rows climbing away from the field: darker toward the edge of the screen
     const far = left ? x0 : x1, g = ctx.createLinearGradient?.(wx, 0, far, 0);
     if (g) { g.addColorStop(0, "rgba(6,8,12,0)"); g.addColorStop(1, night ? "rgba(2,4,12,.7)" : "rgba(6,8,12,.5)"); ctx.fillStyle = g; ctx.fillRect(x0, y0, x1 - x0, hgt); }
     if (night) { ctx.fillStyle = "rgba(2,4,14,.45)"; ctx.fillRect(x0, y0, x1 - x0, hgt); }
     ctx.restore();
-    // the wall: padded in the home club's colour, a lighter cap along its top, its shadow on the turf
-    const ww = Math.max(3, Math.round(s * 0.45)), wl = side < 0 ? wx - ww : wx;
-    ctx.fillStyle = "rgba(0,0,0,.22)"; ctx.fillRect(side < 0 ? wx : wx - Math.round(s * 0.35), y0, Math.round(s * 0.35), hgt);
-    ctx.fillStyle = home?.clr && home.clr !== "#000000" ? shade(home.clr, -0.25) : "#2b3140"; ctx.fillRect(wl, y0, ww, hgt);
-    ctx.fillStyle = "rgba(255,255,255,.18)"; ctx.fillRect(side < 0 ? wx - Math.max(1, Math.round(ww * 0.25)) : wx, y0, Math.max(1, Math.round(ww * 0.25)), hgt);
+
+    // Padded wall panels, rail and section breaks. Use screen orientation so
+    // the pads remain between the crowd and the operators on mirrored drives.
+    const out=left?-1:1,ww=Math.max(4,s*.97),base=home.clr||'#234166';
+    const strip=(u,v,y,h,c)=>{ctx.fillStyle=c;ctx.fillRect(wx+out*u*ww,y,out*v*ww,h)};
+    strip(-.32,.32,y0,hgt,'#07122252');
+    strip(0,1,y0,hgt,base);
+    strip(.76,.24,y0,hgt,shade(base,-.3));
+    strip(.9,.11,y0,hgt,'#a6b5c4');
+    strip(.06,.09,y0,hgt,'#ffffff56');
+    for(let y=y0;y<y1;y+=s*2.1){
+     strip(0,.9,y,1,'#081122ab');
+     if(y+s*1.8<y1)strip(.31,.12,y+s*.35,s*1.38,home.ac||'#e9dfcd');
+    }
   }
 }
 
@@ -919,20 +989,16 @@ function paintGround(ctx, cam, teams, opts, { apron, apronTop, nearEdge, wallTop
     if (l > 0) ctx.fillRect(0, Math.round(top), Math.ceil(l), Math.round(depth));
     if (r < W) ctx.fillRect(Math.floor(r), Math.round(top), Math.ceil(W - r), Math.round(depth));
   }
-  for (let yd = -10; yd < 110; yd += 5) {
-    const x0 = yardAt(yd), x1 = yardAt(yd + 5); if (x1 < 0 || x0 > W) continue;
-    // (each stripe shaded from the far side to the near one, like mowed grass under the lights; the end
-    // zones are grass too, with the club's name painted on)
-    const light = (yd / 5) % 2 === 0, gr = ctx.createLinearGradient?.(0, top, 0, top + depth);
-    if (gr) { gr.addColorStop(0, light ? "#699d4d" : "#609345"); gr.addColorStop(1, light ? "#62964a" : "#598c42"); ctx.fillStyle = gr; } else ctx.fillStyle = light ? "#669a4b" : "#5d9044";
-    ctx.fillRect(Math.round(x0), Math.round(top), Math.round(x1 - x0) + 1, Math.round(depth));
+  pitch(ctx,cam,teams,yardAt);
+  // End-line runoff, media limit marks and the cable channel at the wall.
+  for(const end of [-10,110]){
+   const out=end<0?-1:1;
+   const band=(a,b,c)=>{const x=yardAt(end+a*out);ctx.fillStyle=c;ctx.fillRect(x,top,yardAt(end+b*out)-x,depth)};
+   band(.25,1.35,'#e8e8df');band(1.35,6.5,'#142f3c66');band(4.28,6.5,'#1d364575');
+   band(5.98,6.21,'#263442');band(5.98,6.04,'#76848c');
+   ctx.fillStyle='#fada63';
+   for(let j=0;j<26;j++)ctx.fillRect(yardAt(end+1.96*out),top+j*depth/26,Math.max(1,s*.115),depth/50);
   }
-  // the turf itself, in pixels: blades and specks, light and dark, over all the grass (it scrolls with
-  // the field), and the wear along the hash rows where the plays start
-  { const tex = turfTile(px); if (tex) { const pat = ctx.createPattern?.(tex, "repeat"); if (pat) { const ox = ((yardAt(0) % tex.width) + tex.width) % tex.width; ctx.save(); ctx.translate(ox, Math.round(apronTop)); ctx.fillStyle = pat; ctx.fillRect(-ox, 0, W, Math.round(nearEdge - apronTop)); ctx.restore(); } }
-    for (let yd = 1; yd < 100; yd++) { const x = yardAt(yd); if (x < -s || x > W + s) continue; const near = Math.max(0, 1 - Math.abs(yd - 50) / 45);
-      for (const hy of [-8, 8]) for (let k = 0; k < 3; k++) { const h1 = hash(yd * 3 + k, hy), h2 = hash(k + 11, yd + hy); if (h1 > 0.35 + near * 0.5) continue;
-        const [, y] = cam.toScreen(0, hy + (h2 - 0.5) * 3.2); ctx.fillStyle = h2 > 0.5 ? "rgba(112,92,54,.32)" : "rgba(96,80,46,.26)"; ctx.fillRect(Math.round(x + (h1 - 0.5) * s * 0.9), Math.round(y), px * (h1 < 0.15 ? 2 : 1), px); } } }
   // the paint goes down first, so the snow lies over it and the rain pools on it
   paintField(ctx, cam, teams, yardAt, opts.sb);
   // the weather on the turf: the same illustrated ground as the sim's live field (snow lying deep with
@@ -956,7 +1022,7 @@ function paintGround(ctx, cam, teams, opts, { apron, apronTop, nearEdge, wallTop
   // both sidelines: the white boundary, and the dashed line of each team area
   ctx.fillStyle = "#e8e8e0"; ctx.fillRect(0, Math.round(top + depth), W, Math.max(2, s * 0.25)); ctx.fillRect(0, Math.round(top - Math.max(2, s * 0.25)), W, Math.max(2, s * 0.25));
   ctx.fillStyle = "#3b3f4a"; ctx.fillRect(0, Math.round(nearEdge), W, Math.round(s * 0.5));
-  for (const yy of [-HALF - 1.1, HALF + 1.1]) { const [a0, ya] = cam.toScreen(30, yy), [a1] = cam.toScreen(70, yy); ctx.fillStyle = "rgba(255,255,255,.55)"; for (let x = a0; x < a1; x += s * 1.2) ctx.fillRect(Math.round(x), Math.round(ya), Math.round(s * 0.6), Math.max(1, Math.round(s * 0.1))); }
+  for (const yy of [-HALF - 1.1, HALF + 1.1]) { const [a0, ya] = cam.toScreen(30, yy), [a1] = cam.toScreen(70, yy); ctx.fillStyle = "rgba(255,255,255,.55)"; for (let x = Math.min(a0,a1); x < Math.max(a0,a1); x += s * 1.2) ctx.fillRect(Math.round(x), Math.round(ya), Math.round(s * 0.6), Math.max(1, Math.round(s * 0.1))); }
   // yard lines, hashes and numbers
   const lw = Math.max(1, Math.round(s * 0.12));
   for (let yd = 0; yd <= 100; yd += 5) { const x = Math.round(yardAt(yd)); if (x < -4 || x > W + 4) continue; ctx.fillStyle = yd % 10 === 0 ? "rgba(236,238,220,.86)" : "rgba(236,238,220,.7)"; ctx.fillRect(x, Math.round(top), lw, Math.round(depth)); }
@@ -965,26 +1031,29 @@ function paintGround(ctx, cam, teams, opts, { apron, apronTop, nearEdge, wallTop
   { const bw = Math.max(2, s * 0.25); ctx.fillStyle = "#e8e8e0";
     for (const ex of [-10, 110]) { const x = yardAt(ex), out = yardAt(ex + (ex < 0 ? -1 : 1)) > x ? 1 : -1; if (x < -bw || x > W + bw) continue;
       ctx.fillRect(Math.round(out > 0 ? x : x - bw), Math.round(top - bw), Math.round(bw), Math.round(depth + bw * 2)); } }
-  ctx.fillStyle = "rgba(236,238,220,.72)";
-  { const tk = Math.max(px * 2, Math.round(s * 0.32));
-    for (let yd = 1; yd < 100; yd++) { if (yd % 5 === 0) continue; const x = Math.round(yardAt(yd)); if (x < 0 || x > W) continue;
-      for (const h of [-8, 8]) { const [, y] = cam.toScreen(0, h); ctx.fillRect(x, Math.round(y - tk / 2), lw, tk); }
-      ctx.fillRect(x, Math.round(top), lw, tk); ctx.fillRect(x, Math.round(top + depth - tk), lw, tk); } }
-  // the numbers, painted in the same pixel letters as everything else: chunky and off-white, lying
-  // flat on the grass, the far ones upside down (they face the far sideline), each with a little pixel
-  // arrow pointing to the nearer goal
-  { const pn = Math.max(2, Math.round(s * 0.34)), col = "rgba(236,238,220,.9)";
-    for (let i = 0; i < 9; i++) { const yd = 10 + i * 10, x = yardAt(yd); if (x < -60 || x > W + 60) continue; const n = String(yd > 50 ? 100 - yd : yd), dir = yd < 50 ? -1 : yd > 50 ? 1 : 0, w = pixWidth(n, pn);
-      for (const [yy, flip] of [[-HALF + 7.5, true], [HALF - 7.5, false]]) { const [, y] = cam.toScreen(0, yy);
-        ctx.save(); ctx.translate(Math.round(x), Math.round(y)); ctx.scale(1, (cam.sq ?? SQUASH) * 1.5); if (flip) ctx.rotate(Math.PI);
-        pixText(ctx, n, 0, -Math.round(3.5 * pn), pn, col, "center", FIELD_GL);
-        if (dir) { const d = (flip ? -dir : dir) * (cam.fx || 1), ax = Math.round(d * (w / 2 + pn * 2.2)); ctx.fillStyle = col; for (let c = 0; c < 3; c++) { const h = (3 - c) * 2 - 1; ctx.fillRect(ax + d * c * pn - (d < 0 ? 0 : 0), Math.round(-h * pn / 2), pn, h * pn); } }
-        ctx.restore(); } } }
+  for(let yd=1;yd<100;yd++){
+   const x=yardAt(yd);
+   for(const side of [-1,1]){
+    const y=cam.toScreen(0,side*3.1)[1];
+    ctx.fillStyle='#edf2dd';
+    if(yd%5===0)ctx.fillRect(x-.28*s,y,.56*s,lw);
+    else for(const line of [y,cam.toScreen(0,side*25.5)[1]])ctx.fillRect(x-lw*.5,line,lw,side*Math.max(1,.65*s*cam.sq));
+   }
+  }
+  for(let yd=10;yd<=90;yd+=10)for(const side of [-1,1]){
+   const [x,y]=cam.toScreen(yd,side*17.5);
+   ctx.save();ctx.translate(x,y);if(side<0)ctx.rotate(Math.PI);
+   const stamp=yardStamp(Math.min(yd,100-yd),Math.sign(yd-50)*side*cam.fx);
+   const w=23*.235*s,h=Math.max(7,Math.round(3*s*cam.sq));
+   ctx.imageSmoothingEnabled=false;
+   if(stamp)ctx.drawImage(stamp,-w/2,-h/2,w,h);
+   ctx.restore();
+  }
 }
 function groundLayer(ctx, cam, teams, opts, geo, yardAt) {
   const { s, top, H } = cam, WX = opts.wx || {}, dpr = opts.dpr || 1; // (the canvas's pixels to the camera's: not the transform, which carries the zoom)
   const y0 = Math.floor(geo.wallTop - 2), y1 = Math.ceil(geo.nearEdge + s * 0.5 + 2), Wc = Math.ceil(GROUND_YDS * s);
-  const ready = (ab) => { const im = ab && logo(ab); return im && im.complete && im.naturalWidth ? 1 : 0; };
+  const ready = (ab) => { const im = clubArt.has(ab) && logo(ab); return im && im.complete && im.naturalWidth ? 1 : 0; };
   const gk = WX.snow ? (WX.snow === 2 ? "heavySnow" : "lightSnow") : WX.rain ? (WX.rain === 2 ? "heavyRain" : "lightRain") : null, gimg = gk && groundImg(gk);
   const key = [cam.W, H, s, cam.sq, top, dpr, cam.fx || 1, teams.user?.ab, teams.user?.clr, teams.opp?.ab, teams.opp?.clr, HOME_OF(teams)?.ab, opts.sb || "", WX.rain || 0, WX.snow || 0, ready(teams.user?.ab), ready(teams.opp?.ab), ready(HOME_OF(teams)?.ab), gimg ? (gimg.complete && gimg.naturalWidth ? 1 : 0) : 2].join("|");
   const mk = (w, h) => (typeof OffscreenCanvas !== "undefined" ? new OffscreenCanvas(w, h) : typeof document !== "undefined" && document.createElement ? Object.assign(document.createElement("canvas"), { width: w, height: h }) : null);
@@ -1003,6 +1072,18 @@ function groundLayer(ctx, cam, teams, opts, geo, yardAt) {
   ctx.drawImage(g.cv, dx, g.y0, g.Wc, g.y1 - g.y0);
 }
 export function drawRetro(ctx, cam, S, teams, g, opts = {}) {
+  globalThis.__hybridPaint?.begin(S, cam, teams, opts);
+  // Bring the kicking unit back into view only after the ball has landed.
+  const elapsed=globalThis.__hybridPaint?.kickAge?.(S);
+  const snap=globalThis.__hybridPaint?.snapBall?.(S);
+  if(snap||S?.ball?.flight?.fg&&S.t-S.ball.flight.t0<.48&&S.t>=S.ball.flight.t0){
+    const u=snap?0:Math.min(1,(S.t-S.ball.flight.t0)/.48);
+    cam={...cam,camX:S.los-8+(cam.camX-S.los+8)*u*u*(3-2*u)};
+  }
+  if(elapsed>0&&S?.ents?.K){
+    const u=Math.min(1,elapsed/.78),focus=S.ents.K.x+4;
+    cam={...cam,camX:cam.camX+(focus-cam.camX)*u*u*(3-2*u)};
+  }
   const { W, H, s, top, depth } = cam;
   ctx.imageSmoothingEnabled = false;
   // the stands: tiers of fans above the far sideline (and below the near one on a tall screen)
@@ -1012,26 +1093,24 @@ export function drawRetro(ctx, cam, S, teams, g, opts = {}) {
   const time = opts.time || 0, hype = opts.hype || 0;
   // calm until something happens; then the crowd is up, arms in the air, bouncing
   const cheer = hype > 0.15 ? 1 + (Math.floor(time * 8) % 2) : 0;
-  const tile = standsTile(px, Math.max(wallTop, H - nearEdge), teams, cheer);
-  if (tile) { const ox = -(((cam.camX * s * 0.5 * (cam.fx || 1)) % tile.width) + tile.width) % tile.width; // the stands scroll at half the field's speed
-  for (let x = ox; x < W; x += tile.width) {
-    if (wallTop > 0) ctx.drawImage(tile, Math.round(x), Math.round(wallTop - tile.height));
-    if (H - nearEdge > px) ctx.drawImage(tile, Math.round(x), Math.round(nearEdge));
-  } }
+  const home=HOME_OF(teams),visitor=home===teams.user?teams.opp:teams.user;
+  const origin=cam.toScreen(50,0)[0];
+  liveCrowd(ctx,home,visitor,origin,0,W,0,wallTop,s,time,cheer);
+  if(H-nearEdge>px)liveCrowd(ctx,home,visitor,origin,0,W,nearEdge,H,s,time,cheer);
   if (opts.night) { ctx.fillStyle = "rgba(2,4,14,.45)"; ctx.fillRect(0, 0, W, Math.max(0, Math.round(wallTop))); if (H > nearEdge) ctx.fillRect(0, Math.round(nearEdge), W, Math.round(H - nearEdge)); } // (a night game: the crowd in the dark beyond the lights)
 
   // the ground (turf, weather on it, lines, numbers, the painted end zones): painted once into a strip
   // covering the whole field and slid under the camera, so a frame copies it instead of repainting it
   const yardAt = (x) => cam.toScreen(x, 0)[0]; // (the screen x of a yard line, either way round)
   groundLayer(ctx, cam, teams, opts, { apron, apronTop, nearEdge, wallTop, px }, yardAt);
-  endStands(ctx, cam, teams, yardAt, { px, wallTop, nearEdge, cheer, night: opts.night });
+  endStands(ctx, cam, teams, yardAt, { px, wallTop, nearEdge, cheer, time, night: opts.night });
   stadiumLight(ctx, cam, opts.night);
   // what's around each end zone (pylons, photographers, the net, the camera riser), then the goalposts on each end line
   endZoneLife(ctx, cam, S, teams, opts);
-  for (const [ex, back, pad] of [[110, 1, teams.opp], [-10, -1, teams.user]]) goalPost(ctx, cam, ex, back, pad.clr);
+  for (const [ex, back, pad] of [[110, 1, teams.opp], [-10, -1, teams.user]]) goalPost(ctx, cam, ex, back, pad,time);
   // no play on the field (between plays, a kick the engine ran): the sidelines, the crews and the
   // scoreboard are still there, the crews where the last snap was
-  if (!S) { const so = { ...opts, los: lastLos, toGain: null, down: g?.down }; drawSidelines(ctx, cam, teams, { ...so, side: "far" }); if (lastLos != null) sceneSprite(ctx, cam, null, false, "ref_hips", lastLos - 11, -6.5, 1, 0.95); if (!opts.noBoard) stadiumBoard(ctx, cam, opts.board || g, opts.boardTeams || teams, (x) => cam.toScreen(x, 0)[0], wallTop); drawSidelines(ctx, cam, teams, { ...so, side: "near" }); return; }
+  if (!S) { const so = { ...opts, los: g?.yard??lastLos, toGain: g?.koNext?null:g?.yard+g?.toGo, down: g?.down }; drawSidelines(ctx, cam, teams, { ...so, side: "far" }); if (lastLos != null) sceneSprite(ctx, cam, null, false, "ref_hips", lastLos - 11, -6.5, 1, 0.95); if (!opts.noBoard) stadiumBoard(ctx, cam, opts.board || g, opts.boardTeams || teams, (x) => cam.toScreen(x, 0)[0], wallTop); drawSidelines(ctx, cam, teams, { ...so, side: "near" }); return; }
   if (!S.kind) lastLos = S.los;
   // the line of scrimmage and the line to gain
   const lw = Math.max(1, Math.round(s * 0.12)), vline = (yd, color) => { const x = Math.round(yardAt(yd)); if (x < 0 || x > W) return; ctx.fillStyle = color; ctx.fillRect(x, Math.round(top), Math.max(2, lw * 2), Math.round(depth)); };
@@ -1072,9 +1151,13 @@ export function drawRetro(ctx, cam, S, teams, g, opts = {}) {
     // (a man running across the field doesn't turn on a small drift)
     else if (Math.abs(e.vx) > Math.max(1.0, Math.abs(e.vy) * 0.5) && Math.sign(e.vx) !== e._face) { e._turn = (e._turn || 0) + 1; if (e._turn >= (Math.abs(e.vx) > 2.4 ? 2 : 6) || Math.abs(e.vx) > 4.5) { e._face = Math.sign(e.vx); e._turn = 0; } } else e._turn = 0; // (a real run the other way turns him at once: no running backwards)
     const facing = e._face;
-    shadow(ctx, cam, e.x, e.y);
+    const delta=globalThis.__hybridPaint?.shift?.(S,e);
+    shadow(ctx, cam, e.x+(delta?.[0]||0), e.y+(delta?.[1]||0));
     const [pose, act, face1] = poseFor(S, e, S.t), p2 = pose2(S, e, S.t), f1 = face1 ?? facing;
-    const on2 = !!(p2 && sprite2(ctx, cam, t, away, p2.n, e.x, e.y, p2.face ?? facing)), ok = on2 || sprite(ctx, cam, t, away, pose, e.x, e.y, f1, act) || sprite(ctx, cam, t, away, POSE[e.p.pos] || "db", e.x, e.y, f1, false);
+    // Renderer-only swap. Still resolve original frame availability and facing exactly as before.
+    const hybridDrawn = !!globalThis.__hybridPaint?.player(ctx, cam, S, e, t, away);
+    const original2 = () => { const k = teamKey(t), m = ACTS2[k]?.[away ? "away" : "home"]?.[p2?.n]; if (!m) return false; const im = load(k, 2); return !!(im.complete && im.naturalWidth); };
+    const on2 = !!(p2 && (hybridDrawn ? original2() : sprite2(ctx, cam, t, away, p2.n, e.x, e.y, p2.face ?? facing))), ok = hybridDrawn || on2 || sprite(ctx, cam, t, away, pose, e.x, e.y, f1, act) || sprite(ctx, cam, t, away, POSE[e.p.pos] || "db", e.x, e.y, f1, false);
     { const fx_ = on2 ? p2.face : face1; if (fx_ != null && fx_ !== e._face) { e._face = fx_; e._turn = 0; } } // (a frame drawn with its own facing, a backpedal or a throw, is the way he's facing from then on)
     if (poseProbe.cb) poseProbe.cb(S, e, { pose, act, p2: on2 ? p2.n : null, facing: on2 ? p2.face ?? facing : f1, team: t, ok });
     if (!ok) { const [sx, sy] = cam.toScreen(e.x, e.y); ctx.fillStyle = t.clr; ctx.fillRect(sx - s * 0.5, sy - s * 2.2, s, s * 2.2); }
@@ -1098,7 +1181,7 @@ export function drawRetro(ctx, cam, S, teams, g, opts = {}) {
         const R = R0 + Math.max(0, left) * k; ctx.strokeStyle = "#ffd166"; ctx.lineWidth = Math.max(2, Math.round(s * 0.16)); ctx.beginPath(); ctx.ellipse(sx, sy, R, R * sq, 0, 0, Math.PI * 2); ctx.stroke();
       }
     }
-    if (opts.ring && S.ball.holder === e.key && S.phase !== "presnap") { const [sx, sy] = cam.toScreen(e.x, e.y); ctx.strokeStyle = "#fff"; ctx.lineWidth = Math.max(1, s * 0.08); ctx.beginPath(); ctx.ellipse(sx, sy, s * 1.1, s * 1.1 * (cam.sq ?? SQUASH), 0, 0, Math.PI * 2); ctx.stroke(); }
+    if (!snap && opts.ring && S.ball.holder === e.key && S.phase !== "presnap") { const [sx, sy] = cam.toScreen(e.x, e.y); ctx.strokeStyle = "#fff"; ctx.lineWidth = Math.max(1, s * 0.08); ctx.beginPath(); ctx.ellipse(sx, sy, s * 1.1, s * 1.1 * (cam.sq ?? SQUASH), 0, 0, Math.PI * 2); ctx.stroke(); }
   }
   if (!refDrawn) sceneSprite(ctx, cam, null, false, ref.pose, ref.x, ref.y, ref.face, 0.95);
   drawSidelines(ctx, cam, teams, { ...sideOpts, side: "near" });
@@ -1126,17 +1209,21 @@ export function drawRetro(ctx, cam, S, teams, g, opts = {}) {
   }
   // the ball in flight, or on the turf after an incompletion (the art holds it otherwise)
   const b = S.ball, air = b.flight && b.holder == null; // (a kick keeps its flight after the catch: once he has it, the art carries it)
+  if(snap){
+    const [x,y]=cam.toScreen(snap.x,snap.y);
+    shadow(ctx,cam,snap.x,snap.y,.25);
+    football(ctx,x,y-snap.z*s*(cam.man||1),cam.fx<0?Math.PI-snap.pitch:snap.pitch,snap.roll,s,cam.man);
+  }
+  const flightLift=(b.h||0)*s*1.1+(b.flight?.fg?.31*(cam.man||1):PH(cam)*.55)*s;
   if (air) {
-    (S.trail ||= []).push(cam.toScreen(b.x, b.y).concat([(b.h || 0) * s * 1.1 + PH(cam) * s * 0.55])); if (S.trail.length > 9) S.trail.shift();
+    (S.trail ||= []).push(cam.toScreen(b.x, b.y).concat([flightLift])); if (S.trail.length > 9) S.trail.shift();
     S.trail.forEach(([tx, ty, tl], i) => { ctx.globalAlpha = (i / S.trail.length) * 0.45; ctx.fillStyle = b.flight.bullet ? "#bfefff" : "#fff2c4"; const d = Math.max(1, Math.round(s * 0.1 * (i / S.trail.length))); ctx.fillRect(Math.round(tx - d / 2), Math.round(ty - tl - d / 2), d, d); });
     ctx.globalAlpha = 1;
   } else S.trail = null;
   if (b.holder == null) {
-    const [bx, by] = cam.toScreen(b.x, b.y), lift = air ? (b.h || 0) * s * 1.1 + PH(cam) * s * 0.55 : Math.max(0, (b.h || 0)) * s;
+    const [bx, by] = cam.toScreen(b.x, b.y), lift = air ? flightLift : Math.max(0, (b.h || 0)) * s;
     shadow(ctx, cam, b.x, b.y, 0.3);
-    // a pixel football: pointed ends, two-tone leather, white stripes and laces, nose along its flight
-    const px = Math.max(1, Math.round(s * 0.045));
-    let ang = 0.35, grid = BALL;
+    let ang=.35,roll=-.42;
     if (air) {
       // the nose follows the ball's path on screen, up the arc and down it (from where it was drawn last;
       // standing still, a pause, it keeps the way it was pointing)
@@ -1145,15 +1232,15 @@ export function drawRetro(ctx, cam, S, teams, g, opts = {}) {
       const pv = S._bPrev; if (pv && Math.hypot(sx - pv[0], sy - pv[1]) > 0.4) { const a = Math.atan2(sy - pv[1], sx - pv[0]); S._bAng += Math.atan2(Math.sin(a - S._bAng), Math.cos(a - S._bAng)) * 0.5; }
       S._bPrev = [sx, sy];
       const t = Math.max(0, S.t - (f.t0 || 0)), fwd = Math.cos(S._bAng) >= 0 ? 1 : -1;
-      if (f.kick) ang = S._bAng + fwd * t * TURNS.kick * Math.PI * 2; // a kick: end over end, nose tipping forward
+      if (f.fg) ang=(cam.fx<0?Math.PI+1.53:-1.53)+(cam.fx<0?-1:1)*t*TURNS.kick*Math.PI*2;
+      else if (f.kick) ang = S._bAng + fwd * t * TURNS.kick * Math.PI * 2; // a kick: end over end, nose tipping forward
       else {
         ang = S._bAng + (f.hurried ? Math.sin(t * 17) * 0.32 : 0); // a pass: a spiral (a hurried one wobbles)
-        grid = BALL_SPIN[Math.floor(t * TURNS.pass * BALL_SPIN.length) % BALL_SPIN.length];
+        roll+=t*TURNS.pass*Math.PI*2;
       }
     }
-    ctx.save(); ctx.translate(Math.round(bx), Math.round(by - lift)); ctx.rotate(ang);
-    for (let r = 0; r < grid.length; r++) for (let c = 0; c < grid[r].length; c++) { const k = grid[r][c]; if (k === ".") continue; ctx.fillStyle = BALL_C[k]; ctx.fillRect((c - grid[r].length / 2) * px, (r - grid.length / 2) * px, px, px); }
-    ctx.restore();
+    football(ctx,bx,by-lift,ang,roll,s,cam.man);
+
   }
 }
 
@@ -1643,7 +1730,7 @@ export function drawCeremony(ctx, cam, team, away, t, { sb = "SUPER BOWL" } = {}
     // smoothing, a hard shadow under it); their name instead until the logo has loaded
     // (sized to the strip of backdrop that shows between the score strip across the top and the heads)
     const up = uiPx(cam), hudB = up * 13 + Math.max(1, Math.round(up * 0.7)) * 7 + up, room = heads - px - Math.max(yb - h + gb + px, hudB);
-    const lg = team?.ab && pixLogo(team.ab, 22, false), k = Math.max(2, Math.min(Math.round((big * 13) / 22), Math.floor(room / 26))), size = 22 * k; // (a whole number of screen pixels per logo pixel)
+    const lg = team?.ab && pixLogo(team.ab, 22), k = Math.max(2, Math.min(Math.round((big * 13) / 22), Math.floor(room / 26))), size = 22 * k; // (a whole number of screen pixels per logo pixel)
     if (lg) { const pad = k * 2, bw = size + pad * 2, bx = Math.round(mid - bw / 2), by = Math.round(Math.max(Math.min(heads - bw - px, yb - bw - px), hudB + px)); // (a small screen: it can tuck behind the heads on the stage rather than under the score)
       // a light badge with a gold rim behind it, corners cut like a pixel sprite, so a dark logo shows on a dark backdrop
       const cut = k * 2, plate = (x, y, w, hh, c) => { ctx.fillStyle = c; ctx.fillRect(x + cut, y, w - cut * 2, hh); ctx.fillRect(x, y + cut, w, hh - cut * 2); ctx.fillRect(x + k, y + k, w - k * 2, hh - k * 2); };

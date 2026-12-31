@@ -3417,4 +3417,15 @@ export const PATCH_NOTES = [
   { v: "10.33", date: "2026-12-30", title: "Career: repeat Heismans are rare", notes: [
     "Career Mode: winning the Heisman again is now much harder, closer to real life, where only one player has ever won it twice. About 1 in 25 winners repeats (it was about 1 in 5), and three Heismans is next to impossible. The odds of winning a first one haven't changed.",
   ] },
+  { v: "10.34", date: "2026-12-31", title: "New players on the field", notes: [
+    "Live games: all 32 clubs have brand new player art on the field, in home and away kits, with far more animation: real running strides, blocks, catches over the shoulder, dives, tackles where both players go down together, celebrations, and players who react after the whistle. Kickers and punters have their own art too, and the sideline crowds, coaches and chain crew are new.",
+    "Live games: a short loading bar ('Suiting up') appears while the two clubs' art loads at kickoff. Each club loads once and is kept, so the next game against them starts quicker.",
+    "Live games: players who joined a club after the art was made (draft picks, trades, free agents) are drawn as a teammate at the same position, in the right uniform.",
+    "Career Mode: your own player is drawn on the field from the look you designed. The first time, his art is made in the background while you play (a teammate stands in for a minute or so), then it's saved, so later games have him from the first snap.",
+    "Career Mode: your player gets a walk-out on his first snap of the game.",
+    "Live games: a new SPIN move. When you're carrying the ball, tap SPIN (bottom right), or press R on a keyboard.",
+    "Live games: new stadium details, end zone lettering and field paint, and a new football.",
+    "New team logos for 24 clubs, redrawn as pixel art to match the game.",
+    "Live games: a blocker who's been shed lets go of his man properly again, so the defender is free for a moment instead of staying stuck to him.",
+  ] },
 ];

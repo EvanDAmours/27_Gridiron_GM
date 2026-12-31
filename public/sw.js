@@ -70,6 +70,13 @@ const cacheFirst = (req) => caches.match(req, { ignoreSearch: true }).then((hit)
   return r;
 }));
 
+// the field art (qa/: each club's player banks, a few MB a kit): saved as each club is first seen, then used from
+// the saved copy with no download at all; its ?v= tag changes when the art does, and the new copy replaces the old
+const artFirst = (req) => caches.match(req).then((hit) => hit || fetch(req).then((r) => {
+  if (r.ok) { const rc = r.clone(); caches.open(CACHE).then(async (c) => { await c.delete(req, { ignoreSearch: true }); await c.put(req, rc); }); }
+  return r;
+}));
+
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
   const url = new URL(e.request.url);
@@ -78,5 +85,5 @@ self.addEventListener('fetch', (e) => {
   if (e.request.destination === 'video' || e.request.headers.has('range')) return; // (video: straight from the network, ranges and all)
   const isPage = e.request.mode === 'navigate' || url.pathname.endsWith('.html') || url.pathname === BASE;
   if (isPage || url.pathname.endsWith('offline.json') || url.pathname.endsWith('manifest.json')) e.respondWith(networkFirst(e.request));
-  else e.respondWith(url.pathname.includes('/assets/') ? cacheFirst(e.request) : staleRevalidate(e.request)); // (built files carry their version in the name)
+  else e.respondWith(url.pathname.includes('/assets/') ? cacheFirst(e.request) : url.pathname.startsWith(`${BASE}qa/`) ? artFirst(e.request) : staleRevalidate(e.request)); // (built files carry their version in the name)
 });

@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { ArcadeGame, DEF_NAME } from "./game.js";
 import { toggleMute, isMuted } from "./sfx.js";
 import { Pix } from "./PixTiles.jsx";
+import { hybrid } from "../hybrid-paint.js";
 
 const SPEED = { Slow: 0.75, Normal: 1, Fast: 2, Condensed: 3 };
 // a menu item in the arcade's own look: its label in the 5x7 pixel font on a dark tile, a coloured bar along
@@ -31,20 +32,33 @@ export default function LiveArcade({ g, userSide, watch, moments = false, onCloc
   const cb = useRef(onEvent); cb.current = onEvent;
   const cc = useRef(onCareer); cc.current = onCareer;
   const clk = useRef(onClock); clk.current = onClock; // (the clock running between plays, for the app's scoreboard)
+  // the latest settings, for a game that starts once its art has loaded
+  const live = useRef({}); live.current = { speed, paused, watch, moments };
+  const [loading, setLoading] = useState(null), [ready, setReady] = useState(0);
   useEffect(() => {
-    const a = new ArcadeGame(ref.current, { skipMenu: true, live: { g, userSide, watch, moments, teams, night, fill, career, onCareer: (d, why) => cc.current?.(d, why), onEvent: (ev, off) => cb.current?.(ev, off), onClock: (c) => clk.current?.(c) } });
-    a.speed = SPEED[speed] || 1; a.paused = !!paused;
-    a.onMenu = (rect) => setMenu((m) => (m ? null : rect)); // (the MENU chip in the score strip: open or close)
-    game.current = a; if (apiRef) apiRef.current = a;
-    if (typeof window !== "undefined") window.arcadeGame = a; // (for playtesting)
-    return () => { a.release(); a.destroy(); game.current = null; if (apiRef && apiRef.current === a) apiRef.current = null; };
+    let a = null, dead = false;
+    (async () => {
+      /* the two clubs' player art (hybrid-paint.js, V30), in the kits they wear today, before the first frame; if it can't load (offline, say) the game plays with the classic sprites */
+      try { hybrid.set(true); setLoading([0, 1]); await hybrid.init((n, tot) => { if (!dead) setLoading([n, tot]); }, [{ team: teams.h.ab, kit: "home" }, { team: teams.a.ab, kit: "away" }]); }
+      catch (e) { hybrid.set(false); console.warn("V30 art unavailable, classic sprites", e); }
+      if (dead) return; setLoading(null);
+      const L = live.current;
+      a = new ArcadeGame(ref.current, { skipMenu: true, live: { g, userSide, watch: L.watch, moments: L.moments, teams, night, fill, career, onCareer: (d, why) => cc.current?.(d, why), onEvent: (ev, off) => cb.current?.(ev, off), onClock: (c) => clk.current?.(c) } });
+      hybrid.attach(a);
+      a.speed = SPEED[L.speed] || 1; a.paused = !!L.paused;
+      a.onMenu = (rect) => setMenu((m) => (m ? null : rect)); // (the MENU chip in the score strip: open or close)
+      game.current = a; if (apiRef) apiRef.current = a;
+      if (typeof window !== "undefined") window.arcadeGame = a; // (for playtesting)
+      setReady((r) => r + 1);
+    })();
+    return () => { dead = true; if (!a) return; a.release(); a.destroy(); game.current = null; if (apiRef && apiRef.current === a) apiRef.current = null; };
   }, [g]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { game.current?.setWatch(watch); }, [watch]);
-  useEffect(() => { game.current?.setMoments(moments); }, [moments]); // (play the moments: a few drives a quarter are yours)
-  useEffect(() => { if (game.current) game.current.speed = SPEED[speed] || 1; }, [speed]);
-  useEffect(() => { if (game.current) game.current.paused = !!paused; }, [paused]);
+  useEffect(() => { game.current?.setWatch(watch); }, [watch, ready]);
+  useEffect(() => { game.current?.setMoments(moments); }, [moments, ready]); // (play the moments: a few drives a quarter are yours)
+  useEffect(() => { if (game.current) game.current.speed = SPEED[speed] || 1; }, [speed, ready]);
+  useEffect(() => { if (game.current) game.current.paused = !!paused; }, [paused, ready]);
   // you won the Super Bowl: the trophy ceremony on the field
-  useEffect(() => { if (ceremony && game.current) { game.current.paused = false; game.current.startCeremony(ceremony); } }, [ceremony?.winner]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (ceremony && game.current) { game.current.paused = false; game.current.startCeremony(ceremony); } }, [ceremony?.winner, ready]); // eslint-disable-line react-hooks/exhaustive-deps
   /* a tap on the ceremony, once it has played a moment: the app moves on (out of full screen, to the final) */
   const cerDone = useRef(onCeremonyDone); cerDone.current = onCeremonyDone;
   useEffect(() => { const g = game.current; if (g) g.onCeremonyDone = onCeremonyDone ? () => cerDone.current?.() : null; }, [!!onCeremonyDone, game.current]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -63,7 +77,7 @@ export default function LiveArcade({ g, userSide, watch, moments = false, onCloc
   // how hard your snaps are (the arcade's setting, kept on this device): from the next snap on
   const [diff, setDiff] = useState(() => { try { return localStorage.getItem("arcade_diff") || "pro"; } catch { return "pro"; } });
   useEffect(() => { if (game.current) game.current.menuOpen = !!menu; if (!menu) setSimArm(false); }, [menu]);
-  useEffect(() => { if (game.current?.defCall) setDefCall(game.current.defCall); }, [g]);
+  useEffect(() => { if (game.current?.defCall) setDefCall(game.current.defCall); }, [g, ready]);
   useEffect(() => { if (!simArm) return; const t = setTimeout(() => setSimArm(false), 3500); return () => clearTimeout(t); }, [simArm]);
   // turned sideways (or back): the menu was placed for the old screen, so it closes
   useEffect(() => { const shut = () => setMenu(null); window.addEventListener("resize", shut); window.addEventListener("orientationchange", shut); return () => { window.removeEventListener("resize", shut); window.removeEventListener("orientationchange", shut); }; }, []);
@@ -85,6 +99,11 @@ export default function LiveArcade({ g, userSide, watch, moments = false, onCloc
   return (
     <div role="application" aria-label="Arcade field" style={pinned ? { position: "fixed", inset: 0, zIndex: 9500, boxSizing: "border-box", padding: "env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)", background: "#0b0e14", overflow: "hidden" } : fill ? { position: "absolute", inset: 0, background: "#0b0e14", overflow: "hidden" } : { position: "relative", width: "100%", aspectRatio: aspect, ...(maxH ? { maxHeight: maxH } : {}), background: "#0b0e14", borderRadius: 10, overflow: "hidden" }}>
       <canvas ref={ref} tabIndex={0} style={{ display: "block", touchAction: "none", imageRendering: "pixelated", outline: "none" }} />
+      {loading && <div aria-live="polite" style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 10, background: "#0b1220", pointerEvents: "none" }}>
+        <Pix text={`${teams.a.ab} AT ${teams.h.ab}`} color="#ffd166" />
+        <div style={{ width: 160, height: 8, background: "#1f2a3d", boxShadow: "inset 0 0 0 2px #3b4656" }}><div style={{ width: `${Math.round(100 * loading[0] / Math.max(1, loading[1]))}%`, height: "100%", background: "#9be29b" }} /></div>
+        <Pix text="SUITING UP" color="#cbd5e1" />
+      </div>}
       {/* the menu (from the MENU chip the game draws in its score strip, so nothing sits on the field):
           your defense's call, sim the rest of the game out (a second tap to be sure), full screen */}
       {menu && !ceremony && (() => {

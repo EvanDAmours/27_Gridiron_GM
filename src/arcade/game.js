@@ -1,3 +1,4 @@
+import {drawPlayerEntrance,ENTRANCE_DURATION} from '../player-entrance.js';
 // The arcade game on a canvas, with no framework: the title screen, the play call, the field, the
 // result, the other team's drive, and the pause menu. Arcade.jsx mounts it; scripts/arcade-dev/
 // loads it straight into a browser for playtesting.
@@ -15,7 +16,7 @@ import { traitWin, inPackage, PACKAGES } from "../career.js";
 import { TEAMS, newGame, franchiseGame, lineups, runPlay, simOpponentDrive, situation, snapshot, restore, patWaiting, bookPat, flipSides } from "./bridge.js";
 import { autoState, autoStep, autoCall } from "./autopilot.js";
 import { backForSnap, defStyle, callTimeout } from "../playsim.js";
-import { setupPlay, snap, tick, catchWindow, throwTo, juke, dive, qbDown, lunge, scramble, canScramble, flipPlay, applyScheme, pickScheme, disguiseFor, lookText, DEF_SCHEMES, SCHEME_KEYS, windNow, conceptChoices, playName, CONCEPTS, PLAY_NAMES, PASS_KINDS, passPlan, routeAhead, BULLET_RANGE, ELIGIBLE } from "./play.js";
+import { setupPlay, snap, tick, catchWindow, throwTo, juke, spin, dive, qbDown, lunge, scramble, canScramble, flipPlay, applyScheme, pickScheme, disguiseFor, lookText, DEF_SCHEMES, SCHEME_KEYS, windNow, conceptChoices, playName, CONCEPTS, PLAY_NAMES, PASS_KINDS, passPlan, routeAhead, BULLET_RANGE, ELIGIBLE } from "./play.js";
 import { setupKick, setupKickoff, kickFlick, tickKick, kickPlan, POSTS_X, kickMeter, kickAuto, meterZones, outOfRange } from "./kick.js";
 import { sbName, sbNumber } from "../data/superbowls.js";
 const sbTitle = () => { const d = new Date(), season = d.getMonth() < 2 ? d.getFullYear() - 1 : d.getFullYear(); return sbName(sbNumber(season)); };
@@ -758,6 +759,19 @@ export class ArcadeGame {
   endBanner() { this.makeBox(); const st = this.sit, lead = st.score.h - st.score.a; this.banner = { title: lead > 0 ? "YOU WIN!" : lead < 0 ? "YOU LOSE" : "TIE GAME", text: `${this.teams.user.name} ${st.score.h}, ${this.teams.opp.name} ${st.score.a}`, sub: null, at: performance.now(), hint: this.endHint() }; if (lead > 0) { this.fx.confetti(this.cam.W, [this.teams.user.clr, this.teams.user.ac, "#ffd166", "#fff"]); sfx.touchdown(); } }
 
   get perf() { return perfStats; }
+  tryPlayerEntrance(){
+    const P=this.S,source=this.live?.presentationPlayer||this.career;
+    if(!source||!P||P.kind||P.phase!=='presnap'||this.paused||this.live?.watch)return;
+    if(this.entryGame!==this.g){this.entryGame=this.g;this.entrySeen=new Set();this.entryS=null}
+    const pid=String(source.pid??source.id),e=Object.values(P.ents).find(e=>String(e.p?.id)===pid);if(!e||this.entrySeen.has(pid))return;
+    /* his walk-out is for his first snap of the game only: if his own frames aren't ready by then (a first bake), not mid-drive later */
+    if(this.entryS&&this.entryS!==P){this.entrySeen.add(pid);return}this.entryS=P;
+    const team=e.side==='off'?this.teams.user:this.teams.opp,kit=team.isAway?'away':'home';
+    if(!globalThis.__hybridPaint?.canEnter?.(team.ab,kit,pid))return;
+    this.entrySeen.add(pid);
+    if(typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+    this.playerEntrance={pid,team:team.ab,kit,name:e.p.name,number:e.p.num,role:source.key||source.role||e.p.pos||'WR',backup:source.role==='backup'||source.share<1,age:0,target:[e.y,e.x+10],side:e.side,homeName:this.live?.teams?.h?.name?.toUpperCase(),homeColor:this.live?.teams?.h?.clr,accent:this.live?.teams?.h?.ac,awayColor:this.live?.teams?.a?.clr,color:team.clr||'#e4ac43',homeSide:team.isAway?-1:1,los:P.los+10,cast:Object.values(P.ents).filter(a=>a!==e).map(a=>{const t=a.side==='off'?this.teams.user:this.teams.opp;return{pid:String(a.p.id),team:t.ab,kit:t.isAway?'away':'home',side:a.side,position:[a.y,a.x+10]}})};
+  }
   // ---- the loop ----
   loop(now) {
     const dt = Math.min(0.05, (now - (this.last || now)) / 1000); this.last = now;
@@ -773,6 +787,9 @@ export class ArcadeGame {
   // the live game's speed: faster is more steps a frame (each the normal size, so a tackle is never
   // stepped over), slower is shorter steps
   advanceTime(dt, now = performance.now()) {
+    this.tryPlayerEntrance();
+    if(this.playerEntrance){if(!this.paused)this.playerEntrance.age+=dt;if(this.playerEntrance.age>=ENTRANCE_DURATION)this.playerEntrance=null;return;}
+
     const sp = this.live ? this.speed || 1 : 1;
     if (sp <= 1) return this.update(dt * sp, now);
     for (let i = 0, n = Math.round(sp); i < n; i++) this.update(dt, now);
@@ -966,6 +983,7 @@ export class ArcadeGame {
     const ctx = cv.getContext("2d"); ctx.setTransform(cv.width / cam.W, 0, 0, cv.height / cam.H, 0, 0); ctx.imageSmoothingEnabled = false;
     this.fx.k = uiPx(cam); // effects scale with the screen
     this.buttons = []; this.chips = {};
+    if(this.playerEntrance?.age<=3.55){drawPlayerEntrance(ctx,cam,this.playerEntrance,(ctx,cut)=>globalThis.__hybridPaint?.entranceActor?.(ctx,cut));return;}
     if (this.intro && performance.now() < this.intro) { ctx.fillStyle = "#0b0e14"; ctx.fillRect(0, 0, cam.W, cam.H); return; }
     if (this.mode === "menu") { // (inside the safe box, like the scoreboard: nothing under the notch)
       const hc = this.hudCam(cam), L = cam.bleedL || 0; if (L) { ctx.fillStyle = "#0b0e14"; ctx.fillRect(0, 0, cam.W, cam.H); } ctx.save(); ctx.translate(L, 0); this.buttons = drawMenu(ctx, hc, { teams: TEAMS, user: this.userTi, opp: this.oppTi, time: this.time, focus: this.menuFocus, mobile: this.mobile, fs: this.fsState, qMin: this.qMin, wxPick: wxName(this.wxPick), diff: DIFF_NAME[this.diff], sb: this.sbMode ? sbTitle() : null }); ctx.restore(); if (L) for (const b of this.buttons) b.x += L; this.fx.draw(ctx, cam.W, cam.H, pixText); return; }
@@ -1191,8 +1209,10 @@ export class ArcadeGame {
         drawNotice(ctx, cam, n, top, age);
       }
     }
+    this.chips.spin=m==='play'&&this.userCarry(P)?drawChip(ctx,cam,cam.W-px*3,cam.H-px*22,this.mobile?'SPIN':'SPIN  R',{align:'right',big:this.mobile}):null; /* (only when the ball is yours to run with: not while you watch, nor for a career player's teammate) */
     if (this.tut) this.drawTut(ctx);
     if (this.paused && (!this.live || this.live.solo)) this.buttons = drawPause(ctx, cam, [["resume", "RESUME"], ["mute", isMuted() ? "SOUND: OFF" : "SOUND: ON"], ...(this.locked ? [] : [["wx", `WEATHER: ${wxName(this.wxPick)}`]]), ["def", `DEFENSE: ${DEF_NAME[this.defCall]}`],  ["playd", this.playD ? "PLAY D: ON" : "PLAY D: OFF (COMPUTER)"], ["diff", `DIFFICULTY: ${DIFF_NAME[this.diff]}`], ["dir", this.mirror ? "DRIVE: RIGHT TO LEFT" : "DRIVE: LEFT TO RIGHT"], ...(this.fsState && this.fsState !== "ios" ? [["fs", this.fsState === "on" ? "EXIT FULL SCREEN" : "FULL SCREEN"]] : []), ...(this.franchise || this.live?.solo ? [["sim", "SIM TO THE END"]] : []), ...(this.franchise ? [] : [["quit", "QUIT GAME"]])], { mobile: this.mobile });
+    if(this.playerEntrance)drawPlayerEntrance(ctx,cam,this.playerEntrance,(ctx,cut)=>globalThis.__hybridPaint?.entranceActor?.(ctx,cut));
   }
   // a row of buttons from the right edge leftward; on a screen too narrow for them all, the rest go in a
   // row above (never off the screen's left edge). specs: [key, label, opts] in order from the right
@@ -1266,6 +1286,7 @@ export class ArcadeGame {
   }
   // a tap or click on a menu, a card, the banner or a button: true when it was used
   tapUI(p) {
+    if(this.playerEntrance){this.playerEntrance=null;return true;}
     if (this.tut) { this.tutDone(); return true; }
     if (this.paused) { const b = this.buttons.find((b) => inside(p, b)); if (b) this.pauseAction(b.key); return true; }
     if (inside(p, this.chips.pause)) { this.paused = true; return true; }
@@ -1284,6 +1305,7 @@ export class ArcadeGame {
       if (b && b.key !== "keep") this.audible(b.key); else { this.audOpen = null; if (b) sfx.select?.(); }
       return true;
     }
+    if (inside(p, this.chips.spin) && this.userCarry(this.S)) { spin(this.S); return true; } // (V30: the spin move, its own chip while he carries)
     if (inside(p, this.chips.audible) && this.S?.phase === "presnap") { this.openAudible(); return true; }
     if (inside(p, this.chips.flip) && this.S?.phase === "presnap") { if (flipPlay(this.S)) sfx.select?.(); return true; }
     if (inside(p, this.chips.timeout)) { this.timeout(); return true; }
@@ -1512,6 +1534,7 @@ export class ArcadeGame {
   // the snap to the whistle (your route, then the ball in your hands), not only once you have it
   careerStick(P) { return !!(this.career && this.auto?.userC && !this.auto.userD && !P.kind && P.phase !== "done" && P.ents[this.auto.userC] && (this.mobile || this.input === "touch")); }
   // Career Mode at quarterback: you play him, not the man you gave it to (a catch or a handoff runs on its own)
+  userCarry(P) { return !!(P && !P.kind && P.phase === "carry" && P.ents[P.ball.holder]?.side === "off" && !this.cpuCarry(P) && !this.live?.watch && (!this.auto || P.ball.holder === this.auto.userC)); }
   cpuCarry(P) { return !!(P && this.career?.key === "QB" && !this.auto && !P.kind && P.phase === "carry" && P.ball.holder && P.ball.holder !== "QB" && P.ents[P.ball.holder]?.side === "off"); }
   runnerMine(P) { if (this.cpuCarry(P)) return false; return (!P.kind && P.phase === "carry" && P.ents[P.ball.holder]?.side === "off") || ((P.kind === "punt" || P.kind === "ko") && P.userRet && P.ball.holder === "S0" && !P.retDone); }
   drawRestStick(ctx, P, label = "MOVE") {
@@ -1554,7 +1577,7 @@ export class ArcadeGame {
   releaseKick(P, d) { const v = this.kickVec(d); if (v && v[0] > 0) kickFlick(P, v[0], v[1]); }
 
   onKey(e) {
-    const k = e.key.toLowerCase(); if (["input", "select", "textarea"].includes(document.activeElement?.tagName?.toLowerCase())) return;
+    const k = e.key.toLowerCase(); if(this.playerEntrance){if([" ","enter","escape"].includes(k)){e.preventDefault();this.playerEntrance=null}return;} if (["input", "select", "textarea"].includes(document.activeElement?.tagName?.toLowerCase())) return;
     if ([" ", "arrowup", "arrowdown", "arrowleft", "arrowright", "tab"].includes(k)) e.preventDefault();
     if (e.repeat && k !== "w" && k !== "s" && k !== "arrowup" && k !== "arrowdown") return;
     this.keys.add(k); unlock();
@@ -1578,6 +1601,7 @@ export class ArcadeGame {
     if (k === "t" && this.chips.toLive?.now) { this.timeout(); return; } // (T: the clock running down after the play, stopped)
     if (m === "result" || m === "opp" || m === "ceremony") { if (k === " " || k === "enter") this.tapUI({ px: -1, py: -1 }); return; }
     if (m === "final") { if (k === " " || k === "enter") this.leaveFinal(); return; }
+    if(k==="r"&&m==="play"&&this.userCarry(P)){spin(P);return;}
     if (m !== "play" || !P) return;
     if (k === "t" && this.chips.toLive && !this.chips.toLive.now) { this.toQueued = !this.toQueued; sfx.select?.(); return; } // (T during the play, late in a half: the timeout at the whistle)
     if (k === "q" && !P.kind) { this.cycleKind(); return; }

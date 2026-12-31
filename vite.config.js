@@ -14,7 +14,7 @@ function offlineList() {
     configResolved(c) { outDir = c.build.outDir; },
     closeBundle() {
       const root = join(process.cwd(), outDir);
-      const skip = /^(players|sprites|rosters)\//;
+      const skip = /^(players|sprites|rosters|qa)\//; /* (qa: the field art, over 200 MB for all 32 clubs, saved club by club as games use it) */
       const files = [];
       const walk = (dir) => { for (const f of readdirSync(dir)) { const p = join(dir, f); if (statSync(p).isDirectory()) walk(p); else files.push(relative(root, p).split("\\").join("/")); } };
       walk(root);

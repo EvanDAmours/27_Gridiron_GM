@@ -598,7 +598,8 @@ function block(S, b, d) {
   const bl = K.runBlock(b.p), sh = K.runStop(d.p);
   // (an outside run takes about twice as long to get to the edge as an inside one takes to hit the line: the blocks
   // out on the perimeter, the tight end's and the receivers', are sustained until the back's gone by)
-  d.heldUntil = S.t + clamp(0.9 + (S.olVs !== OL_VS && S.olVs && S.userOff && !LINE.includes(b.key) ? 0.6 : 0) + (bl - sh) * 0.05 + rnd(S) * 0.6 + (S.careerKey === b.key ? S.cPunch || 0 : 0), 0.25, 3.6); // (Career Mode: your timed punch holds him longer, a late one less) d.heldBy = b.key; d.freeOf = { key: b.key, until: d.heldUntil + 1.0 };
+  d.heldUntil = S.t + clamp(0.9 + (S.olVs !== OL_VS && S.olVs && S.userOff && !LINE.includes(b.key) ? 0.6 : 0) + (bl - sh) * 0.05 + rnd(S) * 0.6 + (S.careerKey === b.key ? S.cPunch || 0 : 0), 0.25, 3.6); // (Career Mode: your timed punch holds him longer, a late one less)
+  d.heldBy = b.key; d.freeOf = { key: b.key, until: d.heldUntil + 1.0 }; // (a man who sheds him is free of him for a second: this sat inside the comment above, so it never ran)
   if (b.mode === "escort") d.heldUntil = S.t + (d.heldUntil - S.t) * CAL.escort; // (a receiver's block in the open, after the catch: a shove that slows a man, not a lineman's drive)
   b.blocking = d.key;
 }
@@ -964,9 +965,16 @@ function seekBlock(S, b, dt, range) {
 function breakMove(S, c, d) {
   const el = K.elusive(c.p), pw = K.power(c.p), bal = clamp(1 - K.edge(K.balance(c.p)) * 0.012, 0.5, 1.4);
   const spin = el > pw, side = Math.sign(c.y - d.y) || (rnd(S) < 0.5 ? -1 : 1);
-  S.move = { kind: spin ? "spin" : "stiff", at: S.t };
+  S.move = { kind: spin ? "spin" : "stiff", at: S.t, side, key:c.key };
   if (spin) { S.stagger = S.t + 0.22 * bal; c.vx *= 1 - 0.25 * bal; c.vy = side * Math.max(Math.abs(c.vy), 3.6); S.log.push(`${c.p.name} spins away from ${d.p.name}`); }
   else { S.stagger = S.t + 0.18 * bal; c.vx *= 1 - 0.15 * bal; c.vy *= 0.8; d.down = Math.max(d.down, 0.9); d.vx = (d.x - c.x) * 2; d.vy = (d.y - c.y) * 2; S.log.push(`${c.p.name} stiff-arms ${d.p.name}`); }
+}
+
+// A deliberate spin shares the existing elusiveness/cooldown calculation.
+export function spin(S,dir=0){
+ const before=S.jukeAt;juke(S,dir);if(S.jukeAt===before)return false;
+ const m=S.skillMove,c=S.ents[S.ball.holder];S.skillMove={...m,kind:'spin'};S.move={...S.skillMove};
+ if(c)c.vx*=.88;return true;
 }
 
 // A juke (a quick flick while running): a burst, and the nearest tackler within reach may lunge
@@ -978,7 +986,7 @@ export function juke(S, dir = 0) {
   S.jukeAt = S.t; S.burstUntil = S.t + 0.35; S.burstK = 1.12;
   // the cut itself: a hard plant and a quick step sideways (about two and a half yards), keeping his speed up the field
   { const [n] = nearestDef(S, c.x, c.y), side = dir || (n ? (c.y > n.y ? 1 : -1) : 1), q = clamp((K.elusive(c.p) - 40) / 50, 0.4, 1.2);
-    c.vy = side * (7 + 3 * q); S.jukeFrom = c.y; S.jukeTo = clamp(c.y + side * (2 + 1.2 * q), -HALF - 1, HALF + 1); S.jukeUntil = S.t + 0.28; }
+    S.skillMove={kind:"juke",at:S.t,side,key:c.key}; c.vy = side * (7 + 3 * q); S.jukeFrom = c.y; S.jukeTo = clamp(c.y + side * (2 + 1.2 * q), -HALF - 1, HALF + 1); S.jukeUntil = S.t + 0.28; }
   const [d, dd] = nearestDef(S, c.x, c.y);
   if (d && dd < 2.6 && !d.missed) {
     const el = K.elusive(c.p), tk = K.tackling(d.p);

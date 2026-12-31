@@ -7,6 +7,7 @@ import { poseProbe } from "./retro.js";
 import { TEAMS } from "./bridge.js";
 import StadiumFlyover from "../StadiumFlyover.jsx";
 import { hasFlyover } from "../flyovers.js";
+import { hybrid } from "../hybrid-paint.js";
 
 export default function Arcade() {
   const ref = useRef(null);
@@ -17,8 +18,12 @@ export default function Arcade() {
     if (typeof window !== "undefined") { window.arcadeGame = game; window.arcadePoseProbe = poseProbe; window.arcadeTeams = TEAMS; } // (for playtesting)
     // a new game starting: the flyover, for the home club. (Keyed on the game's start count, not on seeing the
     // loading screen: with the league already loaded that screen lasts a few milliseconds and a poll can miss it.)
+    /* the two clubs' V30 player art (hybrid-paint.js), home and away kits, reloaded when a new matchup starts (classic sprites until it's in, or if it can't load) */
+    let kits = "";
+    const suit = () => { const h = TEAMS[game.userTi]?.ab, a = TEAMS[game.oppTi]?.ab, k = `${h}|${a}`; if (!h || !a || k === kits) return; kits = k; hybrid.set(true); hybrid.init(null, [{ team: h, kit: "home" }, { team: a, kit: "away" }]).then(() => { if (kits === k) hybrid.attach(game); }).catch(() => hybrid.set(false)); };
+    suit();
     let last = game.startSeq || 0, n = 0;
-    const iv = setInterval(() => { const s = game.startSeq || 0; if (s !== last) { last = s; if (hasFlyover(TEAMS[game.userTi]?.ab)) setFly({ home: TEAMS[game.userTi], away: TEAMS[game.oppTi], wx: game.wxNow, key: ++n }); } }, 60);
+    const iv = setInterval(() => { const s = game.startSeq || 0; if (s !== last) { last = s; suit(); if (hasFlyover(TEAMS[game.userTi]?.ab)) setFly({ home: TEAMS[game.userTi], away: TEAMS[game.oppTi], wx: game.wxNow, key: ++n }); } }, 60);
     return () => { clearInterval(iv); game.destroy(); };
   }, []);
   return (

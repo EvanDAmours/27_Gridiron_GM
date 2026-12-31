@@ -138,10 +138,17 @@ export function tickKick(S, dt) {
   const move = (e, tx, ty, v) => { const d = Math.hypot(tx - e.x, ty - e.y); let vx = 0, vy = 0; if (d > 0.15) { const k = Math.min(d, v * dt) / d; vx = ((tx - e.x) * k) / dt; vy = ((ty - e.y) * k) / dt; e.x += (tx - e.x) * k; e.y += (ty - e.y) * k; } const a = Math.min(1, dt * 9); e.vx += (vx - e.vx) * a; e.vy += (vy - e.vy) * a; };
   // a kickoff: the kicker's run-up to the tee, the coverage starting with him
   if (S.kind === "ko" && f && S.t < f.t0) { const K = ents.K; if (K) move(K, f.from.x - 0.6, 0, Math.max(0.5, (f.from.x - 0.6 - K.x) / Math.max(0.05, f.t0 - S.t))); for (const e of Object.values(ents)) if (e.side === "off" && e.key !== "K" && S.t > f.t0 - 0.35) move(e, e.x + 3, e.y, 5); }
+  // Track the landing point during the snap as well as the flight. No
+  // position reset on possession, even for punts near the sideline.
+  if(returning&&ret&&f&&!S.landed){
+    const left=Math.max(dt,f.t0+f.T-S.t+dt);
+    const distance=Math.hypot(f.to.x-ret.x,f.to.y-ret.y);
+    move(ret,f.to.x,f.to.y,Math.min(10.6,Math.max(4,distance/left*1.22)));
+  }
   if (f && S.t >= f.t0) {
     const u = clamp((S.t - f.t0) / f.T, 0, 1);
     if (ball.holder !== "S0") { ball.holder = null; ball.x = f.from.x + (f.to.x - f.from.x) * u; ball.y = f.from.y + (f.to.y - f.from.y) * u; ball.h = f.arc * 4 * u * (1 - u); }
-    if (returning && ret && !S.landed) move(ret, f.to.x, f.to.y, 7);
+
     if (u >= 1 && !S.landed) {
       S.landed = true;
       if (returning && ret) { S.caughtAt = S.t; ball.holder = "S0"; ret.mode = "carry"; S.retTo = S.kind === "ko" ? S.koTo : !S.ev?.returned ? null : S.ev?.retTD ? -2 : (f.spot ?? f.to.x) - (f.ret || 0); if (S.kind === "punt") S.koTD = !!S.ev?.retTD; if (S.userRet) { S.retTo = null; S.koTD = false; } } // (a punt: a fair catch, or downed, has no return)
@@ -182,7 +189,7 @@ export function tickKick(S, dt) {
     if (Math.abs(d) > 0.3) { ret.vx = Math.sign(d) * 8.6; ret.vy = Math.sin(S.t * 3.2) * 2.4; ret.x += Math.sign(d) * Math.min(Math.abs(d), 8.6 * dt); ret.y = clamp(ret.y + ret.vy * dt, -HALF + 1, HALF - 1); S.endAt = Math.max(S.endAt, S.t + 0.9); }
     else if (S.arrived == null && (S.koTD || (S.waitTk ??= S.t) + 1.4 < S.t || Object.values(ents).some((e) => e.side === "off" && e.key !== "K" && Math.hypot(e.x - ret.x, e.y - ret.y) < 2.2))) { S.arrived = S.t; ret.vx = 0; ret.vy = 0; S.endAt = S.t + (S.koTD ? 1.6 : 1.0);
       // brought down: the nearest man in coverage makes the tackle (unless he went all the way)
-      if (!S.koTD) { let best = null, bd = 99; for (const e of Object.values(ents)) { if (e.side !== "off" || e.key === "K") continue; const dd = Math.hypot(e.x - ret.x, e.y - ret.y); if (dd < bd) { bd = dd; best = e; } } if (best) { best.x = ret.x + 0.7; best.y = ret.y; best.down = 0.6; S.tackler = best; ret.down = 0.9; } } }
+      if (!S.koTD) { let best = null, bd = 99; for (const e of Object.values(ents)) { if (e.side !== "off" || e.key === "K") continue; const dd = Math.hypot(e.x - ret.x, e.y - ret.y); if (dd < bd) { bd = dd; best = e; } } if (best && bd<=2.25) { best.down = 0.6; S.tackler = best; ret.down = 0.9; } } }
     if (S.arrived == null && S.waitTk != null) { ret.vx = 0; ret.vy = 0; S.endAt = Math.max(S.endAt, S.t + 0.9); } // (he's stopped where the engine says: the coverage closes on him)
     ball.x = ret.x; ball.y = ret.y; ball.h = 0;
   }
@@ -242,7 +249,7 @@ export function setupKickoff(g, L, ev) {
   const offs = [...new Set(Object.values(L.off).filter(Boolean))].slice(0, 10), ys = [-22, -17.5, -13, -8.5, -4, 4, 8.5, 13, 17.5, 22];
   offs.forEach((p, i) => { ents[`C${i}`] = mk(`C${i}`, p, "off", los - 1, ys[i]); });
   const kicker = ko.kicker || g.sides.h?.k || offs[0]; ents.K = mk("K", kicker, "off", los - 7, 0);
-  const defs = [...(L.def.DL || []), ...(L.def.LB || []), ...(L.def.CB || []), ...(L.def.S || [])].filter(Boolean).slice(0, 10);
+  const defs = [...(L.def.DL || []), ...(L.def.LB || []), ...(L.def.CB || []), ...(L.def.S || [])].filter(p=>p&&(!ko.kr||p!==ko.kr&&(!ko.kr.id||p.id!==ko.kr.id))).slice(0, 10);
   const spots = [[47, -16], [47, -6], [47, 6], [47, 16], [58, -11], [58, 0], [58, 11], [70, -8], [70, 8], [80, 0]];
   defs.forEach((p, i) => { const [x, y] = spots[i] || [60, 0]; ents[`R${i}`] = mk(`R${i}`, p, "def", x, y); });
   const land = ko.tb ? 104 : 100 - (ko.catchAt ?? 3), ly = ((ev.clock || 0) % 7) - 3;

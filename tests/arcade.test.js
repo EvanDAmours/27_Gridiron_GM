@@ -90,7 +90,9 @@ test("nobody moves faster than his legs allow", () => {
 test("the retro renderer draws a play without throwing", async () => {
   globalThis.Image = class { constructor() { this.complete = false; this.naturalWidth = 0; } };
   const R = await import("../src/arcade/retro.js");
-  const calls = {}; const ctx = new Proxy({}, { get: (_, k) => (typeof k === "string" ? () => { calls[k] = (calls[k] || 0) + 1; return k === "measureText" ? { width: 10 } : undefined; } : undefined), set: () => true });
+  const calls = {}, drawn = []; const ctx = new Proxy({}, { get: (_, k) => (typeof k === "string" ? (...a) => { calls[k] = (calls[k] || 0) + 1; if (k === "drawImage") drawn.push(a[0]); return k === "measureText" ? { width: 10 } : k === "createLinearGradient" || k === "createRadialGradient" || k === "createPattern" ? { addColorStop() {} } : k === "getImageData" ? { data: new Uint8ClampedArray(4 * (a[2] || 1) * (a[3] || 1)) } : k === "createImageData" ? { data: new Uint8ClampedArray(4 * (a[0] || 1) * (a[1] || 1)) } : undefined; } : undefined), set: () => true });
+  /* (the venue paints its turf and stands into offscreen canvases: a stand-in canvas for them) */
+  const canvases = []; globalThis.document ??= { createElement: () => { const c = { width: 0, height: 0, getContext: () => ctx, isCanvas: true }; canvases.push(c); return c; } };
   const { g } = newGame(3, 4, { rand });
   runPlay(g); toYourBall(g);
   const cam = R.makeCamera(390, 700);
@@ -100,7 +102,7 @@ test("the retro renderer draws a play without throwing", async () => {
   snap(S); S.aim = { x: S.los + 20, y: 4 };
   for (let i = 0; i < 90; i++) { tick(S, 1 / 60); R.drawRetro(ctx, cam, S, teams, g, { ring: true }); }
   throwTo(S, S.aim); let n = 0; while (tick(S, 1 / 60) && n++ < 900) R.drawRetro(ctx, cam, S, teams, g, {});
-  assert.ok(calls.fillRect > 100 && calls.drawImage == null, "drew pixels (no sheets loaded here, so no images)");
+  assert.ok(calls.fillRect > 100 && drawn.every((d) => d?.isCanvas), "drew pixels (no sheets loaded here: only its own offscreen canvases are drawn)");
   const f = cam.toField(...cam.toScreen(42, -7)); assert.ok(Math.abs(f.x - 42) < 1e-6 && Math.abs(f.y + 7) < 1e-6, "camera round-trips");
 });
 
