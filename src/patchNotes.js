@@ -3551,4 +3551,7 @@ export const PATCH_NOTES = [
     "Changing the weather, the time of day or any other arcade setting no longer makes the settings jump between lines. Each one keeps the same size, whatever it says.",
     "On a phone held upright, each setting gets a line of its own.",
   ] },
+  { v: "10.54", date: "2026-12-31", title: "The sky in the player entrance, sideways too", notes: [
+    "Player entrance on a wide screen (a phone on its side, or a computer): a wider lens and a lower horizon, so the sky shows over the stands, with stars at night and clouds by day.",
+  ] },
 ];

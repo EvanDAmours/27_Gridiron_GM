@@ -75,7 +75,8 @@ export function entranceCamera(W,H,age,cut={}){
  const look=Math.abs(tx)>4?Math.sign(tx):s;
  const theta=shot?-look*.57:-s*1.32;
  const forward=[Math.sin(theta),d*Math.cos(theta)],right=[d*Math.cos(theta),-Math.sin(theta)];
- const focal=Math.min(W*.84,H*(shot?1.44:1.76)),horizon=H*(shot?.265:.32);
+ /* a wide screen (a phone on its side): a wider lens and the horizon lower, so the sky shows over the stands */
+ const wide=Math.min(1,Math.max(0,(W/H-1.3)/.9)),focal=Math.min(W*.84,H*(shot?1.44:1.76)*(1-.24*wide)),horizon=H*((shot?.265:.32)+.15*wide);
  const eyeHeight=shot?3.65:1.45,dist=shot?13:6.25+age*.85;
  const focus=shot?[tx+look*-1.65+s*approach*bend*bend*.68,tz-d*dz*(1-u*u)*.85]:runner;
  const eye=focus.map((a,i)=>a-forward[i]*dist);
