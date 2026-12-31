@@ -19,8 +19,8 @@ import { backForSnap, defStyle, callTimeout } from "../playsim.js";
 import {record,interlude,nextClip,strip} from '../broadcast37.js';
 import {finale} from '../finals37.js';
 import {monitorFrame,renderLimit} from "../light32.js";
-import { setupPlay, snap, tick, catchWindow, throwTo, juke, spin, dive, qbDown, lunge, scramble, canScramble, flipPlay, applyScheme, pickScheme, disguiseFor, lookText, DEF_SCHEMES, SCHEME_KEYS, windNow, conceptChoices, playName, CONCEPTS, PLAY_NAMES, PASS_KINDS, passPlan, routeAhead, BULLET_RANGE, ELIGIBLE } from "./play.js";
-import { setupKick, setupKickoff, kickFlick, tickKick, kickPlan, POSTS_X, kickMeter, kickAuto, meterZones, outOfRange } from "./kick.js";
+import { setupPlay, HALF, snap, tick, catchWindow, throwTo, juke, spin, dive, qbDown, lunge, scramble, canScramble, flipPlay, applyScheme, pickScheme, disguiseFor, lookText, DEF_SCHEMES, SCHEME_KEYS, windNow, conceptChoices, playName, CONCEPTS, PLAY_NAMES, PASS_KINDS, passPlan, routeAhead, BULLET_RANGE, ELIGIBLE } from "./play.js";
+import { setupKick, setupKickoff, kickFlick, tickKick, kickPlan, POSTS_X, kickMeter, kickAuto, meterZones, outOfRange, PUNT_AIMS, puntSweep, puntResult, puntFromMeter } from "./kick.js";
 import { sbName, sbNumber } from "../data/superbowls.js";
 const sbTitle = () => { const d = new Date(), season = d.getMonth() < 2 ? d.getFullYear() - 1 : d.getFullYear(); return sbName(sbNumber(season)); };
 import { sfx, crowd, unlock, toggleMute, isMuted } from "./sfx.js";
@@ -68,6 +68,7 @@ export class ArcadeGame {
   // pause menu (the rest of the game is played out by the engine and still counts).
   constructor(canvas, { userTi = 17, oppTi = 8, teams, onQuit, rand, skipMenu = false, game = null, locked = false, onPlay = null, onFinish = null, onSimRest = null, live = null } = {}) {
     this.cv = canvas; this.onQuit = onQuit; this.rand = rand;
+    this.puntSet = { aim: "middle", spin: false, power: "boom" }; // (your punt: the last aim, spin and power you set)
     // live: the franchise's live game shown on this field (App.jsx): { g, userSide, watch, teams: { h, a },
     // onEvent(ev, offSide) } -- the engine game itself, the real way round between snaps
     this.live = live; this.speed = 1;
@@ -1246,10 +1247,11 @@ export class ArcadeGame {
       const aud = this.audibles(), items = [...this.choices.map((k) => [k, CONCEPTS[k].name, "play"]), ...(aud > 0 && !this.two ? [["audible", `AUDIBLE x${aud}`, "audible"]] : [])]; if (st.down === 4) items.push(st.yard >= 58 ? ["fg", `FIELD GOAL ${100 - st.yard + 17}`, "kick"] : ["punt", "PUNT", "kick"]);
       else if (!this.two && st.yard >= 55 && (st.ot || ((st.qtr === 2 || st.qtr === 4) && st.clock <= 120))) items.push(["fg", `FIELD GOAL ${100 - st.yard + 17}`, "kick"]); // (late in a half, or overtime: kick it on any down)
       const hover = this.input === "mouse" && this.mouse ? this.lastButtons?.find((b) => inside(this.mouse, b))?.key : null;
-      this.buttons = drawPlayCards(ctx, cam, this.two ? "TWO-POINT TRY - PICK A PLAY" : `${ordinal(st.down)} & ${st.toGo >= 100 - st.yard ? "GOAL" : st.toGo} - ${spotOf(st.yard)} - PICK A PLAY`, items, teams.user.clr, { keys: !this.mobile, hover, sub: ((fit) => [this.snapRB ? fit(`IN THE BACKFIELD: ${String(this.snapRB.name || "").toUpperCase()}  ${this.snapRB.pos || "RB"} ${this.snapRB.ovr ?? ""}`, `BACK: ${String(this.snapRB.name || "").toUpperCase()} ${this.snapRB.ovr ?? ""}`) : null, this.lookFor() && !this.live?.watch ? [fit(this.look.text, this.look.text.replace(/^THEY SHOW: /, "")), "#7fe3ff"] : null].filter(Boolean))((a, b) => (pixWidth(a, uiPx(cam)) <= cam.W - uiPx(cam) * 10 ? a : b)) });
+      this.buttons = drawPlayCards(ctx, cam, this.two ? "TWO-POINT TRY - PICK A PLAY" : `${ordinal(st.down)} & ${st.toGo >= 100 - st.yard ? "GOAL" : st.toGo} - ${spotOf(st.yard)} - PICK A PLAY`, items, teams.user.clr, { keys: !this.mobile, hover, sub: ((lines) => { if (!(this.mobile && cam.W > cam.H) || lines.length < 2) return lines; const one = `${lines[0]}   ${lines[1][0]}`; return pixWidth(one, uiPx(cam)) <= cam.W - uiPx(cam) * 10 ? [[one, "#cbd5e1"]] : lines; })(((fit) => [this.snapRB ? fit(`IN THE BACKFIELD: ${String(this.snapRB.name || "").toUpperCase()}  ${this.snapRB.pos || "RB"} ${this.snapRB.ovr ?? ""}`, `BACK: ${String(this.snapRB.name || "").toUpperCase()} ${this.snapRB.ovr ?? ""}`) : null, this.lookFor() && !this.live?.watch ? [fit(this.look.text, this.look.text.replace(/^THEY SHOW: /, "")), "#7fe3ff"] : null].filter(Boolean))((a, b) => (!(this.mobile && cam.W > cam.H) && pixWidth(a, uiPx(cam)) <= cam.W - uiPx(cam) * 10 ? a : b))) });
       // the clock: timeouts, spike, kneel, hurry-up (over the cards, on the right)
-      { const cs = this.clockItems(), b0 = this.buttons[0]; if (cs.length && b0) { const big = this.mobile, ch = big ? Math.max(px * 19, 48) : px * 11, y = Math.round(Math.min(...this.buttons.map((b) => b.y)) - px * 10 - px * 16 - ch - (this.buttons.head || 0));
-        const row = this.chipRow(ctx, y, cs.map(([k, label, color]) => [k, label, { color, active: k === "hurry" && this.hurry }]), big);
+      // (a phone held sideways: small, up under the MENU chip, off the field and the cards)
+      { const cs = this.clockItems(), b0 = this.buttons[0]; if (cs.length && b0) { const land = this.mobile && cam.W > cam.H, big = this.mobile && !land, ch = big ? Math.max(px * 19, 48) : px * 11, y = land ? this.topChipsY() : Math.round(Math.min(...this.buttons.map((b) => b.y)) - px * 10 - px * 16 - ch - (this.buttons.head || 0));
+        const row = this.chipRow(ctx, y, cs.map(([k, label, color]) => [k, land ? label.replace("HURRY-UP: ", "HURRY ").replace(/TIMEOUT \((\d)\)/, "TIMEOUT $1") : label, { color, active: k === "hurry" && this.hurry }]), big, land);
         for (const [k] of cs) this.buttons.push({ key: k, ...row[k], clock: true }); } }
       this.lastButtons = this.buttons;
     }
@@ -1316,6 +1318,19 @@ export class ArcadeGame {
     if (P.phase !== "presnap") { if (this.meter?.stop != null && this.time - (this.meter.at || 0) < 0.9) drawKickMeter(ctx, cam, px, this.meter.zones, this.meter.stop, true, hintY, this); return; }
     drawDownBox(ctx, cam, P.pat ? "EXTRA POINT" : P.kind === "fg" ? `${P.dist} YARD FIELD GOAL` : "PUNT", "#fff", { left: !!this.live && !(document.fullscreenElement || document.webkitFullscreenElement || this.live.fill) });
     // the kick meter (yours): a pixel arc, red at the ends, orange, then green in the middle as wide as his accuracy
+    this.puntChips = null;
+    if (this.myPunt(P)) { // your punt: the aim, the spin and the power, then the meter
+      P.punt ??= { ...this.puntSet };
+      // (a row of chips just over the meter, centred; two rows on a narrow screen)
+      const pu = P.punt, specs = [["paim", `AIM: ${pu.aim.toUpperCase()}`, { color: pu.aim === "middle" ? "#cbd5e1" : "#ffd166", active: pu.aim !== "middle" }], ["pspin", pu.spin ? "BACKSPIN ON" : "BACKSPIN OFF", { color: pu.spin ? "#7fe3ff" : "#cbd5e1", active: pu.spin }], ["ppow", pu.power === "place" ? "PLACE" : "BOOM", { color: pu.power === "place" ? "#9be29b" : "#ff8a5a", active: true }]];
+      const gap = px * 2, sz = specs.map(([, l]) => chipSize(cam, l, false)), rows = [[]]; let wsum = 0;
+      specs.forEach((s, n) => { const w = sz[n].w; if (rows.at(-1).length && wsum + gap + w > cam.W - px * 6) { rows.push([]); wsum = 0; } rows.at(-1).push(n); wsum += (rows.at(-1).length > 1 ? gap : 0) + w; });
+      const ch = sz[0].h, row = {}; let y = Math.round(hintY - px * 74 - rows.length * (ch + gap));
+      for (const r of rows) { const tot = r.reduce((s, n) => s + sz[n].w, 0) + gap * (r.length - 1); let x = Math.round((cam.W - tot) / 2); for (const n of r) { const [k, l, o] = specs[n]; row[k] = drawChip(ctx, cam, x, y, l, { ...o, align: "left" }); x += sz[n].w + gap; } y += ch + gap; }
+      this.puntChips = row;
+      // where a clean one comes down: a small pixel cross on the field
+      { const r = puntResult(P, 0, this.puntSide(P), () => 0.5), [sx, sy] = cam.toScreen(Math.min(104, P.los + r.plan.gross), r.plan.oob ? Math.sign(r.y) * (HALF - 0.5) : r.y), u = Math.max(2, Math.round(px)); ctx.fillStyle = "#000a"; ctx.fillRect(Math.round(sx - u * 3), Math.round(sy - u * 0.5) + u, u * 7, u); ctx.fillStyle = "#ffd166"; ctx.fillRect(Math.round(sx - u * 3), Math.round(sy - u * 0.5), u * 7, u); ctx.fillRect(Math.round(sx - u * 0.5), Math.round(sy - u * 3), u, u * 7); }
+    }
     if (this.meter) drawKickMeter(ctx, cam, px, this.meter.zones || meterZones(P), this.meter.stop ?? this.meterPos(P), this.meter.stop != null, hintY, this);
     if (this.meter && outOfRange(P)) pixText(ctx, "OUT OF HIS RANGE", cam.W / 2, Math.round(hintY - px * 76), px, "#ff8a5a", "center");
     // who's kicking: his name, overall, leg and accuracy (what decides how far and how true)
@@ -1324,11 +1339,22 @@ export class ArcadeGame {
   }
   // the needle: from the left end to the right and back; a long field goal sweeps faster
   // (his accuracy sets the pace: an elite kicker's needle is slow and easy to stop, a shaky one's races)
-  meterPos(P) { const acc = K.kickAccuracy(P.kicker), skill = Math.max(0.55, Math.min(1.2, 0.55 + (acc - 55) * 0.017)), T = (P.kind === "fg" ? 1.3 - Math.min(0.45, (P.dist || 30) / 120) : 1.3) * skill, u = ((this.meter?.t || 0) / (T / 2)) % 2; return u < 1 ? -1 + 2 * u : 3 - 2 * u; }
+  // your punt: is it yours to set up, which sideline the aim means (the punter's own left and right, as the
+  // screen shows him facing), and a tap on one of its chips
+  myPunt(P) { return P?.kind === "punt" && P.phase === "presnap" && !!this.meter && this.meter.stop == null && !this.autoKick && !P.cpu; }
+  puntSide(P) { const a = P.punt?.aim, f = (this.cam.fx || 1) > 0 ? 1 : -1; return a === "left" ? -f : a === "right" ? f : 0; }
+  puntTap(p) {
+    const P = this.S, c = this.puntChips; if (!c || !this.myPunt(P)) return false;
+    const k = ["paim", "pspin", "ppow"].find((k) => c[k] && inside(p, c[k])); if (!k) return false;
+    const pu = (P.punt ??= { ...this.puntSet });
+    if (k === "paim") pu.aim = PUNT_AIMS[(PUNT_AIMS.indexOf(pu.aim) + 1) % PUNT_AIMS.length]; else if (k === "pspin") pu.spin = !pu.spin; else pu.power = pu.power === "place" ? "boom" : "place";
+    this.puntSet = { ...pu }; this.meter.t = 0; sfx.select?.(); return true;
+  }
+  meterPos(P) { if (P.kind === "punt" && P.punt) { const T = puntSweep(P), u = ((this.meter?.t || 0) / (T / 2)) % 2; return u < 1 ? -1 + 2 * u : 3 - 2 * u; } const acc = K.kickAccuracy(P.kicker), skill = Math.max(0.55, Math.min(1.2, 0.55 + (acc - 55) * 0.017)), T = (P.kind === "fg" ? 1.3 - Math.min(0.45, (P.dist || 30) / 120) : 1.3) * skill, u = ((this.meter?.t || 0) / (T / 2)) % 2; return u < 1 ? -1 + 2 * u : 3 - 2 * u; }
   fireKick(P) {
     const M = this.meter; if (!M || this.autoKick || P.phase !== "presnap" || M.stop != null) return;
     M.stop = this.meterPos(P); M.zones = meterZones(P); M.at = this.time; sfx.select?.();
-    try { kickMeter(P, M.stop); } catch (e) { console.error(e); }
+    try { if (P.kind === "punt" && P.punt) { puntFromMeter(P, M.stop, this.puntSide(P)); const q = P.puntQ; if (q) this.fx.float(q === "perfect" ? (P.punt.spin ? "BACKSPIN!" : P.punt.aim !== "middle" ? "COFFIN CORNER!" : "BOOMED!") : q === "ok" ? "OFF THE SIDE OF HIS FOOT" : "SHANKED IT", this.cam.W / 2, this.cam.H * 0.3, q === "perfect" ? "#9be29b" : q === "ok" ? "#ffd166" : "#ff8a5a", 1); } else kickMeter(P, M.stop); } catch (e) { console.error(e); }
   }
   kickPower() { if (!this.kick?.charging) return 0; const u = (this.kick.t / KICK_CYCLE) % 2; return u < 1 ? u : 2 - u; }
   // the other team's drive: a panel in their colours, the plays as they come in
@@ -1368,6 +1394,7 @@ export class ArcadeGame {
     if (this.tut) { this.tutDone(); return true; }
     if (this.paused) { const b = this.buttons.find((b) => inside(p, b)); if (b) this.pauseAction(b.key); return true; }
     if (inside(p, this.chips.pause)) { this.paused = true; return true; }
+    if (this.puntTap(p)) return true; // (your punt: aim, spin, power)
     const onTo = this.chips.toLive && (inside(p, this.chips.toLive) || (this.chips.toLive.hit && inside(p, this.chips.toLive.hit)));
     if (onTo && this.chips.toLive.now) { this.timeout(); return true; } // (the clock running down after the play: stopped where it is)
     if (onTo) { this.toQueued = !this.toQueued; sfx.select?.(); if (this.toQueued) this.fx.float("TIMEOUT AT THE WHISTLE", this.cam.W / 2, this.cam.H * 0.3, "#ffd166", 1); return true; }
@@ -1703,6 +1730,7 @@ export class ArcadeGame {
     if (k === "e" && !P.kind && P.phase === "carry" && !this.cpuCarry(P)) { qbDown(P); return; }
     if (k === "x" && canScramble(P)) { if (scramble(P)) sfx.select?.(); return; }
     if ((P.kind === "ko" || P.kind === "punt") && P.userRet) { if (k === " " || k === "enter") this.fairCatch(P); return; }
+    if (P.kind && this.myPunt(P) && ["a", "s", "d"].includes(k)) { const c = this.puntChips, key = { a: "paim", s: "pspin", d: "ppow" }[k], b = c?.[key]; if (b) this.puntTap({ x: b.x + b.w / 2, y: b.y + b.h / 2 }); return; } // (your punt: A aims, S spins, D boom or place)
     if (P.kind) { if (k === " " || k === "enter") this.fireKick(P); return; } // (a kick: stop the meter)
     if (k === " " || k === "enter") {
       if (P.phase === "presnap") snap(P);

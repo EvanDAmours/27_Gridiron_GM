@@ -1366,6 +1366,12 @@ function arrive(S) {
       }
       S.shoulderCatch=!!f.backShoulder;
       S.pick.open = open; S.log.push(`caught ${open ? "open" : "contested"}`); S.catchKind = dR > catchR ? "dive" : open ? "open" : "contested";
+      // a diving catch is the end of the play: he's on the ground and someone is on him before he can get up
+      // (unless nobody is anywhere near: then he gets up and goes)
+      if (S.catchKind === "dive") {
+        let near = 99; for (const e of Object.values(S.ents)) if (e.side === "def" && !(e.down > 0)) near = Math.min(near, hyp(e.x - tgt.x, e.y - tgt.y));
+        if (near < 7) { S.dived = true; S.diveCatch = true; tgt.vx *= 0.2; tgt.vy *= 0.2; book(S, Math.round(tgt.x - S.los), "fall", 1.1); }
+      }
       return;
     }
     // (one he had to stretch for: he lays out for it and comes up empty, and that's what it looks like: no drop

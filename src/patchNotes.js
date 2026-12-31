@@ -3496,4 +3496,14 @@ export const PATCH_NOTES = [
     "The pregame stadium flyover plays inside the game window instead of taking over the whole screen. It goes full screen only when the game is full screen.",
     "Player creator: with the helmet on, the face's eyes match the bare-head look and sit clear of the facemask.",
   ] },
+  { v: "10.44", date: "2026-12-31", title: "Punting, diving catches, retiring any time", notes: [
+    "Punting: before the snap, pick the aim (middle, left corner or right corner), backspin on or off, and BOOM for distance or PLACE for control. A cross on the field shows where a clean one lands.",
+    "The punt meter is your punter: his accuracy sets the size of the green band and his overall sets how fast the needle moves. A corner, backspin or a boom each narrow the band and speed the needle; placing it widens the band but costs about ten yards.",
+    "Hit the green and the punt does what you asked: a corner punt goes out of bounds deep, and backspin checks up short of the goal line and is downed. Orange comes up short and off line; red is a shank.",
+    "A diving catch ends the play where he lands, unless no defender is within seven yards.",
+    "Career Mode: you can retire at any time, mid-season included, from the Home tab or the Career tab, even while your contract is up. A player who has dropped off every roster can still retire and go to the Hall of Fame vote.",
+    "Career tab: your player is found on any club's roster, so his rating no longer shows as a dash after a move.",
+    "Phone held sideways: the hurry-up and timeout buttons sit under MENU and the back and coverage lines are shorter, so the play-call screen is less cluttered.",
+    "Player creator: the jewelry sparkles sit on the chain, studs and grill.",
+  ] },
 ];

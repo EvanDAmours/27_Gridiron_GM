@@ -56,6 +56,7 @@ export function kickPlan(S, dxYd, dyYd) {
 // in a close game; the orange beside it still sneaks inside an upright; red misses. good: the
 // needle's reach (0..1 from the middle) that's still good.
 export function meterZones(S) {
+  if (S.kind === "punt" && S.punt) return puntZones(S);
   const acc = K.kickAccuracy(S.kicker), need = S.kind === "fg" ? S.dist : 40, g = S.g;
   const late = g && g.qtr >= 4 && g.clock <= 120 && Math.abs((g.score?.h ?? 0) - (g.score?.a ?? 0)) <= 3;
   const clutch = late ? Math.max(0.7, 1 - Math.max(0, 80 - K.kickClutch(S.kicker)) * 0.012) : 1;
@@ -67,6 +68,54 @@ export function meterStrength(S) {
   if (S.kind !== "fg") return 1;
   const p = kickPlan(S, 11, 0);
   return clamp((p.need + 2.5) / Math.max(1, p.range), 0.25, 1.15);
+}
+// YOUR PUNT: where you aim it (a corner or the middle), backspin or not, and BOOM (all his leg) or PLACE (less
+// distance, more control). The punter decides how hard that is: his accuracy sets the green band and his
+// overall the needle's pace, and every extra ask (a corner, backspin, a boom) narrows the band and speeds
+// the needle. A 99 can drop a backspin punt in the corner off a wide, slow band; a weak one gets a sliver.
+export const PUNT_AIMS = ["middle", "left", "right"];
+const puntSide = (S) => S.g?.sides?.h || {};
+export const puntSkill = (S) => { const o = puntSide(S), ovr = o.pOvr ?? S.kicker?.ovr ?? 75, acc = o.pAcc ?? 82; return { ovr, acc, pow: o.pPow ?? 93, hang: o.pHang ?? 86 }; };
+export function puntAsk(S) { const P = S.punt || {}; return { corner: !!P.aim && P.aim !== "middle", spin: !!P.spin, place: P.power === "place" }; }
+export function puntZones(S) {
+  const { ovr, acc } = puntSkill(S), { corner, spin, place } = puntAsk(S), r = acc * 0.6 + ovr * 0.4;
+  const ask = (corner ? 0.66 : 1) * (spin ? 0.72 : 1) * (place ? 1.45 : 0.9);
+  const green = clamp((0.05 + Math.max(0, r - 50) * 0.0042) * ask, 0.02, 0.34);
+  return { green, good: Math.min(0.75, green * 1.8 + 0.06) };
+}
+// the needle's sweep, in seconds end to end: slower (easier) for a better punter, faster for each ask
+export function puntSweep(S) { const { ovr } = puntSkill(S), { corner, spin, place } = puntAsk(S); return clamp(0.75 + (ovr - 55) * 0.017, 0.7, 1.5) / ((corner ? 1.15 : 1) * (spin ? 1.12 : 1) * (place ? 0.9 : 1.08)); }
+// what the punt does, from where the needle stopped (m: -1..1) and what you asked for. side: -1 / 1 the
+// sideline you aimed at (field y), 0 the middle. Returns the engine's plan and the flight's target.
+export function puntResult(S, m, side = 0, rnd = Math.random) {
+  const { ovr, pow, hang } = puntSkill(S), { corner, spin, place } = puntAsk(S), { green, good } = puntZones(S), a = Math.abs(m);
+  const q = a <= green ? "perfect" : a <= good ? "ok" : "shank", toGoal = 100 - S.los, g3 = () => (rnd() + rnd() + rnd() - 1.5) * 1.41;
+  const leg = 47 + (ovr - 77) * 0.3 + (pow - 93) * 0.15;
+  let gross = leg * (place ? 0.84 : 1.05) - (spin ? 4 : 0);
+  gross = gross * (q === "perfect" ? 1 : q === "ok" ? 0.9 : 0.6) + g3() * (q === "perfect" ? 1.5 : 3);
+  // where it's headed across the field: the corner you picked, true on a good one, drifting on an ok one, anywhere on a shank
+  const wantY = corner ? side * (HALF - 1.5) : 0;
+  let y = q === "perfect" ? wantY : q === "ok" ? wantY * 0.55 + Math.sign(m || 1) * 4 : Math.sign(m || 1) * (HALF + 2);
+  let oob = q === "shank" ? rnd() < 0.6 : corner && (q === "perfect" || rnd() < 0.35);
+  let pin = false, land = S.los + gross;
+  if (land >= 100) {
+    // backspin on a good one checks up short of the goal line; otherwise it's in the end zone
+    if (spin && q === "perfect" && land <= 108) { gross = toGoal - (2 + Math.round(rnd() * 4)); land = S.los + gross; pin = true; oob = false; }
+    else if (corner && oob && q !== "shank") { gross = toGoal - (1 + Math.round(rnd() * 3)); land = S.los + gross; } // (out just short of the pylon)
+    else oob = false;
+  } else if (spin && q === "perfect" && land >= 82) { pin = true; oob = false; } // (it bites and stops, in the corner if he aimed there: the coverage downs it)
+  if (oob) y = Math.sign(y || side || 1) * (HALF + 1.5);
+  gross = Math.round(Math.max(5, gross));
+  // how often they can bring it back: a high, spinning, placed punt is fair caught; a boom down the middle is returnable
+  const retK = q === "shank" ? 1.15 : clamp((spin ? 0.55 : 1) * (place ? 0.85 : 1) * (1 - (hang - 86) * 0.01), 0.3, 1.1);
+  return { q, plan: { gross, pin, oob, retK }, y };
+}
+// your punt, from the meter: the engine books exactly what the field does
+export function puntFromMeter(S, m, side = 0) {
+  if (S.phase !== "presnap") return null;
+  const r = puntResult(S, m, side);
+  S.puntQ = r.q;
+  return kickFlick(S, 11, 0, { punt: r });
 }
 export const outOfRange = (S) => S.kind === "fg" && kickPlan(S, 11 * 1.15, 0).power < S.dist - 1;
 // Where the needle stopped (m: -1 left .. 1 right) as a kick: the angle that puts it there at the posts.
@@ -119,11 +168,15 @@ export function kickFlick(S, dxYd, dyYd, opt = {}) {
     return r.ev;
   }
   // a punt: the engine's distance; the flick's side sends it toward that sideline
-  const r = resolvePlay(S.g, "punt", { types: ["punt"] }, null, 4);
+  const U = opt.punt || null; // (yours: the plan from the meter)
+  const r = U ? resolvePlay(S.g, "punt", { types: ["punt"] }, { punt: U.plan }, 1) : resolvePlay(S.g, "punt", { types: ["punt"] }, null, 4);
   S.ev = S.result = r.ev; S.text = r.ev?.text || "";
   if (!S.userRet && r.ev?.fair) { S.fair=true; S.fairAt=0.9; }
-  const gross = r.ev?.gross ?? 42, land = Math.min(109, S.los + gross);
-  const endY = clamp(S.ball.y + Math.tan(angle) * gross * 0.5, -HALF + 1, HALF - 1);
+  const gross = r.ev?.gross ?? 42, dead = U && (r.ev?.oob || r.ev?.downed);
+  /* (backspin: it lands a little deep and checks back to where it dies) */
+  const land = Math.min(109, S.los + gross + (U && r.ev?.downed ? 2.5 : 0));
+  const endY = U ? clamp(U.y, -HALF - 2, HALF + 2) : clamp(S.ball.y + Math.tan(angle) * gross * 0.5, -HALF + 1, HALF - 1);
+  if (dead) S.deadBall = { x: S.los + gross, y: r.ev?.oob ? Math.sign(endY || 1) * (HALF + 1) : endY, oob: !!r.ev?.oob };
   S.flick = { angle, power: plan.len };
   S.ball.flight = { from: { x: S.ball.x, y: S.ball.y }, to: { x: land, y: endY }, t0: 0.9, T: clamp(gross / 12.5, 2.4, 4.6) /* (NFL hang time: about four and a half seconds on a good one) */, arc: 6, target: null, kick: true, ret: r.ev?.ret || 0, spot: r.ev?.spot };
   S.endAt = 0.9 + S.ball.flight.T + 1.6;
@@ -150,11 +203,12 @@ export function tickKick(S, dt) {
   }
   if (f && S.t >= f.t0) {
     const u = clamp((S.t - f.t0) / f.T, 0, 1);
-    if (ball.holder !== "S0") { ball.holder = null; ball.x = f.from.x + (f.to.x - f.from.x) * u; ball.y = f.from.y + (f.to.y - f.from.y) * u; ball.h = f.arc * 4 * u * (1 - u); }
+    if (ball.holder !== "S0" && !(S.deadBall && S.landed)) { ball.holder = null; ball.x = f.from.x + (f.to.x - f.from.x) * u; ball.y = f.from.y + (f.to.y - f.from.y) * u; ball.h = f.arc * 4 * u * (1 - u); }
 
     if (u >= 1 && !S.landed) {
       S.landed = true;
-      if (returning && ret) { S.caughtAt = S.t; ball.holder = "S0"; ret.mode = "carry"; S.retTo = S.kind === "ko" ? S.koTo : !S.ev?.returned ? null : S.ev?.retTD ? -2 : (f.spot ?? f.to.x) - (f.ret || 0); if (S.kind === "punt") S.koTD = !!S.ev?.retTD; if (S.userRet) { S.retTo = null; S.koTD = false; } } // (a punt: a fair catch, or downed, has no return)
+      if (S.deadBall) { S.endAt = Math.max(S.endAt, S.t + 1.6); } // (out of bounds, or it checked up and they downed it: nobody fields it)
+      else if (returning && ret) { S.caughtAt = S.t; ball.holder = "S0"; ret.mode = "carry"; S.retTo = S.kind === "ko" ? S.koTo : !S.ev?.returned ? null : S.ev?.retTD ? -2 : (f.spot ?? f.to.x) - (f.ret || 0); if (S.kind === "punt") S.koTD = !!S.ev?.retTD; if (S.userRet) { S.retTo = null; S.koTD = false; } } // (a punt: a fair catch, or downed, has no return)
     }
     // and the return team: on a kickoff the front men drop back into a wall, then once he has it each
     // picks up a man in coverage and gets in his way
@@ -184,6 +238,7 @@ export function tickKick(S, dt) {
   }
   // nobody runs through a team-mate: men converging on the returner keep a body's width apart
   if (returning) { const L = Object.values(ents).filter((e) => e.key !== "S0" && e.down <= 0); for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const a = L[i], b = L[j]; if (a.side !== b.side) continue; const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy); if (d < 0.85 && d > 1e-6) { const k = (0.85 - d) * 0.5; a.x -= (dx / d) * k; a.y -= (dy / d) * k; b.x += (dx / d) * k; b.y += (dy / d) * k; } else if (d <= 1e-6) { a.y -= 0.4; b.y += 0.4; } } }
+  if (S.deadBall && S.landed && !S.deadBall.done) { const D = S.deadBall, dx = D.x - ball.x, dy = D.y - ball.y, dd = Math.hypot(dx, dy); if (dd > 0.1) { const k = Math.min(1, (D.oob ? 9 : 3) * dt / dd); ball.x += dx * k; ball.y += dy * k; ball.h = D.oob ? Math.max(0, ball.h - dt * 4) : 0; } else D.done = true; }
   if (S.userRet && S.kind === "punt" && ret && (S.ev?.tb || S.ev?.muff || S.ev?.retTD)) S.userRet = false; // (nothing to field: a touchback, or the engine's own big moment)
   if (S.userRet && S.kind === "ko" && (S.ev?.ko?.tb || S.ev?.ko?.td || S.ev?.ko?.muff || S.ev?.ko?.squib)) S.userRet = false; // (a kickoff: the same)
   if (S.userRet && (S.kind === "punt" || S.kind === "ko") && ret) userReturn(S, dt);

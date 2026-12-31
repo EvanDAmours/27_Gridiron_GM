@@ -170,8 +170,8 @@ test("the business side: offers when his deal is up, trade suitors, retirement i
   assert.equal(contractOffers({ ...c, trust: 10 }, me, teams, 0, R)[0].own, false, "no offer from a club that's lost faith");
   assert.ok(marketPay("QB", 95) > marketPay("WR", 95) && marketPay("WR", 95) > marketPay("WR", 70));
   const s = tradeSuitors(c, me, teams, 0, R); assert.equal(s.length, 2, "a club with nobody at his spot to send back can't deal"); const sd = s.find((x) => x.ti === 1); if (sd) assert.equal(sd.back.id, "e", "the man nearest his rating comes back");
-  assert.ok(!canRetire(c, "combine"), "not before a season"); const vet = { ...c, seasons: [{ yr: 2026, line: { gp: 17, recYds: 900 } }] };
-  assert.ok(canRetire(vet, "combine")); assert.ok(!canRetire(vet, "regular")); assert.ok(mustRetire(vet, 38)); assert.ok(!mustRetire(vet, 33));
+  const vet = { ...c, seasons: [{ yr: 2026, line: { gp: 17, recYds: 900 } }] };
+  assert.ok(canRetire(vet, "combine")); assert.ok(canRetire(vet, "regular"), "any time, mid-season too"); assert.ok(canRetire(c, "playoffs")); assert.ok(!canRetire({ ...vet, retired: { yr: 2027 } }, "combine")); assert.ok(mustRetire(vet, 38)); assert.ok(!mustRetire(vet, 33));
   const done = retireCareer({ ...vet, snap: { yr: 2027, ti: 0, ss: { gp: 16, recYds: 1000 }, pss: {} } }, me, 2027, "GB", []);
   assert.equal(done.seasons.length, 2, "the last season goes into the book"); assert.equal(done.retired.team, "GB"); assert.ok(done.retired.verdict); assert.equal(NEW_CLUB_TRUST, 45);
 });

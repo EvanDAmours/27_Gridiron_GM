@@ -623,14 +623,16 @@ export function gmTradeCheck(c, me, club, { sp, wk, deadlineWk, yr = null, rand 
 export const withNews = (c, items, when) => (items.length ? { ...c, news: [...(c.news || []), ...items.map((text) => ({ ...when, text }))].slice(-8) } : c);
 // he can call it a career in any off-season after his first year; past his position's usual end the
 // body makes the call for him (forced)
-export const canRetire = (c, sp) => !!c && !c.retired && ["combine", "resign", "freeagency", "draft", "preseason"].includes(sp) && ((c.seasons || []).length > 0 || !!c.snap?.ss?.gp);
+// He can always call it a career: any week, any phase (mid-season too), whatever his contract says.
+export const canRetire = (c) => !!c && !c.retired;
+const OFF_SP = ["combine", "resign", "freeagency", "draft", "preseason"], played = (c) => (c?.seasons || []).length > 0 || !!c?.snap?.ss?.gp;
 export const mustRetire = (c, age) => !!c && age >= careerEnd(c.key) + 2;
 // The game never retires him on its own: an aging player (past his position's usual end, or close to it and
 // fading) is called into the general manager's office once an off-season. Hang them up now, or one last
 // season (finalYr), after which he says goodbye. yr: the league year (the season just played, until the
 // preseason).
 export const gmTalkDue = (c, me, yr) => !!c && !!me && !c.retired && c.finalYr == null && c.talkYr !== yr && ((me.age || 0) >= careerEnd(c.key) || ((me.age || 0) >= careerEnd(c.key) - 2 && (me.ovr || 0) < 72));
-export const finalSeasonOver = (c, yr, sp) => c?.finalYr != null && canRetire(c, sp) && (sp === "preseason" ? yr > c.finalYr : yr >= c.finalYr);
+export const finalSeasonOver = (c, yr, sp) => c?.finalYr != null && canRetire(c) && OFF_SP.includes(sp) && played(c) && (sp === "preseason" ? yr > c.finalYr : yr >= c.finalYr);
 export function retireCareer(c, me, yr, teamAb, awards = [], ended = null) {
   const { career: closed } = closeSeason(c, awards), score = hofScore(closed);
   // (it ended off the field: no Hall of Fame for that, whatever he did on it)

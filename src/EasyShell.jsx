@@ -317,6 +317,8 @@ export function LegacyPage({ career, champs = [], TEAMS, T, footer = null }) {
   );
 }
 
+// (his entry on any club's lists: after a move the shell's own club can lag behind where he is)
+const findPro = (teams, pid) => { for (const t of teams || []) for (const l of ["roster", "ir", "ps"]) { const q = (t?.[l] || []).find((p) => p.id === pid); if (q) return q; } return null; };
 export default function EasyShell({ onCareerPaper = null, legacy = null, draftClass = null, retired = [], teams, TEAMS, ui, yr, wk, sp, sched, pb, log, msg, step, busy, onFull, onSave, onExport = null, onMenu, phaseLabel, depthOrder, ezPicks = {}, setEzPicks, awards, onResign, draft, onPick, trades, champs = [], seasonHistory = [], fa = [], faOpen = false, onSignFA, faMarket = null, onOffer = null, shop = null, canExt = null, extRoomFor = null, onExtend = null, devFocus = null, onDevFocus, powerRankings = [], ownerGoal = null, plan = null, career = null, onCareerUp = null, onCareerMoment = null, onCareerPresser = null, careerBiz = null, onCareerBiz = null, onNewCareer = null, onCareerLook = null, campDue = false, onCareerCamp = null, onCampSeen = null, mentorBeatDue = false }) {
   const [view, setView] = useState("home");
   const [sub, setSub] = useState(() => ({ team: "roster", stats: "pass", lineup: "offense", draft: "All", league: "leaders", lead: "pass", scope: "league", conf: teams[ui]?.c || "AFC", moves: sp === "draft" ? "draft" : sp === "freeagency" ? "fa" : "trade", fa: "All", scoreWk: null, board: "All" }));
@@ -538,6 +540,13 @@ export default function EasyShell({ onCareerPaper = null, legacy = null, draftCl
       </div>
     );
   };
+  // retiring: any time, from the Home tab or the Career tab ("are you sure?" first)
+  const retireUI = () => {
+    const B = careerBiz; if (!B || !onCareerBiz || B.finalDone || !B.canRetire) return null;
+    return (retireAsk
+          ? <div style={{ marginTop: 8 }}><div style={{ ...SERIF, fontSize: 14, marginBottom: 6 }}>Retire now? His career ends and the Hall of Fame votes on it.</div><div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><Btn onClick={() => { setRetireAsk(false); onCareerBiz({ kind: "retire" }); }}>Yes, retire</Btn><Btn kind="dark" onClick={() => setRetireAsk(false)}>Keep playing</Btn></div></div>
+          : <div style={{ marginTop: 8 }}><Btn kind="dark" onClick={() => setRetireAsk(true)}>Retire</Btn></div>);
+  };
   // the business side: his deal (offers when it's up), a trade request, retirement
   const business = () => {
     const B = careerBiz; if (!B || !onCareerBiz) return null;
@@ -557,7 +566,8 @@ export default function EasyShell({ onCareerPaper = null, legacy = null, draftCl
           <div style={{ ...PH, fontSize: 12, color: "#555", textTransform: "uppercase", letterSpacing: 0.5 }}>In the news</div>
           {[...career.news].reverse().slice(0, 3).map((n, i) => <div key={i} style={{ ...SERIF, fontSize: 14, marginTop: 3, color: i ? "#555" : INK }}><span style={{ ...NUM, fontSize: 12, color: "#888" }}>{n.sp === "regular" ? `WK ${n.wk || 1}` : String(n.yr)} </span>{n.text}</div>)}
         </div>}
-        {!B.dealDue && <div style={{ ...SERIF, fontSize: 14 }}>Contract: <b>signed through {B.through}</b>, ${B.salary}M a year{career.noTrade && career.noTrade.thru >= yr ? ", with a no-trade clause" : ""}</div>}
+        {B.missing && <div style={{ ...SERIF, fontSize: 14 }}>He isn't on a club's roster right now. You can retire him; his career goes to the Hall of Fame vote.</div>}
+        {!B.dealDue && !B.missing && <div style={{ ...SERIF, fontSize: 14 }}>Contract: <b>signed through {B.through}</b>, ${B.salary}M a year{career.noTrade && career.noTrade.thru >= yr ? ", with a no-trade clause" : ""}</div>}
         {B.dealDue && <>
           {head("Your contract is up", "#b45309")}
           {!offers ? <div style={{ marginTop: 6 }}><Btn onClick={() => onCareerBiz({ kind: "offers" })}>Hear the offers</Btn></div>
@@ -583,9 +593,7 @@ export default function EasyShell({ onCareerPaper = null, legacy = null, draftCl
         {!suitors && !career.tradeReq && !B.trade?.ok && B.trade?.why && <div style={{ ...SERIF, fontSize: 13, color: "#666", marginTop: 8 }}>{B.trade.why}</div>}
         {B.finalYr != null && !B.finalDone && <div style={{ ...SERIF, fontSize: 14, marginTop: 6, color: "#b45309" }}><b>Final season: {B.finalYr}.</b> He retires when it's over.</div>}
         {B.finalDone && <div style={{ marginTop: 8 }}>{head("Time to say goodbye", "#b45309")}<div style={{ ...SERIF, fontSize: 14, margin: "4px 0 6px" }}>That was his final season, the one he chose.</div><Btn onClick={() => onCareerBiz({ kind: "retire" })}>Retire</Btn></div>}
-        {!B.finalDone && B.canRetire && !B.dealDue && (retireAsk
-          ? <div style={{ marginTop: 8 }}><div style={{ ...SERIF, fontSize: 14, marginBottom: 6 }}>Retire now? His career ends and the Hall of Fame votes on it.</div><div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><Btn onClick={() => { setRetireAsk(false); onCareerBiz({ kind: "retire" }); }}>Yes, retire</Btn><Btn kind="dark" onClick={() => setRetireAsk(false)}>Keep playing</Btn></div></div>
-          : <div style={{ marginTop: 8 }}><Btn kind="dark" onClick={() => setRetireAsk(true)}>Retire</Btn></div>)}
+        {retireUI()}
       </div>
     );
   };
@@ -594,7 +602,7 @@ export default function EasyShell({ onCareerPaper = null, legacy = null, draftCl
   // his career totals and his year-by-year line ----
   const careerTab = () => {
     if (!career) return null;
-    const me = roster.find((p) => p.id === career.pid) || (ut?.ir || []).find((p) => p.id === career.pid) || (ut?.ps || []).find((p) => p.id === career.pid);
+    const me = roster.find((p) => p.id === career.pid) || (ut?.ir || []).find((p) => p.id === career.pid) || (ut?.ps || []).find((p) => p.id === career.pid) || findPro(teams, career.pid);
     const R0 = career.retired, T0 = R0 ? TEAMS.find((x) => x.ab === R0.team) || T : T, pos = CAREER_POS[career.key]?.pos || career.key, cp = CAREER_POS[career.key];
     const seasons = career.seasons || [], cols = CAREER_LINE[pos] || [], now = !R0 && me?.ss?.gp ? me.ss : null;
     const all = careerTotals([...seasons, ...(now ? [{ line: now }] : [])]);
@@ -678,6 +686,7 @@ export default function EasyShell({ onCareerPaper = null, legacy = null, draftCl
             {career.draft && <div style={{ ...SERIF, fontSize: 13, color: "#666", marginTop: 4 }}>{career.draft.undrafted ? `Undrafted${career.college ? ` out of ${career.college.school}` : ""}, ${career.startYr}` : `Drafted ${career.startYr}, round ${career.draft.rd}, pick ${career.draft.num}${career.college ? `, out of ${career.college.school}` : ""}`}</div>}
             {(career.earned ?? 0) > 0 && <div style={{ ...SERIF, fontSize: 14, color: "#333", marginTop: 4 }}>Career earnings <b style={NUM}>{cash(career.earned)}</b>{me?.salary ? <span style={{ color: "#666" }}>{narrow ? ` · $${me.salary}M/yr` : ` · $${me.salary}M a year now`}</span> : null}</div>}
             {(() => { const tg = characterTags(career.character); return tg.length ? <div style={{ ...SERIF, fontSize: 13, color: "#b91c1c", marginTop: 4, lineHeight: 1.35 }} title={tg.map((x) => `${x[0]}: ${x[1]}`).join(" ")}><b>{tg.map((x) => x[0]).join(" · ")}</b>{!narrow || land ? <span style={{ color: "#666" }}>{` · ${tg.map((x) => x[1]).join(" ")}`}</span> : null}</div> : career.character ? <div style={{ ...SERIF, fontSize: 13, color: "#15803d", marginTop: 4 }}>Clean record off the field</div> : null; })()}
+            {retireUI()}
           </div>
         </div>
         <div style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: narrow ? 12 : 14 }}>
@@ -722,7 +731,7 @@ export default function EasyShell({ onCareerPaper = null, legacy = null, draftCl
   };
   const careerCard = ({ side = true } = {}) => { // (side: his skill points and contract inside the card; the desktop home puts them in its right column)
     if (!career) return null;
-    const me = roster.find((p) => p.id === career.pid) || (ut?.ir || []).find((p) => p.id === career.pid) || (ut?.ps || []).find((p) => p.id === career.pid);
+    const me = roster.find((p) => p.id === career.pid) || (ut?.ir || []).find((p) => p.id === career.pid) || (ut?.ps || []).find((p) => p.id === career.pid) || findPro(teams, career.pid);
     if (!me) return null;
     const cp = CAREER_POS[career.key], need = xpToNext(career.level), pctXP = Math.min(100, Math.round((career.xp / need) * 100));
     const trust = trustOf(career), dep = careerRole(roster, me.id, career.key, {}, trust), cols = CAREER_LINE[me.pos] || [];
@@ -802,7 +811,7 @@ export default function EasyShell({ onCareerPaper = null, legacy = null, draftCl
     </div>;
   };
   const careerHome = () => {
-    const me = roster.find((p) => p.id === career.pid) || (ut?.ir || []).find((p) => p.id === career.pid) || (ut?.ps || []).find((p) => p.id === career.pid);
+    const me = roster.find((p) => p.id === career.pid) || (ut?.ir || []).find((p) => p.id === career.pid) || (ut?.ps || []).find((p) => p.id === career.pid) || findPro(teams, career.pid);
     const opp = next ? TEAMS[next.h === ui ? next.a : next.h] : null, oppT = next ? teams[next.h === ui ? next.a : next.h] : null;
     /* a phone held upright: the same home in one column. His card, then this week and its buttons, his points and his deal, then his games and the news */
     const one = narrow && !land;
@@ -1732,7 +1741,7 @@ export default function EasyShell({ onCareerPaper = null, legacy = null, draftCl
     {careerQuiet && campDue && onCareerCamp && meNow && <OffseasonPlan career={career} team={T} num={meNow.num} age={meNow.age} onPick={onCareerCamp} />}
     {careerQuiet && !campDue && career.campRep && career.campRep.yr === yr && !career.campRep.seen && onCampSeen && <CampReport career={career} rep={career.campRep} team={T} num={meNow?.num} onClose={onCampSeen} />}
     {/* a milestone moment, the week he passes it */}
-    {career && !career.retired && career.papers?.length > 0 && onCareerPaper && (() => { const me = roster.find((p) => p.id === career.pid) || (ut?.ir || []).find((p) => p.id === career.pid) || (ut?.ps || []).find((p) => p.id === career.pid); return <CareerPaper paper={career.papers[0]} more={career.papers.length - 1} career={career} team={T} who={{ name: career.name, pos: CAREER_POS[career.key]?.label?.toLowerCase() || career.key, club: T.name, city: T.city, salary: me?.salary || 0, num: me?.num }} onClose={onCareerPaper} />; })()}
+    {career && !career.retired && career.papers?.length > 0 && onCareerPaper && (() => { const me = roster.find((p) => p.id === career.pid) || (ut?.ir || []).find((p) => p.id === career.pid) || (ut?.ps || []).find((p) => p.id === career.pid) || findPro(teams, career.pid); return <CareerPaper paper={career.papers[0]} more={career.papers.length - 1} career={career} team={T} who={{ name: career.name, pos: CAREER_POS[career.key]?.label?.toLowerCase() || career.key, club: T.name, city: T.city, salary: me?.salary || 0, num: me?.num }} onClose={onCareerPaper} />; })()}
     {career && !career.retired && !(career.papers?.length > 0) && careerBiz?.talk && onCareerBiz && !(career.moments?.length > 0) && (() => { const me = roster.find((p) => p.id === career.pid) || (ut?.ir || []).find((p) => p.id === career.pid); const rings = ringYears(career, champs).length; return <GmOffice career={career} team={T} num={me?.num} age={careerBiz.age} seasons={(career.seasons || []).length + (sp !== "preseason" && !(career.seasons || []).some((s) => s.yr === yr) ? 1 : 0)} rings={rings} onRetire={() => onCareerBiz({ kind: "retire" })} onFinal={() => onCareerBiz({ kind: "final" })} />; })()}
     {/* his agent's camp call (a holdout only if you say so); after the paper, the moments and the GM */}
     {career && !career.retired && !(career.papers?.length > 0) && !(career.moments?.length > 0) && !careerBiz?.talk && career.agentCall?.yr === yr && !career.agentCall.done && onCareerBiz && (() => { const me = roster.find((p) => p.id === career.pid); return <AgentCall career={career} call={career.agentCall} team={T} num={me?.num} agent={agentOf(career)} onHold={() => onCareerBiz({ kind: "holdout", go: true })} onReport={() => onCareerBiz({ kind: "holdout", go: false })} onClose={() => onCareerBiz({ kind: "agentDone" })} />; })()}

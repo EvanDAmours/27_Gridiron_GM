@@ -855,14 +855,17 @@ function stepPlay(g, call, bonus = 1, pick = null) {
     const pp = o.p, pl = pp ? line(g, off, pp) : null;
     // Distance from his rating and leg (league average: a 77 punter with a 93 leg, ~46 yards).
     const acc = o.pAcc ?? 82;
-    let gross = Math.round(clamp(47 + ((o.pOvr ?? 77) - 77) * 0.3 + ((o.pPow ?? 93) - 93) * 0.15 + gauss(rand) * 7, 22, 72));
+    // (the arcade's punt, yours: the field says how far it went and what it did: pick.punt = { gross, pin, oob, retK })
+    const PU = pick?.punt || null;
+    let gross = PU ? Math.round(clamp(PU.gross, 5, 80)) : Math.round(clamp(47 + ((o.pOvr ?? 77) - 77) * 0.3 + ((o.pPow ?? 93) - 93) * 0.15 + gauss(rand) * 7, 22, 72));
     // The punter's head: with a short field to work with (inside about 58 yards of the goal line)
     // he doesn't bomb it into the end zone, he aims for the coffin corner and tries to pin them
     // inside the 10. A good punter does it more often and drops it closer to the goal line.
     const skill = ((o.pOvr ?? 77) - 77) * 0.02 + (acc - 82) * 0.015;
     const toGoal = 100 - g.yard, aims = toGoal <= 58 && toGoal >= 30;
-    const pinned = aims ? rand() < clamp(0.5 + skill, 0.2, 0.9) : g.yard + gross >= 90 && rand() < 0.4 + (acc - 82) * 0.015;
-    if (pinned) gross = Math.min(gross, toGoal - clamp(Math.round(2 + rand() * 8 - skill * 6), 1, 12));
+    const pinned = PU ? !!PU.pin && g.yard + gross < 100 : aims ? rand() < clamp(0.5 + skill, 0.2, 0.9) : g.yard + gross >= 90 && rand() < 0.4 + (acc - 82) * 0.015;
+    if (PU) { /* (as the field had it) */ }
+    else if (pinned) gross = Math.min(gross, toGoal - clamp(Math.round(2 + rand() * 8 - skill * 6), 1, 12));
     else if (aims && g.yard + gross > 100 && rand() < 0.5) gross = toGoal - 12 - Math.round(rand() * 8); // played it safe: fair caught around the 15
     const land = g.yard + gross;
     st.punts++;
@@ -882,10 +885,18 @@ function stepPlay(g, call, bonus = 1, pick = null) {
     ev.land = pinned ? spot - 2 - Math.round(rand() * 4) : spot;
     let ret = 0;
     const r = d.prR ?? 80, p = d.pr, rl = line(g, def, p);
+    // out of bounds (a corner punt): no return, their ball where it went out
+    if (PU?.oob) {
+      const recvYard = 100 - spot; ev.oob = true; ev.land = spot;
+      if (pl && recvYard <= 20) add(pl, "in20", 1);
+      ev.text = `Punt, ${gross} yards, out of bounds at the ${recvYard}.`;
+      if (!g.done) newPossession(g, recvYard);
+      return ev;
+    }
     // Hang time: a high punt gets the coverage there first (more fair catches, shorter returns).
     const hang = (o.pHang ?? 86) - 86;
     // (the arcade: the returner takes his chances more often, fewer fair catches)
-    if (rand() < (spot >= 88 ? (g.arcade ? 0.3 : 0.12) : g.arcade ? clamp(0.8 - hang * 0.008, 0.6, 0.92) : clamp(0.55 - hang * 0.012, 0.3, 0.75))) {
+    if (!(PU && pinned) && rand() < (PU?.retK ?? 1) * (spot >= 88 ? (g.arcade ? 0.3 : 0.12) : g.arcade ? clamp(0.8 - hang * 0.008, 0.6, 0.92) : clamp(0.55 - hang * 0.012, 0.3, 0.75))) {
       ret = Math.round(Math.max(0, 8 + (r - 85) * 0.22 - ((o.stCov ?? 70) - 70) * 0.05 - hang * 0.12 + gauss(rand) * 5.5));
       if (rand() < 0.024 * Math.exp((r - 85) / 8)) ret += 15 + Math.round(rand() * 60); // breaks one
       add(rl, "pr", 1);
