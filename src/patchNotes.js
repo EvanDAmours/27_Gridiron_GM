@@ -3536,4 +3536,8 @@ export const PATCH_NOTES = [
     "Import, on the other device, opens that file and adds its players to the Hall of Fame there. Nobody already in it is removed. A player who is already there keeps the newer copy, and importing the same file twice changes nothing.",
     "Each player's page has its own button to send just him, to share one legend with a friend.",
   ] },
+  { v: "10.51", date: "2026-12-31", title: "Import your Hall of Fame on a new device", notes: [
+    "The main menu's My Hall of Fame button is always there now, even before you've saved anyone on this device. Before, it only appeared once a player was saved, so there was nowhere to import a backup from.",
+    "Import a save file on the main menu also accepts a Hall of Fame backup. It adds the players to My Hall of Fame and opens it.",
+  ] },
 ];
