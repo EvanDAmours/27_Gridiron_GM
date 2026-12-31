@@ -3489,4 +3489,11 @@ export const PATCH_NOTES = [
     "A Helmet on/off button in the creator shows your pro as he takes the field, in your club's helmet. It only changes the preview, not your saved look.",
     "New Visor and Mouthguard choices under Gear. Picking one puts the helmet on so you can see it, and both show on the field. Changing hair, earrings, a headband or facial hair takes the helmet off again.",
   ] },
+  { v: "10.43", date: "2026-12-31", title: "Career returns, fair catches and the flyover window", notes: [
+    "Career Mode: when your player is his club's kick or punt returner, their kickoffs and punts come to you on the field. Run them back, or tap while the ball is in the air to call a fair catch.",
+    "Who returns kicks: a late-round or undrafted rookie gets a tryout, keeps the job if he produces and loses it if he doesn't. A first- or second-round pick is kept off returns unless injuries leave nobody else, and a player who wins a starting job comes off returns.",
+    "On a punt, the man back deep is the club's punt returner, the same player named in the play text.",
+    "The pregame stadium flyover plays inside the game window instead of taking over the whole screen. It goes full screen only when the game is full screen.",
+    "Player creator: with the helmet on, the face's eyes match the bare-head look and sit clear of the facemask.",
+  ] },
 ];

@@ -33,11 +33,32 @@ export function retRating(p) {
   return Math.round(clamp(base + knack(p.id) * 12, 20, 95));
 }
 
+// The coach's call on top of how good a man is at it:
+//  - a high pick (first or second round, still on his rookie deal) is protected: his club puts that
+//    pedigree back there only when injuries leave it almost no one else
+//  - a young late pick (fourth round on, or undrafted) who isn't starting gets the reps: it's how he
+//    earns his keep, and a way onto the field
+//  - once he's had his chances this season, what he did with them: a good returner keeps the job, a poor
+//    one loses it
+//  - a man who has won a starting job comes off returns
+export function coachCall(p, role = "KR") {
+  const s = p.ss || {}, rd = p.draftRd || p.pk?.rd || 0, young = (p.age ?? 30) <= 25;
+  const started = (s.gp || 0) >= 3 && (s.gs || 0) > (s.gp || 0) / 2;
+  const high = p.draftPk > 0 && rd >= 1 && rd <= 2 && (p.age ?? 30) <= 26;
+  const late = rd >= 4 || (p.draftPk === 0 && p.draftYr > 0);
+  const n = role === "PR" ? s.pr || 0 : s.kr || 0, avg = n ? (role === "PR" ? s.prYds || 0 : s.krYds || 0) / n : 0;
+  let v = started ? -20 : p.dk === 0 ? -3 : 0;
+  if (high) v -= 40;
+  if (n >= 6) v += role === "PR" ? clamp((avg - 8.5) * 2.4, -18, 14) : clamp((avg - 22) * 1.6, -18, 14); // (his reps are in: judged on them)
+  else if (late && young && !started && !high) v += 8; // (his tryout)
+  return v;
+}
+
 // Who returns: your choice first, then the best returners. Stars and starters are spared a bit
 // (teams don't like exposing them), which is what gives a fast backup his job.
 export function returnerOrder(roster, depthOrder, role) {
   const pool = roster.filter((p) => RET_POS.includes(p.pos));
   const chosen = ((depthOrder || {})[role] || []).map((id) => pool.find((p) => p.id === id)).filter(Boolean);
-  const score = (p) => retRating(p) + (role === "PR" ? ((p.agi ?? 82) - 85) * 0.15 : 0) - (p.ovr >= 85 ? 6 : 0) - (p.dk === 0 ? 3 : 0);
+  const score = (p) => retRating(p) + (role === "PR" ? ((p.agi ?? 82) - 85) * 0.15 : 0) - (p.ovr >= 85 ? 6 : 0) + coachCall(p, role);
   return [...chosen, ...pool.filter((p) => !chosen.includes(p)).sort((a, b) => score(b) - score(a))];
 }

@@ -72,7 +72,7 @@ export function flyover(home,away,options={}){
   const t=Math.max(0,(now-start)/1000);
   if(t>=duration)advance();
   frame=requestAnimationFrame(safe);
-  const W=innerWidth,H=innerHeight,portrait=H>W;
+  const host=options.host?.isConnected?options.host:null,W=Math.max(1,host?host.clientWidth:innerWidth),H=Math.max(1,host?host.clientHeight:innerHeight),portrait=H>W;
   const dpr=Math.min(2,globalThis.devicePixelRatio||1,1536/Math.max(W,H));
   const width=Math.round(W*dpr),height=Math.round(H*dpr);
   if(!dirty&&width===c.width&&height===c.height&&(quiet||now-last<14))return;
@@ -124,9 +124,10 @@ export function flyover(home,away,options={}){
   arrivalArt(home,away,options.wx).then(()=>{art=true;dirty=true});
   if(options.original)loadScenePeople([{team:home.ab,kit:'home'},{team:away.ab,kit:'away'}]).then(people,()=>{});
   deck=bowl(home,away,options.night);
-  c.style.cssText='position:fixed;inset:0;width:100%;height:100%;background:#081423;z-index:99999;touch-action:manipulation';
+  /* (in the game's own window: full screen only when the game is) */
+  c.style.cssText=(options.host?'position:absolute;inset:0;z-index:6;':'position:fixed;inset:0;z-index:99999;')+'width:100%;height:100%;display:block;background:#081423;touch-action:manipulation';
   c.onpointerdown=()=>{skip=true;advance()};
-  document.body.append(c);safe(start);
+  (options.host||document.body).append(c);safe(start);
  }catch(e){console.warn('Arrival camera',e);cancel()}
  return {report,finish,people,reveal,cancel};
 }

@@ -40,7 +40,7 @@ export default function LiveArcade({ g, userSide, watch, moments = false, onCloc
     (async () => {
       /* the pregame flyover (fly38.js, V39): the stadium, the teams' field and crews while the art loads; it lifts
          once the walk-out or the field is on screen. Not for a watched game or the trophy ceremony. */
-      if (!watch && !ceremony) { try { const { flyover } = await import("../fly38.js"); if (!dead) intro = flyover(teams.h, teams.a, { wx: g?.wxE || {}, night: !!night }); } catch { intro = null; } }
+      if (!watch && !ceremony) { try { const { flyover } = await import("../fly38.js"); if (!dead) intro = flyover(teams.h, teams.a, { wx: g?.wxE || {}, night: !!night, host: ref.current?.parentElement || null }); } catch { intro = null; } }
       /* the two clubs' player art (hybrid-paint.js, V30), in the kits they wear today, before the first frame; if it can't load (offline, say) the game plays with the classic sprites */
       try { hybrid.set(true); setLoading([0, 1]); await hybrid.init((n, tot) => { intro?.report(n, tot); if (!dead) setLoading([n, tot]); }, [{ team: teams.h.ab, kit: "home" }, { team: teams.a.ab, kit: "away" }], () => intro?.people()); }
       catch (e) { hybrid.set(false); console.warn("V30 art unavailable, classic sprites", e); }

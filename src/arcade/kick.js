@@ -23,8 +23,10 @@ export function setupKick(g, L, kind, { pat = false } = {}) {
   else ents.K = mk("K", k, "off", los - 15, 0);
   for (const [i, p] of (L.def.DL || []).entries()) if (p) ents[`DL${i}`] = mk(`DL${i}`, p, "def", los + 1.6, [-5.8, -1.8, 1.8, 5.8][i]);
   for (const [i, p] of (L.def.LB || []).entries()) if (p) ents[`LB${i}`] = mk(`LB${i}`, p, "def", los + 1.6, [10, -10][i]);
-  for (const [i, p] of (L.def.CB || []).entries()) if (p) ents[`CB${i}`] = mk(`CB${i}`, p, "def", kind === "punt" ? los + 2 : los + 1.6, [-21, 21, -14][i]);
-  for (const [i, p] of (L.def.S || []).entries()) if (p) ents[`S${i}`] = mk(`S${i}`, p, "def", kind === "punt" ? (i ? los + 8 : Math.min(106, los + 45)) : los + 1.6, [0, 14][i]);
+  // (a punt: the club's punt returner is the man back deep, the one the engine's return is booked to)
+  const pr = kind === "punt" ? g.sides.a?.pr || null : null, isPr = (p) => pr && (p === pr || (pr.id != null && p?.id === pr.id));
+  for (const [i, p] of (L.def.CB || []).entries()) if (p && !isPr(p)) ents[`CB${i}`] = mk(`CB${i}`, p, "def", kind === "punt" ? los + 2 : los + 1.6, [-21, 21, -14][i]);
+  for (const [i, p0] of (L.def.S || []).entries()) { const p = kind === "punt" && !i && pr ? pr : p0; if (p && (!isPr(p) || (kind === "punt" && !i))) ents[`S${i}`] = mk(`S${i}`, p, "def", kind === "punt" ? (i ? los + 8 : Math.min(106, los + 45)) : los + 1.6, [0, 14][i]); }
   const dist = kind === "fg" ? 100 - los + 17 : null;
   return { g, L, kind, pat, los, firstDown: 100, t: 0, phase: "presnap", ents, cover: {}, ball: { x: ents.K.x + 0.5, y: kind === "fg" ? 0.6 : 0, h: 0, holder: "K", flight: null }, aim: null, steer: null, text: "", ev: null, result: null, pick: null, log: [], dist, kicker: k, flick: null, endAt: 0 };
 }

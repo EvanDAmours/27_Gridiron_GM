@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { retRating, returnerOrder } from "../src/special.js";
+import { retRating, returnerOrder, coachCall } from "../src/special.js";
 import { depthOrderFor } from "../src/depth.js";
 import { makeSide, createGame, playGame } from "../src/playsim.js";
 
@@ -62,4 +62,18 @@ test("older saves get their punters", () => {
   const again = d.teams.map((t) => t.roster.length);
   addPunters(d);
   assert.deepEqual(d.teams.map((t) => t.roster.length), again);
+});
+
+test("coach's call: a late pick earns return reps, a high pick is spared, results and a starting job decide it", () => {
+  const mk = (o) => ({ id: o.name, pos: "WR", spd: 90, acc: 89, agi: 87, ovr: 68, age: 22, ...o });
+  const late = mk({ name: "late", draftPk: 190, draftRd: 6, draftYr: 2026 }), high = mk({ name: "high", draftPk: 12, draftRd: 1, draftYr: 2026 }), vet = mk({ name: "vet", age: 28 });
+  assert.ok(coachCall(late) > coachCall(vet), "the late pick's tryout");
+  assert.ok(coachCall(high) <= -40, "the first-rounder is protected");
+  assert.equal(returnerOrder([high], {}, "KR")[0], high, "but he returns when there's no one else");
+  late.ss = { gp: 4, gs: 0, kr: 10, krYds: 160 };
+  assert.ok(coachCall(late) < coachCall(vet), "a poor average loses the job");
+  late.ss = { gp: 4, gs: 0, kr: 10, krYds: 280 };
+  assert.ok(coachCall(late) > coachCall(vet), "a good one keeps it");
+  late.ss = { gp: 6, gs: 4, kr: 10, krYds: 280 };
+  assert.ok(coachCall(late) < coachCall(vet), "a starter comes off returns");
 });

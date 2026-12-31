@@ -61,10 +61,28 @@ export function buildPlayer(appearance={},opts={}){
  const HS=1.12,H=(x,y,z)=>add(hc,add(add(mul(Xh,x*HS),mul(Fh,y*HS)),mul(Zh,z*HS)));
  E(hc,.106,.123,.130,faceSkin,[Xh,Fh,Zh],24,16);
  E(H(0,.113,-.010),.019,.021,.023,faceSkin,[Xh,Fh,Zh],16,10); // nose
+ if(opts.portraitHead){
+  // Match the native portrait's square eyes and centred pupils. Only the
+  // front-facing equipment preview uses this scale and face layout.
+  // Lift the eye line two pixels into the clear space above the mid rail.
+  const facePixel=1/(142*HS),eyeWhite=c('#e7ded1'),eyeInk=c('#14151c'),brow=c(hex(HAIR_COLORS[a.hairColor]||'#272024',-21));
+  const faceRect=(x,y,w,h,depth,mat)=>patch(mesh,
+   H((x-64)*facePixel,depth,(32-y)*facePixel),
+   H((x+w-64)*facePixel,depth,(32-y)*facePixel),
+   H((x+w-64)*facePixel,depth,(32-y-h)*facePixel),
+   H((x-64)*facePixel,depth,(32-y-h)*facePixel),mat);
+  for(const x of [51,67]){
+   faceRect(x,24,10,3,.126,brow);
+   faceRect(x,29,10,4,.130,eyeWhite);
+   faceRect(x+3,29,4,4,.134,eyeInk);
+   faceRect(x+3,29,1,1,.138,c('#ffffff'));
+  }
+ }else{
  for(const side of [-1,1]){
   E(H(side*.037,.112,.023),.017,.006,.0065,c('#d6ccbf'),[Xh,Fh,Zh],12,8);
   E(H(side*.037,.119,.023),.0055,.0035,.0055,dark,[Xh,Fh,Zh],10,6);
   E(H(side*.039,.113,.040),.020,.007,.004,skinShade,[Xh,Fh,Zh],12,6);
+ }
  }
  E(H(0,.111,-.050),.025,.008,.006,skinShade,[Xh,Fh,Zh],12,6);
  if(a.eyeBlack)for(const side of [-1,1])E(H(side*.040,.113,.003),.022,.009,.008,c('#282221'),[Xh,Fh,Zh],10,6);

@@ -299,9 +299,9 @@ export class ArcadeGame {
       if (this.momIntro) { const b = this.momIntro; this.momIntro = null; this.S = null; this.banner = { ...b, at: performance.now() }; this.mode = "result"; this.refresh(); return; }
     }
     if (g.koNext) { // the kickoff: the engine kicks it, the field plays it out (the kick, the catch, the return and the tackle)
-      const off = g.poss; this.offReal = off; if (off !== "h") this.flip();
+      const off = g.poss; this.offReal = off; if (off !== "h") this.flip(); this.cRet = null;
       const L0 = lineups(g), ev = runPlay(g);
-      if (ev && ev.type === "kickoff" && !ev.onside && ev.ko && !ev.ko.muff && !ev.ko.onside) { const P = setupKickoff(g, L0, ev); P.view = this.teams; P.cpu = true; if (off !== L.userSide && !L.watch && !ev.ko.tb && !ev.ko.td && !ev.ko.squib) P.userRet = true; /* (their kick, your return: steer it) */ this.fade = 0.22; this.S = P; this.mode = "play"; this.meter = null; this.autoKick = null; this.cam.camX = P.ball.x + (this.cam.W * 0.2) / this.cam.s; this.refresh(); return; }
+      if (ev && ev.type === "kickoff" && !ev.onside && ev.ko && !ev.ko.muff && !ev.ko.onside) { const P = setupKickoff(g, L0, ev); P.view = this.teams; P.cpu = true; this.seriesNote(); if (off !== L.userSide && !L.watch && !ev.ko.tb && !ev.ko.td && !ev.ko.squib) P.userRet = true; /* (their kick, your return: steer it) */ this.fade = 0.22; this.S = P; this.mode = "play"; this.meter = null; this.autoKick = null; this.cam.camX = P.ball.x + (this.cam.W * 0.2) / this.cam.s; this.refresh(); return; }
       this.unflip(); this.emit(ev, off); this.showEngine(ev); return; }
     const off = g.poss; this.offReal = off;
     if (off !== "h") this.flip();
@@ -314,8 +314,9 @@ export class ArcadeGame {
     const snap = snapshot(g), ev = runPlay(g);
     const k = ev?.k, scrim = ev && !ev.kneel && !ev.spike && ev.type !== "penalty" && ["run", "pass", "inc", "int", "sack"].includes(k);
     // a punt or a field goal: played out on the field (the engine kicks it again from the same spot)
-    if (ev && !ev.kneel && !ev.spike && ["punt", "fg", "fg_miss"].includes(ev.type) && this.career) { const o = this.offReal; this.unflip(); this.emit(ev, o); this.showEngine(ev); return; } // (career: kicks as the engine had them)
-    if (ev && !ev.kneel && !ev.spike && ["punt", "fg", "fg_miss"].includes(ev.type)) { restore(g, snap); this.call(ev.type === "punt" ? "punt" : "fg"); this.S.cpu = true; if (ev.type === "punt" && off !== L.userSide && !L.watch) this.S.userRet = true; /* (their punt, your return: field it or fair catch) */ this.meter = null; this.autoKick = { at: this.time + 1.3 / (this.speed || 1) }; return; }
+    const cRet = this.cRet; this.cRet = null;
+    if (ev && !ev.kneel && !ev.spike && ["punt", "fg", "fg_miss"].includes(ev.type) && this.career && !(cRet && ev.type === "punt" && this.careerReturn(ev))) { const o = this.offReal; this.unflip(); this.emit(ev, o); this.showEngine(ev); return; } // (career: kicks as the engine had them)
+    if (ev && !ev.kneel && !ev.spike && ["punt", "fg", "fg_miss"].includes(ev.type)) { restore(g, snap); this.call(ev.type === "punt" ? "punt" : "fg"); this.S.cpu = true; if (ev.type === "punt" && off !== L.userSide && !L.watch) { this.S.userRet = true; this.seriesNote(); } /* (their punt, your return: field it or fair catch) */ this.meter = null; this.autoKick = { at: this.time + 1.3 / (this.speed || 1) }; return; }
     if (!scrim) { const o = this.offReal; this.unflip(); this.emit(ev, o); this.showEngine(ev); return; } // a kneel, a flag: as the engine called it
     restore(g, snap);
     this.snapRB = backForSnap(g);
@@ -546,11 +547,27 @@ export class ArcadeGame {
     const me = L.userSide || "h", them = me === "h" ? "a" : "h", want = this.career.side === "off" ? me : them;
     this.unflip(); this.S = null; this.auto = null; this.autoKick = null; this.meter = null; this.banner = null;
     const evs = []; let n = 0;
-    while (!g.done && n++ < 150) { const on = this.careerIn(g, want); if (on && !g.koNext && !g.patPending) break; const off = g.poss, ev = runPlay(g); if (!ev) break; evs.push(ev); this.emit(ev, off); }
+    if (this.cRet) return false; /* (the kick to you, found last time: it plays on the field now) */
+    g.koDefer = { [them]: true }; /* (their kickoff after they score: its own play, so a kick to you can be yours to return) */
+    while (!g.done && n++ < 150) {
+      const on = this.careerIn(g, want); if (on && !g.koNext && !g.patPending) break;
+      const off = g.poss, snap0 = off !== me ? snapshot(g) : null, ev = runPlay(g); if (!ev) break;
+      const r = snap0 && this.careerReturn(ev); if (r) { restore(g, snap0); this.cRet = r; this.cNote = r === "ko" ? "KICK RETURN: YOU'RE BACK DEEP" : "PUNT RETURN: YOU'RE BACK DEEP"; break; } /* (their kick, and you're the returner: you field it) */
+      evs.push(ev); this.emit(ev, off);
+    }
     if (!evs.length) return false;
     const shown = evs.filter((e) => e.text).flatMap((e) => (e.note ? [e, { text: `-- ${e.note} --`, note: true }] : [e]));
     this.feed = { list: shown, shown: 0, at: performance.now(), team: L.teams[me], title: "ON THE SIDELINE", career: true };
     this.mode = "opp"; this.refresh(); return true;
+  }
+  // career: their kick, and your pro is the one back to field it (a ball he can catch: not a touchback, an
+  // onside kick, a squib, a muff or a punt downed short of him)
+  careerReturn(ev) {
+    const pid = this.career?.pid; if (pid == null || !ev) return null;
+    const me = (p) => p && String(p.id) === String(pid);
+    if (ev.type === "kickoff" && ev.ko && !ev.onside && !ev.ko.onside && !ev.ko.muff && !ev.ko.tb && !ev.ko.td && !ev.ko.squib && me(ev.ko.kr)) return "ko";
+    if (ev.type === "punt" && !ev.tb && !ev.muff && !ev.retTD && !ev.downed && !ev.blocked && me(ev.pr)) return "punt";
+    return null;
   }
   // your club's snap with you at running back, receiver or tight end: the engine's coach picks run or pass
   // (a kick, a kneel or a flag stands as the engine had it), the staff pick the play, the quarterback runs
