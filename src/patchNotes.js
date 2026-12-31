@@ -3566,4 +3566,10 @@ export const PATCH_NOTES = [
     "Career Mode and Play As: your joystick now overrides the play art. On a run you can leave your block and sprint to block someone else, and a tight end or back can leave protection. Let go of the stick and he plays it on his own again: on a run he blocks the nearest man; on a pass he keeps running the line you set.",
     "The detailed motions are drawn in the background as you play. Until a motion is ready the game shows its usual animation, so the first plays of a game can show fewer of them.",
   ] },
+  { v: "10.57", date: "2026-12-31", title: "Faster pass rush, smoother play, slower diving celebrations", notes: [
+    "The defensive line fires off the ball on pass plays and meets the blockers about twice as fast. Linemen who beat their man burst past him, so quarterbacks have less time in the pocket.",
+    "Offensive linemen take a shorter pass set and meet the rush closer to the line.",
+    "Less hitching during plays: the new player animations are drawn more efficiently in the background, and only one background helper works while a play is live so the phone keeps more power for the game.",
+    "A diving or toe-tap touchdown catch now lands, stays down with the ball for a moment, and gets up slowly before the celebration starts.",
+  ] },
 ];

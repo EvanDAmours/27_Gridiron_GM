@@ -17,7 +17,7 @@ export function primeMotion45(map,factory){stop();rows.clear();profiles=map;canv
  }
  }catch{errors++;stop()}}
 function pump(){
- for(const w of pool)if(!w.busy)dispatch(w);
+ for(let i=0;i<Math.min(active,pool.length);i++)if(!pool[i].busy)dispatch(pool[i]);
 }
 function dispatch(w){
  // (what's on screen now first: a row nobody has asked for in a while, a catch from the last play, drops to the
@@ -35,18 +35,24 @@ function dispatch(w){
  else {d.eventStage=next.next;trackPass(d,next.plan,next.fx)}
  try{w.postMessage({key:serial,d})}catch{errors++;stop()}
 }
+function trim(r){
+ let bytes=0;for(const q of rows.values())bytes+=q.bytes;
+ while(bytes>MAX_BYTES&&rows.size>1){let cold=null;for(const q of rows.values())if(q!==r&&(!cold||q.used<cold.used))cold=q;if(!cold)break;bytes-=cold.bytes;rows.delete(cold.key)}
+}
+// During a snap only one worker draws (the phone keeps a core for the game itself); between snaps both do.
+let active=POOL;export const pace45=live=>{active=live?1:POOL};
 function receive(w,{data:f}){
  const busy=w.busy;if(!busy||f.key!==busy.key)return;const {r}=busy;w.busy=null;
  if(rows.get(r.key)===r){
   if(f.error){errors++;rows.delete(r.key)}
+  else if(f.bitmap){r.frames[r.next++]={atlas:f.bitmap,x:0,y:0,w:f.w,h:f.h,ox:f.ox,oy:f.oy,support:f.support,contactOffset:f.contactOffset};r.bytes+=f.w*f.h*4;trim(r)}
   else try{
    const a=new Uint8ClampedArray(f.data);let x=144,y=136,right=0,bottom=0;
    for(let k=3;k<a.length;k+=4)if(a[k]){const u=(k>>2)%144,v=Math.floor((k>>2)/144);x=Math.min(x,u);y=Math.min(y,v);right=Math.max(right,u);bottom=Math.max(bottom,v)}
    const w=right-x+1,h=bottom-y+1;if(w<1||h<1)throw Error('empty motion');
    const im=canvas(w,h);im.getContext('2d').putImageData(new ImageData(a,144,136),-x,-y,x,y,w,h);
    r.frames[r.next++]={atlas:im,x:0,y:0,w,h,ox:x,oy:y,support:f.support,contactOffset:f.contactOffset};r.bytes+=w*h*4;
-   let bytes=[...rows.values()].reduce((n,q)=>n+q.bytes,0);
-   while(bytes>MAX_BYTES&&rows.size>1){const cold=[...rows.values()].filter(q=>q!==r).sort((a,b)=>a.used-b.used)[0];if(!cold)break;bytes-=cold.bytes;rows.delete(cold.key)}
+   trim(r);
   }catch{errors++;rows.delete(r.key)}
  }
  pump();
@@ -57,7 +63,7 @@ export function motionRow45(id,clip,yaw,{mode='pose',count=8,ball=false,side=1,p
  if(clip.startsWith('approach45:'))count=4;
  yaw=view(yaw);const key=[id,clip,yaw,side,plan?.heading,plan?.look,plan?.exit,plan?fx:null,actor,kind,ball,contact?.carrier?.id,contact?.defender?.id,contact?.angle].join('|');let r=rows.get(key);
  if(!r){
-  if(rows.size>=LIMIT){const cold=[...rows.values()].filter(r=>!inFlight(r)).sort((a,b)=>a.used-b.used)[0];if(cold)rows.delete(cold.key)}
+  if(rows.size>=LIMIT){let cold=null;for(const q of rows.values())if(!inFlight(q)&&(!cold||q.used<cold.used))cold=q;if(cold)rows.delete(cold.key)}
   const [team,kit]=id.split('|');r={key,clip,side,actor,kind,plan:plan&&{...plan},fx,mode,count,next:0,frames:[],bytes:0,priority,used:++clock,d:{...p,team,kit,head:0,pitch:0,roll:0,yaw,ball,pose:'catch_chest',...(mode==='event'?{event:clip.split(':')[0],variant:clip.split(':')[1],handSide:side}:{}),...(mode==='ground'?{contactActor:actor,contactKind:kind,...(contact?{contact45:contact}:{})}:{})}};rows.set(key,r);
  }
  r.used=++clock;r.priority=Math.max(r.priority,priority);pump();return partial||r.next===r.count?r:null;

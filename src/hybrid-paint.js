@@ -1,6 +1,6 @@
 import {passPairs} from './rush48.js';
 import {tackleView,projectContact} from './tackle47.js';
-import {primeMotion45,motionCell45,motionRow45,motionStats45} from './motionCache45.js';
+import {primeMotion45,motionCell45,motionRow45,motionStats45,pace45} from './motionCache45.js';
 import {footwork45,plantOffset45} from './footwork45.js';
 import {receptionPlan,receptionGeometry,breakupGeometry} from './interaction45.js';
 import {truckSheet} from './truck42.js';
@@ -254,6 +254,7 @@ function begin(S,cam,teams,opts){
    lastTime=now;lastVisualAt=t;lastPhase=S.phase;
   }
   if(reset){for(const e of Object.values(S.ents)){const r=layer.states.get(e.key),t=e.side==='off'?teams.user:teams.opp,away=t?.isAway!=null?!!t.isAway:e.side==='def'?!teams.userAway:!!teams.userAway;if(e.p?.face?.career)careerLook(t?.ab,away?'away':'home',e.p);if(!r||!resolve(t?.ab,away?'away':'home',e.p,r.role)){identityOK=false;metrics.identityMismatches++;lastStatus='No bank figure for '+(e.p?.name||e.key)+' ('+(r?.role||'no role')+')';(metrics.unbaked||={})[(t?.ab||'?')+' '+(r?.role||'?')+' #'+(e.p?.num??'?')+' '+(e.p?.name||e.key)+' key '+e.key]=1}}}
+  pace45(S.phase==='live'||S.phase==='carry'||S.phase==='loose');
   if(!S.kind&&S.phase==='live')for(const e of Object.values(S.ents)){
    if(!['X','SLOT','Z','TE','RB'].includes(e.key)||!e.path?.length)continue;
    const speed=Math.hypot(e.vx,e.vy),a=e.path[0],b=e.path[1],distance=Math.hypot(a.x-e.x,a.y-e.y);

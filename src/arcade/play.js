@@ -18,7 +18,7 @@ import { resolvePlay, rebookInt } from "./bridge.js";
 // where it's aimed (1 = as built; the aim's arc shows it); lobTouch: a lob's spread against a throw's (under 1:
 // placed better, it hangs and he drops it in); lbMan: how much a linebacker in man gives up to a tight end or a
 // back (0 = nothing, 1 = as built).
-export const CAL = { spread: 1, lobTouch: 0.85, lbMan: 1.5, rush: 1.1, lag: 0.8, trail: 1, open: 0, yac: 1.15, yacCatch: 0.35, yacOpen: 0.38, jukeCatch: 0.45, turn: 0.35, hands: 0.87, escort: 0.2, plant: 1 };
+export const CAL = { spread: 1, lobTouch: 0.85, lbMan: 1.5, rush: 0.55, lag: 0.8, trail: 1, open: 0, yac: 1.15, yacCatch: 0.35, yacOpen: 0.38, jukeCatch: 0.45, turn: 0.35, hands: 0.87, escort: 0.2, plant: 1 };
 // Difficulty (the arcade's ROOKIE / PRO / ALL-PRO): on your snaps, how loose the computer's coverage is (lag), how
 // much room counts as open (open) and how long your line holds (rush, seconds); on theirs, how often their
 // quarterback misses (miss) and how much help your defender gets tackling (tackle: reach in yards; lunge: chance).
@@ -733,7 +733,7 @@ export function tick(S, dt) {
       const bz = k === "C" && S.slideC && Object.values(ents).find((q) => q.mode === "blitz" && q.key!==S.pickup && !q.pickedUp && !(q.heldUntil > S.t));
       if (bz && hyp(bz.x - o.x, bz.y - o.y) < 1.6) { bz.pickedUp = true; bz.heldUntil = S.t + clamp(0.45 + (K.passBlock(o.p) - K.passRush(bz.p)) * 0.03 + rnd(S) * 0.6, 0.2, 1.6); bz.heldBy = "C"; }
       else if (bz && S.t > 0.2) { steer(o, (bz.x + ents.QB.x) / 2, (bz.y + ents.QB.y) / 2, dt, 0.8); continue; }
-      steer(o, S.los - 2.6 + (k === "C" ? 0.3 : 0), OFF_SPOTS[k][1] * 1.15, dt, 0.6); continue;
+      steer(o, S.los - 2.0 + (k === "C" ? 0.3 : 0), OFF_SPOTS[k][1] * 1.15, dt, 0.6); continue; /* (a short set: he meets the rush a yard and a half off the ball, not three) */
     }
     if (o.assign && !mine) { seekBlock(S, o, dt, 14); continue; }
     // winning at the point of attack: he washes his man out of the play and climbs to the next level
@@ -791,11 +791,16 @@ export function tick(S, dt) {
     const o = ents[(S.olVs || OL_VS)[k]];
     if (d.mode === "rush" && !o) d.mode = "free"; // (nobody across from him: he's through)
     if (d.mode === "rush") {
-      if (S.t < S.shed[k]) steer(d, o.x + (isPass ? 1.0 : 1.1), o.y + (d.y > o.y ? 0.5 : -0.5), dt, 0.8);
-      else { d.mode = "free"; if (isPass && ball.holder === "QB" && d.move) S.flash.push({ key: k, text: d.move, until: S.t + 1.0 }); }
+      if (S.t < S.shed[k]) {
+        // the get-off: on a pass he fires off the ball and is into his man in a few steps (a quick first step, his
+        // get-off grade), rather than jogging up to a lineman who's already set
+        const fire = isPass && S.t < 0.6, a0 = d.acc; if (fire) d.acc *= clamp(2 + K.edge(K.getOff(d.p)) * 0.015, 1.6, 2.5);
+        steer(d, o.x + (isPass ? 1.0 : 1.1), o.y + (d.y > o.y ? 0.5 : -0.5), dt, fire ? 1 : 0.8, fire && hyp(d.x - o.x, d.y - o.y) > 1.35); d.acc = a0; /* (no easing in on the way: he runs through his man) */
+      }
+      else { d.mode = "free"; d.freeAt = S.t; if (isPass && ball.holder === "QB" && d.move) S.flash.push({ key: k, text: d.move, until: S.t + 1.0 }); }
     }
     if (d.mode === "free" && k === S.userDef && S.uIn && !over) { userSteer(S, d, dt); continue; } // (the man you're playing: where you send him)
-    if (d.mode === "free") { if (carrier && !over) steer(d, ...xy(intercept(d, carrier)), dt, clamp(1 + K.edge(K.pursuit(d.p)) * 0.002, 0.95, 1.04)); else brake(d, dt); }
+    if (d.mode === "free") { const burst = isPass && d.freeAt != null && S.t - d.freeAt < 0.6, a0 = d.acc; if (burst) d.acc *= 1.6; /* (out of his move: he explodes past the blocker) */ if (carrier && !over) steer(d, ...xy(intercept(d, carrier)), dt, clamp(1 + K.edge(K.pursuit(d.p)) * 0.002, 0.95, 1.04)); else brake(d, dt); d.acc = a0; }
   }
   // the pass rush gets home: a sack
   if (S.phase === "live" && isPass && ball.holder === "QB") {

@@ -87,6 +87,18 @@ export function finish(S,motion,teams,opts,contact,dt,flipped){
  for(const [i,e] of all.entries()){
   if(S.dived&&S.phase==="fall"&&e===ball&&!td)continue;
   const m=motion.get(e.key);
+  // A diving score (a layout or toe-tap catch in the end zone, a dive over the line): he lands, stays down a beat
+  // with the ball, then comes up through the frames, slower than a tackle's get-up, and only then celebrates.
+  if(td&&e===ball&&!m.stoodUp&&(S.diveCatch||S.dived)&&!(contact&&(contact.car===e.key||contact.def===e.key))){
+   m.diveAge=(m.diveAge||0)+dt;const u=m.diveAge,DOWN=.42,HOLD=.55,STEP=.16;
+   if(S.diveCatch&&u<.32)continue; /* (the layout itself first: the catch's own frames) */
+   let stage=null;
+   if(u<DOWN)stage=S.diveCatch?4:u<.09?0:u<.18?3:u<.29?1:4;
+   else if(u<DOWN+HOLD)stage=2;
+   else{const k=Math.floor((u-DOWN-HOLD)/STEP),j=3-k;if(j>=0)stage=FALL[j]}
+   if(stage!=null){m.diveHeading??=m.heading;m.act={cat:'contact_car_rear',stage,heading:m.diveHeading,contact:true};continue}
+   m.stoodUp=true;m.act=null;
+  }
   // The engine keeps its tackle pair for the whole dead ball. Release only
   // the player who stood up to signal, leaving the defender untouched.
   if(!m.stoodUp&&(e.down>0||contact&&(contact.car===e.key||contact.def===e.key))){
