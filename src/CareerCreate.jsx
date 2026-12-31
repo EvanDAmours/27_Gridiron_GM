@@ -218,22 +218,25 @@ export default function CareerCreate({ TEAMS, onStart, onBack }) {
       </div></div>);
   }
 
-  // ---- step 1: who you are and what you look like (the V4.1 character creator) ----
+  // ---- step 1: who you are and what you look like (the V4.1 character creator). The main button walks the
+  // steps ("Next: Face"); on the last it goes to college, or back to the first step if he has no name yet ----
+  const land = narrow && typeof window !== "undefined" && window.innerWidth > window.innerHeight;
+  const nextBtn = (nav, st) => nav.next ? <Btn onClick={nav.next.go} style={st}>{nav.next.label}</Btn>
+    : ok ? <Btn onClick={() => setStep("college")} style={st}>Pick your college</Btn>
+    : <Btn onClick={nav.toPlayer} style={st}>Name him first</Btn>;
   if (narrow) return (
     <div className="ez" style={{ height: "100dvh", background: BLUE, fontFamily: SANS, padding: "calc(8px + env(safe-area-inset-top)) 10px calc(8px + env(safe-area-inset-bottom))", display: "flex", flexDirection: "column", overflow: "hidden" }}>
-      {short !== "tiny" && <div style={{ display: "flex", justifyContent: "center", marginBottom: 8, flex: "none" }}><Pix text="CREATE YOUR PLAYER" px={2} color="#ffb300" shadow="#3a2200" /></div>}
-      <CareerDesigner compact short={short} app={look} setApp={setApp} first={first} setFirst={setFirst} last={last} setLast={setLast} num={num} setNum={setNum} posKey={key} setPosKey={setPos} arch={arch} setArch={setArch} body={body} setBody={setBody} onRandomize={roll}
-        footer={<div style={{ display: "flex", gap: 8, marginTop: 8, flex: "none" }}>
-          <Btn kind="dark" onClick={onBack} style={{ flex: "0 0 auto", padding: "12px 16px", fontSize: 16 }}>Back</Btn>
-          <Btn onClick={() => setStep("college")} disabled={!ok} style={{ flex: 1, padding: "12px 10px", fontSize: 16 }}>{ok ? "Pick your college" : "Name him to go on"}</Btn>
+      {!short && !land && <div style={{ display: "flex", justifyContent: "center", marginBottom: 8, flex: "none" }}><Pix text="CREATE YOUR PLAYER" px={2} color="#ffb300" shadow="#3a2200" /></div>}
+      <CareerDesigner compact short={short} land={land} app={look} setApp={setApp} first={first} setFirst={setFirst} last={last} setLast={setLast} num={num} setNum={setNum} posKey={key} setPosKey={setPos} arch={arch} setArch={setArch} body={body} setBody={setBody} onRandomize={roll}
+        footer={(nav) => <div style={{ display: "flex", gap: 8, marginTop: land ? 6 : 8, flex: "none" }}>
+          <Btn kind="dark" onClick={onBack} style={{ flex: "0 0 auto", padding: land ? "9px 14px" : "12px 16px", fontSize: 16 }}>Back</Btn>
+          {nextBtn(nav, { flex: 1, padding: land ? "9px 10px" : "12px 10px", fontSize: 16 })}
         </div>} />
     </div>);
   return (
-    <div className="ez" style={page}><div style={{ width: "100%", maxWidth: 1200 }}>
-      <div style={{ display: "flex", justifyContent: "center", marginBottom: 8 }}><Pix text="CAREER MODE" px={narrow ? 4 : 5} color="#ffb300" shadow="#3a2200" /></div>
-      <div style={{ ...H, fontSize: narrow ? 15 : 17, textAlign: "center", marginBottom: 16, lineHeight: 1.4 }}>Create your player. Then play college ball, run the combine, get drafted, win rings, make the Hall of Fame.</div>
-      <CareerDesigner app={look} setApp={setApp} first={first} setFirst={setFirst} last={last} setLast={setLast} num={num} setNum={setNum} posKey={key} setPosKey={setPos} arch={arch} setArch={setArch} body={body} setBody={setBody} onRandomize={roll} wide={!narrow} />
-      <div style={{ fontFamily: SERIF, fontSize: 15, color: "#dbe6ff", textAlign: "center", marginTop: 16, lineHeight: 1.45 }}>Next: pick your college and play it out. Then the NFL Combine: your college career and your drills decide your starting rating and where you go in the draft.</div>
-      {buttons(<Btn key="c" onClick={() => setStep("college")} disabled={!ok}>Pick your college</Btn>, <Btn key="b" kind="dark" onClick={onBack}>Back</Btn>)}
+    <div className="ez" style={{ height: "100dvh", background: BLUE, fontFamily: SANS, padding: "18px 24px 20px", display: "flex", justifyContent: "center", overflow: "hidden" }}><div style={{ width: "100%", maxWidth: 1200, display: "flex", flexDirection: "column", minHeight: 0 }}>
+      <div style={{ display: "flex", alignItems: "baseline", justifyContent: "center", gap: 18, marginBottom: 12, flex: "none", flexWrap: "wrap" }}><Pix text="CREATE YOUR PLAYER" px={4} color="#ffb300" shadow="#3a2200" /><div style={{ ...H, fontSize: 15, lineHeight: 1.4 }}>Then college ball, the combine, draft day and a pro career.</div></div>
+      <CareerDesigner app={look} setApp={setApp} first={first} setFirst={setFirst} last={last} setLast={setLast} num={num} setNum={setNum} posKey={key} setPosKey={setPos} arch={arch} setArch={setArch} body={body} setBody={setBody} onRandomize={roll}
+        footer={(nav) => <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}><Btn kind="dark" onClick={onBack}>Back</Btn>{nextBtn(nav, { minWidth: 260 })}</div>} />
     </div></div>);
 }

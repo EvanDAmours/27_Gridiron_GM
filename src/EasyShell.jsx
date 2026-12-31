@@ -1716,7 +1716,7 @@ export default function EasyShell({ onCareerPaper = null, legacy = null, draftCl
         : <div style={{ display: "flex", alignItems: "center", width: "100%", maxWidth: 1200, margin: "0 auto 12px", flex: "none" }}><div style={{ ...PH, color: "#ffbf13", fontSize: 22, fontWeight: 900, textShadow: "2px 2px 0 #0a1f6b", flex: 1 }}>THE LOCKER ROOM</div><div style={{ marginTop: -8 }}>{bar}</div></div>}
       <React.Suspense fallback={<div style={{ flex: 1 }} />}>
         {narrow ? <CareerDesigner {...common} compact short={short} land={land} footer={bar} />
-          : <div style={{ width: "100%", maxWidth: 1200, margin: "0 auto" }}><CareerDesigner {...common} wide /></div>}
+          : <div style={{ width: "100%", maxWidth: 1200, margin: "0 auto", flex: 1, minHeight: 0, display: "flex" }}><CareerDesigner {...common} /></div>}
       </React.Suspense>
     </div>;
   };

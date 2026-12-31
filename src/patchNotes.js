@@ -3443,4 +3443,12 @@ export const PATCH_NOTES = [
     "Live games: after the whistle, players walk to the new spot, and after a turnover or a failed fourth down the units jog off to their own sidelines. A player who gets the first down signals it and gets up properly.",
     "Live games: new sideline benches for every club.",
   ] },
+  { v: "10.37", date: "2026-12-31", title: "A clearer character creator", notes: [
+    "Career Mode: the character creator is rebuilt so every choice is easy to find. It walks you through numbered steps (Player, Face, Gear, Bling), and the big button at the bottom takes you to the next one.",
+    "Career Mode: no more arrows. Pick an item like Hair or Chain 1 and every option shows at once as a picture of your player wearing it, zoomed in on the part that changes. The one you have is outlined in gold.",
+    "Career Mode: colours and fits only appear when they matter. Beard colour shows once he has facial hair, and grill fit once he has a grill. The headband and its colour are now one choice.",
+    "Career Mode: the creator fits on one screen with no scrolling, on desktop and on phones of every size, held upright or sideways. On smaller phones, name and position are one step and build, size and hometown are the next.",
+    "Career Mode: if you reach the end without naming him, the button takes you back to the name boxes.",
+    "Career Mode: the locker room, where you change his look mid-career, uses the same new layout in your club's colours.",
+  ] },
 ];
