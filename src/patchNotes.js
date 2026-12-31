@@ -3506,4 +3506,7 @@ export const PATCH_NOTES = [
     "Phone held sideways: the hurry-up and timeout buttons sit under MENU and the back and coverage lines are shorter, so the play-call screen is less cluttered.",
     "Player creator: the jewelry sparkles sit on the chain, studs and grill.",
   ] },
+  { v: "10.45", date: "2026-12-31", title: "Jaguars colors", notes: [
+    "Jaguars: the helmet jaguar is gold and the socks are teal in every animation. Before, the logo and socks flipped to red and royal blue whenever a player stood, threw or caught.",
+  ] },
 ];

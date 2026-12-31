@@ -109,6 +109,8 @@ function indexFrame(team,k,d,c){
 // Only the two uniforms in this match remain decoded. The old combined
 // The same team/kit banks are used by the equipment review.
 let activeMatch='',activeKits=new Set();
+// (a club whose art was redrawn gets a new address, so a copy saved by the offline worker isn't reused)
+const artRev={JAX:45};
 async function init(progress,match=[{team:'NYG',kit:'home'},{team:'NYG',kit:'away'}],onPeople){
  const key=JSON.stringify(match);if(loaded&&activeMatch===key){onPeople?.();return}
  loaded=false;frame=null;activeMatch='';activeKits.clear();banked.clear();resolved.clear();careerJobs.clear();rows.clear();sideRows.clear();layer.cache.clear();identities={};byId.clear();metrics.atlasLoaded=0;metrics.decodedMiB=0;
@@ -119,7 +121,7 @@ async function init(progress,match=[{team:'NYG',kit:'home'},{team:'NYG',kit:'awa
  for(const {team,kit,dir,meta} of packs){
   for(const [id,profile] of Object.entries(meta.profiles)){identities[[team,kit,id].join('|')]=profile;byId.set([team,kit,profile.id].join('|'),{...profile,bankNumber:id.split('|')[1]});const [role,num]=id.split('|');(banked.get(team+'|'+kit)||banked.set(team+'|'+kit,[]).get(team+'|'+kit)).push({role,num,name:profile.name,id:profile.id})}
   const groups=Array.from({length:meta.pageSizes.length},()=>[]);meta.cells.forEach((c,i)=>groups[c.page].push(i));
-  for(let first=0;first<groups.length;first+=2)await Promise.all(groups.slice(first,first+2).map(async(list,j)=>{const p=first+j,im=await image(dir+'/page-'+p+'.webp?v=30'/* (every page ships as lossless WebP: the same pixels as the PNG handoff, smaller; the metadata still says png) */);for(const i of list)indexFrame(team,meta.keys[i],meta.descriptors[i],{atlas:im,...meta.cells[i]});metrics.atlasLoaded++;metrics.decodedMiB+=im.naturalWidth*im.naturalHeight*4/1048576;progress?.(metrics.atlasLoaded,total)}));
+  for(let first=0;first<groups.length;first+=2)await Promise.all(groups.slice(first,first+2).map(async(list,j)=>{const p=first+j,im=await image(dir+'/page-'+p+'.webp?v='+(artRev[team]||30)/* (every page ships as lossless WebP: the same pixels as the PNG handoff, smaller; the metadata still says png) */);for(const i of list)indexFrame(team,meta.keys[i],meta.descriptors[i],{atlas:im,...meta.cells[i]});metrics.atlasLoaded++;metrics.decodedMiB+=im.naturalWidth*im.naturalHeight*4/1048576;progress?.(metrics.atlasLoaded,total)}));
  }
  await loadTrucks(match);
  prepareMoves(byId,cv);primeStrides(byId,cv);activeMatch=key;activeKits=new Set(match.map(({team,kit})=>team+'|'+kit));loaded=true;
