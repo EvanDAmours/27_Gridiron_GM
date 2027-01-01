@@ -3676,4 +3676,9 @@ export const PATCH_NOTES = [
     "AI clubs with a young starting quarterback no longer spend an early pick on another. A club used to count as set at QB only if its starter was rated 80 or better, so a second-year starter like Jaxson Dart (78) counted as nothing, and the Giants took a QB 22nd the year after drafting him. Now a young starter who is rated 74 or better, has a high ceiling, or was a first- or second-round pick in the last three drafts counts, and that club passes on quarterbacks in the first three rounds unless a rare talent falls to it.",
     "In a simulated draft, about five quarterbacks now go in the first two rounds, all to clubs that need one, down from about nine, four of which went to clubs already set at the position (Buffalo took one with Josh Allen in place).",
   ] },
+  { v: "10.77", date: "2027-01-01", title: "Faster kickoffs in Career Mode", notes: [
+    "Your player's own animation sheets are now drawn in the background while you're on the career home screen, starting with the uniform for your next game, and kept for the session. Before, they were redrawn at every kickoff, which took about fifteen seconds on a phone even when his look hadn't changed. On a phone-speed test, tapping Play to the first snap went from about 22 seconds to about 9.",
+    "Your club's field art is also downloaded in the background when you open your career, so the pregame only has to fetch the other team.",
+    "The background work pauses while a game is being played, so it never costs frames on the field.",
+  ] },
 ];

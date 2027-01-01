@@ -108,6 +108,7 @@ let identities={},identityOK=true,byId=new Map();
 const metrics={stride12:0,stride24:0,exact:0,approx:0,legacy:0,sideHybrid:0,sideLegacy:0,pair:0,pairedActorFrames:0,workerFrames:0,workerErrors:0,renderErrors:0,decodedMiB:0,atlasLoaded:0,movingFrames:0,staticMoving:0,contactFrames:0,blockFrames:0,receiveFrames:0,postplayFrames:0,missingIdentity:0,specialTeamsFrames:0,specialTeamsHybridFrames:0,specialTeamsFallbackFrames:0,actionCounts:{},missingKeys:{},identityMismatches:0,catchTransitions:0,aerialFrames:0,celebrationFrames:0,breakupFrames:0,diveFrames:0};
 let enabled=true,loaded=false,game=null,frame=null,lastState=null,lastTime=null,lastMode='',lastReplay=null,lastVisualAt=0,lastStatus='',worker=null;
 let lastContact=null;
+let lastInit=-1e9;
 function logError(e){metrics.renderErrors++;lastStatus=String(e).slice(0,180);if(metrics.renderErrors<=4)console.warn('hybrid',e)}
 const image=url=>new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=()=>rej(Error(url));im.src=url});
 function indexFrame(team,k,d,c){
@@ -120,6 +121,7 @@ let activeMatch='',activeKits=new Set();
 // (a club whose art was redrawn gets a new address, so a copy saved by the offline worker isn't reused)
 const artRev={JAX:45};
 async function init(progress,match=[{team:'NYG',kit:'home'},{team:'NYG',kit:'away'}],onPeople){
+ lastInit=performance.now();
  const key=JSON.stringify(match);if(loaded&&activeMatch===key){onPeople?.();return}
  loaded=false;frame=null;activeMatch='';activeKits.clear();banked.clear();resolved.clear();careerJobs.clear();rows.clear();sideRows.clear();layer.cache.clear();identities={};byId.clear();metrics.atlasLoaded=0;metrics.decodedMiB=0;
  const packs=(await Promise.all(match.flatMap(({team,kit})=>['','-special','-moves'].map(async suffix=>{const dir=(import.meta.env?.BASE_URL??"/")+"qa/teams/"+team+'/'+kit+suffix;const res=await fetch(dir+'/meta.json?v=30');if(!res.ok){if(suffix)return null;throw Error(team+' '+kit+' bank unavailable')}return {team,kit,dir,meta:expandAtlasMeta(await res.json())}})))).filter(Boolean);
@@ -137,18 +139,33 @@ async function init(progress,match=[{team:'NYG',kit:'home'},{team:'NYG',kit:'awa
 // (the custom pro's extra sheets are drawn a pose at a time with a frame between, so the loading flyover
 // keeps moving; nothing is installed until every picture exists)
 const tick=()=>new Promise(r=>setTimeout(r,0));
+// His extra sheets (the trophy poses for a QB, the running sheet, the stance frames, a back's stiff-arm) are drawn
+// from his look: about fifteen seconds on a phone, so they're drawn once and kept for the session. The career home
+// screen draws them in the background (prewarmCareer) and kickoff picks them up (or waits for the one under way).
+const made=new Map();
+function extrasFor(team,kit,role,profile){
+ const k=[team,kit,role,JSON.stringify({...profile,bankNumber:undefined})].join('|');
+ if(made.has(k))return made.get(k);
+ const job=(async()=>{
+  const champ=role==='QB'?championSheet({...profile,role},team,kit,cv):null;if(champ)await tick();
+  const sheet=['QB','WR','TE','RB'].includes(role)?await motionSheetAsync(profile,team,kit,cv,tick):null;
+  const subs=[];
+  if(role==='QB'||role==='WR'||role==='RB'||role==='DB'){
+   for(const sign of [-1,1])for(let i=role==='QB'?0:1;i<=(role==='QB'?0:9);i++){
+    subs.push([[team,kit,profile.id,sign,i].join('|'),{c:{atlas:pose31(profile,team,kit,sign,i,cv),x:0,y:0,w:144,h:136,ox:0,oy:0}}]);
+    await tick();
+   }
+  }
+  const truck=role==='RB'?await truckSheet(profile,team,kit,cv,tick):null;
+  return {champ,sheet,subs,truck};
+ })();
+ job.catch(()=>made.delete(k));
+ made.set(k,job);while(made.size>4)made.delete(made.keys().next().value);/* (his home and away, and a look he just changed) */
+ return job;
+}
 async function addCustom(team,kit,role,num,profile,pack){
  activeMatch='';
- const champ=role==='QB'?championSheet({...profile,role},team,kit,cv):null;if(champ)await tick();
- const sheet=['QB','WR','TE','RB'].includes(role)?await motionSheetAsync(profile,team,kit,cv,tick):null;
- const subs=[];
- if(role==='QB'||role==='WR'||role==='RB'||role==='DB'){
-  for(const sign of [-1,1])for(let i=role==='QB'?0:1;i<=(role==='QB'?0:9);i++){
-   subs.push([[team,kit,profile.id,sign,i].join('|'),{c:{atlas:pose31(profile,team,kit,sign,i,cv),x:0,y:0,w:144,h:136,ox:0,oy:0}}]);
-   await tick();
-  }
- }
- const truck=role==='RB'?await truckSheet(profile,team,kit,cv,tick):null;
+ const {champ,sheet,subs,truck}=await extrasFor(team,kit,role,profile);
  if(champ)stageBanks.set(team+'-'+kit,champ);
  if(sheet)register(team,kit,profile.id,sheet.c,{x:0,y:0,names:sheet.names});
  customIds.add([team,kit,profile.id].join("|"));substitutes.clear();
@@ -333,8 +350,24 @@ function careerLook(team,kit,p,progress){
 const prepareCareer=(team,kit,p,progress)=>enabled&&loaded?careerLook(team,kit,p,progress):Promise.resolve(false);
 // off the field (the career home screen): bake his home and away frames into the browser's store, one after the
 // other, if they aren't there already; nothing is loaded into the game
-async function prewarmCareer(team,p){
- try{const c=await careerProfile(p);if(!c||!team)return;for(const kit of ['home','away'])await c.cs.ensureBaked(team,kit,c.prof)}catch{/* the game bakes it at kickoff instead */}
+// His club's art is also fetched ahead (not opened: that takes memory a phone needs), so the offline store has it
+// and the pregame only downloads the other club. The kit for his next game goes first.
+async function prewarmCareer(team,p,first='home'){
+ try{const c=await careerProfile(p);if(!c||!team)return;const kits=first==='away'?['away','home']:['home','away'];
+  await prefetchTeam(team,kits[0]);
+  for(const kit of kits){
+   /* (the other kit waits through a pregame and while a game is on: it would slow the load and cost the field frames on a phone) */
+   while(kit!==kits[0]&&((game&&!game.dead)||performance.now()-lastInit<30000))await new Promise(r=>setTimeout(r,2000));
+   await c.cs.ensureBaked(team,kit,c.prof);await extrasFor(team,kit,c.prof.role,c.prof);
+  }
+ }catch{/* the game makes them at kickoff instead */}
+}
+async function prefetchTeam(team,kit){
+ const root=(import.meta.env?.BASE_URL??"/")+"qa/teams/"+team+'/'+kit;
+ for(const suffix of ['','-special','-moves'])try{
+  const res=await fetch(root+suffix+'/meta.json?v=30');if(!res.ok)continue;const meta=await res.json();
+  for(let p=0;p<(meta.pageSizes?.length||0);p++)await fetch(root+suffix+'/page-'+p+'.webp?v='+(artRev[team]||30)).then(r=>r.blob()).catch(()=>{});
+ }catch{/* the pregame loads it */}
 }
 // The V45-V48 motion rows are keyed by the bank figure a player is drawn as (his own, or the bank man the
 // game matched him to: resolve), not the league's player id, which the banks don't know.
