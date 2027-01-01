@@ -63,9 +63,20 @@ export function baggage(c, yr) {
   return why;
 }
 // keep him or let him go: { cut, odds, why } (odds 0 when he's safe)
-export function cutCheck(c, me, { role = "backup", yr, rand = Math.random } = {}) {
+export function cutCheck(c, me, { role = "backup", yr, rand = Math.random, mkt = 0 } = {}) {
   const out = { cut: false, odds: 0, why: [] };
   if (!c || !me || c.retired) return out;
+  // paid well over what he gives: a big salary for a man who doesn't start (mkt: his market price, $M).
+  // A club might eat it and move on after a poor year; you pick where he goes next (careerRelease.js)
+  const pay = me.salary || 0;
+  if (mkt > 0 && pay >= 8 && pay > mkt * 1.5 && role !== "starter" && (me.contract || 0) >= 1 && (me.ovr || 0) < 85) {
+    out.odds = Math.round(clamp(0.25 + (pay / mkt - 1.5) * 0.3 + ((c.trust ?? 50) < 45 ? 0.15 : 0), 0.25, 0.7) * 100) / 100;
+    out.why.push(`$${Math.round(pay * 10) / 10}M a year for a ${role}`);
+    if ((c.trust ?? 50) < 45) out.why.push("a staff that's lost faith");
+    out.cut = rand() < out.odds;
+    out.pay = true;
+    return out;
+  }
   const rd = c.draft?.undrafted ? 8 : c.draft?.rd || 8, yrsIn = (c.seasons || []).length, sal = me.salary || 0;
   if ((me.ovr || 0) >= 80 || (role === "starter" && (me.ovr || 0) >= 72) || (rd <= 2 && yrsIn < 3) || sal >= 8) return out; // (worth it, or too much money in him)
   const rec = recentOf(c, yr), enders = rec.filter((h) => h.wks >= SEASON_ENDER).length, bag = baggage(c, yr);

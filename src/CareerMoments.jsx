@@ -3,7 +3,7 @@
 // his farewell press conference and picks what he says.
 import React, { useState } from "react";
 import { MOBILE } from "./mobile.js";
-import { milestoneLabel, presserLines } from "./career.js";
+import { milestoneLabel, presserLines, perkText } from "./career.js";
 import { CAMPS, campOf, campScale, staffCamp } from "./careerCamp.js";
 import { offerText, effectLine } from "./careerMentor.js";
 import { PA_LABELS } from "./ui.jsx";
@@ -68,7 +68,9 @@ export function PressConference({ career, champs, team, num, onDone }) {
   const narrow = MOBILE || (typeof window !== "undefined" && window.innerWidth < 760);
   const [said, setSaid] = useState([]), step = said.length, L = presserLines(career, champs);
   const url = spriteURL(appearanceFrom(career.look, { name: career.name, number: num ?? 0, position: career.key }), teamColors(team), "full", 1);
-  const H = narrow ? 196 : 250, sw = narrow ? 76 : 96;
+  /* (a short screen, a phone held sideways: a shallower stage so every answer fits without scrolling) */
+  const vh = typeof window !== "undefined" ? window.innerHeight : 800, short = vh < 520, tight = vh < 420;
+  const H = vh < 390 ? 54 : tight ? 76 : short ? 110 : narrow ? 196 : 250, sw = vh < 390 ? 25 : tight ? 34 : short ? 42 : narrow ? 76 : 96;
   const pick = (a) => { const s = [...said, a]; if (s.length >= 2) onDone(s); else setSaid(s); };
   return (
     <div style={{ fontFamily: SANS }}>
@@ -78,21 +80,21 @@ export function PressConference({ career, champs, team, num, onDone }) {
         <div style={{ position: "absolute", inset: 0, display: "grid", gridTemplateColumns: "repeat(6, 1fr)", gridAutoRows: H / 3, opacity: 0.35 }}>
           {Array.from({ length: 18 }, (_, i) => <div key={i} style={{ display: "flex", alignItems: "center", justifyContent: "center" }}><PixelLogo ab={team?.ab} size={narrow ? 30 : 40} /></div>)}
         </div>
-        <div style={{ position: "absolute", left: 0, right: 0, top: 8, display: "flex", justifyContent: "center" }}><Pix text="FAREWELL" px={narrow ? 3 : 4} color="#fff" shadow="#000" /></div>
+        <div style={{ position: "absolute", left: short ? 12 : 0, right: short ? "auto" : 0, top: short ? 10 : 8, display: "flex", justifyContent: "center" }}><Pix text="FAREWELL" px={short || narrow ? 3 : 4} color="#fff" shadow="#000" /></div>
         {url && <img src={url} alt={career.name} width={sw} height={sw * 2} style={{ position: "absolute", left: "50%", marginLeft: -sw / 2, bottom: H * 0.06, imageRendering: "pixelated" }} />}
         {/* the microphones, then the podium in front of him */}
-        {[-22, -8, 6, 20].map((dx, i) => <div key={i} style={{ position: "absolute", left: `calc(50% + ${dx}px)`, bottom: H * 0.38 - 2, width: 4, height: 20, background: "#333", zIndex: 2, boxShadow: "-2px -8px 0 2px #1b1b1b" }} />)}
+        {vh >= 390 && [-22, -8, 6, 20].map((dx, i) => <div key={i} style={{ position: "absolute", left: `calc(50% + ${dx}px)`, bottom: H * 0.38 - 2, width: 4, height: 20, background: "#333", zIndex: 2, boxShadow: "-2px -8px 0 2px #1b1b1b" }} />)}
         <div style={{ position: "absolute", left: "50%", width: narrow ? 120 : 150, marginLeft: narrow ? -60 : -75, bottom: 0, height: H * 0.38, background: "#5a3a1e", boxShadow: "inset 0 6px 0 #7a5230, inset 0 0 0 3px #2b1a0b", display: "flex", alignItems: "center", justifyContent: "center" }}>
           <PixelLogo ab={team?.ab} size={narrow ? 34 : 44} />
         </div>
         {[[6, 30], [84, 40], [14, 70], [90, 72], [30, 86], [70, 84]].map(([x, y], i) => <span key={i} style={{ position: "absolute", left: `${x}%`, top: `${y}%`, width: 10, height: 10, background: "#fff", boxShadow: "0 0 12px 6px #fffa", animation: `ggmFlash ${1.7 + i * 0.37}s steps(1) ${i * 0.29}s infinite` }} />)}
       </div>
       {/* the question, and what he says */}
-      <div style={{ background: "#fffdf2", boxShadow: "inset 0 0 0 4px #d6cc9c", padding: narrow ? "12px 12px 14px" : "16px 20px 18px" }}>
+      <div style={{ background: "#fffdf2", boxShadow: "inset 0 0 0 4px #d6cc9c", padding: short ? "8px 12px 10px" : narrow ? "12px 12px 14px" : "16px 20px 18px" }}>
         <div style={{ fontWeight: 700, fontSize: 12, letterSpacing: 1, color: "#666" }}>{career.name.toUpperCase()} RETIRES · QUESTION {step + 1} OF 2</div>
-        <div style={{ fontFamily: SERIF, fontWeight: 700, fontSize: narrow ? 18 : 20, color: INK, margin: "6px 0 10px", lineHeight: 1.3 }}>"{L.q[step]}"</div>
-        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          {L.a[step].map((a) => <button key={a} type="button" className="ez-btn" onClick={() => pick(a)} style={{ textAlign: "left", fontFamily: SERIF, fontSize: narrow ? 15 : 16, lineHeight: 1.35, color: INK, background: "#fff", border: 0, padding: narrow ? "9px 11px" : "11px 14px", cursor: "pointer", boxShadow: "inset 0 0 0 3px #1d4ed8, 3px 3px 0 #0a1f6b" }}>{a}</button>)}
+        <div style={{ fontFamily: SERIF, fontWeight: 700, fontSize: narrow ? 18 : 20, color: INK, margin: short ? "4px 0 6px" : "6px 0 10px", lineHeight: 1.3 }}>"{L.q[step]}"</div>
+        <div style={{ display: "flex", flexDirection: "column", gap: tight ? 4 : short ? 6 : 8 }}>
+          {L.a[step].map((a) => <button key={a} type="button" className="ez-btn" onClick={() => pick(a)} style={{ textAlign: "left", fontFamily: SERIF, fontSize: tight ? 14 : narrow ? 15 : 16, lineHeight: tight ? 1.25 : 1.35, color: INK, background: "#fff", border: 0, padding: tight ? "4px 10px" : short ? "6px 11px" : narrow ? "9px 11px" : "11px 14px", cursor: "pointer", boxShadow: "inset 0 0 0 3px #1d4ed8, 3px 3px 0 #0a1f6b" }}>{a}</button>)}
         </div>
       </div>
     </div>);
@@ -306,6 +308,45 @@ export function WakeUpCall({ career, team, yr, onPick }) {
         <div style={{ padding: narrow ? 10 : 14, display: "grid", gridTemplateColumns: narrow ? "1fr 1fr" : "1fr 1fr", gap: 8, overflowY: "auto" }}>
           {card("Go to rehab", young ? "HIS BEST SHOT" : null, [`The rest of the ${yr} season off`, "Back next year, clean and healthy, with a long career ahead", `${ovr} overall drops to ${Math.max(40, ovr - 20)}${pts ? `, and his ${pts} banked skill point${pts === 1 ? "" : "s"} are gone` : ""}`, "Likely a backup: he earns his way back up"], () => onPick("rehab"), "rehab")}
           {card("Keep playing", null, ["Chase the rings and the money now", `Only a club that badly needs a ${p.pos || "starter"} calls, and not right away`, "One-year deals, well under his market", "The habit stays: another suspension is likelier"], () => onPick("play"), "play")}
+        </div>
+      </div>
+    </div>);
+}
+
+// ---- released: the clubs that want him make offers, and you choose (careerRelease.js) ----
+const ROLE_TXT = { starter: "Starter", rotation: "Rotation", backup: "Backup" };
+export function FreeAgentOffers({ career, TEAMS, yr, onSign, onRetire }) {
+  const narrow = MOBILE || (typeof window !== "undefined" && window.innerWidth < 760);
+  const short = typeof window !== "undefined" && window.innerHeight < 520;
+  const [ask, setAsk] = useState(false);
+  const K = career.freeAgent, p = K.p || {}, list = K.list || [], from = TEAMS[K.from];
+  const age = (p.age || 0) + yr - (K.yr || yr);
+  return (
+    <div role="dialog" aria-label="Free agent" style={{ position: "fixed", inset: 0, zIndex: 80, background: "#000c", display: "flex", alignItems: "center", justifyContent: "center", padding: short ? 6 : 12 }}>
+      <style>{CSS}</style>
+      <div style={{ width: "100%", maxWidth: 600, maxHeight: "100%", display: "flex", flexDirection: "column", background: "#fff", boxShadow: "0 0 0 4px #111, 8px 8px 0 4px #0a1f6b", animation: "ggmPop .25s steps(4) both", fontFamily: SANS }}>
+        <div style={{ background: "#14532d", padding: short ? "8px 12px" : "12px 14px", boxShadow: "inset 0 -4px 0 #111", flex: "none" }}>
+          <Pix text="FREE AGENT" px={short || narrow ? 3 : 4} color="#ffd166" shadow="#000" />
+          <div style={{ fontFamily: SERIF, fontSize: 14, color: "#dcfce7", marginTop: 4, lineHeight: 1.3 }}>{from ? `The ${from.name} let ${p.name} go.` : `${p.name} is a free agent.`} {p.ovr} OVR {p.pos}, {age}. {list.length ? `${list.length === 1 ? "One club wants" : `${list.length} clubs want`} him. Pick one, or hang them up.` : "The phones are quiet."}</div>
+        </div>
+        <div style={{ padding: short ? "6px 10px 8px" : "10px 12px 12px", overflowY: "auto", display: "flex", flexDirection: "column", gap: short ? 5 : 7 }}>
+          {!K.list && <div style={{ fontFamily: SERIF, fontSize: 14 }}>His agent is making calls...</div>}
+          {list.map((o, i) => { const T = TEAMS[o.ti]; return (
+            <div key={o.ti} style={{ display: "flex", alignItems: "center", gap: 8, padding: short ? "4px 8px" : "6px 8px", background: "#f6f4ea", boxShadow: "inset 0 0 0 2px #d6cc9c" }}>
+              <PixelLogo ab={T.ab} size={short ? 26 : 32} />
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontWeight: 800, fontSize: 14, color: INK }}>{T.city} {T.name}</div>
+                <div style={{ fontFamily: SERIF, fontSize: 13, color: "#444", lineHeight: 1.25 }}>{o.yrs} yr{o.yrs > 1 ? "s" : ""}, ${o.sal}M a year. {o.perks?.some((k) => k.id === "start") ? "Starting job promised" : `${ROLE_TXT[o.role] || "Backup"}${o.role !== "starter" && o.ahead ? ` behind ${o.ahead}` : ""}`}.{(o.perks || []).filter((k) => k.id !== "start").map((k) => ` ${perkText(k)}.`).join("")}</div>
+              </div>
+              <button type="button" className="ez-btn" onClick={() => onSign(i)} style={{ flex: "none", border: 0, cursor: "pointer", background: "#1d4ed8", color: "#fff", fontWeight: 800, fontSize: 14, padding: short ? "6px 12px" : "8px 14px", boxShadow: "inset 0 -3px 0 #0a1f6b" }}>Sign</button>
+            </div>); })}
+          {(K.agent || []).length > 0 && <div style={{ fontFamily: SERIF, fontSize: 12, color: "#555", lineHeight: 1.3 }}><b style={{ color: INK }}>His agent: </b>{K.agent.join(" ")}</div>}
+          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+            {!ask ? <button type="button" className="ez-btn" onClick={() => setAsk(true)} style={{ border: 0, cursor: "pointer", background: "#111", color: "#fff", fontWeight: 800, fontSize: 14, padding: short ? "6px 12px" : "8px 14px" }}>Retire</button>
+              : <><span style={{ fontFamily: SERIF, fontSize: 13 }}>Retire now? His career ends and the Hall of Fame votes on it.</span>
+                <button type="button" className="ez-btn" onClick={onRetire} style={{ border: 0, cursor: "pointer", background: "#b91c1c", color: "#fff", fontWeight: 800, fontSize: 14, padding: "6px 12px" }}>Yes, retire</button>
+                <button type="button" className="ez-btn" onClick={() => setAsk(false)} style={{ border: 0, cursor: "pointer", background: "#e5e5e5", color: INK, fontWeight: 800, fontSize: 14, padding: "6px 12px" }}>Back</button></>}
+          </div>
         </div>
       </div>
     </div>);

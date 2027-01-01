@@ -113,7 +113,7 @@ export function openFreeAgency(teams, ui, yr, rand = Math.random, { cap = league
       // player), and if he still doesn't fit it tags him anyway and sorts the cap out later.
       const star = isCore(p);
       if (i !== ui && (keep >= 0.95 || star) && payroll + salary > limit) {
-        const cuts = roster.filter((q) => (star ? !isCore(q) && q.ovr < p.ovr : q.ovr < 80)).sort((a, b) => (b.salary || 0) - (a.salary || 0)).slice(0, star ? 12 : 5);
+        const cuts = roster.filter((q) => !q.career && (star ? !isCore(q) && q.ovr < p.ovr : q.ovr < 80)).sort((a, b) => (b.salary || 0) - (a.salary || 0)).slice(0, star ? 12 : 5);
         for (const q of cuts) {
           if (payroll + salary <= limit || roster.length <= 30) break;
           roster.splice(roster.indexOf(q), 1);
@@ -399,7 +399,8 @@ export function fillRosters(teams, pool, ui, { capSpace, cy, rand = Math.random 
   // Last pass: an AI club still over the cap releases its priciest depth players (never below 48).
   teams.forEach((t, i) => {
     while (i !== ui && capSpace(t) < 0 && t.roster.length > 48) {
-      const cut = [...t.roster].sort((a, b) => keepScore(a) - keepScore(b)).slice(0, 15).sort((a, b) => (b.salary || 0) - (a.salary || 0))[0];
+      const cut = t.roster.filter((p) => !p.career).sort((a, b) => keepScore(a) - keepScore(b)).slice(0, 15).sort((a, b) => (b.salary || 0) - (a.salary || 0))[0];
+      if (!cut) break; // (never the Career Mode player: his club's call on him is his story's, careerDurability.js cutCheck)
       release(t, cut, pool, i);
     }
   });
@@ -428,8 +429,8 @@ export function fillDepth(teams, pool, { ui, minSal = leagueMin(), cy } = {}) {
   teams.forEach((t, i) => {
     if (i === ui) return;
     for (const [pos, n] of Object.entries(SPECIALIST)) {
-      const at = t.roster.filter((p) => p.pos === pos).sort((a, b) => b.ovr - a.ovr);
-      for (const p of at.slice(n)) release(t, p, pool, i);
+      const at = t.roster.filter((p) => p.pos === pos).sort((a, b) => (b.career ? 1 : 0) - (a.career ? 1 : 0) || b.ovr - a.ovr);
+      for (const p of at.slice(n)) if (!p.career) release(t, p, pool, i);
     }
   });
   pool.sort((a, b) => b.ovr - a.ovr);
@@ -546,7 +547,7 @@ export function capCompliance(teams, pool, ui, { capSpace, yr, sp = "preseason",
     while (capSpace(t) < 0 && t.roster.length > 46) {
       // the most overpaid first (what a cut saves over what he'd cost on the market), veterans ahead
       const over = (p) => saves(p) - askingPrice(p) + (p.age >= 30 ? 2 : 0);
-      const cut = t.roster.filter((p) => !isFranchisePlayer(p, t) && saves(p) > 0).sort((a, b) => over(b) - over(a))[0];
+      const cut = t.roster.filter((p) => !p.career && !isFranchisePlayer(p, t) && saves(p) > 0).sort((a, b) => over(b) - over(a))[0];
       if (!cut) break;
       const saved = saves(cut);
       release(t, cut, pool, i);

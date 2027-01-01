@@ -49,7 +49,7 @@ import { InjTag } from "./InjuryTag.jsx";
 import { injStatus } from "./injuries.js";
 import { bodyCaps, capOf } from "./careerBody.js";
 import { injuryRisk, whyText } from "./careerDurability.js";
-import { MilestoneMoment, PressConference, GmOffice, AgentCall, OffseasonPlan, CampReport, MentorCard, WakeUpCall } from "./CareerMoments.jsx";
+import { MilestoneMoment, PressConference, GmOffice, AgentCall, OffseasonPlan, CampReport, MentorCard, WakeUpCall, FreeAgentOffers } from "./CareerMoments.jsx";
 import { CareerPaper, OutOfLeaguePaper } from "./CareerPaper.jsx";
 
 const BASE = import.meta.env?.BASE_URL ?? "/";
@@ -561,7 +561,7 @@ export default function EasyShell({ onCareerCut = null, onCareerPaper = null, le
   };
   // the business side: his deal (offers when it's up), a trade request, retirement
   /* cut for failed tests or arrests (careerCut.js): where he stands while he's off a roster */
-  const cutLine = () => { const K = career?.cut; if (!K) return null; if (!K.choice) return "Released. He has a choice to make: rehab, or keep playing.";
+  const cutLine = () => { if (career?.freeAgent) return "A free agent. The offers are in: sign with a club, or retire."; const K = career?.cut; if (!K) return null; if (!K.choice) return "Released. He has a choice to make: rehab, or keep playing.";
     return K.choice === "rehab" ? `In rehab for the rest of ${K.yr}. He signs with a club in the ${K.yr + 1} off-season.` : `Waiting by the phone: only a club that badly needs a ${K.p?.pos || "starter"} will call.${K.p?.suspWksLeft ? ` ${K.p.suspWksLeft} game${K.p.suspWksLeft === 1 ? "" : "s"} of his suspension left.` : ""}`; };
   const business = (land = false) => {
     const B = careerBiz; if (!B || !onCareerBiz) return null;
@@ -1799,6 +1799,7 @@ export default function EasyShell({ onCareerCut = null, onCareerPaper = null, le
     {/* his off-season program (when his season ends), and the camp report when the next one starts */}
     {/* the veteran: his offer in camp (after the agent's call), the moment mid-season, and the reply */}
     {careerQuiet && onCareerBiz && career.mentor?.yr === yr && (career.mentor.status === "offered" || career.mentor.reply || mentorBeatDue) && !(career.agentCall?.yr === yr && !career.agentCall.done) && (() => { const m = career.mentor, vet = [...roster, ...(ut?.ir || [])].find((p) => p.id === m.pid); return <MentorCard career={career} m={m} beat={mentorBeatDue && !m.reply} team={T} num={meNow?.num} vetPic={vet ? <PixelFace p={vet} size={narrow ? 56 : 64} /> : null} onAct={(act) => onCareerBiz({ kind: "mentor", act })} />; })()}
+    {career && !career.retired && career.freeAgent && !(career.papers?.length > 0) && onCareerBiz && <FreeAgentOffers career={career} TEAMS={TEAMS} yr={yr} onSign={(i) => onCareerBiz({ kind: "faSign", i })} onRetire={() => onCareerBiz({ kind: "retire" })} />}
     {career && !career.retired && career.cut && !career.cut.choice && !(career.papers?.length > 0) && onCareerCut && <WakeUpCall career={career} team={TEAMS[career.cut.from] || T} yr={yr} onPick={onCareerCut} />}
     {careerQuiet && campDue && onCareerCamp && meNow && <OffseasonPlan career={career} team={T} num={meNow.num} age={meNow.age} onPick={onCareerCamp} />}
     {careerQuiet && !campDue && career.campRep && career.campRep.yr === yr && !career.campRep.seen && onCampSeen && <CampReport career={career} rep={career.campRep} team={T} num={meNow?.num} onClose={onCampSeen} />}

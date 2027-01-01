@@ -448,7 +448,7 @@ const yearsFor = (age) => (age >= 33 ? 1 : age >= 30 ? 3 : 4);
 // a club's projected role for him (he walks in with new-club trust; a club signs him for when he's back
 // from an injury or a suspension)
 export const NEW_CLUB_TRUST = 45;
-function roleAt(team, me, key) { const r = careerRole([...(team.roster || []).filter((p) => p.id !== me.id), { ...me, injured: false, suspended: false, holdout: false }], me.id, key, {}, NEW_CLUB_TRUST); return r ? { role: r.role, ahead: r.ahead?.name || null } : { role: "backup", ahead: null }; }
+export function roleAt(team, me, key) { const r = careerRole([...(team.roster || []).filter((p) => p.id !== me.id), { ...me, injured: false, suspended: false, holdout: false }], me.id, key, {}, NEW_CLUB_TRUST); return r ? { role: r.role, ahead: r.ahead?.name || null } : { role: "backup", ahead: null }; }
 function otherClubs(teams, myTi, n, rand) { const ids = teams.map((_, i) => i).filter((i) => i !== myTi); for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; } return ids.slice(0, n); }
 // ---- his rookie deal ----
 // Four seasons for a draft pick (his draft year is his first), three for an undrafted man. He has
@@ -642,6 +642,14 @@ export function retireCareer(c, me, yr, teamAb, awards = [], ended = null) {
 }
 
 // ---------- the farewell press conference ----------
+// the club that signed him out of rehab (careerCut.js): kept on the career when he signs; a career that
+// signed before it was kept finds it in his log, the first club he signed with after his rehab year
+export function rehabClub(career) {
+  if (career?.rehab?.club) return career.rehab.club;
+  const y = career?.rehab?.yr ?? career?.character?.rehab; if (typeof y !== "number") return null;
+  const e = (career.log || []).find((l) => l.yr > y && /^Signed with the /.test(l.text || ""));
+  return e ? e.text.replace(/^Signed with the /, "") : null;
+}
 // What he can say, from how his career went: the rings (or the one that got away), his clubs, and the people.
 export function presserLines(career, champs = []) {
   const ss = career.seasons || [], n = ss.length, rings = ringYears(career, champs).length, R = career.retired || {};
@@ -651,6 +659,9 @@ export function presserLines(career, champs = []) {
     clubs.length > 1 ? `Every locker room I was part of. ${clubs.length} clubs, and brothers in every one.` : `${n} year${n === 1 ? "" : "s"} in one uniform. I never wanted to wear another.`,
     "The fans. Every Sunday, every road game, every time you chanted my name. Thank you.",
   ];
+  // back from rehab: the club that signed him when he came out gets its thanks
+  const rb = rehabClub(career);
+  if (rb) first.push(`The ${rb}. They signed me out of rehab when nobody knew what I had left. I owe them my second career. Thank you.`);
   const second = ["Family first. I've missed a lot of birthdays on Sundays.", "Coaching, some day. I want to give back to this game.", R.hof || (R.score || 0) >= 85 ? "Waiting by the phone for a call from Canton." : "Golf. A lot of golf."];
   return { q: [`${n} season${n === 1 ? "" : "s"}. What will you remember most?`, "What's next for you?"], a: [first, second] };
 }

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { presserLines } from "../src/career.js";
+import { presserLines, rehabClub } from "../src/career.js";
 import { draftSpot, careerize, gameXP, addXP, xpToNext, ovrAfter, agePenalty, honorsFor, hofScore, hofVerdict, newMilestones, newCareer, depthSpot, careerTotals, CAREER_POS, careerKey, rookieSalary } from "../src/career.js";
 
 const seeded = (s) => () => ((s = (s * 16807) % 2147483647) / 2147483647);
@@ -85,6 +85,15 @@ test("the farewell press conference: answers from how his career went", () => {
   assert.match(none.a[0][1], /one uniform/);
   assert.equal(none.q.length, 2);
   assert.equal(none.a[1].length, 3);
+});
+
+test("the farewell press conference: back from rehab, he can thank the club that signed him", () => {
+  const base = { ...newCareer({ name: "A", key: "QB", pid: "me", yr: 2026 }), retired: { yr: 2036, score: 50 }, seasons: [{ yr: 2026, ti: 6 }, { yr: 2032, ti: 20 }] };
+  assert.equal(presserLines(base).a[0].length, 3, "no rehab, no thank-you");
+  assert.match(presserLines({ ...base, rehab: { yr: 2031, ti: 20, club: "Pittsburgh Steelers" } }).a[0][3], /Pittsburgh Steelers.*rehab.*Thank you/);
+  // a career that signed before the club was kept: the first club in his log after the rehab year
+  const old = { ...base, character: { rehab: 2031 }, log: [{ yr: 2026, text: "Signed with the Cleveland Browns" }, { yr: 2032, text: "Signed with the Seattle Seahawks" }, { yr: 2034, text: "Signed with the Denver Broncos" }] };
+  assert.equal(rehabClub(old), "Seattle Seahawks");
 });
 
 test("the depth chart: where he stands at his spot", () => {

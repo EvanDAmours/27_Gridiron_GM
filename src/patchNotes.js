@@ -3637,4 +3637,12 @@ export const PATCH_NOTES = [
     "Keep playing: only a club that badly needs his position will call, and not right away. Offers are one-year deals well under his market, and the habit stays, so another suspension is more likely.",
     "While he waits, the Home tab says where he stands, and you can still retire him.",
   ] },
+  { v: "10.69", date: "2027-01-01", title: "Released? You pick where he goes next", notes: [
+    "When his club releases your career player, the game stops and shows the clubs that want him: years, salary, his role there and any perks. Sign with the one you like, or retire. Nothing signs him for you any more.",
+    "Other clubs no longer cut him in their routine cap and roster moves. A release is now a real decision: his club can let him go in re-sign week after a poor year, when he is paid far more than his play is worth, or after injuries.",
+    "Fixed a career player disappearing from the league after being released twice in one off-season.",
+    "Farewell press conference: a player who went to rehab can thank the club that signed him when he came out.",
+    "The farewell press conference fits on a phone held sideways without scrolling.",
+    "Fixed one-year deals signed during the season after a release lasting a year too long.",
+  ] },
 ];
