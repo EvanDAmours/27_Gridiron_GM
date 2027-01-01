@@ -3645,4 +3645,9 @@ export const PATCH_NOTES = [
     "The farewell press conference fits on a phone held sideways without scrolling.",
     "Fixed one-year deals signed during the season after a release lasting a year too long.",
   ] },
+  { v: "10.70", date: "2027-01-01", title: "College years on the retirement page", notes: [
+    "The retirement page has a College tab: every college season with the school's logo, class, record, games and stats, the honors won that year, and his college totals.",
+    "Above the table: his Heisman Trophy years, national championships, position awards, All-American years and conference titles.",
+    "The same page in your own Hall of Fame shows it too.",
+  ] },
 ];

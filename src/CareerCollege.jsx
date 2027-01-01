@@ -136,7 +136,7 @@ export function CollegePick({ posKey, look, name, narrow, short, onSim, onBack }
 
 // the columns of the college line at each position
 const pct = (a, b) => (b ? ((a / b) * 100).toFixed(1) : "-"), avg = (a, b) => (b ? (a / b).toFixed(1) : "-");
-const COLS = {
+export const COLS = {
   QB: [["CMP%", (l) => pct(l.comp, l.att)], ["YDS", "passYds"], ["TD", "passTD"], ["INT", "passInt"], ["RUSH", "rushYds"]],
   RB: [["CAR", "rushAtt"], ["YDS", "rushYds"], ["TD", "rushTD"], ["REC", "rec"], ["REC YDS", "recYds"]],
   WR: [["REC", "rec"], ["YDS", "recYds"], ["AVG", (l) => avg(l.recYds, l.rec)], ["TD", "recTD"]],
@@ -144,10 +144,10 @@ const COLS = {
   DE: [["TKL", "tkl"], ["TFL", "tfl"], ["SACKS", "sacks"], ["FF", "ff"]],
 };
 COLS.TE = COLS.WR;
-const cell = (l, f) => (typeof f === "function" ? f(l) : (l[f] ?? 0).toLocaleString());
+export const cell = (l, f) => (typeof f === "function" ? f(l) : (l[f] ?? 0).toLocaleString());
 const CLS_WORD = { FR: "freshman", SO: "sophomore", JR: "junior", SR: "senior" };
 const clsWord = (cls) => (cls.startsWith("RS ") ? `redshirt ${CLS_WORD[cls.slice(3)]}` : CLS_WORD[cls] || "");
-const HONOR_SHORT = { heisman: "HEISMAN", heisFinal: "FINALIST", aa: "ALL-AMERICAN", allconf: "ALL-CONF", natty: "NATL CHAMPS", confChamp: "CONF CHAMPS", payton: "PAYTON AWARD", buchanan: "BUCHANAN AWARD" };
+export const HONOR_SHORT = { heisman: "HEISMAN", heisFinal: "FINALIST", aa: "ALL-AMERICAN", allconf: "ALL-CONF", natty: "NATL CHAMPS", confChamp: "CONF CHAMPS", payton: "PAYTON AWARD", buchanan: "BUCHANAN AWARD" };
 // the honors, each with its years: "All-American (2024, 2025)"
 function honorList(c, key) {
   const by = {};
@@ -244,5 +244,46 @@ export function CollegeCareer({ college: c, posKey, look, name, narrow, short, o
           {done ? <Btn onClick={onNext}>To the NFL Combine</Btn> : <div style={{ fontFamily: SERIF, fontSize: 14, color: "#c9d6ff", alignSelf: "center" }}>Tap to skip</div>}
         </div>
       </div>
+    </div>);
+}
+
+// ---- looking back: his college career on the retirement page, every season with the school's logo ----
+// Year, class, record, games and his line; the honors that season; and, above it, the trophies with
+// their years (the Heisman, the national titles).
+export function CollegeRecord({ college: c, posKey, narrow, TH, TD }) {
+  const seasons = c?.seasons || []; if (!seasons.length) return null;
+  const school = { name: c.school, ab: c.ab, espn: c.espn, ...c.colors }, cols = (COLS[posKey] || COLS.WR).slice(0, narrow ? 4 : 9), played = seasons.filter((s) => !s.redshirt), tot = collegeTotals(played);
+  /* (a phone: the honors on a line under the season, not a column off the edge) */
+  const hon = (s) => (s.honors || []).filter((h) => HONOR_SHORT[h]), wideN = cols.length + 4;
+  const yrsOf = (h) => seasons.filter((s) => (s.honors || []).includes(h)).map((s) => s.yr);
+  const heis = yrsOf("heisman"), natty = yrsOf("natty"), conf = yrsOf("confChamp"), aa = yrsOf("aa"), pos = yrsOf("pos");
+  const line = (label, ys, gold) => ys.length > 0 && <div><b style={{ color: gold ? "#8a5a00" : INK }}>{ys.length > 1 ? `${ys.length}x ` : ""}{label}</b> ({ys.join(", ")})</div>;
+  const chip = (h) => <span key={h} style={{ fontWeight: 900, fontSize: 10.5, letterSpacing: 0.3, padding: "1px 4px", marginRight: 3, whiteSpace: "nowrap", color: h === "heisman" || h === "natty" ? "#5c3d00" : "#0b2a8f", background: h === "heisman" || h === "natty" ? "#ffd75e" : "#e0e7ff" }}>{narrow ? { heisman: "HEIS", natty: "NC", confChamp: "CONF", aa: "AA", heisFinal: "FIN", allconf: "ALL-CONF", payton: "PAYTON", buchanan: "BUCH" }[h] || HONOR_SHORT[h] : HONOR_SHORT[h]}</span>;
+  return (
+    <div>
+      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+        <SchoolBadge school={school} size={narrow ? 30 : 36} />
+        <div style={{ minWidth: 0 }}>
+          <div style={{ fontWeight: 800, fontSize: narrow ? 15 : 16, color: INK }}>{c.school}</div>
+          <div style={{ fontFamily: SERIF, fontSize: 13, color: "#555" }}>{[c.conf, c.div].filter(Boolean).join(" · ")}{played.length ? ` · ${played.length} season${played.length === 1 ? "" : "s"}` : ""}{seasons.some((s) => s.redshirt) ? ", a redshirt year" : ""}</div>
+        </div>
+      </div>
+      <div style={{ fontFamily: SERIF, fontSize: 14, marginTop: 6, lineHeight: 1.45 }}>
+        {line("Heisman Trophy", heis, true)}{line("National champion", natty, true)}{line(POS_AWARD[posKey] || "Position award", pos)}{line("All-American", aa)}{line("Conference champion", conf)}
+      </div>
+      <div style={{ overflowX: "auto", marginTop: 6 }}><table style={{ borderCollapse: "collapse", width: "100%", minWidth: 300 }}>
+        <thead><tr>{["Year", narrow ? "Cl" : "Class", "W-L", "G", ...cols.map(([h]) => h), ...(narrow ? [] : ["Honors"])].map((h, i) => TH(h, i, i < 2 || h === "Honors"))}</tr></thead>
+        <tbody>
+          {seasons.map((s) => { const big = (s.honors || []).some((h) => h === "heisman" || h === "natty"); return s.redshirt
+            ? <tr key={s.yr}><td style={{ ...TD, textAlign: "left" }}><span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}><SchoolBadge school={school} size={narrow ? 18 : 20} />{s.yr}</span></td><td style={{ ...TD, textAlign: "left" }}>RS</td><td colSpan={cols.length + (narrow ? 2 : 3)} style={{ ...TD, textAlign: "left", fontFamily: SERIF, color: "#666", whiteSpace: "normal" }}>Redshirt year</td></tr>
+            : <React.Fragment key={s.yr}><tr style={{ background: big ? "#fff1b8" : undefined }}>
+              <td style={{ ...TD, textAlign: "left" }}><span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}><SchoolBadge school={school} size={narrow ? 18 : 20} />{s.yr}</span></td>
+              <td style={{ ...TD, textAlign: "left" }}>{s.cls}</td><td style={TD}>{s.w}-{s.l}</td><td style={TD}>{s.line?.gp || 0}</td>
+              {cols.map(([h, f]) => <td key={h} style={TD}>{cell(s.line || {}, f)}</td>)}
+              {!narrow && <td style={{ ...TD, textAlign: "left", whiteSpace: "normal", minWidth: 90 }}>{hon(s).map(chip)}</td>}
+            </tr>{narrow && hon(s).length > 0 && <tr style={{ background: big ? "#fff1b8" : undefined }}><td colSpan={wideN} style={{ ...TD, textAlign: "left", paddingTop: 0, whiteSpace: "normal" }}>{hon(s).map(chip)}</td></tr>}</React.Fragment>; })}
+          {played.length > 1 && <tr style={{ background: "#eef2ff" }}><td colSpan={3} style={{ ...TD, textAlign: "left", fontWeight: 900 }}>College</td><td style={{ ...TD, fontWeight: 900 }}>{tot.gp || 0}</td>{cols.map(([h, f]) => <td key={h} style={{ ...TD, fontWeight: 900 }}>{cell(tot, f)}</td>)}{!narrow && <td style={TD} />}</tr>}
+        </tbody>
+      </table></div>
     </div>);
 }

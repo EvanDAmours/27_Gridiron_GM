@@ -49,6 +49,7 @@ import { InjTag } from "./InjuryTag.jsx";
 import { injStatus } from "./injuries.js";
 import { bodyCaps, capOf } from "./careerBody.js";
 import { injuryRisk, whyText } from "./careerDurability.js";
+import { CollegeRecord } from "./CareerCollege.jsx";
 import { MilestoneMoment, PressConference, GmOffice, AgentCall, OffseasonPlan, CampReport, MentorCard, WakeUpCall, FreeAgentOffers } from "./CareerMoments.jsx";
 import { CareerPaper, OutOfLeaguePaper } from "./CareerPaper.jsx";
 
@@ -280,7 +281,8 @@ export function LegacyPage({ career, champs = [], TEAMS, T, footer = null }) {
   const tdS = { padding: narrow ? "3px 4px" : "4px 6px", borderBottom: "1px solid #e8e3c8", ...NUM, fontSize: narrow ? 13 : 14, textAlign: "right", whiteSpace: "nowrap" };
   const th = (h, i, left) => <th key={h + i} style={{ ...PH, fontSize: 12, color: "#555", textAlign: left ? "left" : "right", padding: narrow ? "3px 4px" : "4px 6px", borderBottom: "2px solid #d6cc9c" }}>{h}</th>;
   const recs = career.recLines || [];
-  const tabs = [["team", `By team (${clubs.length})`], ["year", `Year by year (${seasons.length})`], ...(recs.length ? [["rec", `Records (${recs.length})`]] : [])];
+  const colS = (career.college?.seasons || []).filter((s) => !s.redshirt);
+  const tabs = [["team", `By team (${clubs.length})`], ["year", `Year by year (${seasons.length})`], ...(recs.length ? [["rec", `Records (${recs.length})`]] : []), ...(colS.length ? [["college", `College (${colS.length})`]] : [])];
   return (
     <div style={{ background: R.hof ? "linear-gradient(#fff8dc, #f5e6b0)" : "#fffdf2", boxShadow: `inset 0 0 0 4px ${R.hof ? "#d4a017" : "#d6cc9c"}`, padding: narrow ? 14 : 22 }}>
       {R.fate ? <FateCard career={career} T0={T0} narrow={narrow} /> : <div style={{ textAlign: "center" }}>
@@ -310,7 +312,7 @@ export function LegacyPage({ career, champs = [], TEAMS, T, footer = null }) {
       <div style={{ marginTop: 12 }}>{trophyShelf(won, caseFor(career), chipsOf(won), recs)}</div>
       {seasons.length > 0 && <>
         <div role="tablist" style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 14 }}>{tabs.map(([k, l]) => { const on = hView === k; return <button key={k} role="tab" aria-selected={on} className="ez-btn" onClick={() => setHView(k)} style={{ ...PH, fontSize: 13, padding: "6px 10px", minHeight: 32, border: 0, cursor: "pointer", color: on ? "#fff" : INK, background: on ? "#1d4ed8" : "#eef3ff", boxShadow: on ? "inset 0 -3px 0 #0b2a8f" : "inset 0 0 0 2px #c9d6f5" }}>{l}</button>; })}</div>
-        {hView === "rec" ? <div style={{ marginTop: 8 }}>{recList(recs)}</div> : <div style={{ overflowX: "auto", marginTop: 6 }}><table style={{ borderCollapse: "collapse", width: "100%", minWidth: 300 }}>
+        {hView === "college" ? <div style={{ marginTop: 8 }}><CollegeRecord college={career.college} posKey={career.key} narrow={narrow} TH={th} TD={tdS} /></div> : hView === "rec" ? <div style={{ marginTop: 8 }}>{recList(recs)}</div> : <div style={{ overflowX: "auto", marginTop: 6 }}><table style={{ borderCollapse: "collapse", width: "100%", minWidth: 300 }}>
           {hView === "team" ? <>
             <thead><tr>{["Club", "Years", "Yrs", "G", ...cols.map((c) => c[1]), "SB"].map((h, i) => th(h, i, i < 2))}</tr></thead>
             <tbody>{clubs.map((g) => { const L2 = careerTotals(g.ss), rg = ry.filter((y) => g.ys.includes(y)).length; return <tr key={g.ab}>
