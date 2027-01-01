@@ -2,7 +2,8 @@
 // 88 x 88 portrait, pixel for pixel (nearest-neighbour, never smoothed), at the height asked, in his club's
 // colours when given them.
 import React from "react";
-import { spriteURL, spriteGems, SPRITE_W, SPRITE_H, PORTRAIT } from "./careerAppearance.js";
+import { SPRITE_W, SPRITE_H, PORTRAIT } from "./careerAppearance.js";
+import { spriteURL, spriteGems } from "./proSprite.js";
 import Sparkles from "./Sparkles.jsx";
 
 export default function PlayerSprite({ app, colors = null, kind = "full", height, style, alt = "" }) {

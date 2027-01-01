@@ -3,7 +3,8 @@
 // game: his pixel bust, blocky clouds or cell bars, nothing smooth.
 import React from "react";
 import { CAREER_POS } from "./career.js";
-import { appearanceFrom, spriteURL, teamColors } from "./careerAppearance.js";
+import { appearanceFrom, teamColors } from "./careerAppearance.js";
+import { spriteURL } from "./proSprite.js";
 
 const SERIF = 'Georgia, "Times New Roman", serif';
 const BLOCK = { fontFamily: '"Arial Black", "Helvetica Neue", Arial, sans-serif', fontWeight: 900 };

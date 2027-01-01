@@ -7,7 +7,8 @@ import { milestoneLabel, presserLines } from "./career.js";
 import { CAMPS, campOf, campScale, staffCamp } from "./careerCamp.js";
 import { offerText, effectLine } from "./careerMentor.js";
 import { PA_LABELS } from "./ui.jsx";
-import { appearanceFrom, spriteURL, teamColors } from "./careerAppearance.js";
+import { appearanceFrom, teamColors } from "./careerAppearance.js";
+import { spriteURL } from "./proSprite.js";
 import PixelLogo from "./PixelLogo.jsx";
 import { SANS, SERIF, INK, Pix, Btn } from "./careerUI.jsx";
 

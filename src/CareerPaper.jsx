@@ -3,7 +3,8 @@
 // newsprint, his portrait in halftone and a box with the facts.
 import React from "react";
 import { MOBILE } from "./mobile.js";
-import { appearanceFrom, spriteURL, teamColors } from "./careerAppearance.js";
+import { appearanceFrom, teamColors } from "./careerAppearance.js";
+import { spriteURL } from "./proSprite.js";
 import { SANS, SERIF, Pix, Btn } from "./careerUI.jsx";
 
 import { paperArticle } from "./careerPaper.js";

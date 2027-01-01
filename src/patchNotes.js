@@ -3580,4 +3580,7 @@ export const PATCH_NOTES = [
     "Your player's walk-out now plays once per game, even if you leave the game and come back to it. The banner now reads TAKING THE FIELD.",
     "Smoother snaps: the work of matching every player's stride when the ball is snapped is remembered instead of redone, and player shadows are stamped instead of drawn each frame.",
   ] },
+  { v: "10.59", date: "2027-01-01", title: "Your pro looks the same everywhere", notes: [
+    "Every picture of your player now comes from the locker room's own artwork: the Career tab, the newspaper, the career moments, your Hall of Fame and the roster faces all match what you see when you edit his look, down to the kit trim, socks and shoes.",
+  ] },
 ];
