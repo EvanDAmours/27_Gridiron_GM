@@ -3624,4 +3624,11 @@ export const PATCH_NOTES = [
     "The same fix cleans up helmets for every other team with an orange, green, gold, silver or black shell.",
     "Your career player's sprites are redrawn once so the fix reaches your own helmet too.",
   ] },
+  { v: "10.67", date: "2027-01-01", title: "Career home on a phone held sideways", notes: [
+    "Coach trust gains like (+6) no longer run past their tile; the number moves under the label when space is short.",
+    "Retire, Request a trade and In the news now sit right under your contract, so you can reach them without scrolling. The week buttons and trait tags are a little smaller to make room.",
+    "News shows as many full stories as fit, never a half-cut line.",
+    "The Super Bowl card is now a scoreboard, one club per row, so long names like the Buccaneers never overlap the score.",
+    "On the smallest phones the season line uses short headers so every column fits.",
+  ] },
 ];

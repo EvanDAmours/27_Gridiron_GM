@@ -214,6 +214,16 @@ function FitList({ items, rowH, head, headH = 0, render }) {
   const k = Math.min(n, items.length);
   return <div ref={ref} style={{ flex: "1 1 0", minHeight: 0, overflow: "hidden" }}>{k > 0 && head}{items.slice(0, k).map((it, i) => <div key={i} style={{ height: rowH, overflow: "hidden" }}>{render(it, i)}</div>)}</div>;
 }
+/* a list of items of any height: shows the ones that fit whole, hides the rest (no half-cut lines) */
+function FitNews({ items, head, render }) {
+  const ref = useRef(null), [k, setK] = useState(items.length);
+  useLayoutEffect(() => {
+    const el = ref.current; if (!el) return;
+    const f = () => { const H = el.clientHeight; let n = 0; for (const c of el.querySelectorAll("[data-fit]")) { if (c.offsetTop + c.offsetHeight <= H + 1) n++; else break; } setK(n); };
+    f(); const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(f) : null; ro?.observe(el); return () => ro?.disconnect();
+  }, [items]);
+  return <div ref={ref} style={{ flex: "1 1 0", minHeight: 0, overflow: "hidden", position: "relative" }}><div style={{ visibility: k > 0 ? "visible" : "hidden" }}>{head}</div>{items.map((it, i) => <div key={i} data-fit="1" style={{ visibility: i < k ? "visible" : "hidden" }}>{render(it, i)}</div>)}</div>;
+}
 const stat = (v, l) => <div key={l} style={{ textAlign: "center", minWidth: 0 }}><div style={{ ...NUM, fontSize: narrow ? 18 : 20 }}>{(v || 0).toLocaleString()}</div><div style={{ ...PH, fontSize: 11, color: "#666", whiteSpace: "nowrap" }}>{l}</div></div>;
 const CASE = {
   off: [["mvp", mvpArt, "MVP"], ["opoy", opoyArt, "Offensive Player of the Year"], ["oroy", oroyArt, "Offensive Rookie of the Year"], ["sbmvp", sbmvpArt, "Super Bowl MVP"], ["ring", lombardiArt, "Super Bowl champion"], ["hof", jacketArt, "Hall of Fame"]],
@@ -521,7 +531,7 @@ export default function EasyShell({ onCareerPaper = null, legacy = null, draftCl
           <div style={{ ...SERIF, fontSize: 15, minWidth: 0, lineHeight: tight ? 1.2 : undefined }}><b style={{ color: pts ? "#15803d" : "#111" }}>{pts} skill point{pts === 1 ? "" : "s"}</b>{slots ? <b style={{ color: "#b45309" }}> · trait ready</b> : null}{tight ? <div style={{ color: "#666", fontSize: 12 }}>{isVet(me.age) ? "Banked, no more coming" : `${POINTS_PER_LEVEL} a level${!slots && nxt ? ` · next trait at level ${nxt}` : ""}`}</div> : <span style={{ color: "#666", fontSize: 13 }}> ({isVet(me.age) ? "banked, no more coming" : `${POINTS_PER_LEVEL} a level`})</span>}</div>
           {onCareerUp && <Btn kind="blue" onClick={() => setUpOpen((o) => !o)} style={tight ? { padding: "7px 10px", fontSize: 14, flex: "none" } : undefined}>{upOpen ? (tight ? "Close" : "Close upgrades") : tight && slots ? "Pick a trait" : pts ? "Spend points" : "Upgrades"}</Btn>}
         </div>
-        {owned.length > 0 && <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 6 }}>{owned.map((t) => <span key={t.id} title={t.desc} style={{ ...PH, fontSize: 12, padding: "3px 7px", background: "#1d4ed8", color: "#fff" }}>{t.name}</span>)}</div>}
+        {owned.length > 0 && <div style={{ display: "flex", flexWrap: "wrap", gap: tight ? 4 : 6, marginTop: tight ? 4 : 6 }}>{owned.map((t) => <span key={t.id} title={t.desc} style={{ ...PH, fontSize: tight ? 11 : 12, padding: tight ? "1px 6px" : "3px 7px", background: "#1d4ed8", color: "#fff" }}>{t.name}</span>)}</div>}
         {onCareerUp && slots > 0 && (!tight || upOpen) && <div style={{ marginTop: 8 }}>
           <div style={{ ...PH, fontSize: 12, color: "#b45309", textTransform: "uppercase", letterSpacing: 0.5 }}>Choose a trait</div>
           <div style={{ display: "grid", gridTemplateColumns: narrow ? "1fr" : "1fr 1fr", gap: 6, marginTop: 4 }}>{(TRAITS[career.key] || []).filter((t) => !(career.traits || []).includes(t.id)).map((t) => (
@@ -550,7 +560,7 @@ export default function EasyShell({ onCareerPaper = null, legacy = null, draftCl
           : <div style={{ marginTop: 8 }}><Btn kind="dark" onClick={() => setRetireAsk(true)}>Retire</Btn></div>);
   };
   // the business side: his deal (offers when it's up), a trade request, retirement
-  const business = () => {
+  const business = (land = false) => {
     const B = careerBiz; if (!B || !onCareerBiz) return null;
     const head = (s, c = "#555") => <div style={{ ...PH, fontSize: 12, color: c, textTransform: "uppercase", letterSpacing: 0.5 }}>{s}</div>;
     const ROLE = { starter: "Starter", rotation: "Rotation", backup: "Backup" };
@@ -561,6 +571,27 @@ export default function EasyShell({ onCareerPaper = null, legacy = null, draftCl
         {right}
       </div>);
     const offers = career.offers?.yr === yr ? career.offers.list : null, suitors = career.suitors?.yr === yr ? career.suitors.list : null;
+    /* a phone on its side: his contract, then Request a trade and Retire in one row, then as much news as fits */
+    if (land && !B.dealDue && !suitors && !B.finalDone) {
+      const canTrade = !career.tradeReq && B.trade?.ok, canRetire = B.canRetire && !retireAsk;
+      return (
+        <div style={{ marginTop: 8, padding: "6px 8px", background: "#fffdf2", boxShadow: B.mustRetire ? "inset 0 0 0 3px #b45309" : "inset 0 0 0 2px #d6cc9c", display: "flex", flexDirection: "column", flex: "1 1 0" }}>
+          {(career.heat || 0) >= 1 && !career.tradeReq && <div style={{ ...PH, fontSize: 12, fontWeight: 700, color: career.heat >= 3 ? "#b91c1c" : "#b45309", textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 3 }}>{career.heat >= 3 ? "On the trading block" : "Trade rumors"}</div>}
+          {B.missing ? <div style={{ ...SERIF, fontSize: 13, lineHeight: 1.3 }}>He isn't on a club's roster right now. You can retire him; his career goes to the Hall of Fame vote.</div>
+            : <div style={{ ...SERIF, fontSize: 13, lineHeight: 1.3 }}>Contract: <b>signed through {B.through}</b>, ${B.salary}M a year{career.noTrade && career.noTrade.thru >= yr ? ", no-trade clause" : ""}</div>}
+          {career.tradeReq && <div style={{ ...SERIF, fontSize: 13, marginTop: 3, lineHeight: 1.3 }}><b>Trade requested.</b> The front office picks where you go, and may keep you.</div>}
+          {B.finalYr != null && <div style={{ ...SERIF, fontSize: 13, marginTop: 3, color: "#b45309" }}><b>Final season: {B.finalYr}.</b> He retires when it's over.</div>}
+          {(canTrade || canRetire) && <div style={{ display: "flex", gap: 8, marginTop: 6, alignItems: "center" }}>
+            {canTrade && <Btn kind="dark" onClick={() => onCareerBiz({ kind: "trade" })} style={{ padding: "6px 10px", fontSize: 14, flex: "none" }}>Request a trade</Btn>}
+            {canRetire && <Btn kind="dark" onClick={() => setRetireAsk(true)} style={{ padding: "6px 10px", fontSize: 14, flex: "none" }}>Retire</Btn>}
+            {canTrade && <span style={{ ...SERIF, fontSize: 12, color: "#666", lineHeight: 1.2, minWidth: 0 }}>{B.trade.choose ? "A trade: at 90+ you pick the club." : "A trade: the front office decides."} Costs a little trust.</span>}
+          </div>}
+          {!career.tradeReq && !B.trade?.ok && B.trade?.why && <div style={{ ...SERIF, fontSize: 12, color: "#666", marginTop: 4, lineHeight: 1.25 }}>{B.trade.why}</div>}
+          {B.canRetire && retireAsk && <div style={{ marginTop: 6 }}><div style={{ ...SERIF, fontSize: 13, marginBottom: 5 }}>Retire now? His career ends and the Hall of Fame votes on it.</div><div style={{ display: "flex", gap: 8 }}><Btn onClick={() => { setRetireAsk(false); onCareerBiz({ kind: "retire" }); }} style={{ padding: "6px 10px", fontSize: 14 }}>Yes, retire</Btn><Btn kind="dark" onClick={() => setRetireAsk(false)} style={{ padding: "6px 10px", fontSize: 14 }}>Keep playing</Btn></div></div>}
+          {(career.news || []).length > 0 && <FitNews items={[...career.news].reverse().slice(0, 6)} head={<div style={{ ...PH, fontSize: 12, color: "#555", textTransform: "uppercase", letterSpacing: 0.5, marginTop: 7 }}>In the news</div>}
+            render={(n, i) => <div style={{ ...SERIF, fontSize: 13, marginTop: 2, lineHeight: 1.3, color: i ? "#555" : INK }}><span style={{ ...NUM, fontSize: 11, color: "#888" }}>{n.sp === "regular" ? `WK ${n.wk || 1}` : String(n.yr)} </span>{n.text}</div>} />}
+        </div>);
+    }
     return (
       <div style={{ marginTop: 10, padding: "8px 10px", background: "#fffdf2", boxShadow: B.dealDue || B.mustRetire ? "inset 0 0 0 3px #b45309" : "inset 0 0 0 2px #d6cc9c" }}>
         {(career.heat || 0) >= 1 && !career.tradeReq && <div style={{ ...PH, fontSize: 12, fontWeight: 700, color: career.heat >= 3 ? "#b91c1c" : "#b45309", textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 4 }}>{career.heat >= 3 ? "On the trading block" : "Trade rumors"}</div>}
@@ -801,7 +832,7 @@ export default function EasyShell({ onCareerPaper = null, legacy = null, draftCl
       </div>);
   };
   // the buttons for this week (a game: play it, play the moments or sim it; otherwise the next step)
-  const stepButtons = (tight = false) => { const B = tight ? { padding: "8px 8px", fontSize: 15 } : {}, BIG = tight ? { padding: "10px 12px", fontSize: 18 } : {}; return step && !myCall && (step.play || step.run || step.simAll || step.alt) && <div style={{ marginTop: tight ? 8 : 16, display: "flex", gap: tight ? 8 : 12, flexWrap: "wrap", alignItems: "center" }}>
+  const stepButtons = (tight = false) => { const B = tight ? { padding: "6px 8px", fontSize: 14 } : {}, BIG = tight ? { padding: "7px 12px", fontSize: 17 } : {}; return step && !myCall && (step.play || step.run || step.simAll || step.alt) && <div style={{ marginTop: tight ? 6 : 16, display: "flex", gap: tight ? 6 : 12, flexWrap: "wrap", alignItems: "center" }}>
     {step.play ? <>
       <Btn big onClick={step.play} disabled={busy} style={{ flex: narrow ? "1 1 100%" : "0 0 auto", ...BIG }}>▶ {step.playLabel || "Play"}</Btn>
       {step.moments && <Btn kind="blue" onClick={step.moments} disabled={busy} style={narrow ? { flex: "1 1 0", ...B } : undefined}>{tight ? "Moments" : "Play the moments"}</Btn>}
@@ -818,14 +849,15 @@ export default function EasyShell({ onCareerPaper = null, legacy = null, draftCl
     const up = pb.ch == null && (pb.seeds ? pb.rd === 4 : (pb.m || []).length === 1) ? pb.m?.[0] : null;
     if (!fin && !up) return null;
     const title = yr ? sbName(sbNumber(yr)) : "Super Bowl", h = fin ? fin.h : up[0], a = fin ? fin.a : up[1];
-    const side = (i, s, right) => <div style={{ display: "flex", alignItems: "center", gap: 8, flex: 1, minWidth: 0, flexDirection: right ? "row-reverse" : "row" }}>
-      <Logo ab={TEAMS[i].ab} size={narrow ? 30 : 34} /><span style={{ ...PH, fontSize: 15, minWidth: 0, color: i === ui ? "#1d4ed8" : INK }}>{TEAMS[i].name}</span>
-      {s != null && <span style={{ ...NUM, fontSize: 20, opacity: fin.w === i ? 1 : 0.55, marginLeft: right ? 0 : "auto", marginRight: right ? "auto" : 0 }}>{s}</span>}</div>;
+    /* a scoreboard: one club a row, its score on the right (long names never run into the numbers) */
+    const side = (i, s) => <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 4 }}>
+      <Logo ab={TEAMS[i].ab} size={narrow ? 24 : 28} /><span style={{ ...PH, fontSize: 15, flex: 1, minWidth: 0, overflowWrap: "anywhere", fontWeight: fin && fin.w === i ? 800 : 600, color: i === ui ? "#1d4ed8" : INK }}>{TEAMS[i].name}</span>
+      {s != null && <span style={{ ...NUM, fontSize: 20, flex: "none", opacity: fin.w === i ? 1 : 0.55 }}>{s}</span>}</div>;
     const box = fin && (fin.boxH || fin.boxA) ? () => setGameBox({ ...fin, wk: ROUND_NAMES[4] }) : undefined;
     const champ = fin && TEAMS[fin.w], mvp = fin ? (awards || []).find((x) => x.yr === yr)?.sbmvp || null : null;
     return <div className={box ? "ez-click" : undefined} onClick={box} style={{ marginTop: 12, padding: "8px 10px", background: "#fff6c2", boxShadow: "inset 0 0 0 2px #f2d16b" }}>
       <div style={{ ...PH, fontSize: 12, color: "#7a5600", textTransform: "uppercase", letterSpacing: 0.5 }}>{title}{fin ? ": final" : ""}</div>
-      <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 6 }}>{side(a, fin?.as, false)}<span style={{ ...PH, fontSize: 13, color: "#7a5600" }}>{fin ? "-" : "vs"}</span>{side(h, fin?.hs, true)}</div>
+      <div style={{ marginTop: 2 }}>{side(a, fin?.as)}{side(h, fin?.hs)}</div>
       <div style={{ ...SERIF, fontSize: 14, marginTop: 6, lineHeight: 1.35 }}>{fin ? `${fin.w === ui ? "Your " : "The "}${champ.city} ${champ.name} win ${title}${fin.w === ui ? "!" : "."}${box ? " Tap for the box score." : ""}` : up.includes(ui) ? `Your ${T.name} play for the title.` : `The ${TEAMS[a].name} and the ${TEAMS[h].name} play for the title.`}</div>
       {mvp && (() => { const mp = teams[mvp.ti]?.roster?.find((q) => String(q.id) === String(mvp.pid)); return (
         <div className={mp ? "ez-click" : undefined} onClick={mp ? (e) => { e.stopPropagation(); openCard(mp, mvp.ti); } : undefined} style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 8, paddingTop: 8, borderTop: "2px solid #f2d16b" }}>
@@ -881,10 +913,11 @@ export default function EasyShell({ onCareerPaper = null, legacy = null, draftCl
       const tot = careerTotals(career.seasons), hof = hofScore(career), yrN = (career.seasons || []).length + 1, hasCar = (career.seasons || []).length > 0;
       const lastSeason = (career.seasons || []).slice(-1)[0];
       const bar = (label, val, pct, clr) => <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ display: "flex", justifyContent: "space-between", gap: 4, ...PH, fontSize: 11, color: "#555", whiteSpace: "nowrap" }}><span>{label}</span><span style={NUM}>{val}</span></div>
+        <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", columnGap: 4, ...PH, fontSize: 11, color: "#555", whiteSpace: "nowrap" }}><span>{label}</span><span style={{ ...NUM, marginLeft: "auto" }}>{val}</span></div>
         <div style={{ height: 8, background: "#e8e3c8", marginTop: 2, boxShadow: "inset 0 0 0 2px #d6cc9c" }}><div style={{ width: `${Math.min(100, pct)}%`, height: "100%", background: clr }} /></div></div>;
       const big = (l, v, c) => <span style={{ display: "inline-flex", alignItems: "baseline", gap: 4, marginRight: 12 }}><span style={{ ...PH, fontSize: 11, color: "#666" }}>{l}</span><span style={{ ...NUM, fontSize: 22, color: c, lineHeight: 1 }}>{v}</span></span>;
-      const td = { ...NUM, fontSize: 14, textAlign: "right", padding: "1px 0 1px 4px", whiteSpace: "nowrap" }, th = { ...PH, fontSize: 10, color: "#666", textAlign: "right", fontWeight: 600, padding: "0 0 1px 4px", whiteSpace: "nowrap" };
+      const tiny = typeof window !== "undefined" && window.innerWidth < 760; // (an SE on its side: a narrower line table)
+      const td = { ...NUM, fontSize: tiny ? 12 : 14, textAlign: "right", padding: tiny ? "1px 0 1px 3px" : "1px 0 1px 4px", whiteSpace: "nowrap" }, th = { ...PH, fontSize: tiny ? 9 : 10, color: "#666", textAlign: "right", fontWeight: 600, padding: tiny ? "0 0 1px 3px" : "0 0 1px 4px", whiteSpace: "nowrap" };
       const lineRow = (label, L) => <tr><td style={{ ...PH, fontSize: 11, color: "#555", padding: "1px 0", whiteSpace: "nowrap" }}>{label}</td><td style={td}>{(L.gp || 0).toLocaleString()}</td>{cols.map(([k]) => <td key={k} style={td}>{(L[k] || 0).toLocaleString()}</td>)}</tr>;
       const head = (s) => <div style={{ marginTop: 8, marginBottom: 2, fontSize: 15 }}><Mark>{s}</Mark></div>;
       const small = typeof window !== "undefined" && window.innerWidth < 760; // (an SE on its side: the club's logo makes room for the opponent)
@@ -900,14 +933,14 @@ export default function EasyShell({ onCareerPaper = null, legacy = null, draftCl
                   <div style={{ marginTop: 2 }}>{big("OVR", me.ovr, "#b07a00")}{big("LEVEL", career.level, "#1d4ed8")}</div>
                 </div>
               </div>
-              <div style={{ display: "flex", gap: 10, marginTop: 7 }}>
+              <div style={{ display: "flex", gap: 10, marginTop: 7, alignItems: "flex-end" }}>
                 {!vet && bar(`XP to lvl ${career.level + 1}`, `${career.xp}/${need}`, (career.xp / need) * 100, "#22a447")}
                 {bar("Coach trust", <>{Math.round(trust)}/100{career.trustLast ? <span style={{ color: career.trustLast > 0 ? "#15803d" : "#b91c1c" }}>{` (${career.trustLast > 0 ? "+" : ""}${Math.round(career.trustLast)})`}</span> : null}</>, trust, "#1d4ed8")}
               </div>
               {roleLine(me, dep, { fontSize: 14, marginTop: 5, lineHeight: 1.3 })}
               {riskLine(me, { fontSize: 13, marginTop: 3, lineHeight: 1.3 })}
               <table style={{ width: "100%", borderCollapse: "collapse", marginTop: 4 }}>
-                <thead><tr><th style={{ ...th, textAlign: "left", padding: 0 }} /><th style={th}>Games</th>{cols.map(([k, l]) => <th key={k} style={th}>{l}</th>)}</tr></thead>
+                <thead><tr><th style={{ ...th, textAlign: "left", padding: 0 }} /><th style={th}>{tiny ? "G" : "Games"}</th>{cols.map(([k, l]) => <th key={k} style={th}>{tiny ? String(l).replace(/ yds$/i, "") : l}</th>)}</tr></thead>
                 <tbody>{lineRow(String(yr), me.ss || {})}{hasCar && lineRow("Career", tot)}</tbody>
               </table>
               {lastSeason && lastSeason.ring && <div style={{ ...SERIF, fontSize: 13, marginTop: 3 }}>Last season: Super Bowl champion.</div>}
@@ -950,8 +983,8 @@ export default function EasyShell({ onCareerPaper = null, legacy = null, draftCl
               </div>}
               {sbCard()}
               {upgrades(me, true)}
-              {business()}
             </div>
+            {business(true)}
           </div>
         </div>);
     }
@@ -1803,7 +1836,7 @@ export default function EasyShell({ onCareerPaper = null, legacy = null, draftCl
           {onMenu && <Btn kind="dark" onClick={onMenu} style={{ flex: 1, padding: "7px 4px", fontSize: 13 }}>Menu</Btn>}
           {!career && <Btn kind="dark" onClick={onFull} style={{ flex: "1 0 100%", padding: "6px 4px", fontSize: 12 }}>Full mode</Btn>}
           {/* the save as a file, to move it to another device (Save itself stays on this one) */}
-          {career && onExport && <Btn kind="dark" onClick={onExport} style={{ flex: "1 0 100%", padding: "6px 4px", fontSize: 12 }}>Save file for another device</Btn>}
+          {career && onExport && <Btn kind="dark" onClick={onExport} style={{ flex: "1 0 100%", padding: "6px 4px", fontSize: 12 }}>{typeof window !== "undefined" && window.innerHeight < 420 ? "Send save file" : "Save file for another device"}</Btn>}
         </div>
       </aside>
       <main style={{ position: "relative", zIndex: 3, flex: 1, minWidth: 0, minHeight: 0, overflowY: "auto", background: "#fbfbf8", border: "3px solid #111", boxShadow: "5px 5px 0 #0a1f6b, inset 0 0 40px #0000000d", padding: "10px 12px 12px" }}>
