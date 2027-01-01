@@ -3631,4 +3631,10 @@ export const PATCH_NOTES = [
     "The Super Bowl card is now a scoreboard, one club per row, so long names like the Buccaneers never overlap the score.",
     "On the smallest phones the season line uses short headers so every column fits.",
   ] },
+  { v: "10.68", date: "2027-01-01", title: "Cut for failed tests: the wake-up call", notes: [
+    "When your career player is released for failed drug tests or arrests, the game stops and you choose what happens next. He no longer signs somewhere random while the newspaper is still up.",
+    "Go to rehab: he sits out the rest of the season, loses 20 overall and his banked skill points, and comes back the next off-season clean and healthy. He signs wherever he can get on the field, often as a backup who has to earn his way back up.",
+    "Keep playing: only a club that badly needs his position will call, and not right away. Offers are one-year deals well under his market, and the habit stays, so another suspension is more likely.",
+    "While he waits, the Home tab says where he stands, and you can still retire him.",
+  ] },
 ];

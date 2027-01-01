@@ -51,7 +51,8 @@ export function characterWeek(p, t, { yr, wk, rand = Math.random } = {}) {
     return { k: "overdose", died: true, head: `${p.name} dies at ${p.age}`, text: `The ${club} ${pos} was found dead at his home this week. The medical examiner ruled it an accidental overdose. The league and his teammates are in mourning.` };
   }
   if (p.suspended || p.cutFor) return null;
-  if (ch.drug && DRUGS[ch.drug] && rand() < DRUGS[ch.drug].p) {
+  /* (cut once and he chose to keep playing, careerCut.js: the habit stays, a little worse) */
+  if (ch.drug && DRUGS[ch.drug] && rand() < DRUGS[ch.drug].p * (ch.relapse ? 1.3 : 1)) {
     const d = DRUGS[ch.drug], n = (p.drugStrikes || 0) + 1;
     const wks = Math.min(17, Math.round(range(rand, d.wks) * (1 + 0.6 * (n - 1))));
     p.drugStrikes = n; p.suspended = true; p.suspWksLeft = wks;

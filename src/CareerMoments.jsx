@@ -279,3 +279,34 @@ export function MentorCard({ career, m, beat = false, team, num, me, vetPic = nu
       </div>
     </div>);
 }
+
+// ---- cut for failed tests or arrests: the wake-up call (careerCut.js) ----
+export function WakeUpCall({ career, team, yr, onPick }) {
+  const narrow = MOBILE || (typeof window !== "undefined" && window.innerWidth < 760);
+  const K = career.cut, p = K.p || {}, first = String(career.name || "").split(" ")[0];
+  const url = spriteURL(appearanceFrom(career.look, { name: career.name, number: p.num ?? 0, position: career.key }), teamColors(team), "full", 1);
+  const n = p.drugStrikes || p.felonies || 0, nth = n === 2 ? "second" : n === 3 ? "third" : n > 3 ? `${n}th` : "";
+  const why = K.why === "felony" ? `after ${nth ? `his ${nth} arrest` : "another arrest"}` : `after ${nth ? `his ${nth} failed drug test` : "another failed drug test"}`;
+  const pts = career.points ?? 0, ovr = p.ovr || 0, young = (p.age || 30) <= 28;
+  const card = (title, tag, lines, onClick, kind) => <button className="ez-btn" onClick={onClick} style={{ textAlign: "left", border: 0, cursor: "pointer", background: "#f6f4ea", boxShadow: `inset 0 0 0 3px #111, 3px 3px 0 ${kind === "rehab" ? "#14532d" : "#7f1d1d"}`, padding: narrow ? "8px 10px" : "10px 12px", color: INK, fontFamily: SANS }}>
+    <div style={{ display: "flex", alignItems: "baseline", gap: 6 }}><span style={{ fontWeight: 900, fontSize: narrow ? 16 : 17 }}>{title}</span>{tag && <span style={{ fontSize: 11, fontWeight: 800, color: "#14532d", background: "#bbf7d0", padding: "1px 5px" }}>{tag}</span>}</div>
+    {lines.map((l, i) => <div key={i} style={{ fontSize: 13, fontWeight: i ? 600 : 700, color: i ? "#444" : kind === "rehab" ? "#14532d" : "#7f1d1d", marginTop: 2, lineHeight: 1.3 }}>{l}</div>)}
+  </button>;
+  return (
+    <div role="dialog" aria-label="Wake-up call" style={{ position: "fixed", inset: 0, zIndex: 80, background: "#000c", display: "flex", alignItems: "center", justifyContent: "center", padding: 12 }}>
+      <style>{CSS}</style>
+      <div style={{ width: "100%", maxWidth: 560, maxHeight: "100%", display: "flex", flexDirection: "column", background: "#fff", boxShadow: "0 0 0 4px #111, 8px 8px 0 4px #0a1f6b", animation: "ggmPop .25s steps(4) both", fontFamily: SANS }}>
+        <div style={{ background: "#7f1d1d", padding: narrow ? "10px 12px 0" : "14px 16px 0", display: "flex", alignItems: "flex-end", gap: 12, boxShadow: "inset 0 -4px 0 #111", flex: "none" }}>
+          {url && <img src={url} alt={career.name} width={narrow ? 40 : 48} height={narrow ? 80 : 96} style={{ imageRendering: "pixelated" }} />}
+          <div style={{ paddingBottom: 10, minWidth: 0 }}>
+            <Pix text="WAKE-UP CALL" px={narrow ? 3 : 4} color="#ffd166" shadow="#000" />
+            <div style={{ fontFamily: SERIF, fontSize: 14, color: "#fee2e2", marginTop: 4, lineHeight: 1.3 }}>The {team?.name || "club"} let {first} go {why}. Where does he go from here?</div>
+          </div>
+        </div>
+        <div style={{ padding: narrow ? 10 : 14, display: "grid", gridTemplateColumns: narrow ? "1fr 1fr" : "1fr 1fr", gap: 8, overflowY: "auto" }}>
+          {card("Go to rehab", young ? "HIS BEST SHOT" : null, [`The rest of the ${yr} season off`, "Back next year, clean and healthy, with a long career ahead", `${ovr} overall drops to ${Math.max(40, ovr - 20)}${pts ? `, and his ${pts} banked skill point${pts === 1 ? "" : "s"} are gone` : ""}`, "Likely a backup: he earns his way back up"], () => onPick("rehab"), "rehab")}
+          {card("Keep playing", null, ["Chase the rings and the money now", `Only a club that badly needs a ${p.pos || "starter"} calls, and not right away`, "One-year deals, well under his market", "The habit stays: another suspension is likelier"], () => onPick("play"), "play")}
+        </div>
+      </div>
+    </div>);
+}

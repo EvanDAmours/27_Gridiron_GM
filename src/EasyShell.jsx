@@ -49,7 +49,7 @@ import { InjTag } from "./InjuryTag.jsx";
 import { injStatus } from "./injuries.js";
 import { bodyCaps, capOf } from "./careerBody.js";
 import { injuryRisk, whyText } from "./careerDurability.js";
-import { MilestoneMoment, PressConference, GmOffice, AgentCall, OffseasonPlan, CampReport, MentorCard } from "./CareerMoments.jsx";
+import { MilestoneMoment, PressConference, GmOffice, AgentCall, OffseasonPlan, CampReport, MentorCard, WakeUpCall } from "./CareerMoments.jsx";
 import { CareerPaper, OutOfLeaguePaper } from "./CareerPaper.jsx";
 
 const BASE = import.meta.env?.BASE_URL ?? "/";
@@ -331,7 +331,7 @@ export function LegacyPage({ career, champs = [], TEAMS, T, footer = null }) {
 
 // (his entry on any club's lists: after a move the shell's own club can lag behind where he is)
 const findPro = (teams, pid) => { for (const t of teams || []) for (const l of ["roster", "ir", "ps"]) { const q = (t?.[l] || []).find((p) => p.id === pid); if (q) return q; } return null; };
-export default function EasyShell({ onCareerPaper = null, legacy = null, draftClass = null, retired = [], teams, TEAMS, ui, yr, wk, sp, sched, pb, log, msg, step, busy, onFull, onSave, onExport = null, onMenu, phaseLabel, depthOrder, ezPicks = {}, setEzPicks, awards, onResign, draft, onPick, trades, champs = [], seasonHistory = [], fa = [], faOpen = false, onSignFA, faMarket = null, onOffer = null, shop = null, canExt = null, extRoomFor = null, onExtend = null, devFocus = null, onDevFocus, powerRankings = [], ownerGoal = null, plan = null, career = null, onCareerUp = null, onCareerMoment = null, onCareerPresser = null, careerBiz = null, onCareerBiz = null, onNewCareer = null, onCareerLook = null, campDue = false, onCareerCamp = null, onCampSeen = null, mentorBeatDue = false }) {
+export default function EasyShell({ onCareerCut = null, onCareerPaper = null, legacy = null, draftClass = null, retired = [], teams, TEAMS, ui, yr, wk, sp, sched, pb, log, msg, step, busy, onFull, onSave, onExport = null, onMenu, phaseLabel, depthOrder, ezPicks = {}, setEzPicks, awards, onResign, draft, onPick, trades, champs = [], seasonHistory = [], fa = [], faOpen = false, onSignFA, faMarket = null, onOffer = null, shop = null, canExt = null, extRoomFor = null, onExtend = null, devFocus = null, onDevFocus, powerRankings = [], ownerGoal = null, plan = null, career = null, onCareerUp = null, onCareerMoment = null, onCareerPresser = null, careerBiz = null, onCareerBiz = null, onNewCareer = null, onCareerLook = null, campDue = false, onCareerCamp = null, onCampSeen = null, mentorBeatDue = false }) {
   const [view, setView] = useState("home");
   const [sub, setSub] = useState(() => ({ team: "roster", stats: "pass", lineup: "offense", draft: "All", league: "leaders", lead: "pass", scope: "league", conf: teams[ui]?.c || "AFC", moves: sp === "draft" ? "draft" : sp === "freeagency" ? "fa" : "trade", fa: "All", scoreWk: null, board: "All" }));
   const [card, setCard] = useState(null);       // the player card open: { id, ti, p }
@@ -560,6 +560,9 @@ export default function EasyShell({ onCareerPaper = null, legacy = null, draftCl
           : <div style={{ marginTop: 8 }}><Btn kind="dark" onClick={() => setRetireAsk(true)}>Retire</Btn></div>);
   };
   // the business side: his deal (offers when it's up), a trade request, retirement
+  /* cut for failed tests or arrests (careerCut.js): where he stands while he's off a roster */
+  const cutLine = () => { const K = career?.cut; if (!K) return null; if (!K.choice) return "Released. He has a choice to make: rehab, or keep playing.";
+    return K.choice === "rehab" ? `In rehab for the rest of ${K.yr}. He signs with a club in the ${K.yr + 1} off-season.` : `Waiting by the phone: only a club that badly needs a ${K.p?.pos || "starter"} will call.${K.p?.suspWksLeft ? ` ${K.p.suspWksLeft} game${K.p.suspWksLeft === 1 ? "" : "s"} of his suspension left.` : ""}`; };
   const business = (land = false) => {
     const B = careerBiz; if (!B || !onCareerBiz) return null;
     const head = (s, c = "#555") => <div style={{ ...PH, fontSize: 12, color: c, textTransform: "uppercase", letterSpacing: 0.5 }}>{s}</div>;
@@ -577,7 +580,7 @@ export default function EasyShell({ onCareerPaper = null, legacy = null, draftCl
       return (
         <div style={{ marginTop: 8, padding: "6px 8px", background: "#fffdf2", boxShadow: B.mustRetire ? "inset 0 0 0 3px #b45309" : "inset 0 0 0 2px #d6cc9c", display: "flex", flexDirection: "column", flex: "1 1 0" }}>
           {(career.heat || 0) >= 1 && !career.tradeReq && <div style={{ ...PH, fontSize: 12, fontWeight: 700, color: career.heat >= 3 ? "#b91c1c" : "#b45309", textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 3 }}>{career.heat >= 3 ? "On the trading block" : "Trade rumors"}</div>}
-          {B.missing ? <div style={{ ...SERIF, fontSize: 13, lineHeight: 1.3 }}>He isn't on a club's roster right now. You can retire him; his career goes to the Hall of Fame vote.</div>
+          {B.missing ? <div style={{ ...SERIF, fontSize: 13, lineHeight: 1.3 }}>{cutLine() || "He isn't on a club's roster right now. You can retire him; his career goes to the Hall of Fame vote."}</div>
             : <div style={{ ...SERIF, fontSize: 13, lineHeight: 1.3 }}>Contract: <b>signed through {B.through}</b>, ${B.salary}M a year{career.noTrade && career.noTrade.thru >= yr ? ", no-trade clause" : ""}</div>}
           {career.tradeReq && <div style={{ ...SERIF, fontSize: 13, marginTop: 3, lineHeight: 1.3 }}><b>Trade requested.</b> The front office picks where you go, and may keep you.</div>}
           {B.finalYr != null && <div style={{ ...SERIF, fontSize: 13, marginTop: 3, color: "#b45309" }}><b>Final season: {B.finalYr}.</b> He retires when it's over.</div>}
@@ -599,7 +602,7 @@ export default function EasyShell({ onCareerPaper = null, legacy = null, draftCl
           <div style={{ ...PH, fontSize: 12, color: "#555", textTransform: "uppercase", letterSpacing: 0.5 }}>In the news</div>
           {[...career.news].reverse().slice(0, 3).map((n, i) => <div key={i} style={{ ...SERIF, fontSize: 14, marginTop: 3, color: i ? "#555" : INK }}><span style={{ ...NUM, fontSize: 12, color: "#888" }}>{n.sp === "regular" ? `WK ${n.wk || 1}` : String(n.yr)} </span>{n.text}</div>)}
         </div>}
-        {B.missing && <div style={{ ...SERIF, fontSize: 14 }}>He isn't on a club's roster right now. You can retire him; his career goes to the Hall of Fame vote.</div>}
+        {B.missing && <div style={{ ...SERIF, fontSize: 14 }}>{cutLine() || "He isn't on a club's roster right now. You can retire him; his career goes to the Hall of Fame vote."}</div>}
         {!B.dealDue && !B.missing && <div style={{ ...SERIF, fontSize: 14 }}>Contract: <b>signed through {B.through}</b>, ${B.salary}M a year{career.noTrade && career.noTrade.thru >= yr ? ", with a no-trade clause" : ""}</div>}
         {B.dealDue && <>
           {head("Your contract is up", "#b45309")}
@@ -1796,6 +1799,7 @@ export default function EasyShell({ onCareerPaper = null, legacy = null, draftCl
     {/* his off-season program (when his season ends), and the camp report when the next one starts */}
     {/* the veteran: his offer in camp (after the agent's call), the moment mid-season, and the reply */}
     {careerQuiet && onCareerBiz && career.mentor?.yr === yr && (career.mentor.status === "offered" || career.mentor.reply || mentorBeatDue) && !(career.agentCall?.yr === yr && !career.agentCall.done) && (() => { const m = career.mentor, vet = [...roster, ...(ut?.ir || [])].find((p) => p.id === m.pid); return <MentorCard career={career} m={m} beat={mentorBeatDue && !m.reply} team={T} num={meNow?.num} vetPic={vet ? <PixelFace p={vet} size={narrow ? 56 : 64} /> : null} onAct={(act) => onCareerBiz({ kind: "mentor", act })} />; })()}
+    {career && !career.retired && career.cut && !career.cut.choice && !(career.papers?.length > 0) && onCareerCut && <WakeUpCall career={career} team={TEAMS[career.cut.from] || T} yr={yr} onPick={onCareerCut} />}
     {careerQuiet && campDue && onCareerCamp && meNow && <OffseasonPlan career={career} team={T} num={meNow.num} age={meNow.age} onPick={onCareerCamp} />}
     {careerQuiet && !campDue && career.campRep && career.campRep.yr === yr && !career.campRep.seen && onCampSeen && <CampReport career={career} rep={career.campRep} team={T} num={meNow?.num} onClose={onCampSeen} />}
     {/* a milestone moment, the week he passes it */}
