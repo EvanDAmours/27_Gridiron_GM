@@ -150,6 +150,18 @@ function receiveAndCradle(p,kind,stage){
 
 export function fitBallHands(p,role){
  if(!p.ball)return p;
+ if(p.transferProgress>0||p.extendTrial>0){
+  const t=p.transferProgress||p.extendTrial,a=cradleTarget(p,0),b=cradleTarget(p,1);
+  if(p.transferProgress===1)return finishCradle(p,b);
+  let center=p.extendTrial?lerp(a.ball.center,add(p.arms[0].hand,mul(p.up,.07)),t):add(lerp(a.ball.center,b.ball.center,t),mul(p.F,.14*Math.sin(Math.PI*t)));
+  const ball={center,axis:norm(lerp(a.ball.axis,b.ball.axis,t))};
+  const arms=p.arms.map((arm,j)=>{
+   if(p.extendTrial&&j)return arm;
+   const side=j?1:-1,fit=makeFit(p,ball,arm,side,!!p.extendTrial),[elbow,hand]=twoBone(arm.shoulder,fit.center,.315,.275,sub(arm.elbow,arm.shoulder));
+   return {...arm,elbow,hand,gripFit:fit,handIntent:'ball'}
+  });
+  return {...p,ball,arms}
+ }
  const n=p.motionName||p.name,carry=/^(run|stride|cut|routecut|brakestep|brake_ball|walk_ball|hold)/.test(n)||/^(run|stride|cut|routecut)/.test(p.name);
  const one=p.ballGrip==='right'||carry||p.name==='throw_windup'||/^qb_throw/.test(n);
  // Keep throwing mechanics and the reach for a handoff free; protect only

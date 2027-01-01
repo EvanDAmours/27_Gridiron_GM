@@ -54,7 +54,7 @@ export const HAND_PROFILES=artwork;
 // Local coordinates are in metres. The slight inner/front relief is deliberately
 // kept small. A glove looks like a connected hand, never a cluster of spheres.
 export function sculptHand(mesh,p,r,{glove,skin,mode='grip',ball=null,cameraYaw=50,cameraElevation=13}={}){
- const bare=glove.kind==='skin',M=glove,edge=darker(M,bare?12:26),crease=darker(M,bare?21:37),highlight=lighter(M,bare?10:9),panel=darker(M,bare?8:19);
+ const bare=glove.kind==='skin',M=glove,edge=darker(M,bare?12:26),crease=darker(M,bare?21:49),highlight=lighter(M,bare?10:9),panel=darker(M,bare?8:31);
  const firstTri=mesh.tris.length,fit=ball?r.gripFit:null;
  const fore=norm(sub(r.hand,r.elbow)),side=r.side==='right'?-1:1,project=(v,axis)=>sub(v,mul(axis,dot(v,axis)));
  const catchHigh=p.name==='catch_high'||/^secure_high/.test(p.motionName||''),catchChest=p.name==='catch_chest'||/^secure_chest/.test(p.motionName||'');
@@ -88,9 +88,9 @@ export function sculptHand(mesh,p,r,{glove,skin,mode='grip',ball=null,cameraYaw=
  const local=(x,y,z)=>fit?fit.map(x,y,Math.max(.002,.026-z*S)):add(origin,add(add(mul(across,x*S*1.24),mul(finger,y*S*.96)),mul(normal,z*S*1.33)));
  // Anatomical palm with tapered thenar base, wrist overlaps cuff. Four
  // separate metacarpal heads and curved finger chains, not a mitten silhouette.
- const palmRings=[[-.022,.032,.025],[.005,.035,.023],[.030,.041,.025],[.058,.044,.023],[.077,.040,.018]];
+ const palmRings=[[-.022,.032,.025],[.005,.035,.023],[.030,.041,.025],[.058,bare?.044:.046,.023],[.077,bare?.040:.043,.019]];
  const art={...M,tex:(x,y,z)=>{
-  if(y<.011)return panel;
+  if(!bare&&y>.049&&y<.061&&z<-.006)return highlight; if(y<.011)return panel;
   if(bare){if(z>.012&&y>.051&&y<.055&&Math.abs(x)<.030)return crease;return null;}
   if(z<-.009&&y>.019&&y<.057&&Math.abs(x)<.030)return highlight;
   if(z>.008&&y>.012&&y<.064&&Math.abs(x)<.020)return panel;

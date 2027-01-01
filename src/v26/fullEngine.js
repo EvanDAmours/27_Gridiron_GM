@@ -1,4 +1,5 @@
 import {runnerMoveRig,runnerMoveCounts} from './runnerMoves.js';
+import {sample as sampleTrial} from '../trials/poses.js';
 import {eventRig} from './eventRig.js';
 import {specialTeamsRig} from './specialTeamsRig.js';
 import {rosterAppearance} from './rosterAppearance.js';
@@ -50,7 +51,27 @@ function rollMesh(mesh,p,angle,roll){
  const pivot=p.hip;let low=Infinity;for(const v of verts){v.p=rot([v.p[0]-pivot[0],v.p[1]-pivot[1],v.p[2]-pivot[2]]);v.n=rot(v.n);low=Math.min(low,v.p[2])}
  for(const v of verts)v.p[2]+=-low+.018;
 }
+// V48A-V53 presentation actions (src/trials): the sampled rig for one actor at one moment, built in his own look and
+// uniform. Preview staging (x/y) is ignored: the live simulation places him. Pitch and roll turn the mesh about the
+// hip, then he's set back on the ground (or lifted by the sampled z).
+function renderTrial(d){
+ const t=d.trial,role=t.role||d.role,s=sampleTrial(t.group,t.name,t.u,t.i,role);let p=s.p;
+ /* (the preview turns a partner round to face the first actor; live, each man is already drawn facing his partner
+    or his path, so only the turning within the action is kept) */
+ const s0=t.u?sampleTrial(t.group,t.name,0,t.i,role):s,base=Math.round((s0.yaw||0)/180)*180;
+ if(!d.ball&&t.group!=='53')p={...p,ball:null};
+ const opts={...native,team:d.team||'NYG',kit:d.kit,pose:p.name,yaw:(d.yaw||0)+((s.yaw||0)-base),rigOverride:p};
+ const {mesh}=buildPlayer(lookFor(d),opts);
+ if(s.pitch||s.roll||s.z){
+  rollMesh(mesh,p,s.pitch||0,s.roll||0);
+  const points=new Set();for(const tr of mesh.tris)for(const v of [tr.a,tr.b,tr.c])points.add(v.p);
+  let low=Infinity;for(const q of points)low=Math.min(low,q[2]);
+  for(const q of points)q[2]+=.014-low+Math.max(0,s.z||0);
+ }
+ return renderMesh(mesh,opts);
+}
 export function renderDescriptor(d){
+ if(d.trial)return renderTrial(d);
  if(d.contact45)return renderContactActor45(d,native);
  if(d.side)return renderSideline(d,native);
  if(d.pair)return renderContactPair(d,native);

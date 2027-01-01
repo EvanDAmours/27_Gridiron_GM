@@ -3583,4 +3583,13 @@ export const PATCH_NOTES = [
   { v: "10.59", date: "2027-01-01", title: "Your pro looks the same everywhere", notes: [
     "Every picture of your player now comes from the locker room's own artwork: the Career tab, the newspaper, the career moments, your Hall of Fame and the roster faces all match what you see when you edit his look, down to the kit trim, socks and shoes.",
   ] },
+  { v: "10.60", date: "2027-01-01", title: "Players act like players between and during snaps", notes: [
+    "Before the snap, linebackers point out the Mike with the quarterback, corners bounce and check their gloves, receivers check the sideline, and the center and guard talk through line calls.",
+    "On run plays, tackles reach block toward the play side, pulling guards pull, the tight end leads through the hole, receivers stalk block their corner, and big drive blocks can put a defender on the ground.",
+    "The ball carrier lowers his pads into a tackler in front of him, leans and cuts hard when he changes direction at speed, and reaches for the pylon near the sideline.",
+    "In the pocket the quarterback scans, climbs and shuffles when he moves, and braces when a rusher gets free.",
+    "Receivers use a real release against press coverage, and corners turn their hips when a receiver gets past them.",
+    "After an incompletion the nearest defensive back reacts, the quarterback shows his frustration after a drop, and a back catches his breath after a long run.",
+    "Helmets, visors and gloves pick up light more cleanly.",
+  ] },
 ];

@@ -2,7 +2,7 @@ import {rushDescriptor} from './rush48.js';
 import {trackPass} from './interaction45.js';
 // Background raster workers (a small pool: one frame takes tens of milliseconds, and a play asks for a few
 // hundred) with a bounded, cropped cache and complete-clip fallback. One frame of a row in flight at a time.
-const rows=new Map(),LIMIT=96,MAX_BYTES=16*1048576;let profiles,canvas,worker,pool=[],serial=0,errors=0,clock=0;
+const rows=new Map(),LIMIT=128,MAX_BYTES=24*1048576;let profiles,canvas,worker,pool=[],serial=0,errors=0,clock=0;
 const POOL=2;
 const inFlight=r=>pool.some(w=>w.busy?.r===r);
 export const angles45=[-135,-75,-45,0,45,75,135,180];
@@ -32,6 +32,7 @@ function dispatch(w){
  }
  else if(next.mode==='pose')d.pose=next.clip+'_'+(next.count===12?next.next*2+1:next.next+1);
  else if(next.mode==='ground')d.ground=next.next+1;
+ else if(next.mode==='trial'){const [,group,name,i,role]=next.clip.split(':');d.trial={group,name,i:+i,role,u:next.count>1?next.next/(next.count-1):0}} /* (a V48A-V53 action: src/trials) */
  else {d.eventStage=next.next;trackPass(d,next.plan,next.fx)}
  try{w.postMessage({key:serial,d})}catch{errors++;stop()}
 }
