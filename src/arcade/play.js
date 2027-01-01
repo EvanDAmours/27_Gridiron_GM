@@ -1438,7 +1438,10 @@ function arrive(S) {
   }
   // it falls incomplete (the engine's call stays "inc"; a flag is accepted): out of his reach, past him or short of him
   S.pick.open = tgt ? open : false;
-  if (tgt && !onHands) { const along = ((ball.x - tgt.x) * ux + (ball.y - tgt.y) * uy) / un; S.callout = { text: along > 1.2 ? "OVERTHROWN" : along < -1.2 ? "UNDERTHROWN" : "OUT OF REACH", key: tgt.key }; }
+  if (tgt && !onHands) { const along = ((ball.x - tgt.x) * ux + (ball.y - tgt.y) * uy) / un; S.callout = { text: along > 1.2 ? "OVERTHROWN" : along < -1.2 ? "UNDERTHROWN" : "OUT OF REACH", key: tgt.key };
+    // (a ball just past his fingertips at speed: he lays out for it and comes down on the turf, and it takes him a
+    // moment to get back up; one well past him or short of him he just watches go)
+    if (dR > catchR && dR < catchR + reachR + 1.1 && along > -1.2 && hyp(tgt.vx, tgt.vy) > 3 && !(tgt.down > 0)) { S.diveMiss = { key: tgt.key, at: S.t, x: ball.x, y: ball.y }; tgt.down = 1.35 + rnd(S) * 0.25; tgt.recoil = "layout"; tgt.vx *= 0.5; tgt.vy *= 0.5; } }
   else if (!tgt) S.callout = { text: "INCOMPLETE", key: null };
   const r = resolvePlay(S.g, S.call, { types: ["inc"], force: true }, { target: S.pick.target, open: false, defBy: null, drop: !!S.pick.drop }); // (nobody touched it: no breakup to credit; a drop if it was on his hands)
   S.ev = r.ev; S.mismatch = r.ev && !["inc", "penalty"].includes(r.ev.type); endAt(S, r.ev, "fall", 0.8); S.log.push("incomplete");

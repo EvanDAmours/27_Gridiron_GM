@@ -220,7 +220,7 @@ function stepMotion(S,dt,replay){
    const dt=Math.max(0,S.t-S.endAt+1);
    m.act={cat:'contact_def',heading:headingOf(holder.x-e.x,holder.y-e.y),stage:dt<.2?0:dt<.5?1:2,contact:true};
   }
-  if(e.down>0&&e.recoil&&e.recoil!=='down'&&e.recoil!=='dive')m.act={cat:'back',heading:e.side==='off'?90:-90,stage:Math.floor(m.clock*11)%4};
+  if(e.down>0&&e.recoil&&!['down','dive','layout'].includes(e.recoil))m.act={cat:'back',heading:e.side==='off'?90:-90,stage:Math.floor(m.clock*11)%4};
   if(S.phase==='fall'&&S.dropPick?.key===e.key&&S.t-S.dropPick.at>.14)m.act=S.t-S.dropPick.at<.42?{cat:'breakup',heading:0,stage:2,event:true}:{cat:'idle',heading:0,stage:1};
   const grab=S.result?.pen;
   if(S.phase==='fall'&&grab?.kind==='dpi'&&grab.player?.id===e.p?.id&&e.side==='def'&&S.t<S.endAt-.44)m.act={cat:'block',heading:-90,stage:1};
@@ -264,8 +264,8 @@ function begin(S,cam,teams,opts){
    const speed=Math.hypot(e.vx,e.vy),a=e.path[0],b=e.path[1],distance=Math.hypot(a.x-e.x,a.y-e.y);
    if(speed<2||distance>speed*speed/Math.max(8,e.acc*2)+1.5)continue;
    const t=teams.user,kit=(t.isAway??teams.userAway)?'away':'home',id=id45of(t.ab,kit,e),h=motion.get(e.key)?.heading??90;
-   if(b){const diff=wrapAngle(headingOf(b.x-a.x,b.y-a.y)-h);if(Math.abs(diff)>25)motionRow45(id,'routecut_'+(diff>0?'left':'right'),visualYaw(h*(cam.fx||1)),{priority:8})}
-   else if(e.stop)motionRow45(id,'brakestep',visualYaw(h*(cam.fx||1)),{priority:8});
+   if(b){const diff=wrapAngle(headingOf(b.x-a.x,b.y-a.y)-h);if(Math.abs(diff)>25)motionRow45(id,'routecut_'+(diff>0?'left':'right'),visualYaw(h*(cam.fx||1)),{priority:8,warm:true})}
+   else if(e.stop)motionRow45(id,'brakestep',visualYaw(h*(cam.fx||1)),{priority:8,warm:true});
   }
   if(!S.kind&&S.phase==='carry'&&!layer.contact){
    const c=S.ents[S.ball.holder];if(c){let d,gap=3.5;for(const rival of Object.values(S.ents))if(rival.side!==c.side&&!(rival.down>0)){const q=Math.hypot(rival.x-c.x,rival.y-c.y);if(q<gap){gap=q;d=rival}}
@@ -281,8 +281,8 @@ function begin(S,cam,teams,opts){
      const t=actor.side==='off'?teams.user:teams.opp,kit=(t.isAway!=null?t.isAway:actor.side==='def'?!teams.userAway:teams.userAway)?'away':'home',id=id45of(t.ab,kit,actor),yaw=visualYaw((motion.get(actor.key)?.heading||90)*(cam.fx||1));
      const fx=cam.fx||1,plan=actor===e?(choreography.approach?.t0===f.t0&&choreography.approach.key===e.key?choreography.approach.plan:receptionPlan(g,motion.get(e.key)?.heading??90)):null;
      const view=plan?visualYaw(plan.heading*fx):yaw;
-     motionRow45(id,kind+':'+geom.kind,view,{mode:'event',side:geom.away,priority:12,plan,fx});
-     if(actor===e)motionRow45(id,'approach45:'+geom.kind,view,{mode:'event',side:geom.away,priority:13,plan,fx});
+     motionRow45(id,kind+':'+geom.kind,view,{mode:'event',side:geom.away,priority:12,plan,fx,warm:true});
+     if(actor===e)motionRow45(id,'approach45:'+geom.kind,view,{mode:'event',side:geom.away,priority:13,plan,fx,warm:true});
     }
    }
   }
@@ -407,13 +407,15 @@ function actionFor(S,e,r,m){
   return {cat,stage,heading,contact:true};
  }
  const event=choreography.action(S,e,r,m);if(event&&(event.cat!=='carry'||e.down<=0))return event;
+ // a receiver laying out for a ball just past his fingertips (play.js S.diveMiss): the layout, then he's on the turf
+ if(S.diveMiss?.key===e.key&&e.down>0&&S.t-S.diveMiss.at<.42)return {cat:'divemiss',stage:Math.min(2,Math.floor((S.t-S.diveMiss.at)/.13)),heading:headingOf(S.diveMiss.x-e.x,S.diveMiss.y-e.y),event:true};
  if(e.down>0&&!(r.ground&&S.tackler?.key===e.key)){
   // a man knocked off his feet in the middle of a play (a missed dive, a stiff arm that put him on the turf): he
   // goes down through the fall, stays there, and gets up through the same frames the other way, timed so he's
   // upright just as the engine lets him run again; a stumble too short for all that keeps its two frames
-  if(!m.downSpan||e.down>m.downLeft+.05){m.downSpan=e.down;m.downHeading=e.recoil==='dive'?m.heading:r.q?.heading??heading}
+  if(!m.downSpan||e.down>m.downLeft+.05){m.downSpan=e.down;m.downHeading=e.recoil==='layout'&&S.diveMiss?headingOf(S.diveMiss.x-e.x,S.diveMiss.y-e.y):e.recoil==='dive'?m.heading:r.q?.heading??heading}
   m.downLeft=e.down;const span=m.downSpan,el=span-e.down,rem=e.down;let stage=e.down>.24?2:1;
-  if(span>=.6){const f=Math.min(.32,span*.3),rt=Math.min(.52,span*.42);stage=el<f?DOWN_SEQ[Math.floor(el/f*4)]:rem<rt?DOWN_SEQ[Math.min(4,Math.floor(rem/rt*5))]:2}
+  if(span>=.6){const f=Math.min(.32,span*.3),rt=Math.min(.52,span*.42);stage=el<f&&e.recoil!=='layout'?DOWN_SEQ[Math.floor(el/f*4)]:rem<rt?DOWN_SEQ[Math.min(4,Math.floor(rem/rt*5))]:2}
   return {cat:'contact_'+(has?'car':'def'),stage,heading:m.downHeading,contact:true};
  }
  if(e.down<=0)m.downSpan=0;
@@ -482,7 +484,7 @@ function player(ctx,cam,S,e,team,away){
   /* V48A-V53 (src/trials): the actions he's likely to need this snap, drawn in the background before the snap */
   const plan45=!S.kind&&(S.phase==='presnap'||S.phase==='live'&&S.t<1)?trials.plan(e.key):null;
   /* (asked for every frame, so the cache keeps them as fresh as what's on screen now, in the facing they'll be drawn in) */
-  if(plan45)for(const [g,n,i,pr] of plan45)motionRow45(id45,`trial:${g}:${n}:${i}:${trialRoleOf(g,n,i)}`,visualYaw(trialFacing(g,e,m,S)*(cam.fx||1)),{mode:'trial',count:TRIAL_COUNT[g],ball:g==='53'||g==='52',priority:pr??7});
+  if(plan45)for(const [g,n,i,pr] of plan45)motionRow45(id45,`trial:${g}:${n}:${i}:${trialRoleOf(g,n,i)}`,visualYaw(trialFacing(g,e,m,S)*(cam.fx||1)),{mode:'trial',count:TRIAL_COUNT[g],ball:g==='53'||g==='52',priority:pr??7,warm:true});
   const trial45=!S.kind?trials.get(e.key):null;
   const profile45=byId.get(id45),stepDt45=m.footAt45==null?1/60:Math.max(0,S.t-m.footAt45);
   let step45=m.step45;
@@ -573,7 +575,7 @@ function player(ctx,cam,S,e,team,away){
     const q=originalAction,clip=q.cat+':'+q.variant,options={mode:'event',side:q.handSide,priority:14,plan:q.plan,fx:frame.fx};
     advanced45=motionCell45(id45,clip,visualYaw((q.plan?.heading??q.heading)*frame.fx),q.stage,options);
     if(advanced45){hit={c:advanced45,yaw:visualYaw(q.heading*frame.fx)};a=q;route=false}
-   }else if(trial45&&!a.contact&&!a.event&&!skill&&/^(ready|snapReady|idle|pocket|back|run|jog|carry|block|look|cheer)$/.test(a.cat)&&!(a.cat==='cheer'&&trial45.group!=='48A')){
+   }else if(trial45&&!a.contact&&!a.event&&!skill&&/^(ready|snapReady|idle|pocket|readLeft|readRight|brace|drift|back|run|jog|carry|block|look|cheer)$/.test(a.cat)&&!(a.cat==='cheer'&&trial45.group!=='48A')&&!(trial45.group==='48A'&&m.speed>.6)){
     const g=trial45.group,count=TRIAL_COUNT[g],th=trial45.heading??trialFacing(g,e,m,S,a.heading),view=visualYaw(th*frame.fx),clip45=`trial:${g}:${trial45.name}:${trial45.i}:${trial45.role}`;
     const row=motionRow45(id45,clip45,view,{mode:'trial',count,ball:g==='53'||g==='52',priority:10,partial:true}),cell=row?.next===count?row.frames[Math.min(count-1,Math.floor(trial45.u*count))]:null;
     if(!cell)trials.wait(e.key,row?row.next/count:-1);
@@ -619,6 +621,7 @@ function player(ctx,cam,S,e,team,away){
   const bob=a.cat==='ready'&&['WR','RB','TE','DB'].includes(r.role)?Math.sin(m.clock*3.6*m.sig.tempo+6*m.sig.beat)*m.sig.energy*.042:a.cat==='snapReady'?Math.sin(m.clock*4*m.sig.tempo)*.032*m.sig.energy:0;
   drawFrame(ctx,cell,[Math.round(p[0]-native.anchorX*sc),Math.round(p[1]-native.anchorY*sc-((m.lift||0)+bob)*cam.s),Math.round(native.width*sc),Math.round(native.height*sc)]);
   if(advanced45)metrics.motion45Frames=(metrics.motion45Frames||0)+1;
+  if(globalThis.__audit){const q=globalThis.__audit,k=(a.variant?a.cat+':'+a.variant:a.cat)+(advanced45?'*':'');q[k]=(q[k]||0)+1}
   metrics.exact++;metrics.actionCounts[a.cat]=(metrics.actionCounts[a.cat]||0)+1;
   if(m.speed>.5){metrics.movingFrames++;if(a.cat==='idle'||a.cat==='ready')metrics.staticMoving++}
   if(a.contact){if(actor&&advanced45)metrics.linkedTackleFrames=(metrics.linkedTackleFrames||0)+1;metrics.contactFrames++;if(layer.contact)metrics.pairedActorFrames++}
@@ -657,7 +660,7 @@ function entranceActor(ctx,cut){
  const hit=choose(cut.team,p.role,p.bankNumber??p.number,cut.kit,cut.pose||'run',cut.yaw,Math.floor(cut.phase*(cut.pose==="jog"?4:6)));if(!hit)return false;
  const sc=cut.height/(1.76*native.scale);drawFrame(ctx,hit.c,[cut.footX-native.anchorX*sc,cut.footY-native.anchorY*sc,native.width*sc,native.height*sc]);return true;
 }
-export const hybrid={stageCast,prepareCareer,prewarmCareer,prepareEntrance,entranceActor,canEnter:(team,kit,pid)=>enabled&&loaded&&byId.has([team,kit,pid].join('|')),scenePerson:(...args)=>enabled&&loaded&&drawScenePerson(...args),snapBall:S=>frame?.S===S?frame.snap:null,kickAge:S=>S&&frame?.S===S&&S.kind==='fg'?motion.get('K')?.exit?.age:0,shift:(S,e)=>frame?.S===S?motion.get(e.key)?.shift:null,init,addCustom,begin,player,sideline,hasTeam:(team,away)=>enabled&&loaded&&activeKits.has(team?.ab+'|'+(away?'away':'home')),attach:g=>{resetBags();resetLight();game=g;layer.reset();motion.clear();choreography.reset();frame=null;lastState=null;lastTime=null;lastMode='';lastVisualAt=0},set(v){enabled=v;frame=null},get enabled(){return enabled},metrics:()=>({...metrics,trialStarts:{...trials.started},trialDropped:{...trials.dropped},trialUnseen:{...trials.unseen},trialWhy:{...trials.why},...strideStats(),...motionStats45(),...scenePeopleMetrics(),actionCounts:{...metrics.actionCounts},missingKeys:{...metrics.missingKeys},decodedMiB:+metrics.decodedMiB.toFixed(2),dynamicFrames:0,pending:0,lastStatus,estimatedDynamicMiB:0})};
+export const hybrid={stageCast,prepareCareer,prewarmCareer,prepareEntrance,entranceActor,canEnter:(team,kit,pid)=>enabled&&loaded&&byId.has([team,kit,pid].join('|')),scenePerson:(...args)=>enabled&&loaded&&drawScenePerson(...args),snapBall:S=>frame?.S===S?frame.snap:null,kickAge:S=>S&&frame?.S===S&&S.kind==='fg'?motion.get('K')?.exit?.age:0,shift:(S,e)=>frame?.S===S?motion.get(e.key)?.shift:null,init,addCustom,begin,player,sideline,hasTeam:(team,away)=>enabled&&loaded&&activeKits.has(team?.ab+'|'+(away?'away':'home')),attach:g=>{resetBags();resetLight();game=g;layer.reset();motion.clear();choreography.reset();frame=null;lastState=null;lastTime=null;lastMode='';lastVisualAt=0},set(v){enabled=v;frame=null},get enabled(){return enabled},bankCats:()=>{const s={};for(const k of rows.keys()){const [,role,,,cat]=k.split('|');(s[cat]??=new Set()).add(role)}return Object.fromEntries(Object.entries(s).map(([c,r])=>[c,[...r].join(' ')]))},metrics:()=>({...metrics,trialStarts:{...trials.started},trialDropped:{...trials.dropped},trialUnseen:{...trials.unseen},trialWhy:{...trials.why},...strideStats(),...motionStats45(),...scenePeopleMetrics(),actionCounts:{...metrics.actionCounts},missingKeys:{...metrics.missingKeys},decodedMiB:+metrics.decodedMiB.toFixed(2),dynamicFrames:0,pending:0,lastStatus,estimatedDynamicMiB:0})};
 globalThis.__hybridPaint=hybrid;
 
 function contactProfiles45(car,def,view,teams){

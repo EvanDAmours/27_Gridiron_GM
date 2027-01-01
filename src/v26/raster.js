@@ -10,13 +10,22 @@ export class Mesh {
  quad(a,b,c,d,m){this.tri(a,b,c,m);this.tri(a,c,d,m)}
 }
 const vertex=(p,n)=>({p,n:norm(n)});
+// Tessellation by size on screen, for the plain shapes (not those with a per-facet selector or texture coordinates,
+// whose stripes and panels are counted in facets): set to the render's pixels per unit, each facet spans about a
+// pixel and a quarter, never more facets than the shape asked for. A gem a third of a pixel across needs six sides,
+// not twenty. 0 (the default) keeps every facet: the large portraits draw at full detail.
+const AO_DIRS=[1,0,-1,0,0,1,0,-1,1,1,-1,1,1,-1,-1,-1],AO_SOFT=[1,.95,.89,.82],AO_HARD=[1,.92,.84,.77],SEAM_ADD=[4,5,8],EDGE_ADD=[2,3,5],LENS_RGB=[190,211,230];
+let pxPerUnit=0;export const setDetail=px=>{pxPerUnit=px||0};
+const lod=(n,r,min,arc=2*Math.PI)=>pxPerUnit?Math.min(n,Math.max(min,Math.ceil(arc*r*pxPerUnit/1.25))):n;
 export function ellipsoid(mesh,c,x,y,z,rx,ry,rz,mat,seg=20,rings=12,selector=null){
+ if(!selector&&pxPerUnit){const r=Math.max(rx,ry,rz);seg=lod(seg,r,6);rings=lod(rings,r,4,Math.PI)}
  const ring=(j,i)=>{const t=Math.PI*j/rings,f=2*Math.PI*i/seg,s=Math.sin(t),q=[Math.cos(f)*s,Math.sin(f)*s,Math.cos(t)];return vertex(add(c,add(add(mul(x,q[0]*rx),mul(y,q[1]*ry)),mul(z,q[2]*rz))),add(add(mul(x,q[0]/rx),mul(y,q[1]/ry)),mul(z,q[2]/rz)))};
  const verts=Array.from({length:rings+1},(_,j)=>Array.from({length:seg+1},(_,i)=>ring(j,i)));
  for(let j=0;j<rings;j++)for(let i=0;i<seg;i++){let a=verts[j][i],b=verts[j][i+1],d=verts[j+1][i],e=verts[j+1][i+1];let m=selector?selector(j,i,lerp(a.p,e.p,.5)):mat;if(m)mesh.quad(a,b,e,d,m)}
 }
 // Profile defined by [t, horizontal radius, depth radius, material-after-ring].
 export function loft(mesh,a,b,profile,baseMat,{ref=[1,0,0],sides=20,selector=null,texcoords=null}={}){
+ if(!selector&&!texcoords&&pxPerUnit){let r=0;for(const q of profile)r=Math.max(r,q[1],q[2]);sides=lod(sides,r,5)}
  const D=norm(sub(b,a));let X=norm(sub(ref,mul(D,dot(ref,D))));if(len(X)<.1)X=norm(cross([0,1,0],D));const Y=norm(cross(D,X));
  function rv(j,i){const [t,rx,ry]=profile[j],ang=i*2*Math.PI/sides,cs=Math.cos(ang),sn=Math.sin(ang),lo=profile[Math.max(0,j-1)],hi=profile[Math.min(profile.length-1,j+1)],dt=Math.max(.0001,(hi[0]-lo[0])*len(sub(b,a))),slope=((hi[1]-lo[1])*cs*cs+(hi[2]-lo[2])*sn*sn)/dt,N=add(add(mul(X,cs*(ry/rx)),mul(Y,sn*(rx/ry))),mul(D,-slope));const v=vertex(add(lerp(a,b,t),add(mul(X,rx*cs),mul(Y,ry*sn))),N);if(texcoords)v.uv=texcoords(j,i,rx,ry,cs,sn,t);return v}
  const verts=Array.from({length:profile.length},(_,j)=>Array.from({length:sides+1},(_,i)=>rv(j,i)));
@@ -33,16 +42,17 @@ export function renderMesh(mesh,{width=176,height=192,scale=84,yaw=63,elevation=
  if(hybridField){
   // Same V7 world-space compression, including every mesh in contact pairs.
   const seen=new Set(),leg=.875,upper=1.035,xs=1.14,ys=1.12,split=.90;
-  for(const t of mesh.tris)for(const v of [t.a,t.b,t.c]){if(seen.has(v))continue;seen.add(v);
+  const squash=v=>{if(seen.has(v))return;seen.add(v);
    const z=v.p[2];v.p=[v.p[0]*xs,v.p[1]*ys,z<split?z*leg:split*leg+(z-split)*upper];
    v.n=norm([v.n[0]/xs,v.n[1]/ys,v.n[2]/(z<split?leg:upper)]);
-  }
+  };
+  for(const t of mesh.tris){squash(t.a);squash(t.b);squash(t.c)}
   const hi=renderMesh(mesh,{width:width*2,height:height*2,scale:scale*2,yaw,elevation,anchorX:anchorX*2,anchorY:anchorY*2,outline,levels,retroStyle:"refined"});
   // V7's area-resolved field LOD: binary alpha, clean silhouettes and
   // small typography details. The engine's original anchor never moves.
-  const data=new Uint8ClampedArray(width*height*4),src=hi.data,stride=width*8;
+  const data=new Uint8ClampedArray(width*height*4),src=hi.data,stride=width*8,ids=new Int32Array(4);
   for(let y=0;y<height;y++)for(let x=0;x<width;x++){
-   const k=(y*2*width*2+x*2)*4,ids=[k,k+4,k+stride,k+stride+4];let n=0,rs=0,gs=0,bs=0,dn=0,dr=0,dg=0,db=0;
+   const k=(y*2*width*2+x*2)*4;ids[0]=k;ids[1]=k+4;ids[2]=k+stride;ids[3]=k+stride+4;let n=0,rs=0,gs=0,bs=0,dn=0,dr=0,dg=0,db=0;
    for(const i of ids)if(src[i+3]>=128){n++;const r=src[i],g=src[i+1],b=src[i+2];rs+=r;gs+=g;bs+=b;if(r*.21+g*.72+b*.07<24){dn++;dr+=r;dg+=g;db+=b}}
    if(n<2)continue;if(dn>=Math.ceil(n*.65)){n=dn;rs=dr;gs=dg;bs=db}const j=(y*width+x)*4;data[j]=Math.min(255,Math.round(rs/n/4)*4);data[j+1]=Math.min(255,Math.round(gs/n/4)*4);data[j+2]=Math.min(255,Math.round(bs/n/4)*4);data[j+3]=255;
   }
@@ -52,7 +62,7 @@ export function renderMesh(mesh,{width=176,height=192,scale=84,yaw=63,elevation=
  const UP=mul(U,-1);
  const key=norm([-.44,.47,.78]),light=norm(add(mul(key,.48),add(add(mul(D,.38),mul(UP,.79)),mul(R,-.36)))),half=norm(add(light,D));
  const depth=new Float32Array(width*height);depth.fill(-1e6);const colors=new Uint8ClampedArray(width*height*4),owner=new Uint16Array(width*height);
- const transformed=new WeakMap(),transform=v=>{let p=transformed.get(v);if(!p){p=[anchorX+dot(v.p,R)*scale,anchorY-dot(v.p,UP)*scale,dot(v.p,D),dot(v.n,light),dot(v.n,half),...(v.uv||[0,0,0]),dot(v.n,D)];transformed.set(v,p)}return p};
+ const transformed=new Map(),transform=v=>{let p=transformed.get(v);if(!p){const uv=v.uv;p=[anchorX+dot(v.p,R)*scale,anchorY-dot(v.p,UP)*scale,dot(v.p,D),dot(v.n,light),dot(v.n,half),uv?uv[0]:0,uv?uv[1]:0,uv?uv[2]:0,dot(v.n,D)];transformed.set(v,p)}return p};
  // Material-specific, palette-quantized lighting. Preserve hard pixel
  // clusters: matte textile, glossy polycarbonate, painted steel, leather,
  // rubber and skin have their own light responses. No random pixel noise.
@@ -135,45 +145,54 @@ export function renderMesh(mesh,{width=176,height=192,scale=84,yaw=63,elevation=
   const k=y*width+x,i=k*4,m=matInfo[owner[k]];
   if(!aoSource[i+3]||!m||aoProtected.has(m.kind))continue;
   let blocked=0,valid=0;
-  for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]]){
-   const a=k+dx+dy*width,b=k+dx*radius+dy*radius*width;
+  for(let s=0;s<16;s+=2){
+   const dx=AO_DIRS[s],dy=AO_DIRS[s+1],a=k+dx+dy*width,b=k+dx*radius+dy*radius*width;
    if(!aoSource[b*4+3])continue;valid++;
    const local=aoSource[a*4+3]&&owner[a]===owner[k]?Math.max(-.04,Math.min(.04,depth[a]-depth[k])):0;
    const diff=depth[b]-depth[k]-local*radius;
    if(diff>.028&&diff<.22)blocked+=Math.min(1,(diff-.028)/.085);
   }
-  if(valid&&blocked>=1.15){const level=blocked>=4?3:blocked>=2.3?2:1,factor=(softKinds.has(m.kind)?[1,.95,.89,.82]:[1,.92,.84,.77])[level];for(let q=0;q<3;q++)colors[i+q]=Math.round(aoSource[i+q]*factor)}
+  if(valid&&blocked>=1.15){const level=blocked>=4?3:blocked>=2.3?2:1,factor=(softKinds.has(m.kind)?AO_SOFT:AO_HARD)[level];for(let q=0;q<3;q++)colors[i+q]=Math.round(aoSource[i+q]*factor)}
  }
  // Sprite artist finishing pass: broad clean clusters, sharp contour,
  // and contact ink at real material/occlusion boundaries. Preserve numbers,
  // jewellery, laces and face/helmet details rather than smearing them.
  if(outline){
   const detailKinds=new Set(['metal','facemask','face','diamond','number','lace','leather','shell','shell-stripe','stripe','jersey-seam','badge','rubber','shoe-trim']);
-  const original=new Uint8ClampedArray(colors);
+  const original=new Uint8ClampedArray(colors),around=new Int32Array(8),ring=new Int32Array(8),nei=new Int32Array(4);
   for(let y=1;y<height-1;y++)for(let x=1;x<width-1;x++){
    const k=y*width+x,i=k*4;if(!original[i+3])continue;
    const mat=matInfo[owner[k]];if(!mat||detailKinds.has(mat.kind))continue;
-   const around=[k-1,k+1,k-width,k+width,k-width-1,k-width+1,k+width-1,k+width+1];
-   if(around.some(j=>owner[j]!==owner[k]||!original[j*4+3]))continue;
-   const here=(original[i]<<16)|(original[i+1]<<8)|original[i+2],counts=new Map();
-   for(const j of around){const b=j*4,v=(original[b]<<16)|(original[b+1]<<8)|original[b+2];counts.set(v,(counts.get(v)||0)+1)}
-   if((counts.get(here)||0)>1)continue;
-   for(const [col,n] of counts)if(n>=6){colors[i]=col>>16;colors[i+1]=col>>8&255;colors[i+2]=col&255;break}
+   around[0]=k-1;around[1]=k+1;around[2]=k-width;around[3]=k+width;around[4]=k-width-1;around[5]=k-width+1;around[6]=k+width-1;around[7]=k+width+1;
+   let split=false;for(let s=0;s<8;s++){const j=around[s];if(owner[j]!==owner[k]||!original[j*4+3]){split=true;break}}
+   if(split)continue;
+   const here=(original[i]<<16)|(original[i+1]<<8)|original[i+2];let same=0;
+   for(let s=0;s<8;s++){const b=around[s]*4,v=(original[b]<<16)|(original[b+1]<<8)|original[b+2];ring[s]=v;if(v===here)same++}
+   if(same>1)continue;
+   /* (a colour held by 6 of the 8 neighbours is among the first three) */
+   for(let s=0;s<3;s++){const col=ring[s];let n=0;for(let q=0;q<8;q++)if(ring[q]===col)n++;if(n>=6){colors[i]=col>>16;colors[i+1]=col>>8&255;colors[i+2]=col&255;break}}
   }
   const clean=new Uint8ClampedArray(colors);
   const boundaryKinds=new Set(['skin','jersey','jersey-seam','pad','pants','sock','shoe','glove','white','rubber']);
   for(let y=1;y<height-1;y++)for(let x=1;x<width-1;x++){
-   const k=y*width+x,i=k*4,nei=[k-1,k+1,k-width,k+width];
+   const k=y*width+x,i=k*4;
    if(!clean[i+3]){
-    if(nei.some(j=>clean[j*4+3]))colors.set([8,12,18,255],i);
+    if(clean[i-1]||clean[i+7]||clean[i-width*4+3]||clean[i+width*4+3]){colors[i]=8;colors[i+1]=12;colors[i+2]=18;colors[i+3]=255}
    }else{
-    const m=matInfo[owner[k]],edge=nei.some(j=>!clean[j*4+3]);
-    const contact=nei.some(j=>clean[j*4+3]&&depth[j]>depth[k]+(owner[j]!==owner[k]?.033:.076));
-    const seam=boundaryKinds.has(m?.kind)&&nei.some(j=>clean[j*4+3]&&depth[j]>depth[k]+.009&&boundaryKinds.has(matInfo[owner[j]]?.kind)&&matInfo[owner[j]]?.kind!==m.kind&&Math.abs(depth[j]-depth[k])<.10);
+    const m=matInfo[owner[k]],kind=m?.kind,bound=boundaryKinds.has(kind),dk=depth[k],ok=owner[k];
+    nei[0]=k-1;nei[1]=k+1;nei[2]=k-width;nei[3]=k+width;
+    let edge=false,contact=false,seam=false,continuous=false;
+    for(let s=0;s<4;s++){
+     const j=nei[s],oj=owner[j];
+     if(oj===ok&&Math.abs(depth[j]-dk)<.045)continuous=true;
+     if(!clean[j*4+3]){edge=true;continue}
+     if(depth[j]>dk+(oj!==ok?.033:.076))contact=true;
+     if(bound&&!seam&&depth[j]>dk+.009){const kj=matInfo[oj]?.kind;if(boundaryKinds.has(kj)&&kj!==kind&&Math.abs(depth[j]-dk)<.10)seam=true}
+    }
     if((contact||seam)&&m?.kind!=='number'&&m?.kind!=='diamond'&&m?.kind!=='lace'&&m?.kind!=='leather'){
-     const continuous=nei.some(j=>owner[j]===owner[k]&&Math.abs(depth[j]-depth[k])<.045),soft=softKinds.has(m?.kind);const factor=contact?(soft&&continuous?.84:.68):soft?.90:.83;for(let q=0;q<3;q++)colors[i+q]=Math.round(clean[i+q]*factor+[4,5,8][q]);
-    }else if(edge&&Math.max(...clean.slice(i,i+3))>65&&m?.kind!=='diamond'){
-     for(let q=0;q<3;q++)colors[i+q]=Math.round(clean[i+q]*(width>=140?.69:.83)+[2,3,5][q]);
+     const soft=softKinds.has(m?.kind);const factor=contact?(soft&&continuous?.84:.68):soft?.90:.83;for(let q=0;q<3;q++)colors[i+q]=Math.round(clean[i+q]*factor+SEAM_ADD[q]);
+    }else if(edge&&Math.max(clean[i],clean[i+1],clean[i+2])>65&&m?.kind!=='diamond'){
+     for(let q=0;q<3;q++)colors[i+q]=Math.round(clean[i+q]*(width>=140?.69:.83)+EDGE_ADD[q]);
     }
    }
   }
@@ -181,7 +200,7 @@ export function renderMesh(mesh,{width=176,height=192,scale=84,yaw=63,elevation=
  // Transparent visor depth-test against the fully rendered opaque cage/face.
  // Nearest lens fragment only; crossing triangle edges cannot double-darken it.
  const lensZ=new Float32Array(width*height);lensZ.fill(-1e6);let visorPixels=0;
- if(transparent.length){const lens=new Uint8ClampedArray(width*height*4);
+ if(transparent.length){const lens=new Uint8ClampedArray(width*height*4),q=(x)=>Math.max(0,Math.min(1,x)),step=(x,n=12)=>Math.round(q(x)*n)/n;
   for(const {a,b,c,m} of transparent){
    const A=transform(a),B=transform(b),C=transform(c),den=(B[1]-C[1])*(A[0]-C[0])+(C[0]-B[0])*(A[1]-C[1]);if(Math.abs(den)<1e-5)continue;
    const x0=Math.max(0,Math.ceil(Math.min(A[0],B[0],C[0])-.5)),x1=Math.min(width-1,Math.floor(Math.max(A[0],B[0],C[0])-.5)),y0=Math.max(0,Math.ceil(Math.min(A[1],B[1],C[1])-.5)),y1=Math.min(height-1,Math.floor(Math.max(A[1],B[1],C[1])-.5));
@@ -192,17 +211,19 @@ export function renderMesh(mesh,{width=176,height=192,scale=84,yaw=63,elevation=
     // Broad reflection of overhead daylight fading towards the lower cheek
     // edge. Fresnel is strongest at the curved temples, while the clear
     // centre stays genuinely transparent. Quantized, never random pixels.
-    const q=(x)=>Math.max(0,Math.min(1,x)),step=(x,n=12)=>Math.round(q(x)*n)/n;
     const fresnel=Math.pow(1-q(facing),2.1),sky=step(.16+.41*t+.22*fresnel+.10*Math.max(0,h));
     const highlight=step(q((h-.83)/.17)*q((t-.49)/.51)*.36),edge=step(Math.max(q((t-.93)/.07),q((.045-t)/.045),q((Math.abs(uu)-.96)/.04))*.15);
-    const reflection=Math.min(.80,(sky+highlight+edge)*(m.reflect||.30)),reflectionRGB=[190,211,230];
+    const reflection=Math.min(.80,(sky+highlight+edge)*(m.reflect||.30)),reflectionRGB=LENS_RGB;
     for(let j=0;j<3;j++)lens[i+j]=clamp8(m.c[j]*(1-reflection)+reflectionRGB[j]*reflection);
     lens[i+3]=Math.round(255*Math.min(.98,m.alpha+fresnel*(1-m.alpha)*.29+highlight*(1-m.alpha)*.65+edge*.19));
    }
   }
   for(let k=0;k<lensZ.length;k++){const i=k*4,a=lens[i+3]/255;if(!a)continue;visorPixels++;const b=colors[i+3]/255,oa=a+b*(1-a);for(let j=0;j<3;j++)colors[i+j]=Math.round((lens[i+j]*a+colors[i+j]*b*(1-a))/oa);colors[i+3]=Math.round(oa*255)}
  }
- const torsoMask=Uint8Array.from(owner,id=>matInfo[id]?.tag?.startsWith('torso')?1:0);
- const numberMask=Uint8Array.from(owner,id=>matInfo[id]?.tag?.startsWith('torso-number')?1:0);const numberPixels=numberMask.reduce((a,b)=>a+b,0);
+ /* (the tag test once per material, not once per pixel) */
+ const torsoOf=new Uint8Array(matInfo.length),numberOf=new Uint8Array(matInfo.length);
+ for(let id=1;id<matInfo.length;id++){const tag=matInfo[id]?.tag;torsoOf[id]=tag?.startsWith('torso')?1:0;numberOf[id]=tag?.startsWith('torso-number')?1:0}
+ const torsoMask=new Uint8Array(owner.length),numberMask=new Uint8Array(owner.length);let numberPixels=0;
+ for(let k=0;k<owner.length;k++){const id=owner[k];if(!id)continue;torsoMask[k]=torsoOf[id];if(numberOf[id]){numberMask[k]=1;numberPixels++}}
  return {width,height,anchorX,anchorY,data:colors,depth,torsoMask,numberMask,numberPixels,visorPixels,triangles:mesh.tris.length};
 }

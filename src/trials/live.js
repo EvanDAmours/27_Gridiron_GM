@@ -39,7 +39,7 @@ export class TrialDirector{
  plan(key){return this.plans.get(key)||null}
  update(S,dt,motion){
   if(!S||S.kind)return;
-  if(!this.seen.has(S)){this.seen.add(S);this.active.clear();this.plans.clear();this.done.clear();this.turn.clear();this.hold.clear();this.play++}
+  if(!this.seen.has(S)){this.seen.add(S);this.cueList=null;this.active.clear();this.plans.clear();this.done.clear();this.turn.clear();this.hold.clear();this.play++}
   this.clock+=dt;const E=S.ents;
   if(S.phase!==this.phase){
    // the snap cancels every pre-snap cue at once; a new phase never inherits a reaction from the last one
@@ -55,6 +55,7 @@ export class TrialDirector{
  planSnap(S,E){
   const add=(k,g,n,i,pr=7)=>{if(!E[k])return;const l=this.plans.get(k)||[];if(!l.some(q=>q[0]===g&&q[1]===n&&q[2]===i))l.push([g,n,i,pr]);this.plans.set(k,l)};
   const isPass=S.call?.startsWith('pass');
+  if(S.phase==='presnap')for(const [k,name,i] of (this.cueList??=this.cues(S,E)))add(k,'48A',name,i,9);
   if(isPass)for(const n of ['scan','climb','protect','shuffle'])add('QB','52',n,0);
   for(const k of new Set(['RB',S.careerKey,S.userRoute].filter(Boolean)))for(const n of ['lower','lean','jumpcut'])add(k,'53',n,0);
   if(isPass)for(const k of ['X','Z','SLOT']){const d=S.cover?.[k];if(E[k]&&E[d]&&k!==S.userRoute){const n=releasePick(k,this.play,E[k],E[d]);if(n){add(k,'50',n,0);add(d,'50',n,1)}}}
@@ -73,16 +74,19 @@ export class TrialDirector{
    if(low&&low[2]<.3){add(low[1],'49','shed',0,low[2]<-.2?8:6);add(low[0],'49','shed',1,low[2]<-.2?8:6)}
   }else for(const k of ['X','Z','SLOT']){const d=S.cover?.[k];if(E[d]&&!S.zone?.[d])add(d,'50','hips',1)}
  }
- // V48A: the pre-snap cues, staggered per player and play, each once, and only while he's set at the line
+ // V48A: the pre-snap cues, decided once per play (staggered per player, each once) and started while he's set
+ cues(S,E){
+  const p=this.play,r=k=>hash(k+':'+p),out=[],lb=E.LB0||E.LB1,lb2=E.LB1&&E.LB1!==lb?E.LB1:null;
+  if(E.QB&&lb&&r('mike')<.75)out.push(['QB','mike',0,.15],[lb.key,'mike',1,.15]);
+  if(E.C&&E.LG&&r('change')<.4)out.push(['C','change',0,.9],['LG','change',1,.9]);
+  for(const k of ['X','Z','SLOT'])if(E[k]){const d=.35+r(k)*1.1;if(r(k+'c')<.35)out.push([k,'check',0,d]);else if(r(k+'b')<.6)out.push([k,'bounce',0,d])}
+  for(const k of ['CB0','CB1','CB2'])if(E[k]){const d=.25+r(k)*1.2;if(r(k+'g')<.4)out.push([k,'gloves',0,d]);else if(r(k+'b')<.6)out.push([k,'bounce',1,d])}
+  if(lb2&&E.S0&&r('direct')<.5)out.push([lb2.key,'direct',0,.6],['S0','direct',1,.6]);
+  return out;
+ }
  presnap(S,E,since){
-  const p=this.play,r=k=>hash(k+':'+p);
-  const lb=E.LB0||E.LB1;
-  if(E.QB&&lb&&since>.5&&r('mike')<.75){this.start('QB','48A','mike',0,{delay:0});this.start(lb.key,'48A','mike',1)}
-  if(E.C&&E.LG&&since>1.5&&r('change')<.4){this.start('C','48A','change',0);this.start('LG','48A','change',1)}
-  for(const k of ['X','Z','SLOT']){const e=E[k];if(!e)continue;const d=.9+r(k)*2.2;if(since>d){if(r(k+'c')<.35)this.start(k,'48A','check',0);else if(r(k+'b')<.6)this.start(k,'48A','bounce',0)}}
-  for(const k of ['CB0','CB1','CB2']){const e=E[k];if(!e)continue;const d=.7+r(k)*2.4;if(since>d){if(r(k+'g')<.4)this.start(k,'48A','gloves',0);else if(r(k+'b')<.6)this.start(k,'48A','bounce',1)}}
-  const lb2=E.LB1&&E.LB1!==lb?E.LB1:null;
-  if(lb2&&E.S0&&since>2.1&&r('direct')<.5){this.start(lb2.key,'48A','direct',0);this.start('S0','48A','direct',1)}
+  this.cueList??=this.cues(S,E);
+  for(const [k,name,i,at] of this.cueList)if(since>at)this.start(k,'48A',name,i);
  }
  live(S,E,dt){
   const isPass=S.call?.startsWith('pass'),holder=E[S.ball.holder],qb=E.QB;
@@ -117,28 +121,47 @@ export class TrialDirector{
    }
   }
   if(isPass&&S.phase==='live'&&!S.ball.flight)for(const k of ['X','Z','SLOT']){const e=E[k],d=E[S.cover?.[k]];if(!e||!d||S.zone?.[d.key])continue;if(e.x>d.x+.3&&e.x-S.los>4&&e.x-S.los<14)this.start(d.key,'50','hips',1,{cut:.6})}
-  // V53: the carrier's committed moves (his own juke, spin, truck and stiff arm keep their own frames)
+  // V53: the carrier's committed moves (his own juke, spin and truck keep their own frames; a stiff arm that wins
+  // is drawn with this set's arm extension, the tackler taking it)
   if(holder&&S.phase==='carry'&&holder.side==='off'&&(holder.key!=='QB'||S.scrambled)){
    const k=holder.key,sp=hyp(holder.vx,holder.vy),h=Math.atan2(holder.vy,holder.vx)*180/Math.PI,prev=this.turn.get(k);
+   if(S.move?.kind==='stiff'&&S.move.key===k&&S.t-S.move.at<.12&&this.stiffAt!==S.move.at){this.stiffAt=S.move.at;this.start(k,'53','arm',0,{once:false,cut:.9});if(E[S.move.defender])this.start(S.move.defender,'53','arm',1,{once:false,cut:.75})}
    const recent=(S.move&&S.t-S.move.at<.7)||(S.skillMove&&S.t-S.skillMove.at<.7)||S.wrap;
-   if(prev&&sp>3&&!recent){let dh=((h-prev.h+540)%360)-180;if(Math.abs(dh)>38&&this.clock-prev.t<.2)this.start(k,'53',Math.abs(dh)>65?'jumpcut':'lean',0,{once:false,cut:.75})}
-   if(!prev||this.clock-prev.t>.12)this.turn.set(k,{h,t:this.clock});
+   const dir=Math.sign(holder.vx)||1;let threat=null,td=99,left=99,right=99;
+   for(const d of Object.values(E))if(d.side==='def'&&!(d.down>0)){const dx=d.x-holder.x,dy=d.y-holder.y,dd=hyp(dx,dy);if(dd<td&&dx*dir>0){td=dd;threat=d}if(dd<1.9&&dx*dir>-.4){const s=holder.vx*dy-holder.vy*dx;if(s>0)left=Math.min(left,dd);else right=Math.min(right,dd)}}
+   if(prev&&!recent){
+    const dh=((h-prev.h+540)%360)-180,dsp=sp-prev.sp;
+    if(sp>3&&Math.abs(dh)>38&&this.clock-prev.t<.2){const out=Math.sign(holder.vy)===Math.sign(holder.y)&&Math.abs(holder.y)>8;this.start(k,'53',out&&Math.abs(dh)<70?'switch':Math.abs(dh)>65?'jumpcut':'lean',0,{once:false,cut:.75})}
+    else if(prev.sp>5&&sp<3.6&&this.clock-prev.t<.35)this.start(k,'53',threat&&td<3.5?'dead':'stutter',0,{once:false,cut:.8});
+   }
+   if(!prev||this.clock-prev.t>.12)this.turn.set(k,{h,sp,t:this.clock});
    if(!recent){
-    const dir=Math.sign(holder.vx)||1;let threat=null,td=99;for(const d of Object.values(E))if(d.side==='def'&&!(d.down>0)){const dd=hyp(d.x-holder.x,d.y-holder.y);if(dd<td&&(d.x-holder.x)*dir>0){td=dd;threat=d}}
-    if(threat&&td<2.2&&sp>2.5)this.start(k,'53','lower',0,{cut:.7});
+    if(left<1.9&&right<1.9&&sp>2)this.start(k,'53','skinny',0,{cut:.8});
+    else if(threat&&td<2.2&&sp>2.5)this.start(k,'53','lower',0,{cut:.7});
     if(holder.x>97.2&&holder.x<100&&holder.vx>1.5&&Math.abs(holder.y)>17&&td<3.5)this.start(k,'53','pylon',0,{cut:.8});
    }
   }
  }
- // V48A after the whistle: only for a man standing still, never delaying the walk back or a celebration
+ // V48A after the whistle: only for a man standing still (never holding up the walk back, a get-up or a
+ // celebration), each at most once a play, a beat after the ball is dead
  after(S,E,motion,since){
-  const ev=S.result||S.ev,still=k=>{const m=motion?.get(k);return m&&!(m.speed>.3)&&!m.act?.party&&!m.act?.contact};
-  if(ev?.type==='inc'&&since>.25){
-   const tgt=E[S.ball.flight?.target||S.lastTarget||''];let db=null,dd=99;
-   if(tgt)for(const d of Object.values(E))if(d.side==='def'&&/^(CB|S)/.test(d.key)){const q=hyp(d.x-tgt.x,d.y-tgt.y);if(q<dd){dd=q;db=d}}
-   if(db&&dd<6&&still(db.key))this.start(db.key,'48A','incomplete',0);
-   if(S.dropPick==null&&ev.drop&&still('QB'))this.start('QB','48A','drop',0,{delay:.2});
+  const ev=S.result||S.ev,g=S.g||{};if(!ev||since<.2)return;
+  const still=k=>{const m=motion?.get(k);return !!m&&!(m.speed>.35)&&!m.act?.party&&!m.act?.contact&&!(E[k]?.down>0)};
+  const p=this.play,r=k=>hash(k+':'+p);
+  const byId=id=>id==null?null:Object.values(E).find(e=>e.p?.id===id);
+  const tgt=E[S.callout?.key]?.side==='off'?E[S.callout.key]:byId(S.pick?.target);
+  const nearest=(x,y,test)=>{let best=null,bd=99;for(const e of Object.values(E))if(test(e)){const q=hyp(e.x-x,e.y-y);if(q<bd){bd=q;best=e}}return [best,bd]};
+  if(ev.type==='inc'&&!ev.td){
+   // the nearest defensive back waves it off (the man who broke it up has his own reaction)
+   if(tgt){const [db,dd]=nearest(tgt.x,tgt.y,e=>e.side==='def'&&/^(CB|S)/.test(e.key)&&e.key!==S.breakup?.key);if(db&&dd<7&&still(db.key))this.start(db.key,'48A','incomplete',0)}
+   // a drop: the quarterback's frustration, and now and then words between the receiver and his man
+   if((ev.drop||S.pick?.drop)&&still('QB'))this.start('QB','48A','drop',0,{delay:.15});
+   if(tgt&&/^(X|Z|SLOT)$/.test(tgt.key)&&S.breakup&&r('words')<.45){const d=E[S.breakup.key];if(d&&hyp(d.x-tgt.x,d.y-tgt.y)<2.6&&still(tgt.key)&&still(d.key)){this.start(tgt.key,'48A','words',0,{delay:.3});this.start(d.key,'48A','words',1,{delay:.3})}}
   }
-  const rb=E.RB;if(rb&&ev&&!ev.td&&ev.type!=='inc'&&(ev.yards||0)>=12&&S.ball.holder==='RB'&&since>.9&&still('RB'))this.start('RB','48A','tired',0);
+  // a long run: the back sucks wind; a big catch: the nearest receiver comes over to him
+  if(!ev.td&&ev.type!=='inc'&&(ev.yards||0)>=10&&S.ball.holder==='RB'&&since>.7&&still('RB'))this.start('RB','48A','tired',0);
+  if(!ev.td&&ev.type!=='inc'&&(ev.yards||0)>=18&&tgt&&/^(X|Z|SLOT)$/.test(tgt.key)&&S.ball.holder===tgt.key){const [mate,md]=nearest(tgt.x,tgt.y,e=>e!==tgt&&/^(X|Z|SLOT)$/.test(e.key));if(mate&&md<2.6&&still(tgt.key)&&still(mate.key)){this.start(tgt.key,'48A','bump',0);this.start(mate.key,'48A','bump',1)}}
+  // late in a half, a receiver away from the ball checks the clock on the scoreboard
+  if((g.qtr===2||g.qtr===4)&&g.clock!=null&&g.clock<150&&since>.4){for(const k of ['X','Z','SLOT'])if(E[k]&&E[k]!==tgt&&S.ball.holder!==k&&r(k+'clk')<.5&&still(k)){this.start(k,'48A','clock',0);break}}
  }
 }

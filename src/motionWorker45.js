@@ -2,6 +2,9 @@ import {renderDescriptor} from './v26/fullEngine.js';
 import {rig} from './v26/rig.js';
 import {eventRig} from './v26/eventRig.js';
 import {footContactPoint} from './v26/footRig.js';
+import {setDetail} from './v26/raster.js';
+// (every row here is a field sprite at 44 px to the unit: round shapes get as many facets as that size can show)
+setDetail(44);
 self.onmessage=({data:{key,d}})=>{
  try{
   const f=renderDescriptor(d);let support=null;

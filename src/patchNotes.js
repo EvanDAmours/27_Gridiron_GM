@@ -3602,4 +3602,11 @@ export const PATCH_NOTES = [
     "After a tackle, both players now rise through their get-up frames instead of jumping from flat on the ground to standing.",
     "Fixed players sometimes dropping back to the ground after they had already stood up at the end of a play.",
   ] },
+  { v: "10.63", date: "2027-01-01", title: "More of the new animations in play, and faster to draw", notes: [
+    "Pre-snap life shows every play now: the quarterback and linebacker calling out the Mike, the center and guard changing the protection, receivers checking with the sideline, corners clapping their gloves and the linebacker directing the safety. Each play decides its cues at the break of the huddle, so they are drawn ahead and ready when the players set.",
+    "After the play: the nearest defender reacts to an incompletion, a quarterback reacts to a drop, a receiver and a defender have words after a broken-up pass, a winded back after a long run, a low-five after a big catch and a look at the clock late in a half.",
+    "A receiver who runs under a ball just past his fingertips lays out for it now and lands on the turf, then gets up, instead of jogging on as if it was never close.",
+    "Ball carriers: a stiff arm that wins shows the arm extension with the tackler taking it, and the dead-leg, stutter, skinny-through-the-gap and jump-cut moves fire from how the runner actually moves. The quarterback's reading poses in the pocket can now carry his footwork set too.",
+    "The player drawings are built about 40 percent faster, with the same picture: the painter no longer creates throwaway data for every pixel, and curved parts get only as many facets as a sprite at field size can show. More of the new animations are finished in time to be seen, and phones spend less effort on it.",
+  ] },
 ];

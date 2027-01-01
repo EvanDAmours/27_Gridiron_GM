@@ -1,10 +1,10 @@
 // V21: one anatomical hip / sacral coordinate frame for gait and rendering.
 // +Y forward, +Z up; +X left. Angles are art-directed, not mocap.
 const rad=Math.PI/180,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-const dot=(a,b)=>a.reduce((n,x,i)=>n+x*b[i],0);
+const dot=(a,b)=>a.length===3?0+a[0]*b[0]+a[1]*b[1]+a[2]*b[2]:a.reduce((n,x,i)=>n+x*b[i],0);
 const scale=(a,s)=>a.map(x=>x*s);
-const add=(a,b)=>a.map((v,i)=>v+b[i]);
-const norm=a=>scale(a,1/(Math.hypot(...a)||1));
+const add=(a,b)=>a.length===3?[a[0]+b[0],a[1]+b[1],a[2]+b[2]]:a.map((v,i)=>v+b[i]);
+const norm=a=>scale(a,1/((a.length===3?Math.hypot(a[0],a[1],a[2]):Math.hypot(...a))||1));
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 export function anatomicalPelvis(phase,tilt,twist,{run=false,cut=false,lateralLean=0}={}){
  // Pelvis accompanies the trunk's whole-body lean, while leaving a modest

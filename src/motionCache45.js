@@ -3,7 +3,7 @@ import {trackPass} from './interaction45.js';
 // Background raster workers (a small pool: one frame takes tens of milliseconds, and a play asks for a few
 // hundred) with a bounded, cropped cache and complete-clip fallback. One frame of a row in flight at a time.
 const rows=new Map(),LIMIT=256,MAX_BYTES=24*1048576;let profiles,canvas,worker,pool=[],serial=0,errors=0,clock=0;
-const POOL=2;
+const POOL=2;const asked={}; /* (per mode: how often a row was whole when asked for) */
 const inFlight=r=>pool.some(w=>w.busy?.r===r);
 export const angles45=[-135,-75,-45,0,45,75,135,180];
 const angle=(a,b)=>Math.abs(((a-b+540)%360+360)%360-180);
@@ -60,7 +60,7 @@ function receive(w,{data:f}){
  }
  pump();
 }
-export function motionRow45(id,clip,yaw,{mode='pose',count=8,ball=false,side=1,priority=2,actor,kind,contact,plan,fx=1,partial=false}={}){
+export function motionRow45(id,clip,yaw,{mode='pose',count=8,ball=false,side=1,priority=2,actor,kind,contact,plan,fx=1,partial=false,warm=false}={}){
  if(!worker)return null;const p=profiles?.get(id);if(!p)return null;
  if(mode==='event'&&/:(body|scoop|extend|high|jump|toe)$/.test(clip))side=1;
  if(clip.startsWith('approach45:'))count=4;
@@ -69,7 +69,9 @@ export function motionRow45(id,clip,yaw,{mode='pose',count=8,ball=false,side=1,p
   if(rows.size>=LIMIT){let cold=null;for(const q of rows.values())if(!inFlight(q)&&(!cold||q.used<cold.used))cold=q;if(cold)rows.delete(cold.key)}
   const [team,kit]=id.split('|');r={key,clip,side,actor,kind,plan:plan&&{...plan},fx,mode,count,next:0,frames:[],bytes:0,priority,used:++clock,d:{...p,team,kit,head:0,pitch:0,roll:0,yaw,ball,pose:'catch_chest',...(mode==='event'?{event:clip.split(':')[0],variant:clip.split(':')[1],handSide:side}:{}),...(mode==='ground'?{contactActor:actor,contactKind:kind,...(contact?{contact45:contact}:{})}:{})}};rows.set(key,r);
  }
- r.used=++clock;r.priority=Math.max(r.priority,priority);pump();return partial||r.next===r.count?r:null;
+ r.used=++clock;r.priority=Math.max(r.priority,priority);pump();const done=r.next===r.count;
+ if(!warm){const s=asked[mode]??={hit:0,miss:0};if(done)s.hit++;else s.miss++}
+ return partial||done?r:null;
 }
 export const motionCell45=(id,clip,yaw,stage,opts)=>motionRow45(id,clip,yaw,opts?.plan?{...opts,partial:true}:opts)?.frames[Math.max(0,Math.min((opts?.count||8)-1,stage))];
-export function motionStats45(){let bytes=0,ready=0;for(const r of rows.values()){bytes+=r.bytes;if(r.next===r.count)ready++}return {motion45MiB:+(bytes/1048576).toFixed(2),motion45Rows:rows.size,motion45Ready:ready,motion45Errors:errors,motion45Pending:[...rows.values()].filter(r=>r.next<r.count).length}}
+export function motionStats45(){let bytes=0,ready=0;for(const r of rows.values()){bytes+=r.bytes;if(r.next===r.count)ready++}return {motion45MiB:+(bytes/1048576).toFixed(2),motion45Rows:rows.size,motion45Ready:ready,motion45Errors:errors,motion45Pending:[...rows.values()].filter(r=>r.next<r.count).length,motion45Asked:Object.fromEntries(Object.entries(asked).map(([k,v])=>[k,+(v.hit/Math.max(1,v.hit+v.miss)).toFixed(3)+' of '+(v.hit+v.miss)]))}}

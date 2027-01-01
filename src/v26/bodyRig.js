@@ -1,8 +1,9 @@
 // Articulated trunk centerline and local cross-section frames. Keep the
 // anatomical pelvic pivot, limb lengths and planting solver. All motion occurs
 // in body space, never through sprite scaling or crossfading.
-const add=(a,b)=>a.map((n,i)=>n+b[i]),sub=(a,b)=>a.map((n,i)=>n-b[i]),mul=(a,k)=>a.map(n=>n*k);
-const dot=(a,b)=>a.reduce((n,x,i)=>n+x*b[i],0),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],norm=a=>mul(a,1/(Math.hypot(...a)||1)),deg=a=>a*Math.PI/180;
+/* (3-vectors take the unrolled path: same arithmetic, in the same order, as the general one) */
+const add=(a,b)=>a.length===3?[a[0]+b[0],a[1]+b[1],a[2]+b[2]]:a.map((n,i)=>n+b[i]),sub=(a,b)=>a.length===3?[a[0]-b[0],a[1]-b[1],a[2]-b[2]]:a.map((n,i)=>n-b[i]),mul=(a,k)=>a.length===3?[a[0]*k,a[1]*k,a[2]*k]:a.map(n=>n*k);
+const dot=(a,b)=>a.length===3?0+a[0]*b[0]+a[1]*b[1]+a[2]*b[2]:a.reduce((n,x,i)=>n+x*b[i],0),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],norm=a=>mul(a,1/((a.length===3?Math.hypot(a[0],a[1],a[2]):Math.hypot(...a))||1)),deg=a=>a*Math.PI/180;
 export const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 export const smooth=t=>{t=clamp(t);return t*t*(3-2*t)};
 /**

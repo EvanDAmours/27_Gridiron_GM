@@ -4,7 +4,7 @@ import {ankleFromTrace,traceInterp,strideInterp} from './referenceMotion.js';
 // cleat mesh, so heel/toe contact is not estimated from the shin angle.
 const DEG=Math.PI/180;
 export const FOOT_PROFILE=[[-.086,.028,-.081,-.010],[-.070,.041,-.086,.009],[-.041,.047,-.087,.026],[-.004,.051,-.088,.029],[.035,.056,-.088,.019],[.081,.059,-.088,-.009],[.129,.059,-.086,-.023],[.166,.051,-.084,-.025],[.193,.034,-.081,-.034],[.205,.012,-.078,-.045]];
-const plus=(a,b)=>a.map((x,i)=>x+b[i]),times=(a,k)=>a.map(x=>x*k);
+const plus=(a,b)=>a.length===3?[a[0]+b[0],a[1]+b[1],a[2]+b[2]]:a.map((x,i)=>x+b[i]),times=(a,k)=>a.length===3?[a[0]*k,a[1]*k,a[2]*k]:a.map(x=>x*k);
 export function footBasis({footTilt=0,footYaw=0,footBank=0,basisOverride=null}={}){
  if(basisOverride)return basisOverride;
  const t=footTilt*DEG,y=footYaw*DEG,b=footBank*DEG;

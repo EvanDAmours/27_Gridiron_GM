@@ -21,18 +21,21 @@ function frameAcross(tangent,xref,front){
 }
 // A ring mesh, stored as indexed faces in a normal-averaging builder.
 export class Surface {
- constructor(){this.vertices=[];this.faces=[];this.ids=new Map()}
+ constructor(){this.vertices=[];this.faces=[];this.ids=new Map();this.same=new Map()}
  vertex(p){
-  const k=p.map(v=>Math.round(v*1e6)).join(',');
-  if(this.ids.has(k))return this.ids.get(k);
-  let i=this.vertices.length;this.vertices.push({p,n:[0,0,0]});this.ids.set(k,i);return i;
+  /* (the same point object again is the same vertex: skip building its key) */
+  const known=this.same.get(p);if(known!==undefined)return known;
+  const k=Math.round(p[0]*1e6)+','+Math.round(p[1]*1e6)+','+Math.round(p[2]*1e6);
+  let i=this.ids.get(k);
+  if(i===undefined){i=this.vertices.length;this.vertices.push({p,n:[0,0,0]});this.ids.set(k,i)}
+  this.same.set(p,i);return i;
  }
  tri(a,b,c,m){
   const A=this.vertex(a),B=this.vertex(b),C=this.vertex(c);
   if(A===B||B===C||C===A)return;
   const v=this.vertices,n=cross(sub(b,a),sub(c,a));if(len(n)<1e-12)return;
   // Weight by triangle area to retain stable silhouette near seams.
-  for(const i of [A,B,C])v[i].n=add(v[i].n,n);
+  for(const q of [v[A].n,v[B].n,v[C].n]){q[0]+=n[0];q[1]+=n[1];q[2]+=n[2]}
   this.faces.push([A,B,C,m]);
  }
  quad(a,b,c,d,m){this.tri(a,b,c,m);this.tri(a,c,d,m)}
@@ -148,8 +151,7 @@ export function lowerBody(mesh,p,{pants,stripe,socksFor,waistScale=1,pantsStyle=
   for(let q=0;q<N;q++)s>0?surf.tri(last[q],c,last[q+1],section.at(-1)):surf.tri(last[q],last[q+1],c,section.at(-1));
   legMeta.push({side:s,saddle:saddle.length,load,kneePadProfile:kneeProfile.id,padDepth:kneeProfile.depth*K});
  }
- const boundary=surf.boundary();
- return {...surf.emit(mesh),boundary,legMeta,hipMeta,waistSegments:N};
+ return {...surf.emit(mesh),get boundary(){return surf.boundary()},legMeta,hipMeta,waistSegments:N};
 }
 
 // One connected surface for pads, sleeve, biceps, elbow, forearm and wrist.
@@ -249,5 +251,5 @@ export function armSurface(mesh,p,r,{jersey,stripe,upper,fore,wristMat,bicepMat=
    if(dot(norm0,desired)>0)surf.tri(center,r0[q],r0[q+1],m);else surf.tri(center,r0[q+1],r0[q],m);
   }
  }
- return {...surf.emit(mesh),boundary:surf.boundary(),load,padProfile:capProfile.id,contactRings:{biceps:sections.slice(16,22).flatMap(s=>s[0]),forearm:sections.slice(23,30).flatMap(s=>s[0])}};
+ return {...surf.emit(mesh),get boundary(){return surf.boundary()},load,padProfile:capProfile.id,contactRings:{biceps:sections.slice(16,22).flatMap(s=>s[0]),forearm:sections.slice(23,30).flatMap(s=>s[0])}};
 }
