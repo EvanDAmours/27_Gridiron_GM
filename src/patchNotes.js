@@ -3659,4 +3659,8 @@ export const PATCH_NOTES = [
     "A career player who joins a club after its regular season is over no longer gets that year's Super Bowl ring. Signing during the playoffs, in Super Bowl week or in the off-season before the new year does not count. Joining during the season, at the trade deadline for example, still earns a ring.",
     "Saves that already have an unearned ring from a late signing lose it when they load.",
   ] },
+  { v: "10.73", date: "2027-01-01", title: "Your ring stays yours when you move on", notes: [
+    "A career player who wins the Super Bowl and then signs with another club before the new season keeps his ring. That season now stays with the club he played it for, instead of moving to his new club.",
+    "Re-signing with the club that just won it all no longer counts as joining late, so it never costs him his ring.",
+  ] },
 ];

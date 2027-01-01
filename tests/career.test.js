@@ -138,12 +138,20 @@ test("a ring only for the run he was part of: joining the champion after its reg
   const mid = careerTick(c0, p, { w: 7, l: 3 }, 20, 2032);
   assert.equal(mid.career.snap.late, undefined);
   assert.equal(careerTick(mid.career, { ...p, ss: {} }, { w: 0, l: 0 }, 20, 2033, { awards: aw }).closed.ring, true);
+  // his club wins it all, then he signs elsewhere before the year turns: the ring stays his
+  const full = { ...c0, snap: { yr: 2032, ti: 6, ss: { gp: 17 }, pss: { gp: 3 }, tg: 17, w: 12, lost: 0 } };
+  const gone = careerTick(full, { ...p, ss: { gp: 17 }, pss: { gp: 3 } }, { w: 9, l: 8 }, 20, 2032);
+  assert.equal(gone.career.snap.ti, 6); assert.equal(gone.career.snap.now, 20); assert.equal(gone.career.snap.late, undefined);
+  assert.equal(careerTick(gone.career, { ...p, ss: { gp: 17 }, pss: { gp: 3 } }, { w: 9, l: 8 }, 20, 2032), null, "settled: nothing new each look");
+  const won = careerTick(gone.career, { ...p, ss: {} }, { w: 0, l: 0 }, 20, 2033, { awards: [{ yr: 2032, champ: 6 }] });
+  assert.equal(won.closed.ti, 6); assert.equal(won.closed.ring, true);
   // an old save: the ring he got by signing in Super Bowl week comes off
   const old = { ...c0, snap: null, seasons: [{ yr: 2032, ti: 20, ring: true }], news: [{ yr: 2032, wk: 18, sp: "playoffs", text: "A signs with the Pittsburgh Steelers: 1 yr, $5M a year" }] };
   const fx = lateRings(old, (i) => (i === 20 ? "Pittsburgh Steelers" : "Other"));
   assert.equal(fx.seasons[0].ring, false); assert.deepEqual(ringYears(fx, [{ yr: 2032, ti: 20 }]), []);
   const kept = lateRings({ ...old, news: [{ yr: 2031, wk: 0, sp: "freeagency", text: "A signs with the Pittsburgh Steelers: 1 yr" }] }, () => "Pittsburgh Steelers");
   assert.equal(kept.seasons[0].ring, true, "signed the off-season before: his ring");
+  assert.equal(lateRings({ ...old, news: [{ yr: 2032, sp: "freeagency", text: "A re-signs with the Pittsburgh Steelers: 3 yrs" }] }, () => "Pittsburgh Steelers").seasons[0].ring, true, "re-signing with his champions isn't joining late");
 });
 
 test("careerDepth: never deeper than first off the bench, a starter once he's better", async () => {

@@ -198,7 +198,7 @@ const REG_GAMES = 17;
 const LATE_SP = ["playoffs", "combine", "resign", "freeagency", "draft"];
 export function lateRings(c, name) {
   if (!c || c.lateFix) return c;
-  const joinedLate = (yr, ti) => (c.news || []).some((n) => n.yr === yr && LATE_SP.includes(n.sp) && /signs (a one-year deal )?with the /.test(n.text || "") && name(ti) && (n.text || "").includes(name(ti)));
+  const joinedLate = (yr, ti) => (c.news || []).some((n) => n.yr === yr && LATE_SP.includes(n.sp) && /(?<!re-)signs\b[^.:]{0,40}?with the /.test(n.text || "") && name(ti) && (n.text || "").includes(name(ti)));
   const seasons = (c.seasons || []).map((s) => (s.ring || !s.late) && joinedLate(s.yr, s.ti) ? { ...s, ring: false, late: true } : s);
   const snap = c.snap && !c.snap.late && joinedLate(c.snap.yr, c.snap.ti) ? { ...c.snap, late: true } : c.snap;
   return { ...c, seasons, snap, lateFix: 1 };
@@ -401,9 +401,13 @@ export function careerTick(c, p, team, ti, yr, { awards = [] } = {}) {
   const tg = (team.w || 0) + (team.l || 0) + (team.t || 0);
   // a club he joins once its regular season is over (the playoffs, the Super Bowl, the off-season before
   // the year turns): that year's title isn't his. Kept with the season; a trade or signing in the season counts
-  const same = next.snap && next.snap.yr === yr && ti === next.snap.ti, late = same ? !!next.snap.late : tg >= REG_GAMES;
+  // A move once the season he played is done (he finished the regular season with them: snap.tg 17) leaves
+  // that season, and its ring, with the club he played it for; "now" is the club he's with
+  const cur = next.snap && next.snap.yr === yr ? next.snap : null, was = cur ? cur.now ?? cur.ti : null;
+  const keep = cur && ti !== was && !cur.late && cur.ti === was && (cur.tg || 0) >= REG_GAMES ? cur.ti : cur?.keep ?? null;
+  const same = cur && ti === was, late = keep != null ? false : same ? !!cur.late : tg >= REG_GAMES;
   const dr = diff(p.ss, snap.ss), dp = diff(p.pss, snap.pss), dt = Math.max(0, tg - snap.tg), dw = Math.max(0, (team.w || 0) - snap.w);
-  if (!dr.gp && !dp.gp && !dt && !closed && ti === snap.ti) return null;
+  if (!dr.gp && !dp.gp && !dt && !closed && ti === (snap.now ?? snap.ti)) return null;
   const pos = p.pos, starter = (p.ss?.gs || 0) > (p.ss?.gp || 0) / 2;
   let xp = 0;
   if (dr.gp) xp += gameXP(pos, dr, { played: dr.gp, started: dr.gs || 0, won: Math.min(dw, dr.gp) });
@@ -418,7 +422,7 @@ export function careerTick(c, p, team, ti, yr, { awards = [] } = {}) {
   // today's salary), less the checks a suspension cost him
   const lost = p.lostPay || 0, earned0 = next.earned ?? ((next.seasons || []).length * (p.salary || 0) + (snap.tg || 0) * earnedCheck(p.salary));
   r.earned = Math.round((earned0 + dt * earnedCheck(p.salary) - Math.max(0, lost - (snap.lost || 0))) * 1000) / 1000;
-  const out = { ...r, ups: undefined, snap: { yr, ti, ss: copy(p.ss), pss: copy(p.pss), tg, w: team.w || 0, ovr: p.ovr, lost, ...(late ? { late: true } : {}) } };
+  const out = { ...r, ups: undefined, snap: { yr, ti: keep ?? ti, ss: copy(p.ss), pss: copy(p.pss), tg, w: team.w || 0, ovr: p.ovr, lost, ...(late ? { late: true } : {}), ...(keep != null ? { keep, now: ti } : {}) } };
   return { career: out, ups, xp, closed };
 }
 
