@@ -2,7 +2,7 @@ import {rushDescriptor} from './rush48.js';
 import {trackPass} from './interaction45.js';
 // Background raster workers (a small pool: one frame takes tens of milliseconds, and a play asks for a few
 // hundred) with a bounded, cropped cache and complete-clip fallback. One frame of a row in flight at a time.
-const rows=new Map(),LIMIT=128,MAX_BYTES=24*1048576;let profiles,canvas,worker,pool=[],serial=0,errors=0,clock=0;
+const rows=new Map(),LIMIT=256,MAX_BYTES=24*1048576;let profiles,canvas,worker,pool=[],serial=0,errors=0,clock=0;
 const POOL=2;
 const inFlight=r=>pool.some(w=>w.busy?.r===r);
 export const angles45=[-135,-75,-45,0,45,75,135,180];
@@ -23,7 +23,9 @@ function dispatch(w){
  // (what's on screen now first: a row nobody has asked for in a while, a catch from the last play, drops to the
  // back of the queue behind the matchup at the line now, however urgent it was then)
  const prio=r=>clock-r.used>320?0:r.priority;
- let next;for(const r of rows.values())if(r.next<r.count&&!inFlight(r)&&(!next||prio(r)>prio(next)||prio(r)===prio(next)&&r.used>next.used))next=r;
+ // (at the same urgency the row nearest done goes first: a row shows only once it's whole, so half-drawing several
+ // at once shows none of them sooner)
+ let next;for(const r of rows.values())if(r.next<r.count&&!inFlight(r)&&(!next||prio(r)>prio(next)||prio(r)===prio(next)&&(r.next>next.next||r.next===next.next&&r.used>next.used)))next=r;
  if(!next)return;w.busy={r:next,key:++serial};
  const d={...next.d};
  if(next.mode==='trench'){

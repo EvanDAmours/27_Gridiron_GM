@@ -3592,4 +3592,9 @@ export const PATCH_NOTES = [
     "After an incompletion the nearest defensive back reacts, the quarterback shows his frustration after a drop, and a back catches his breath after a long run.",
     "Helmets, visors and gloves pick up light more cleanly.",
   ] },
+  { v: "10.61", date: "2027-01-01", title: "Fix for plays after the snap, and blocks that show up more often", notes: [
+    "Fixed a bug from the last update that broke part of the on-field animation after every snap.",
+    "Run blocking actions (stalk blocks, lead blocks, pulls, sheds and double teams) are now prepared before the snap, so they show up far more often.",
+    "Pass plays now show the quarterback moving in the pocket, receivers' releases and corners turning to run.",
+  ] },
 ];

@@ -253,7 +253,8 @@ function begin(S,cam,teams,opts){
    finish(S,motion,teams,opts,layer.contact,dt,game?.flipped);
    reactions(S,motion,layer.states,layer.contact,dt);
    if(!S.kind)choreography.spaceContest(S,motion,cam.man||1);
-   if(!S.kind&&!replay)trials.update(S,dt,motion);
+   /* (presentation only: a fault in it must never cost the frame its clock or the rest of the update) */
+   if(!S.kind&&!replay)try{trials.update(S,dt,motion)}catch(err){trials.reset();logError(err)}
    lastTime=now;lastVisualAt=t;lastPhase=S.phase;
   }
   if(reset){for(const e of Object.values(S.ents)){const r=layer.states.get(e.key),t=e.side==='off'?teams.user:teams.opp,away=t?.isAway!=null?!!t.isAway:e.side==='def'?!teams.userAway:!!teams.userAway;if(e.p?.face?.career)careerLook(t?.ab,away?'away':'home',e.p);if(!r||!resolve(t?.ab,away?'away':'home',e.p,r.role)){identityOK=false;metrics.identityMismatches++;lastStatus='No bank figure for '+(e.p?.name||e.key)+' ('+(r?.role||'no role')+')';(metrics.unbaked||={})[(t?.ab||'?')+' '+(r?.role||'?')+' #'+(e.p?.num??'?')+' '+(e.p?.name||e.key)+' key '+e.key]=1}}}
@@ -455,6 +456,12 @@ function routeStep(S,e,m,cam,profile){
  if(m.speed<.2&&d===0&&Math.hypot(e.vx,e.vy)<.3)f.pace=0;
  return f;
 }
+// which way a V48A-V53 action is drawn: the line, the releases and the cues between snaps face the other team (each
+// turns within its own motion); the carrier and the quarterback face where they're going
+function trialFacing(g,e,m,S,heading){
+ if(g==='53'||g==='52')return heading??m?.heading??(e.side==='off'?90:-90);
+ return e.side==='off'?90:-90;
+}
 function player(ctx,cam,S,e,team,away){
  if(!frame||frame.S!==S||!team?.ab)return false;
  try{
@@ -463,7 +470,8 @@ function player(ctx,cam,S,e,team,away){
   const id45=id45of(team.ab,kit,e);
   /* V48A-V53 (src/trials): the actions he's likely to need this snap, drawn in the background before the snap */
   const plan45=!S.kind&&(S.phase==='presnap'||S.phase==='live'&&S.t<1)?trials.plan(e.key):null;
-  if(plan45&&(m.planAt45==null||performance.now()-m.planAt45>400)){m.planAt45=performance.now();for(const [g,n,i] of plan45)motionRow45(id45,`trial:${g}:${n}:${i}:${trialRoleOf(g,n,i)}`,visualYaw((e.side==='off'?90:-90)*(cam.fx||1)),{mode:'trial',count:TRIAL_COUNT[g],ball:g==='53'||g==='52',priority:7})}
+  /* (asked for every frame, so the cache keeps them as fresh as what's on screen now, in the facing they'll be drawn in) */
+  if(plan45)for(const [g,n,i,pr] of plan45)motionRow45(id45,`trial:${g}:${n}:${i}:${trialRoleOf(g,n,i)}`,visualYaw(trialFacing(g,e,m,S)*(cam.fx||1)),{mode:'trial',count:TRIAL_COUNT[g],ball:g==='53'||g==='52',priority:pr??7});
   const trial45=!S.kind?trials.get(e.key):null;
   const profile45=byId.get(id45),stepDt45=m.footAt45==null?1/60:Math.max(0,S.t-m.footAt45);
   let step45=m.step45;
@@ -550,11 +558,11 @@ function player(ctx,cam,S,e,team,away){
     const q=originalAction,clip=q.cat+':'+q.variant,options={mode:'event',side:q.handSide,priority:14,plan:q.plan,fx:frame.fx};
     advanced45=motionCell45(id45,clip,visualYaw((q.plan?.heading??q.heading)*frame.fx),q.stage,options);
     if(advanced45){hit={c:advanced45,yaw:visualYaw(q.heading*frame.fx)};a=q;route=false}
-   }else if(trial45&&!a.contact&&!a.event&&!skill&&/^(ready|idle|pocket|back|run|jog|carry|block|look|cheer)$/.test(a.cat)&&!(a.cat==='cheer'&&trial45.group!=='48A')){
-    const g=trial45.group,count=TRIAL_COUNT[g],th=trial45.heading??a.heading??m.heading,view=visualYaw(th*frame.fx);
-    const cell=motionCell45(id45,`trial:${g}:${trial45.name}:${trial45.i}:${trial45.role}`,view,Math.min(count-1,Math.floor(trial45.u*count)),{mode:'trial',count,ball:g==='53'||(g==='52'&&S.ball.holder===e.key),priority:10});
-    if(cell){hit={c:cell,yaw:view};a={cat:'trial45',heading:th};route=false;const tc=metrics.trial45??={};tc[g+':'+trial45.name]=(tc[g+':'+trial45.name]||0)+1;metrics.trialLast=e.key+'|'+g+':'+trial45.name+'|'+trial45.u.toFixed(2)}
-    else trials.wait(e.key);
+   }else if(trial45&&!a.contact&&!a.event&&!skill&&/^(ready|snapReady|idle|pocket|back|run|jog|carry|block|look|cheer)$/.test(a.cat)&&!(a.cat==='cheer'&&trial45.group!=='48A')){
+    const g=trial45.group,count=TRIAL_COUNT[g],th=trial45.heading??trialFacing(g,e,m,S,a.heading),view=visualYaw(th*frame.fx),clip45=`trial:${g}:${trial45.name}:${trial45.i}:${trial45.role}`;
+    const row=motionRow45(id45,clip45,view,{mode:'trial',count,ball:g==='53'||g==='52',priority:10,partial:true}),cell=row?.next===count?row.frames[Math.min(count-1,Math.floor(trial45.u*count))]:null;
+    if(!cell)trials.wait(e.key,row?row.next/count:-1);
+    else{trials.shown(e.key);hit={c:cell,yaw:view};a={cat:'trial45',heading:th};route=false;const tc=metrics.trial45??={};tc[g+':'+trial45.name]=(tc[g+':'+trial45.name]||0)+1;metrics.trialLast=e.key+'|'+g+':'+trial45.name+'|'+trial45.u.toFixed(2)}
    }else if(actor&&a.contact&&pair.cells){
     advanced45=pair.cells[actor];hit={c:advanced45,yaw:pair.yaw};route=false;
    }else if(step45&&['run','jog','carry','idle','ready'].includes(a.cat)&&!a.event&&!skill&&!r.line?.contact&&!/pedal|shuffle|dropback/.test(r.q?.state||'')){
@@ -634,7 +642,7 @@ function entranceActor(ctx,cut){
  const hit=choose(cut.team,p.role,p.bankNumber??p.number,cut.kit,cut.pose||'run',cut.yaw,Math.floor(cut.phase*(cut.pose==="jog"?4:6)));if(!hit)return false;
  const sc=cut.height/(1.76*native.scale);drawFrame(ctx,hit.c,[cut.footX-native.anchorX*sc,cut.footY-native.anchorY*sc,native.width*sc,native.height*sc]);return true;
 }
-export const hybrid={stageCast,prepareCareer,prewarmCareer,prepareEntrance,entranceActor,canEnter:(team,kit,pid)=>enabled&&loaded&&byId.has([team,kit,pid].join('|')),scenePerson:(...args)=>enabled&&loaded&&drawScenePerson(...args),snapBall:S=>frame?.S===S?frame.snap:null,kickAge:S=>S&&frame?.S===S&&S.kind==='fg'?motion.get('K')?.exit?.age:0,shift:(S,e)=>frame?.S===S?motion.get(e.key)?.shift:null,init,addCustom,begin,player,sideline,hasTeam:(team,away)=>enabled&&loaded&&activeKits.has(team?.ab+'|'+(away?'away':'home')),attach:g=>{resetBags();resetLight();game=g;layer.reset();motion.clear();choreography.reset();frame=null;lastState=null;lastTime=null;lastMode='';lastVisualAt=0},set(v){enabled=v;frame=null},get enabled(){return enabled},metrics:()=>({...metrics,trialStarts:{...trials.started},trialDropped:{...trials.dropped},...strideStats(),...motionStats45(),...scenePeopleMetrics(),actionCounts:{...metrics.actionCounts},missingKeys:{...metrics.missingKeys},decodedMiB:+metrics.decodedMiB.toFixed(2),dynamicFrames:0,pending:0,lastStatus,estimatedDynamicMiB:0})};
+export const hybrid={stageCast,prepareCareer,prewarmCareer,prepareEntrance,entranceActor,canEnter:(team,kit,pid)=>enabled&&loaded&&byId.has([team,kit,pid].join('|')),scenePerson:(...args)=>enabled&&loaded&&drawScenePerson(...args),snapBall:S=>frame?.S===S?frame.snap:null,kickAge:S=>S&&frame?.S===S&&S.kind==='fg'?motion.get('K')?.exit?.age:0,shift:(S,e)=>frame?.S===S?motion.get(e.key)?.shift:null,init,addCustom,begin,player,sideline,hasTeam:(team,away)=>enabled&&loaded&&activeKits.has(team?.ab+'|'+(away?'away':'home')),attach:g=>{resetBags();resetLight();game=g;layer.reset();motion.clear();choreography.reset();frame=null;lastState=null;lastTime=null;lastMode='';lastVisualAt=0},set(v){enabled=v;frame=null},get enabled(){return enabled},metrics:()=>({...metrics,trialStarts:{...trials.started},trialDropped:{...trials.dropped},trialUnseen:{...trials.unseen},trialWhy:{...trials.why},...strideStats(),...motionStats45(),...scenePeopleMetrics(),actionCounts:{...metrics.actionCounts},missingKeys:{...metrics.missingKeys},decodedMiB:+metrics.decodedMiB.toFixed(2),dynamicFrames:0,pending:0,lastStatus,estimatedDynamicMiB:0})};
 globalThis.__hybridPaint=hybrid;
 
 function contactProfiles45(car,def,view,teams){

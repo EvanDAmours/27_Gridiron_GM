@@ -15,15 +15,15 @@ export const trialRole=(g,k,i)=>DUR[g+':'+k]?.roles[i];
 const hash=s=>{let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0)/4294967296};
 const hyp=(x,y)=>Math.hypot(x,y);
 const LINE=['LT','LG','C','RG','RT'];
-const WAIT={'48A':2.5,'52':.5,'49':.45,'50':.2,'53':.15};
+const WAIT={'48A':2.5,'52':.5,'49':.45,'50':.2,'53':.15},WAIT_FOR={'49:stalk':1.1,'49:lead':.7,'49:double':.6};
 // the receiver's release against the man over him: a jam when he's pressed, else one of four, fixed per play
 function releasePick(k,play,e,d){const gap=hyp(d.x-e.x,d.y-e.y);if(gap>3.2)return null;return gap<1.6?'jam':['split','hesitate','swipe','dip'][Math.floor(hash(k+':'+play)*4)]}
 
 export class TrialDirector{
  constructor(){this.reset()}
- reset(){this.started??={};this.dropped??={};this.plans=new Map();this.active=new Map();this.done=new Set();this.clock=0;this.phase=null;this.play=0;this.seen=new WeakSet();this.turn=new Map();this.hold=new Map()}
+ reset(){this.started??={};this.dropped??={};this.unseen??={};this.why??={};this.plans=new Map();this.active=new Map();this.done=new Set();this.clock=0;this.phase=null;this.play=0;this.seen=new WeakSet();this.turn=new Map();this.hold=new Map()}
  // what this player shows now: {group,name,i,role,u,heading} or null
- get(key){const a=this.active.get(key);if(!a)return null;const u=(this.clock-a.t0)/a.dur;if(u<0)return null;if(u>=a.cut){this.active.delete(key);return null}return {...a,u:Math.min(.999,u)}}
+ get(key){const a=this.active.get(key);if(!a)return null;const u=(this.clock-a.t0)/a.dur;if(u<0)return null;if(u>=a.cut){this.active.delete(key);if(!a.shown){const n=a.group+':'+a.name;this.unseen[n]=(this.unseen[n]||0)+1}return null}return {...a,u:Math.min(.999,u)}}
  start(key,group,name,i,{heading=null,cut=1,delay=0,once=true,speed=1}={}){
   const id=key+':'+group+':'+name;if(once&&this.done.has(id))return false;
   const cur=this.active.get(key);if(cur&&this.clock-cur.t0<cur.dur*cur.cut)return false;
@@ -33,26 +33,27 @@ export class TrialDirector{
  stop(key){this.active.delete(key)}
  // its frames aren't baked yet: hold it at its first frame a moment (long for a pre-snap cue, a blink for a move
  // that answers the play), then let it go rather than show it late
- wait(key){const a=this.active.get(key);if(!a)return;a.req??=a.t0;if(this.clock-a.req<(WAIT[a.group]??.2))a.t0=this.clock;else{this.active.delete(key);this.dropped[a.group+':'+a.name]=(this.dropped[a.group+':'+a.name]||0)+1}}
+ shown(key){const a=this.active.get(key);if(a)a.shown=true}
+ wait(key,baked=-1){const a=this.active.get(key);if(!a)return;a.baked=baked;a.req??=a.t0;if(this.clock-a.req<(WAIT_FOR[a.group+':'+a.name]??WAIT[a.group]??.2))a.t0=this.clock;else{this.active.delete(key);a.shown=true;this.dropped[a.group+':'+a.name]=(this.dropped[a.group+':'+a.name]||0)+1;const w=a.baked<0?'none':a.baked<.5?'low':'high';this.why[w]=(this.why[w]||0)+1}}
  // the actions a player is likely to need this snap, so their frames are drawn before the ball is snapped
  plan(key){return this.plans.get(key)||null}
  update(S,dt,motion){
   if(!S||S.kind)return;
   if(!this.seen.has(S)){this.seen.add(S);this.active.clear();this.plans.clear();this.done.clear();this.turn.clear();this.hold.clear();this.play++}
-  this.clock+=dt;
+  this.clock+=dt;const E=S.ents;
   if(S.phase!==this.phase){
    // the snap cancels every pre-snap cue at once; a new phase never inherits a reaction from the last one
    if(this.phase==='presnap'||S.phase==='presnap')this.active.clear();
    if(this.phase==='presnap'&&S.phase==='live'){this.plans.clear();this.planSnap(S,E)}
    this.phase=S.phase;this.phaseAt=this.clock;
   }
-  const E=S.ents,since=this.clock-this.phaseAt;
+  const since=this.clock-this.phaseAt;
   if(S.phase==='presnap'){this.presnap(S,E,since);if(!this.plans.size)this.planSnap(S,E)}
   else if(S.phase==='live'||S.phase==='carry')this.live(S,E,dt);
   else if(S.phase==='done'||S.phase==='tackle'||S.phase==='fall')this.after(S,E,motion,since);
  }
  planSnap(S,E){
-  const add=(k,g,n,i)=>{if(!E[k])return;const l=this.plans.get(k)||[];if(!l.some(q=>q[0]===g&&q[1]===n&&q[2]===i))l.push([g,n,i]);this.plans.set(k,l)};
+  const add=(k,g,n,i,pr=7)=>{if(!E[k])return;const l=this.plans.get(k)||[];if(!l.some(q=>q[0]===g&&q[1]===n&&q[2]===i))l.push([g,n,i,pr]);this.plans.set(k,l)};
   const isPass=S.call?.startsWith('pass');
   if(isPass)for(const n of ['scan','climb','protect','shuffle'])add('QB','52',n,0);
   for(const k of new Set(['RB',S.careerKey,S.userRoute].filter(Boolean)))for(const n of ['lower','lean','jumpcut'])add(k,'53',n,0);
@@ -61,10 +62,15 @@ export class TrialDirector{
   for(const k of LINE)if(E[k]?.pull||R?.pull&&k===(side>0?'LG':'RG'))add(k,'49','pull',0);
   if(!isPass&&Math.abs(lane)>10){const o=lane<0?'LT':'RT',d=lane<0?'DL0':'DL3';if(E[o]&&E[d]){add(o,'49','reach',0);add(d,'49','reach',1)}}
   if(!isPass){
-   for(const k of ['X','Z']){const d=S.cover?.[k]||(k==='X'?'CB0':'CB1');if(E[k]&&E[d]){add(k,'49','stalk',0);add(d,'49','stalk',1)}}
+   for(const k of ['X','Z']){const d=E[k]?.assign||S.cover?.[k]||(k==='X'?'CB0':'CB1');if(E[k]&&E[d]){add(k,'49','stalk',0,8);add(d,'49','stalk',1,8)}}
    if(E.TE)add('TE','49','lead',0);
-   const vs=S.olVs||{};for(const [d,o] of Object.entries(vs)){if(!E[d]||!E[o])continue;if((o==='LT'||o==='RT')&&Math.abs(S.lane||0)>10&&Math.sign(S.lane)===Math.sign(E[o].y)){add(o,'49','reach',0);add(d,'49','reach',1)}
-    if((S.drive?.[d]||0)>1.5){add(o,'49','pancake',0);add(d,'49','pancake',1)}else if((S.drive?.[d]||0)<-.2){add(o,'49','shed',0);add(d,'49','shed',1)}}
+   // (from the pile speeds the snap just drew: the strongest push climbs to the linebacker first, the weakest
+   // gives up the shed; only the likeliest of each, so the painters aren't drawing what won't happen)
+   const vs=Object.entries(S.olVs||{}).filter(([d,o])=>E[d]&&E[o]).map(([d,o])=>[d,o,S.drive?.[d]||0]).sort((a,b)=>b[2]-a[2]);
+   const top=vs.find(q=>q[2]>0),low=vs[vs.length-1];
+   for(const [d,o,dr] of vs)if(dr>1.1){add(o,'49','pancake',0,8);add(d,'49','pancake',1,8)}
+   if(top){add(top[1],'49','double',2,7);add(top[0],'49','double',1,6)}
+   if(low&&low[2]<.3){add(low[1],'49','shed',0,low[2]<-.2?8:6);add(low[0],'49','shed',1,low[2]<-.2?8:6)}
   }else for(const k of ['X','Z','SLOT']){const d=S.cover?.[k];if(E[d]&&!S.zone?.[d])add(d,'50','hips',1)}
  }
  // V48A: the pre-snap cues, staggered per player and play, each once, and only while he's set at the line
@@ -94,11 +100,13 @@ export class TrialDirector{
    for(const k of LINE){const o=E[k];if(!o)continue;
     if(o.pull&&S.t<1.6)this.start(k,'49','pull',0,{cut:.85});
     const mine=Object.keys(S.olVs||{}).find(d=>(S.olVs||{})[d]===k),dl=mine&&E[mine];
-    if(dl&&(S.drive?.[mine]||0)>1.5&&S.t>.7)this.start(k,'49','pancake',0)&&this.start(dl.key,'49','pancake',1);
-    else if(dl&&dl.mode==='free'&&(S.drive?.[mine]||0)<-.2&&hyp(dl.x-o.x,dl.y-o.y)<2)this.start(dl.key,'49','shed',1)&&this.start(k,'49','shed',0);
+    const dr=S.drive?.[mine]||0;
+    if(o.climbed&&dl){this.start(k,'49','double',2,{cut:.9});this.start(dl.key,'49','double',1,{cut:.6});const lb=E[o.assign];if(lb&&/^LB/.test(lb.key))this.start(lb.key,'49','double',3,{cut:.8})}
+    else if(dl&&dr>1.1&&S.t>.9)this.start(k,'49','pancake',0)&&this.start(dl.key,'49','pancake',1);
+    else if(dl&&dl.mode==='free'&&!(dl.heldUntil>S.t)&&hyp(dl.x-o.x,dl.y-o.y)<2.4)this.start(dl.key,'49','shed',1)&&this.start(k,'49','shed',0);
     else if(dl&&(k==='LT'||k==='RT')&&Math.abs(S.lane||0)>10&&Math.sign(S.lane)===Math.sign(o.y)&&S.t<1)this.start(k,'49','reach',0)&&this.start(dl.key,'49','reach',1);
    }
-   for(const k of ['X','Z','SLOT']){const e=E[k];if(!e||e.mode!=='block')continue;const d=E[e.blocking];if(d&&hyp(d.x-e.x,d.y-e.y)<1.8)this.start(k,'49','stalk',0)&&this.start(d.key,'49','stalk',1)}
+   for(const k of ['X','Z','SLOT']){const e=E[k];if(!e||e.mode!=='block')continue;const d=E[e.blocking||e.assign];if(d&&hyp(d.x-e.x,d.y-e.y)<2.4)this.start(k,'49','stalk',0)&&this.start(d.key,'49','stalk',1)}
    const te=E.TE;if(te&&te.assign&&te.mode==='block'&&S.t<1.5)this.start('TE','49','lead',0,{cut:.8});
   }
   // V50: the release off the line against the man over him, for the first strides only (then the live stride)
