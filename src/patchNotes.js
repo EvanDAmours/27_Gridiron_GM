@@ -3650,4 +3650,9 @@ export const PATCH_NOTES = [
     "Above the table: his Heisman Trophy years, national championships, position awards, All-American years and conference titles.",
     "The same page in your own Hall of Fame shows it too.",
   ] },
+  { v: "10.71", date: "2027-01-01", title: "Suspensions are served, and your contract is always your call", notes: [
+    "A suspended career player who gets cut serves his games with his next club. While he is unsigned the games no longer count down. This applies whether he signs after waiting, after rehab or from the offers card, and the signing news says how many games he still owes.",
+    "When your career player's contract runs out, no club re-signs him for you. If the season moves on before you pick an offer, the offers card comes up, with his own club's offer on it, and you choose or retire.",
+    "The retirement page has a Time missed tab: every injury and suspension with when, why and for how long, plus the weeks hurt, games suspended and pay lost.",
+  ] },
 ];

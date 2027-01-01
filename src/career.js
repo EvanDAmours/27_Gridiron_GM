@@ -637,9 +637,13 @@ export function retireCareer(c, me, yr, teamAb, awards = [], ended = null) {
   const { career: closed } = closeSeason(c, awards), score = hofScore(closed);
   // (it ended off the field: no Hall of Fame for that, whatever he did on it)
   // (ended: { text, fate: "died" | "jail", born, home }: how it ended off the field)
-  if (ended) return { ...closed, retired: { yr, age: me?.age ?? null, team: teamAb, ovr: me?.ovr ?? null, num: me?.num ?? null, score, verdict: ended.fate === "died" ? "Gone too soon" : "Banned from the league", hof: false, ended: ended.text, fate: ended.fate, born: ended.born || null, home: ended.home || null } };
-  return { ...closed, retired: { yr, age: me?.age ?? null, team: teamAb, ovr: me?.ovr ?? null, num: me?.num ?? null, score, verdict: score >= 45 ? hofVerdict(score) : "Made it to the league", hof: score >= 85 } };
+  if (ended) return { ...closed, retired: { yr, age: me?.age ?? null, team: teamAb, ovr: me?.ovr ?? null, num: me?.num ?? null, ...missedOf(me), score, verdict: ended.fate === "died" ? "Gone too soon" : "Banned from the league", hof: false, ended: ended.text, fate: ended.fate, born: ended.born || null, home: ended.home || null } };
+  return { ...closed, retired: { yr, age: me?.age ?? null, team: teamAb, ovr: me?.ovr ?? null, num: me?.num ?? null, ...missedOf(me), score, verdict: score >= 45 ? hofVerdict(score) : "Made it to the league", hof: score >= 85 } };
 }
+
+// his suspensions (careerCharacter.js incidents) and the game checks they cost him, kept when he retires
+// (the player record goes; the retirement page's Time missed reads these)
+const missedOf = (me) => ((me?.incidents || []).length || me?.lostPay ? { incidents: (me.incidents || []).map((x) => ({ ...x })), lostPay: me.lostPay || 0 } : {});
 
 // ---------- the farewell press conference ----------
 // the club that signed him out of rehab (careerCut.js): kept on the career when he signs; a career that

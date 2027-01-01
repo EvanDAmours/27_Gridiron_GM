@@ -9,10 +9,11 @@ import { contractOffers, cutLanding, roleAt } from "./career.js";
 // that calls at all (the injuries scare some off: careerDurability.js landChance). Nobody at all: the
 // club with the room that fits him best still calls, so a player who's still good enough always has a
 // choice to make, even if it's one club or retiring.
-export function releaseOffers(c, p, teams, fromTi, { room = () => Infinity, min = 0.8, yr = 0, rand = Math.random, keep = () => true, last = true } = {}) {
+// own: his deal ran out (not a release): his club can make an offer too
+export function releaseOffers(c, p, teams, fromTi, { room = () => Infinity, min = 0.8, yr = 0, rand = Math.random, keep = () => true, last = true, own = false } = {}) {
   if (!c || !p) return [];
   const all = contractOffers(c, p, teams, fromTi, rand, { room, min, yr });
-  const out = all.filter((o) => !o.own && o.ti !== fromTi && keep(o));
+  const out = all.filter((o) => (own ? o.own || o.ti !== fromTi : !o.own && o.ti !== fromTi) && (o.own || keep(o)));
   out.why = all.why || [];
   if (!out.length && last) {
     const l = cutLanding(c, p, teams, fromTi, { room, min });
@@ -22,6 +23,6 @@ export function releaseOffers(c, p, teams, fromTi, { room = () => Infinity, min 
 }
 
 // the record while he weighs the offers: held off every roster and off the market list
-export function freeAgentRecord(p, fromTi, { yr, sp, why = null } = {}) {
-  return { yr, sp, from: fromTi, why, list: null, p: { ...p, cutFor: undefined, contract: 0, salary: 0 } };
+export function freeAgentRecord(p, fromTi, { yr, sp, why = null, expired = false } = {}) {
+  return { yr, sp, from: fromTi, why, expired, list: null, p: { ...p, cutFor: undefined, contract: 0, salary: 0 } };
 }

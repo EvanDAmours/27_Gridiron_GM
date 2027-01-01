@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { releaseOffers, freeAgentRecord } from "../src/careerRelease.js";
 import { newCareer } from "../src/career.js";
 import { cutCheck } from "../src/careerDurability.js";
-import { capCompliance } from "../src/offseason.js";
+import { capCompliance, openFreeAgency } from "../src/offseason.js";
 
 const qb = (id, ovr, extra = {}) => ({ id, name: `QB ${id}`, pos: "QB", ovr, age: 27, salary: 1, contract: 2, ...extra });
 const club = (ab, ovrs) => ({ ab, roster: ovrs.map((o, i) => qb(`${ab}${i}`, o)) });
@@ -42,4 +42,18 @@ test("AI cap cuts never take the Career Mode player: his club's call on him is h
   capCompliance([t], pool, -1, { capSpace: (x) => 100 - x.roster.reduce((s, p) => s + (p.salary || 0), 0), yr: 2033 });
   assert.ok(t.roster.some((p) => p.id === "me"), "still on the roster");
   assert.ok(!pool.some((p) => p.id === "me"));
+});
+
+test("his deal runs out: no club re-signs him for you, and his own club can offer on the card", () => {
+  const me = qb("me", 88, { career: true, contract: 1, salary: 5, age: 27 });
+  const t = { ab: "PIT", roster: [me, ...Array.from({ length: 45 }, (_, i) => qb(`p${i}`, 60, { pos: i % 2 ? "WR" : "LB", contract: 3 }))] };
+  for (let k = 0; k < 20; k++) {
+    const r = openFreeAgency([JSON.parse(JSON.stringify(t))], -1, 2033, () => 0.01);
+    assert.ok(!r.teams[0].roster.some((p) => p.id === "me"), "not re-signed, optioned or tagged by the AI");
+    assert.ok(r.pool.some((p) => p.id === "me"), "he's a free agent: the offers card picks it up");
+  }
+  const c = { ...newCareer({ name: "A", key: "QB", pid: "me", yr: 2026 }), trust: 70 };
+  const o = releaseOffers(c, me, [club("PIT", [60]), club("DET", [70]), club("NYJ", [65])], 0, { room: () => 40, yr: 2033, rand: seeded(), own: true });
+  assert.ok(o.some((x) => x.own && x.ti === 0), "his club's offer is there");
+  assert.ok(!releaseOffers(c, me, [club("PIT", [60]), club("DET", [70])], 0, { room: () => 40, yr: 2033, rand: seeded() }).some((x) => x.ti === 0), "a release: not the club that cut him");
 });

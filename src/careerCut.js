@@ -42,7 +42,7 @@ export function cutOffer(key, me, club, { min = 0.8, share = 0.4 } = {}) {
 
 // rehab: the player he comes back as (20 overall lower, healthy, clean, his suspension wiped)
 export function rehabPlayer(p) {
-  const out = { ...p, ovr: clamp((p.ovr || 60) - REHAB_OVR, 40, 99), injured: 0, injWk: 0, injType: null, suspended: false, suspWksLeft: null, cutFor: undefined };
+  const out = { ...p, ovr: clamp((p.ovr || 60) - REHAB_OVR, 40, 99), injured: 0, injWk: 0, injType: null, cutFor: undefined }; // (a suspension isn't wiped: the games he owes are served with his next club)
   if (p.posAttrs) out.posAttrs = Object.fromEntries(Object.entries(p.posAttrs).map(([k, v]) => [k, typeof v === "number" ? clamp(v - REHAB_OVR, 30, 99) : v]));
   if (p.character) { const { drug, relapse, ...rest } = p.character; out.character = { ...rest, rehab: true }; void drug; void relapse; }
   return out;

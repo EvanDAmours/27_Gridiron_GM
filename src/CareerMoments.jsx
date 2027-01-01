@@ -306,8 +306,8 @@ export function WakeUpCall({ career, team, yr, onPick }) {
           </div>
         </div>
         <div style={{ padding: narrow ? 10 : 14, display: "grid", gridTemplateColumns: narrow ? "1fr 1fr" : "1fr 1fr", gap: 8, overflowY: "auto" }}>
-          {card("Go to rehab", young ? "HIS BEST SHOT" : null, [`The rest of the ${yr} season off`, "Back next year, clean and healthy, with a long career ahead", `${ovr} overall drops to ${Math.max(40, ovr - 20)}${pts ? `, and his ${pts} banked skill point${pts === 1 ? "" : "s"} are gone` : ""}`, "Likely a backup: he earns his way back up"], () => onPick("rehab"), "rehab")}
-          {card("Keep playing", null, ["Chase the rings and the money now", `Only a club that badly needs a ${p.pos || "starter"} calls, and not right away`, "One-year deals, well under his market", "The habit stays: another suspension is likelier"], () => onPick("play"), "play")}
+          {card("Go to rehab", young ? "HIS BEST SHOT" : null, [`The rest of the ${yr} season off`, "Back next year, clean and healthy, with a long career ahead", `${ovr} overall drops to ${Math.max(40, ovr - 20)}${pts ? `, and his ${pts} banked skill point${pts === 1 ? "" : "s"} are gone` : ""}`, p.suspended && p.suspWksLeft > 0 ? `Still owes ${p.suspWksLeft} game${p.suspWksLeft === 1 ? "" : "s"} of his suspension when he signs` : "Likely a backup: he earns his way back up"], () => onPick("rehab"), "rehab")}
+          {card("Keep playing", null, ["Chase the rings and the money now", `Only a club that badly needs a ${p.pos || "starter"} calls, and not right away`, p.suspended && p.suspWksLeft > 0 ? `Serves his ${p.suspWksLeft} game${p.suspWksLeft === 1 ? "" : "s"} once he signs: the clock stops while he is unsigned` : "One-year deals, well under his market", "The habit stays: another suspension is likelier"], () => onPick("play"), "play")}
         </div>
       </div>
     </div>);
@@ -327,7 +327,7 @@ export function FreeAgentOffers({ career, TEAMS, yr, onSign, onRetire }) {
       <div style={{ width: "100%", maxWidth: 600, maxHeight: "100%", display: "flex", flexDirection: "column", background: "#fff", boxShadow: "0 0 0 4px #111, 8px 8px 0 4px #0a1f6b", animation: "ggmPop .25s steps(4) both", fontFamily: SANS }}>
         <div style={{ background: "#14532d", padding: short ? "8px 12px" : "12px 14px", boxShadow: "inset 0 -4px 0 #111", flex: "none" }}>
           <Pix text="FREE AGENT" px={short || narrow ? 3 : 4} color="#ffd166" shadow="#000" />
-          <div style={{ fontFamily: SERIF, fontSize: 14, color: "#dcfce7", marginTop: 4, lineHeight: 1.3 }}>{from ? `The ${from.name} let ${p.name} go.` : `${p.name} is a free agent.`} {p.ovr} OVR {p.pos}, {age}. {list.length ? `${list.length === 1 ? "One club wants" : `${list.length} clubs want`} him. Pick one, or hang them up.` : "The phones are quiet."}</div>
+          <div style={{ fontFamily: SERIF, fontSize: 14, color: "#dcfce7", marginTop: 4, lineHeight: 1.3 }}>{K.expired && from ? `${p.name}'s deal with the ${from.name} is up.` : from ? `The ${from.name} let ${p.name} go.` : `${p.name} is a free agent.`} {p.ovr} OVR {p.pos}, {age}.{p.suspended && p.suspWksLeft > 0 ? ` He owes ${p.suspWksLeft} game${p.suspWksLeft === 1 ? "" : "s"} of his suspension, served with his new club.` : ""} {list.length ? `${list.length === 1 ? "One club wants" : `${list.length} clubs want`} him. Pick one, or hang them up.` : "The phones are quiet."}</div>
         </div>
         <div style={{ padding: short ? "6px 10px 8px" : "10px 12px 12px", overflowY: "auto", display: "flex", flexDirection: "column", gap: short ? 5 : 7 }}>
           {!K.list && <div style={{ fontFamily: SERIF, fontSize: 14 }}>His agent is making calls...</div>}
@@ -335,10 +335,10 @@ export function FreeAgentOffers({ career, TEAMS, yr, onSign, onRetire }) {
             <div key={o.ti} style={{ display: "flex", alignItems: "center", gap: 8, padding: short ? "4px 8px" : "6px 8px", background: "#f6f4ea", boxShadow: "inset 0 0 0 2px #d6cc9c" }}>
               <PixelLogo ab={T.ab} size={short ? 26 : 32} />
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontWeight: 800, fontSize: 14, color: INK }}>{T.city} {T.name}</div>
+                <div style={{ fontWeight: 800, fontSize: 14, color: INK }}>{T.city} {T.name}{o.own ? <span style={{ fontSize: 11, fontWeight: 800, color: "#14532d", background: "#bbf7d0", padding: "1px 5px", marginLeft: 6 }}>HIS CLUB</span> : null}</div>
                 <div style={{ fontFamily: SERIF, fontSize: 13, color: "#444", lineHeight: 1.25 }}>{o.yrs} yr{o.yrs > 1 ? "s" : ""}, ${o.sal}M a year. {o.perks?.some((k) => k.id === "start") ? "Starting job promised" : `${ROLE_TXT[o.role] || "Backup"}${o.role !== "starter" && o.ahead ? ` behind ${o.ahead}` : ""}`}.{(o.perks || []).filter((k) => k.id !== "start").map((k) => ` ${perkText(k)}.`).join("")}</div>
               </div>
-              <button type="button" className="ez-btn" onClick={() => onSign(i)} style={{ flex: "none", border: 0, cursor: "pointer", background: "#1d4ed8", color: "#fff", fontWeight: 800, fontSize: 14, padding: short ? "6px 12px" : "8px 14px", boxShadow: "inset 0 -3px 0 #0a1f6b" }}>Sign</button>
+              <button type="button" className="ez-btn" onClick={() => onSign(i)} style={{ flex: "none", border: 0, cursor: "pointer", background: "#1d4ed8", color: "#fff", fontWeight: 800, fontSize: 14, padding: short ? "6px 12px" : "8px 14px", boxShadow: "inset 0 -3px 0 #0a1f6b" }}>{o.own ? "Re-sign" : "Sign"}</button>
             </div>); })}
           {(K.agent || []).length > 0 && <div style={{ fontFamily: SERIF, fontSize: 12, color: "#555", lineHeight: 1.3 }}><b style={{ color: INK }}>His agent: </b>{K.agent.join(" ")}</div>}
           <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>

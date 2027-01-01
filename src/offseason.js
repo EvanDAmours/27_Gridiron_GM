@@ -91,7 +91,7 @@ export function openFreeAgency(teams, ui, yr, rand = Math.random, { cap = league
     for (const p of expiring.sort((a, b) => core(b) - core(a) || b.ovr - a.ovr)) {
       // A first-round pick finishing his rookie deal: the club picks up his fifth-year option
       // if he became a solid starter (a set price, one more year).
-      if (i !== ui && optionEligible(p, yr) && aiTakesOption(p) && !isFranchisePlayer(p)) {
+      if (i !== ui && !p.career && optionEligible(p, yr) && aiTakesOption(p) && !isFranchisePlayer(p)) {
         const salary = optionPrice(teams, p, cap);
         if (payroll + salary <= cap) {
           roster.push({ ...freshDeal(p), sb: 0, contract: 1, salary, opt5: true, cy }); // a new one-year deal: the rookie deal (and its bonus) is done
@@ -112,7 +112,7 @@ export function openFreeAgency(teams, ui, yr, rand = Math.random, { cap = league
       // A franchise player goes further: the club cuts whoever it takes (never another franchise
       // player), and if he still doesn't fit it tags him anyway and sorts the cap out later.
       const star = isCore(p);
-      if (i !== ui && (keep >= 0.95 || star) && payroll + salary > limit) {
+      if (i !== ui && !p.career && (keep >= 0.95 || star) && payroll + salary > limit) {
         const cuts = roster.filter((q) => !q.career && (star ? !isCore(q) && q.ovr < p.ovr : q.ovr < 80)).sort((a, b) => (b.salary || 0) - (a.salary || 0)).slice(0, star ? 12 : 5);
         for (const q of cuts) {
           if (payroll + salary <= limit || roster.length <= 30) break;
@@ -121,7 +121,7 @@ export function openFreeAgency(teams, ui, yr, rand = Math.random, { cap = league
           pool.push({ ...q, contract: 0, cy, formerTeam: i, gl: [], av: 0 });
         }
       }
-      if (i !== ui && (star || (rand() < keep && payroll + salary <= limit))) {
+      if (i !== ui && !p.career && (star || (rand() < keep && payroll + salary <= limit))) { // (never the Career Mode player: his next deal is always his to sign, careerRelease.js)
         // A franchise player who still doesn't fit a long-term deal gets the franchise tag.
         const tag = star && payroll + salary > limit && !tagged;
         const deal = tag ? { ...freshDeal(p), sb: 0, contract: 1, salary: tagPrice(teams, p, cap), ftag: true, tagYr: yr, cy } : (() => { const y = faYears(p, rand); return { ...freshDeal(p), contract: y, salary, ...aiTerms(salary, y, cy, { cap, minSal: leagueMin(), rand }), cy }; })(); // a star in his prime gets a long deal, a veteran a short one; structured like real deals (contractSchedule.js)

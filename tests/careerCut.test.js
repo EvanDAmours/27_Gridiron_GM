@@ -31,11 +31,12 @@ test("cut: the record holds him off the market, the call is slim early and bette
   assert.equal(cutOffer("QB", me, { ti: 3, have: 2 }, { min: 0.8 }).sal, 2, "never more than the room they have");
 });
 
-test("rehab: 20 overall and his banked points gone, healthy, clean, back next year", () => {
+test("rehab: 20 overall and his banked points gone, healthy, clean, back next year, still owing his games", () => {
   const p = rehabPlayer({ ...me, injured: 3, injType: "Hamstring" });
   assert.equal(p.ovr, 99 - REHAB_OVR);
   assert.deepEqual(p.posAttrs, { accuracy: 75, armStr: 79, touch: 70 });
-  assert.equal(p.injured, 0); assert.equal(p.suspended, false); assert.equal(p.suspWksLeft, null);
+  assert.equal(p.injured, 0);
+  assert.equal(p.suspended, true); assert.equal(p.suspWksLeft, 4, "rehab doesn't wipe a suspension: he serves it with his next club");
   assert.equal(p.character.drug, undefined); assert.equal(p.character.rehab, true);
   const c = rehabCareer({ name: "Von Witten", points: 37, character: { drug: "codeine" }, cut: cutRecord(me, 6, { yr: 2031, wk: 10, sp: "regular" }) }, 2031);
   assert.equal(c.points, 0); assert.equal(c.cut.choice, "rehab"); assert.equal(c.cut.back, 2032);
