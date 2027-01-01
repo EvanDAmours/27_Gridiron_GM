@@ -3609,4 +3609,8 @@ export const PATCH_NOTES = [
     "Ball carriers: a stiff arm that wins shows the arm extension with the tackler taking it, and the dead-leg, stutter, skinny-through-the-gap and jump-cut moves fire from how the runner actually moves. The quarterback's reading poses in the pocket can now carry his footwork set too.",
     "The player drawings are built about 40 percent faster, with the same picture: the painter no longer creates throwaway data for every pixel, and curved parts get only as many facets as a sprite at field size can show. More of the new animations are finished in time to be seen, and phones spend less effort on it.",
   ] },
+  { v: "10.64", date: "2027-01-01", title: "Suspensions count playoff games", notes: [
+    "A suspension now counts playoff games, as it does in the NFL. Before, only regular-season weeks counted, so a player suspended late in the season sat out every playoff game while the Home screen still said he had one week left. Now a three-game suspension with two regular-season games to go costs him the Wild Card game, and he is back for the Divisional round. A first-round bye does not count.",
+    "The Home screen gives what is left of a suspension in games rather than weeks. If the season ends before it is served, the rest carries into next season.",
+  ] },
 ];

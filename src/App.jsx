@@ -156,7 +156,7 @@ const SuperBowlWin = lazyScreen(() => import("./SuperBowlWin.jsx")); // the mome
 const WeekHub = lazyScreen(() => import("./WeekHub.jsx")); // Week Prep, loaded when first opened
 import { SUPER_BOWLS, sbName, sbNumber, sbSite, SB_SITE_CLUB } from "./data/superbowls.js";
 import { weeklyStories } from "./stories.js";
-import { leagueDrama, offFieldWeek, isFictional } from "./drama.js";
+import { leagueDrama, offFieldWeek, isFictional, serveSuspensions } from "./drama.js";
 import { applyDisplay, getDisplay, DISPLAYS } from "./display.js";
 import { offseasonSnapshot, offseasonStories } from "./offseasonNews.js";
 import { wireFromLog, wireFromSignings, addToWire } from "./transactions.js";
@@ -1099,6 +1099,8 @@ if(nw>=18){setSp("playoffs");const seedConf=(conf)=>nflSeeds(nt.map(t=>({...t,c:
       rr.push({h:a,a:b,hs,as,w:hs>as?a:b,boxH:r.boxH,boxA:r.boxA});});
     // A week of recovery for everyone between rounds.
     tickInjuries(nt,18+pb.rd,ui);
+    // Playoff games count toward a suspension, as in the NFL (a bye doesn't): a man suspended late in the season sits the rest of it here, not the whole postseason.
+    serveSuspensions(nt,new Set(rr.flatMap(g=>[g.h,g.a])),ui);
     // Standout playoff games (and the Super Bowl MVP) are remembered for next year's growth.
     {const _fin=rr.length===1&&(!pb.seeds||pb.rd===4);const _g=rr[0];const _m=_fin&&_g?superBowlMvp(_g.w===_g.h?_g.boxH:_g.boxA,_g.w):null;const _st=stampPlayoffs(nt,rr,yr,pb.rd,_m?String(_m.pid):null);_st.forEach((t,i)=>{nt[i]=t;});}
     setTeams(nt);
