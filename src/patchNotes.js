@@ -3613,4 +3613,10 @@ export const PATCH_NOTES = [
     "A suspension now counts playoff games, as it does in the NFL. Before, only regular-season weeks counted, so a player suspended late in the season sat out every playoff game while the Home screen still said he had one week left. Now a three-game suspension with two regular-season games to go costs him the Wild Card game, and he is back for the Divisional round. A first-round bye does not count.",
     "The Home screen gives what is left of a suspension in games rather than weeks. If the season ends before it is served, the rest carries into next season.",
   ] },
+  { v: "10.65", date: "2027-01-01", title: "Time missed, on the Career tab", notes: [
+    "The Career tab has a Time missed card: every injury and suspension your player has had, newest first, with the season and week (or playoff round) it happened, why, and how many weeks or games it cost him.",
+    "Suspensions say what they were for: a failed drug test (the substance, and which strike it was) or an arrest. Injuries say whether he went on injured reserve and whether it cost him overall rating for good. The one he is out with right now is marked, with what is left.",
+    "Totals across the top: injuries, weeks hurt, games suspended and the pay suspensions cost him.",
+    "Injuries from before this version show their season but not the week they happened.",
+  ] },
 ];

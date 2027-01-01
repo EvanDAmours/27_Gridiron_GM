@@ -37,6 +37,7 @@ import { spriteURL, spriteGems } from "./proSprite.js";
 import Sparkles from "./Sparkles.jsx";
 import { spriteLook, spriteNumber, usesSprite } from "./spriteLook.js";
 import { characterTags, money as cash } from "./careerCharacter.js";
+import { timeMissed } from "./timeMissed.js";
 import { FateCard } from "./CareerFate.jsx";
 import { fmt as lfmt } from "./careerLegacy.js";
 import { normName } from "./history.js";
@@ -636,6 +637,28 @@ export default function EasyShell({ onCareerPaper = null, legacy = null, draftCl
       {(career.spent && Object.keys(career.spent).length > 0) && <div style={{ ...SERIF, fontSize: 12, color: "#777" }}>+N: skill points you've put in.</div>}
     </div> : null;
     const sum = po ? careerTotals(poRows) : all, nSeasons = regRows.length;
+    /* time missed (timeMissed.js): every injury and suspension, newest first, why, and how long; the one he's out with now on top of its row */
+    const tm = timeMissed(career, me), miss = cStat === "miss";
+    const missView = miss ? <div style={{ display: "flex", flexDirection: "column", gap: narrow ? 8 : 10 }}>
+      <div style={{ display: "grid", gridTemplateColumns: `repeat(${tm.lostPay > 0 ? 4 : 3}, minmax(0,1fr))`, gap: 6, padding: narrow ? "6px 4px" : "8px 6px", background: "#f6f4ea", boxShadow: "inset 0 0 0 2px #e4e0c8" }}>
+        {stat(tm.injuries, "Injuries")}{stat(tm.injWks, "Weeks hurt")}{stat(tm.suspGames, "Games susp.")}
+        {tm.lostPay > 0 && <div style={{ textAlign: "center", minWidth: 0 }}><div style={{ ...NUM, fontSize: narrow ? 18 : 20, color: "#b91c1c" }}>{cash(tm.lostPay)}</div><div style={{ ...PH, fontSize: 11, color: "#666", whiteSpace: "nowrap" }}>Pay lost</div></div>}
+      </div>
+      {tm.rows.length ? tm.rows.map((r) => { const sus = r.kind === "suspension"; return (
+        <div key={r.key} style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) auto", gap: 8, alignItems: "start", padding: narrow ? "6px 8px" : "8px 10px", background: r.now ? "#fff1f1" : "#fbfaf3", boxShadow: `inset 4px 0 0 ${sus ? "#7f1d1d" : "#dc2626"}, inset 0 0 0 2px ${r.now ? "#f3b4b4" : "#e8e3c8"}` }}>
+          <div style={{ minWidth: 0, paddingLeft: 4 }}>
+            <div style={{ display: "flex", alignItems: "baseline", gap: 6, flexWrap: "wrap" }}>
+              <span style={{ ...PH, fontSize: 10, letterSpacing: 0.6, color: "#fff", background: sus ? "#7f1d1d" : "#dc2626", padding: "1px 5px" }}>{sus ? "SUSPENSION" : "INJURY"}</span>
+              <b style={{ ...SERIF, fontSize: 15, color: INK }}>{r.title}</b>
+              <span style={{ ...NUM, fontSize: 12, color: "#777" }}>{r.yr}{r.when ? ` · ${r.when}` : ""}</span>
+            </div>
+            <div style={{ ...SERIF, fontSize: 13, color: "#444", lineHeight: 1.3, marginTop: 2 }}>{r.why}</div>
+            {r.after && <div style={{ ...SERIF, fontSize: 13, color: "#b91c1c", lineHeight: 1.3 }}>{r.after}</div>}
+            {r.now && <div style={{ ...PH, fontSize: 12, color: "#b91c1c", marginTop: 2 }}>{r.now}</div>}
+          </div>
+          <div style={{ textAlign: "right" }}><div style={{ ...NUM, fontSize: narrow ? 18 : 20 }}>{r.games == null ? "-" : r.games}</div><div style={{ ...PH, fontSize: 11, color: "#666", whiteSpace: "nowrap" }}>{r.games == null ? "indef." : `${r.unit}${r.games === 1 ? "" : "s"}`}</div></div>
+        </div>); }) : <div style={{ ...SERIF, fontSize: 15, color: "#555" }}>No time missed. Every injury and suspension lands here, with why and for how long.</div>}
+    </div> : null;
     /* his legacy (careerLegacy.js): for each stat his position chases, his club's single-season record and
        all-time leader, and the NFL's single-season and career records, each a bar to the mark; then the marks he's reached */
     const lgList = Object.entries(career.legacy || {}).map(([id, v]) => ({ id, ...v })).sort((a, b) => a.yr - b.yr);
@@ -698,17 +721,18 @@ export default function EasyShell({ onCareerPaper = null, legacy = null, draftCl
             <div>{head("Career")}<div style={{ display: "grid", gridTemplateColumns: `repeat(${cols.length + 1}, minmax(0,1fr))`, gap: 6 }}>{stat(all.gp, "Games")}{cols.map(([k, l]) => stat(all[k], l))}</div></div>
           </div>}
           {/* year by year */}
-          {(poRows.length > 0 || me) && <div role="tablist" style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>{[["reg", `Regular season (${nSeasons})`], ...(poRows.length ? [["po", `Playoffs (${poRows.length})`]] : []), ...(me ? [["att", "Attributes"]] : []), ...(hasRec ? [["rec", "Records"]] : [])].map(([k, l]) => { const on = att ? k === "att" : recs ? k === "rec" : k !== "att" && k !== "rec" && (k === "po") === po; return <button key={k} role="tab" aria-selected={on} className="ez-btn" onClick={() => setCStat(k)} style={{ ...PH, fontSize: 13, padding: "6px 10px", minHeight: 32, border: 0, cursor: "pointer", color: on ? "#fff" : INK, background: on ? "#1d4ed8" : "#eef3ff", boxShadow: on ? "inset 0 -3px 0 #0b2a8f" : "inset 0 0 0 2px #c9d6f5" }}>{l}</button>; })}</div>}
+          {(poRows.length > 0 || me || tm.rows.length > 0) && <div role="tablist" style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>{[["reg", `Regular season (${nSeasons})`], ...(poRows.length ? [["po", `Playoffs (${poRows.length})`]] : []), ...(me ? [["att", "Attributes"]] : []), ...(hasRec ? [["rec", "Records"]] : []), ...(me || tm.rows.length ? [["miss", `Time missed${tm.rows.length ? ` (${tm.rows.length})` : ""}`]] : [])].map(([k, l]) => { const on = miss ? k === "miss" : att ? k === "att" : recs ? k === "rec" : k !== "att" && k !== "rec" && k !== "miss" && (k === "po") === po; return <button key={k} role="tab" aria-selected={on} className="ez-btn" onClick={() => setCStat(k)} style={{ ...PH, fontSize: 13, padding: "6px 10px", minHeight: 32, border: 0, cursor: "pointer", color: on ? "#fff" : INK, background: on ? "#1d4ed8" : "#eef3ff", boxShadow: on ? "inset 0 -3px 0 #0b2a8f" : "inset 0 0 0 2px #c9d6f5" }}>{l}</button>; })}</div>}
           {attView}
           {recs && recView}
-          {!att && !recs && rows.length > 0 && <div style={{ overflowX: "auto" }}><table style={{ borderCollapse: "collapse", width: "100%", minWidth: 300 }}>
+          {missView}
+          {!att && !recs && !miss && rows.length > 0 && <div style={{ overflowX: "auto" }}><table style={{ borderCollapse: "collapse", width: "100%", minWidth: 300 }}>
             <thead><tr>{["Year", "Club", "OVR", "G", ...cols.map((c) => c[1])].map((h, i) => <th key={h + i} style={{ ...PH, fontSize: 12, color: "#555", textAlign: i < 2 ? "left" : "right", padding: narrow ? "3px 4px" : "4px 6px", borderBottom: "2px solid #d6cc9c" }}>{h}</th>)}</tr></thead>
             <tbody>
               {shown.map((s) => <tr key={s.yr} style={s.cur ? { background: "#fffbe6" } : null}><td style={{ ...tdS, textAlign: "left" }}>{s.yr}{s.ring ? " (SB)" : ""}{s.cur ? " *" : ""}</td><td style={{ ...tdS, textAlign: "left" }}>{s.ab}</td><td style={tdS}>{s.ovr}</td><td style={tdS}>{s.line.gp || 0}</td>{cols.map(([k]) => <td key={k} style={tdS}>{(s.line[k] || 0).toLocaleString()}</td>)}</tr>)}
               <tr><td colSpan={3} style={{ ...tdS, textAlign: "left", ...PH, borderBottom: "none" }}>{po ? "Playoffs" : "Career"} ({rows.length} season{rows.length === 1 ? "" : "s"})</td><td style={{ ...tdS, borderBottom: "none" }}>{sum.gp || 0}</td>{cols.map(([k]) => <td key={k} style={{ ...tdS, borderBottom: "none", fontWeight: 800 }}>{(sum[k] || 0).toLocaleString()}</td>)}</tr>
             </tbody>
           </table>{(po ? poNow : now) && <div style={{ ...SERIF, fontSize: 12, color: "#777", marginTop: 3 }}>* this {po ? "postseason" : "season"}, so far</div>}</div>}
-          {!att && !recs && !rows.length && <div style={{ ...SERIF, fontSize: 15, color: "#555" }}>His first season starts soon. Every game he plays lands here.</div>}
+          {!att && !recs && !miss && !rows.length && <div style={{ ...SERIF, fontSize: 15, color: "#555" }}>His first season starts soon. Every game he plays lands here.</div>}
         </div>
       </div>
     );
