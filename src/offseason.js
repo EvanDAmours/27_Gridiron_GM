@@ -544,10 +544,13 @@ export function capCompliance(teams, pool, ui, { capSpace, yr, sp = "preseason",
       moves.push({ team: i, p: r.p, how: "restructure", saved: r.plan.saved });
     }
     const saves = (p) => (p.salary || 0) - deadMoney(p, { yr, sp }).now;
+    // never its starting quarterback while he's a real starter and not old (the same rule that keeps him
+    // when his deal is up, openFreeAgency): a club doesn't cut its QB to save money and start a backup
+    const qb1 = t.roster.filter((p) => p.pos === "QB").sort((a, b) => b.ovr - a.ovr)[0];
     while (capSpace(t) < 0 && t.roster.length > 46) {
       // the most overpaid first (what a cut saves over what he'd cost on the market), veterans ahead
       const over = (p) => saves(p) - askingPrice(p) + (p.age >= 30 ? 2 : 0);
-      const cut = t.roster.filter((p) => !p.career && !isFranchisePlayer(p, t) && saves(p) > 0).sort((a, b) => over(b) - over(a))[0];
+      const cut = t.roster.filter((p) => !p.career && !isFranchisePlayer(p, t) && !(p === qb1 && p.ovr >= 76 && p.age <= 34) && saves(p) > 0).sort((a, b) => over(b) - over(a))[0];
       if (!cut) break;
       const saved = saves(cut);
       release(t, cut, pool, i);

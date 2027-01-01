@@ -172,6 +172,19 @@ test("an AI club over the cap restructures first, then cuts veterans, and never 
   assert.equal(mine.roster.length, 1, "your club is yours to fix");
 });
 
+test("cap casualties never take a club's starting quarterback, even one paid more than his rating", async () => {
+  const { capCompliance } = await import("../src/offseason.js");
+  const space = (t) => 300 - t.roster.reduce((s, p) => s + (p.salary || 0), 0) - (t.deadCap || 0);
+  const filler = Array.from({ length: 50 }, (_, k) => ({ id: `f${k}`, pos: k % 2 ? "WR" : "LB", ovr: 62, age: 25, salary: 4, contract: 1, cy: 2030, restructures: 1 }));
+  // an 80 at QB on $90M (no restructure left: by far the most overpaid), a cheap backup; the club $3M over
+  const t = { roster: [{ id: "qb", pos: "QB", ovr: 80, age: 27, salary: 90, contract: 3, cy: 2030, restructures: 1 }, { id: "qb2", pos: "QB", ovr: 65, age: 30, salary: 1, contract: 1, cy: 2030 }, { id: "dl", pos: "DL", ovr: 78, age: 29, salary: 12, contract: 1, cy: 2030 }, ...filler] };
+  const pool = [];
+  capCompliance([t], pool, -1, { capSpace: space, yr: 2030, sp: "preseason", minSal: 1 });
+  assert.ok(t.roster.some((p) => p.id === "qb"), "the starter stays");
+  assert.ok(!pool.some((p) => p.id === "qb"));
+  assert.ok(space(t) >= 0, "someone else is the cap casualty");
+});
+
 test("an AI club restructures a player only once, and never a veteran of 33 or more", async () => {
   const { capCompliance } = await import("../src/offseason.js");
   const space = (t) => 300 - t.roster.reduce((s, p) => s + (p.salary || 0), 0) - (t.deadCap || 0);

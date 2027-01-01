@@ -3663,4 +3663,7 @@ export const PATCH_NOTES = [
     "A career player who wins the Super Bowl and then signs with another club before the new season keeps his ring. That season now stays with the club he played it for, instead of moving to his new club.",
     "Re-signing with the club that just won it all no longer counts as joining late, so it never costs him his ring.",
   ] },
+  { v: "10.74", date: "2027-01-01", title: "Clubs keep their starting quarterback", notes: [
+    "An AI club over the cap before the season no longer cuts its starting quarterback to save money. It used to protect only players rated 90 or better, so a big-money starter in the high 80s, like a Jaxson Dart on a huge extension, could be released as the most overpaid player and sign elsewhere. Now the starter stays as long as he is rated 76 or better and 34 or younger, the same rule clubs already use when his contract runs out.",
+  ] },
 ];
