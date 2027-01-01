@@ -3655,4 +3655,8 @@ export const PATCH_NOTES = [
     "When your career player's contract runs out, no club re-signs him for you. If the season moves on before you pick an offer, the offers card comes up, with his own club's offer on it, and you choose or retire.",
     "The retirement page has a Time missed tab: every injury and suspension with when, why and for how long, plus the weeks hurt, games suspended and pay lost.",
   ] },
+  { v: "10.72", date: "2027-01-01", title: "Rings are earned", notes: [
+    "A career player who joins a club after its regular season is over no longer gets that year's Super Bowl ring. Signing during the playoffs, in Super Bowl week or in the off-season before the new year does not count. Joining during the season, at the trade deadline for example, still earns a ring.",
+    "Saves that already have an unearned ring from a late signing lose it when they load.",
+  ] },
 ];

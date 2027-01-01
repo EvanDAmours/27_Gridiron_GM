@@ -121,6 +121,31 @@ test("careerTick: XP from what's new since the last look, practice for every clu
   assert.equal(t3.career.total, t1.xp + 10 + 380);
 });
 
+test("a ring only for the run he was part of: joining the champion after its regular season earns none", async () => {
+  const { careerTick, ringYears, lateRings } = await import("../src/career.js");
+  const aw = [{ yr: 2032, champ: 20 }];
+  const c0 = { ...newCareer({ name: "A", key: "QB", pid: "me", yr: 2026 }), snap: { yr: 2032, ti: 6, ss: { gp: 4 }, pss: {}, tg: 10, w: 5, lost: 0 } };
+  const p = { id: "me", pos: "QB", ovr: 80, ss: { gp: 4 }, pss: {} };
+  // signed by the champion in Super Bowl week (its 17 games played)
+  const late = careerTick(c0, p, { w: 13, l: 4 }, 20, 2032);
+  assert.equal(late.career.snap.late, true);
+  assert.deepEqual(ringYears(late.career, [], 2032), [], "no ring in the live count either");
+  const next = careerTick(late.career, { ...p, ss: {} }, { w: 0, l: 0 }, 20, 2033, { awards: aw });
+  assert.equal(next.closed.ring, false); assert.equal(next.closed.late, true);
+  assert.deepEqual(ringYears(next.career, [{ yr: 2032, ti: 20 }]), [], "the champions list doesn't hand it back");
+  assert.equal(next.career.snap.late, undefined, "a new season with them: he's part of it");
+  // traded there at the deadline: his run too
+  const mid = careerTick(c0, p, { w: 7, l: 3 }, 20, 2032);
+  assert.equal(mid.career.snap.late, undefined);
+  assert.equal(careerTick(mid.career, { ...p, ss: {} }, { w: 0, l: 0 }, 20, 2033, { awards: aw }).closed.ring, true);
+  // an old save: the ring he got by signing in Super Bowl week comes off
+  const old = { ...c0, snap: null, seasons: [{ yr: 2032, ti: 20, ring: true }], news: [{ yr: 2032, wk: 18, sp: "playoffs", text: "A signs with the Pittsburgh Steelers: 1 yr, $5M a year" }] };
+  const fx = lateRings(old, (i) => (i === 20 ? "Pittsburgh Steelers" : "Other"));
+  assert.equal(fx.seasons[0].ring, false); assert.deepEqual(ringYears(fx, [{ yr: 2032, ti: 20 }]), []);
+  const kept = lateRings({ ...old, news: [{ yr: 2031, wk: 0, sp: "freeagency", text: "A signs with the Pittsburgh Steelers: 1 yr" }] }, () => "Pittsburgh Steelers");
+  assert.equal(kept.seasons[0].ring, true, "signed the off-season before: his ring");
+});
+
 test("careerDepth: never deeper than first off the bench, a starter once he's better", async () => {
   const { careerDepth } = await import("../src/career.js");
   const wr = (id, ovr) => ({ id, pos: "WR", ovr });
