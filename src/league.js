@@ -285,9 +285,14 @@ export function rankPicks(roster,available,gmStyle,ctx={}){
     // this draft's picks (a draftee this year, or a prospect a mock draft has handed it)
     if((ctx.yr!=null&&q.draftYr===ctx.yr)||(q.draftYr==null&&q.contract==null&&q.truePot!=null)){drafted[roomOf(q)]=(drafted[roomOf(q)]||0)+1;continue;}
     if((q.ovr||0)>=76&&(q.age||27)<=29)set[g]=(set[g]||0)+1;}
-  const qb=(roster||[]).filter(q=>q.pos==="QB").sort((a,b)=>(b.ovr||0)-(a.ovr||0))[0];
-  // a real starting quarterback: good, and young enough to be the guy for years
-  const qbSet=qb&&(qb.ovr||0)>=80&&(qb.age||27)<=31,qbYoung=qbSet&&(qb.age||27)<=26;
+  const qbs=(roster||[]).filter(q=>q.pos==="QB"&&!((ctx.yr!=null&&q.draftYr===ctx.yr)||(q.draftYr==null&&q.contract==null&&q.truePot!=null)));
+  const qb=[...qbs].sort((a,b)=>(b.ovr||0)-(a.ovr||0))[0];
+  // its quarterback of the future: a young one it spent a first- or second-round pick on in the last three drafts
+  const yrNow=ctx.yr??null,invest=qbs.some(q=>(q.age||27)<=25&&q.draftPk>0&&q.draftPk<=64&&yrNow!=null&&q.draftYr!=null&&yrNow-q.draftYr<=3);
+  // a real starting quarterback: good and young enough to be the guy for years, or a young starter the
+  // club is building around (rated 74+, a high ceiling, or a recent high pick). A club with one doesn't
+  // spend an early pick on another (the Giants took a QB 22nd the year after drafting Jaxson Dart)
+  const qbSet=invest||(qb&&(((qb.ovr||0)>=80&&(qb.age||27)<=31)||((qb.age||27)<=26&&((qb.ovr||0)>=74||(qb.truePot??qb.pot??0)>=85)))),qbYoung=qbSet&&(invest||(qb.age||27)<=26);
   // roles too: a club whose nickel or slot receiver is a hole looks harder at the ones built for it
   const rNeed=roleNeeds(roster);
   // how full each room already is (this draft's picks too): a club with six receivers isn't drafting a seventh
@@ -308,7 +313,7 @@ export function rankPicks(roster,available,gmStyle,ctx={}){
     // early on, a position with no need at all has to be a clear best player to be the pick
     if(rd<=2&&n<0.08&&g!=="QB")fit*=0.93;
     // a quarterback behind a good one: only a rare talent early, a developmental backup late
-    if(g==="QB"&&qbSet)fit*=rd>=4?0.96:(p.truePot||0)>=90?(qbYoung?0.72:0.88):qbYoung?0.5:0.7;
+    if(g==="QB"&&qbSet)fit*=rd>=4?0.96:rd===3?(qbYoung?0.6:0.75):(p.truePot||0)>=95&&!qbYoung?0.75:qbYoung?0.4:0.55;
     // kickers and punters go late, if at all: early only for a club with nobody there
     if(g==="K"||g==="P")fit*=(have[g]||0)===0?(rd<=3?0.85:1):rd<=4?0.55:rd<=6?0.8:0.9;
     // a full room: each one past the usual number is a player who has to beat out someone to make the team

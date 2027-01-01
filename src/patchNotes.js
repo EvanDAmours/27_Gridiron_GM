@@ -3672,4 +3672,8 @@ export const PATCH_NOTES = [
     "Elite players play longer. A player rated 88 or better no longer retires at his position's usual age; he plays about two more years (one more at 83 to 87) while the decline after 32 brings him down. Elite receivers and cornerbacks used to retire at 31 or 32 about half the time. Now most play to 33 or 34 and are gone by 35. Quarterbacks and linemen last longer, as before.",
     "A good free agent (rated 75 or better) who hasn't signed yet no longer retires early. He is between teams.",
   ] },
+  { v: "10.76", date: "2027-01-01", title: "No early quarterback for a club that has one", notes: [
+    "AI clubs with a young starting quarterback no longer spend an early pick on another. A club used to count as set at QB only if its starter was rated 80 or better, so a second-year starter like Jaxson Dart (78) counted as nothing, and the Giants took a QB 22nd the year after drafting him. Now a young starter who is rated 74 or better, has a high ceiling, or was a first- or second-round pick in the last three drafts counts, and that club passes on quarterbacks in the first three rounds unless a rare talent falls to it.",
+    "In a simulated draft, about five quarterbacks now go in the first two rounds, all to clubs that need one, down from about nine, four of which went to clubs already set at the position (Buffalo took one with Josh Allen in place).",
+  ] },
 ];
