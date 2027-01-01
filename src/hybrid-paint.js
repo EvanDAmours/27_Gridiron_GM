@@ -220,7 +220,7 @@ function stepMotion(S,dt,replay){
    const dt=Math.max(0,S.t-S.endAt+1);
    m.act={cat:'contact_def',heading:headingOf(holder.x-e.x,holder.y-e.y),stage:dt<.2?0:dt<.5?1:2,contact:true};
   }
-  if(e.down>0&&e.recoil&&e.recoil!=='down')m.act={cat:'back',heading:e.side==='off'?90:-90,stage:Math.floor(m.clock*11)%4};
+  if(e.down>0&&e.recoil&&e.recoil!=='down'&&e.recoil!=='dive')m.act={cat:'back',heading:e.side==='off'?90:-90,stage:Math.floor(m.clock*11)%4};
   if(S.phase==='fall'&&S.dropPick?.key===e.key&&S.t-S.dropPick.at>.14)m.act=S.t-S.dropPick.at<.42?{cat:'breakup',heading:0,stage:2,event:true}:{cat:'idle',heading:0,stage:1};
   const grab=S.result?.pen;
   if(S.phase==='fall'&&grab?.kind==='dpi'&&grab.player?.id===e.p?.id&&e.side==='def'&&S.t<S.endAt-.44)m.act={cat:'block',heading:-90,stage:1};
@@ -393,7 +393,7 @@ function actionFor(S,e,r,m){
  const has=S.ball.holder===e.key&&S.phase!=='presnap',ct=layer.contact,over=['tackle','fall','done'].includes(S.phase),sp=m.speed,fx=frame.fx||1;
  let cat='idle',stage=Math.floor(m.clock*.72+(e.key.charCodeAt(0)%3))%2,heading=m.heading;
  const cycle=n=>Math.min(n-1,Math.floor(m.phase*n));
- const contact=ct&&(ct.car===e.key||ct.def===e.key);
+ const contact=ct&&(ct.car===e.key||ct.def===e.key)&&!(m.stoodUp&&S.phase==='done'); /* (once he's up after the whistle, he stays up) */
  if(contact){
   // A tackle can begin on the exact catch tick. Keep the carrier's actual
   // airborne/extended catch for the impact beat, then go directly to a
@@ -407,7 +407,17 @@ function actionFor(S,e,r,m){
   return {cat,stage,heading,contact:true};
  }
  const event=choreography.action(S,e,r,m);if(event&&(event.cat!=='carry'||e.down<=0))return event;
- if(e.down>0||r.ground&&S.tackler?.key===e.key){return {cat:'contact_'+(has?'car':'def'),stage:e.down>.24||r.ground>10?2:1,heading:r.q?.heading??heading,contact:true}}
+ if(e.down>0&&!(r.ground&&S.tackler?.key===e.key)){
+  // a man knocked off his feet in the middle of a play (a missed dive, a stiff arm that put him on the turf): he
+  // goes down through the fall, stays there, and gets up through the same frames the other way, timed so he's
+  // upright just as the engine lets him run again; a stumble too short for all that keeps its two frames
+  if(!m.downSpan||e.down>m.downLeft+.05){m.downSpan=e.down;m.downHeading=e.recoil==='dive'?m.heading:r.q?.heading??heading}
+  m.downLeft=e.down;const span=m.downSpan,el=span-e.down,rem=e.down;let stage=e.down>.24?2:1;
+  if(span>=.6){const f=Math.min(.32,span*.3),rt=Math.min(.52,span*.42);stage=el<f?DOWN_SEQ[Math.floor(el/f*4)]:rem<rt?DOWN_SEQ[Math.min(4,Math.floor(rem/rt*5))]:2}
+  return {cat:'contact_'+(has?'car':'def'),stage,heading:m.downHeading,contact:true};
+ }
+ if(e.down<=0)m.downSpan=0;
+ if(r.ground&&S.tackler?.key===e.key){return {cat:'contact_'+(has?'car':'def'),stage:e.down>.24||r.ground>10?2:1,heading:r.q?.heading??heading,contact:true}}
  if(S.phase==='presnap')return {cat:'ready',stage:0,heading:e.side==='off'?90:-90};
  // Only actual line assignments get extended contact arms. A clear blocker
  // never punches air, and releases go back to displacement-led gait.
@@ -462,6 +472,7 @@ function trialFacing(g,e,m,S,heading){
  if(g==='53'||g==='52')return heading??m?.heading??(e.side==='off'?90:-90);
  return e.side==='off'?90:-90;
 }
+const DOWN_SEQ=[0,3,1,4,2],RISE_FAMILY={2:2,4:2,1:1,3:0,0:0}; /* (the contact frames in falling order: upright to flat; see finish.js) */
 function player(ctx,cam,S,e,team,away){
  if(!frame||frame.S!==S||!team?.ab)return false;
  try{
@@ -489,12 +500,16 @@ function player(ctx,cam,S,e,team,away){
    // falls backward on a frontal hit and forward on a chase-down.
    const car=actor==='car',family=car&&pair.type!=='front'?'_'+pair.type:'';
    const st=pair.stage;
-   a={cat:'contact_'+actor+family,stage:family?(st<6?0:st<12?1:2):(st<4?0:st<7?3:st<11?1:st<14?4:2),heading:(car?pair.carrier:pair.direction)*frame.fx,contact:true};
+   // (after the whistle the get-up in finish.js drives the frame: he rises through the fall the other way, never
+   // straight from flat on the turf to standing; a chase-down's own three frames take the same path back)
+   const rise=S.phase==='done'&&m.act?.contact&&/^contact_/.test(m.act.cat)?m.act.stage:null;
+   a={cat:'contact_'+actor+family,stage:rise!=null?(family?RISE_FAMILY[rise]??0:rise):family?(st<6?0:st<12?1:2):(st<4?0:st<7?3:st<11?1:st<14?4:2),heading:(car?pair.carrier:pair.direction)*frame.fx,contact:true};
    route=false;
   }
   const duel=!actor&&frame.trench?.get(e.key);
   if(duel){a={cat:duel.cat,heading:duel.heading,stage:duel.stage,event:true};route=false}
   const originalAction=a;
+  if(globalThis.__traceDown&&(e.down>0||S.tackler===e||e.dove)){const q=globalThis.__traceDown;if(q.length<4000)q.push([Math.round(S.t*100)/100+'|'+Math.round(performance.now()),S.phase,e.key,+(e.down||0).toFixed(2),e.recoil||'',a.cat,a.stage,S.diveTackle?1:0,m.act?m.act.cat+':'+m.act.stage:'-',m.stoodUp?1:0,layer.contact?(layer.contact.stage|0):'x',+(m.downAge||0).toFixed(2)])}
   if(['catch45','approach45','break45'].includes(a.cat))a={...a,cat:a.fallback||'gather',stage:Math.min(a.fallback==='highpoint'?5:a.fallback==='present'?1:3,Math.floor(a.stage*.6))};
   let yaw=visualYaw(a.heading*frame.fx),hit=choose(team.ab,r.role,r.number,kit,a.cat,yaw,a.stage);
   if(a.scorer||a.cat==='signal'&&a.elapsed!=null){

@@ -994,7 +994,8 @@ export function tick(S, dt) {
       // a man closing from behind at full speed lays out for him: a shoestring tackle, or he's on the turf
       d.dove = true; const el = Math.max(K.power(carrier.p), K.afterCatch(carrier.p)), tk = K.tackling(d.p);
       if (rnd(S) < clamp(0.42 + (tk - el) * 0.006 - (S.broke ? 0.05 : 0), 0.15, 0.65)) { S.diveTackle = true; tackle(S, d); return true; }
-      d.down = 0.8; d.missed = true; S.log.push(`${d.p.name} dives and misses`);
+      // (laid out on the turf: he slides on a little, then it takes a real moment to get back up and after it)
+      d.down = 1.45 + rnd(S) * 0.3; d.recoil = "dive"; d.vx *= 0.55; d.vy *= 0.55; d.missed = true; S.log.push(`${d.p.name} dives and misses`);
     }
   }
   // an interception return, played out: he runs for the end zone, weaving away from the nearest man, with

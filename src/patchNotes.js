@@ -3597,4 +3597,9 @@ export const PATCH_NOTES = [
     "Run blocking actions (stalk blocks, lead blocks, pulls, sheds and double teams) are now prepared before the snap, so they show up far more often.",
     "Pass plays now show the quarterback moving in the pocket, receivers' releases and corners turning to run.",
   ] },
+  { v: "10.62", date: "2027-01-01", title: "Real get-ups after dives and tackles", notes: [
+    "A defender who dives from behind and misses now lays out, slides, stays on the turf a moment and gets up through a real get-up, instead of popping straight back up.",
+    "After a tackle, both players now rise through their get-up frames instead of jumping from flat on the ground to standing.",
+    "Fixed players sometimes dropping back to the ground after they had already stood up at the end of a play.",
+  ] },
 ];
