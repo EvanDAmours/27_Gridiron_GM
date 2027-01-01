@@ -35,9 +35,14 @@ test("good players never retire early, on a roster or between teams", () => {
   assert.equal(retireChance({ ...burns, age: 31, ovr: 78 }), 0);
   // a fading 68 at the same age can still call it a career
   assert.ok(retireChance({ ...burns, age: 31, ovr: 68 }) > 0);
-  // at his position's age even a star might (less often than an average player)
-  assert.ok(retireChance({ ...burns, age: 32 }) > 0);
-  assert.ok(retireChance({ ...burns, age: 32 }) < retireChance({ ...burns, age: 32, ovr: 76 }));
+  // still elite at his position's age: he plays on (his clock runs two years later); an average player might not
+  assert.equal(retireChance({ ...burns, age: 32 }), 0);
+  assert.ok(retireChance({ ...burns, age: 32, ovr: 76 }) > 0);
+  // at 34 even a star might, and less often than one who has slipped
+  assert.ok(retireChance({ ...burns, age: 34 }) > 0);
+  assert.ok(retireChance({ ...burns, age: 34 }) < retireChance({ ...burns, age: 34, ovr: 80 }));
+  // an elite 32-year-old cornerback (Denzel Ward at 97 was retiring at 32) doesn't walk away
+  assert.equal(retireChance({ pos: "CB", age: 32, ovr: 97, dev: "star" }), 0);
   // a good free agent short of his position's age is between teams, not done
   assert.equal(retireChance({ pos: "WR", age: 29, ovr: 80, dev: "normal" }, { freeAgent: true }), 0);
 });

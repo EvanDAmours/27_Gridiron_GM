@@ -102,18 +102,17 @@ export function openFreeAgency(teams, ui, yr, rand = Math.random, { cap = league
       }
       const keep = keepChance(p);
       const salary = +Math.max(Math.min(p.salary || 1, askingPrice(p)), askingPrice(p) * (0.95 + rand() * 0.15) * Math.min(1.1, p.perf?.f ?? 1)).toFixed(1); // market, not a small raise; his last season counts (up to +10%)
-      // A young franchise player is kept even if it means cap casualties: the club cuts its
-      // priciest non-core contracts (up to five) to make room, as real teams do before tagging; it
-      // refills the roster in free agency and the draft. A club that still can't fit him is truly
-      // cap-strapped and he walks.
       // For a franchise player the club also gives up its cap cushion (restructures, as real
       // teams do for a young QB); everyone else has to fit with room to spare.
       const limit = keep >= 0.95 || isCore(p) ? cap : cap - room;
-      // A franchise player goes further: the club cuts whoever it takes (never another franchise
-      // player), and if he still doesn't fit it tags him anyway and sorts the cap out later.
       const star = isCore(p);
-      if (i !== ui && !p.career && (keep >= 0.95 || star) && payroll + salary > limit) {
-        const cuts = roster.filter((q) => !q.career && (star ? !isCore(q) && q.ovr < p.ovr : q.ovr < 80)).sort((a, b) => (b.salary || 0) - (a.salary || 0)).slice(0, star ? 12 : 5);
+      // Clubs don't cut one good player to pay another. A franchise player who doesn't fit gets the
+      // franchise tag (one a year) and the club sorts the cap out before the season (restructures
+      // first, capCompliance); only once the tag is spent does it clear room, and then only from
+      // its depth: the priciest players rated under 75 (and well below him), two at most, three
+      // for a franchise player. A player worth keeping who still doesn't fit walks.
+      if (i !== ui && !p.career && (keep >= 0.95 || star) && payroll + salary > limit && !(star && !tagged)) {
+        const cuts = roster.filter((q) => !q.career && !isCore(q) && q.ovr < 75 && q.ovr <= p.ovr - 8).sort((a, b) => (b.salary || 0) - (a.salary || 0)).slice(0, star ? 3 : 2);
         for (const q of cuts) {
           if (payroll + salary <= limit || roster.length <= 30) break;
           roster.splice(roster.indexOf(q), 1);
@@ -547,10 +546,13 @@ export function capCompliance(teams, pool, ui, { capSpace, yr, sp = "preseason",
     // never its starting quarterback while he's a real starter and not old (the same rule that keeps him
     // when his deal is up, openFreeAgency): a club doesn't cut its QB to save money and start a backup
     const qb1 = t.roster.filter((p) => p.pos === "QB").sort((a, b) => b.ovr - a.ovr)[0];
+    // nor a starter in his prime (80 or better, 29 or younger): cap casualties are the aging and the
+    // overpaid veterans, not a 26-year-old starting tackle (a club with nothing else to cut stays over)
+    const prime = (p) => p.ovr >= 80 && p.age <= 29;
     while (capSpace(t) < 0 && t.roster.length > 46) {
       // the most overpaid first (what a cut saves over what he'd cost on the market), veterans ahead
       const over = (p) => saves(p) - askingPrice(p) + (p.age >= 30 ? 2 : 0);
-      const cut = t.roster.filter((p) => !p.career && !isFranchisePlayer(p, t) && !(p === qb1 && p.ovr >= 76 && p.age <= 34) && saves(p) > 0).sort((a, b) => over(b) - over(a))[0];
+      const cut = t.roster.filter((p) => !p.career && !isFranchisePlayer(p, t) && !(p === qb1 && p.ovr >= 76 && p.age <= 34) && !prime(p) && saves(p) > 0).sort((a, b) => over(b) - over(a))[0];
       if (!cut) break;
       const saved = saves(cut);
       release(t, cut, pool, i);

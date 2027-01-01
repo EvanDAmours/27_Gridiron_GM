@@ -3666,4 +3666,10 @@ export const PATCH_NOTES = [
   { v: "10.74", date: "2027-01-01", title: "Clubs keep their starting quarterback", notes: [
     "An AI club over the cap before the season no longer cuts its starting quarterback to save money. It used to protect only players rated 90 or better, so a big-money starter in the high 80s, like a Jaxson Dart on a huge extension, could be released as the most overpaid player and sign elsewhere. Now the starter stays as long as he is rated 76 or better and 34 or younger, the same rule clubs already use when his contract runs out.",
   ] },
+  { v: "10.75", date: "2027-01-01", title: "Clubs keep their stars, and stars play longer", notes: [
+    "Clubs no longer cut one good player to pay another. A star whose new deal doesn't fit gets the franchise tag instead. Once the tag is used, a club only clears room from its depth: players rated under 75, two or three at most. In a test league, Houston had cut Nico Collins, a 90-rated receiver with two years left, to re-sign two other stars. Now all three stay.",
+    "Cap cuts before the season go to aging and overpaid veterans, never a starter in his prime (rated 80 or better and 29 or younger). A club with nobody else to cut stays over the cap.",
+    "Elite players play longer. A player rated 88 or better no longer retires at his position's usual age; he plays about two more years (one more at 83 to 87) while the decline after 32 brings him down. Elite receivers and cornerbacks used to retire at 31 or 32 about half the time. Now most play to 33 or 34 and are gone by 35. Quarterbacks and linemen last longer, as before.",
+    "A good free agent (rated 75 or better) who hasn't signed yet no longer retires early. He is between teams.",
+  ] },
 ];

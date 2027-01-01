@@ -14,10 +14,14 @@ export const retireAge = (p) => (RETIRE_AGE[p.pos] ?? 32) + ((p.pos === "RB" ? R
 const BY_YEAR = [0.06, 0.12, 0.22, 0.38, 0.55, 0.7, 0.8];
 
 // p.age: his age in the season just played. freeAgent: unsigned when the season ended.
+// An elite player plays on: still rated 88 or better, his clock runs two years later (one year at 83-87).
+// He doesn't walk away at 32 while he's one of the best in the league; the decline past his prime and
+// the wall at 33 (development.js) bring him down, and once he's slipped the usual odds take over.
+export const ELITE_LIFT = (o) => (o >= 88 ? 2 : o >= 83 ? 1 : 0);
 export function retireChance(p, { freeAgent = false } = {}) {
-  const d = (p.age || 0) - retireAge(p), o = p.ovr || 0;
+  const o = p.ovr || 0, d = (p.age || 0) - retireAge(p) - ELITE_LIFT(o);
   if (d < -3) {
-    if (!freeAgent) return 0;
+    if (!freeAgent || o >= 75) return 0; // (a good free agent is between teams, not done)
     // a younger free agent nobody signed all year: the fringe move on to life after football
     if ((p.age || 0) >= 26) return o < 60 ? 0.5 : o < 68 ? 0.25 : 0.05;
     return o < 55 ? 0.3 : 0;

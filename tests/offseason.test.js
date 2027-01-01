@@ -185,6 +185,18 @@ test("cap casualties never take a club's starting quarterback, even one paid mor
   assert.ok(space(t) >= 0, "someone else is the cap casualty");
 });
 
+test("cap casualties are veterans, not starters in their prime", async () => {
+  const { capCompliance } = await import("../src/offseason.js");
+  const space = (t) => 300 - t.roster.reduce((s, p) => s + (p.salary || 0), 0) - (t.deadCap || 0);
+  const filler = Array.from({ length: 48 }, (_, k) => ({ id: `f${k}`, pos: k % 2 ? "WR" : "LB", ovr: 62, age: 25, salary: 4.7, contract: 1, cy: 2030, restructures: 1 }));
+  // the Rams: an 86 tackle at 26 paid well over his market, and a 31-year-old veteran; the club $5M over
+  const t = { roster: [{ id: "rt", pos: "RT", ovr: 86, age: 26, salary: 60, contract: 3, cy: 2030, restructures: 1 }, { id: "vet", pos: "CB", ovr: 77, age: 31, salary: 17, contract: 2, cy: 2030, restructures: 1 }, { id: "qb", pos: "QB", ovr: 70, age: 28, salary: 2, contract: 1, cy: 2030 }, { id: "qb2", pos: "QB", ovr: 60, age: 24, salary: 1, contract: 1, cy: 2030 }, ...filler] };
+  const pool = [];
+  capCompliance([t], pool, -1, { capSpace: space, yr: 2030, sp: "preseason", minSal: 1 });
+  assert.ok(t.roster.some((p) => p.id === "rt"), "the young starter stays");
+  assert.ok(pool.some((p) => p.id === "vet"), "the veteran is the cap casualty");
+});
+
 test("an AI club restructures a player only once, and never a veteran of 33 or more", async () => {
   const { capCompliance } = await import("../src/offseason.js");
   const space = (t) => 300 - t.roster.reduce((s, p) => s + (p.salary || 0), 0) - (t.deadCap || 0);
@@ -193,4 +205,23 @@ test("an AI club restructures a player only once, and never a veteran of 33 or m
   const moves = capCompliance([t], [], -1, { capSpace: space, yr: 2030, sp: "preseason", minSal: 1 });
   assert.ok(!moves.some((m) => m.how === "restructure"));
   assert.ok(space(t) >= 0);
+});
+
+test("re-sign week: a club never cuts a good player to pay another; the star gets the tag, and a second one clears only depth", async () => {
+  const { openFreeAgency } = await import("../src/offseason.js");
+  const mk = (id, pos, ovr, age, salary, contract) => ({ id, name: id, pos, ovr, pot: ovr, age, salary, contract, cy: 2030 });
+  // Houston, 2030: Will Anderson (98) and Derek Stingley (94) are up; Nico Collins (90 WR) has two years left
+  const depth = Array.from({ length: 40 }, (_, k) => mk(`d${k}`, ["WR", "LB", "CB", "S", "TE"][k % 5], 64, 26, 1.5, 2));
+  const stars = [mk("collins", "WR", 90, 31, 30.7, 2), mk("diaby", "DL", 79, 31, 14.3, 3), mk("ersery", "LT", 76, 28, 15.6, 3), mk("qb", "QB", 84, 28, 60, 3)];
+  const filler = Array.from({ length: 6 }, (_, k) => mk(`f${k}`, "OL", 70, 29, 24, 2));
+  const up = [mk("anderson", "DL", 98, 28, 6.8, 1), mk("stingley", "CB", 94, 29, 17.3, 1), mk("becker", "WR", 86, 25, 8.6, 1)];
+  const t = { ab: "HOU", roster: [...stars, ...filler, ...depth, ...up] };
+  for (let k = 0; k < 10; k++) {
+    const r = openFreeAgency([JSON.parse(JSON.stringify(t))], -1, 2030, Math.random, { cap: 330 });
+    const ids = new Set(r.teams[0].roster.map((p) => p.id));
+    for (const id of ["collins", "diaby", "ersery"]) assert.ok(ids.has(id), `${id} is not cut to pay the stars`);
+    assert.ok(ids.has("anderson") && ids.has("stingley"), "both stars stay");
+    assert.ok(r.teams[0].roster.some((p) => p.ftag), "one of them on the tag");
+    assert.ok(!r.pool.some((p) => p.ovr >= 75 && (p.contract ?? 0) === 0 && !up.some((u) => u.id === p.id)), "nobody 75+ under contract lands in the pool");
+  }
 });
