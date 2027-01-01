@@ -36,7 +36,7 @@ async function cached(key){try{let db=await openDB(),q=db.transaction('packs').o
 async function remember(key,meta,pages){try{let blobs=await Promise.all(pages.map(c=>new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(Error('PNG failed')),'image/png'))));let db=await openDB(),tx=db.transaction('packs','readwrite');const st=tx.objectStore('packs');/* the last few looks and kits stay (home and away both, a look changed back), not just one */let order=[];try{order=JSON.parse(localStorage.getItem('ggm_baked_keys')||'[]')}catch{/* none */}order=[key,...order.filter(k=>k!==key)];for(const k of order.slice(4))st.delete(k);localStorage.setItem('ggm_baked_keys',JSON.stringify(order.slice(0,4)));st.put({...meta,blobs},key);await new Promise((ok,no)=>{tx.oncomplete=ok;tx.onabort=tx.onerror=no});db.close()}catch{}}
 function crop(data,w,h){let x0=w,y0=h,x1=-1,y1=-1,b=new Uint8ClampedArray(data);for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(b[(y*w+x)*4+3]){x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y)}if(x1<0)throw Error('Empty career frame');x0=Math.max(0,x0-1);y0=Math.max(0,y0-1);x1=Math.min(w-1,x1+1);y1=Math.min(h-1,y1+1);let cw=x1-x0+1,ch=y1-y0+1,rgba=new Uint8ClampedArray(cw*ch*4);for(let y=0;y<ch;y++)rgba.set(b.subarray(((y+y0)*w+x0)*4,((y+y0)*w+x0+cw)*4),y*cw*4);return {w:cw,h:ch,ox:x0,oy:y0,rgba}}
 // One bake per look at a time: the home screen's bake ahead and the kickoff's wait share it (and its progress).
-const inflight=new Map(),packKey=(team,kit,profile)=>JSON.stringify(['v25',team,kit,profile.signature,profile.build]);
+const inflight=new Map(),packKey=(team,kit,profile)=>JSON.stringify(['v26',team,kit,profile.signature,profile.build]);
 export function bakeCareer(team,kit,profile,progress,cachedOnly=false){
  if(cachedOnly)return bakeRaw(team,kit,profile,progress,true);
  const key=packKey(team,kit,profile);let j=inflight.get(key);
@@ -47,7 +47,7 @@ export function bakeCareer(team,kit,profile,progress,cachedOnly=false){
 // baked and kept already? (no decode); if not, bake it now
 export async function ensureBaked(team,kit,profile){if(await cached(packKey(team,kit,profile)))return true;return !!(await bakeCareer(team,kit,profile))}
 async function bakeRaw(team,kit,profile,progress,cachedOnly=false){
- const key=JSON.stringify(['v25',team,kit,profile.signature,profile.build]),old=await cached(key);
+ const key=JSON.stringify(['v26',team,kit,profile.signature,profile.build]),old=await cached(key);
  if(old){try{const pages=await Promise.all(old.blobs.map(loadImage));progress?.(old.keys.length,old.keys.length,true);return {...old,pages}}catch{/* bake it again */}}
  if(cachedOnly)return null;
  const res=await fetch((import.meta.env?.BASE_URL??"/")+"qa/pose-templates.json?v=30");if(!res.ok)throw Error('Missing pose templates');const ts=await res.json(),r=profile.role,base=['WR','DB'].includes(r)?'lean':r==='OL'?'power':'balanced';

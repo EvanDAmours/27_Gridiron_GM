@@ -3619,4 +3619,9 @@ export const PATCH_NOTES = [
     "Totals across the top: injuries, weeks hurt, games suspended and the pay suspensions cost him.",
     "Injuries from before this version show their season but not the week they happened.",
   ] },
+  { v: "10.66", date: "2027-01-01", title: "Browns helmets fixed", notes: [
+    "Browns helmets no longer flicker between orange and black during games. A shading bug drew a black patch on helmets whose colour is not blue, red or white.",
+    "The same fix cleans up helmets for every other team with an orange, green, gold, silver or black shell.",
+    "Your career player's sprites are redrawn once so the fix reaches your own helmet too.",
+  ] },
 ];

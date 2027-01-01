@@ -62,7 +62,7 @@ export function createArtShader(){
      const k=pick([.47,.58,.69,.78,.87,.97,1.05,1.12,1.16],isInk?Math.max(t,.55):t);
      rgb=m.c.map(v=>v*k+(isShell?sp*18:0));
     }
-    if(isShell) rgb=rgb.map((v,i)=>Math.min(252,v*.955+[0,3,7,12,16][sp]*(i===2?1.18:1)));
+    if(isShell) rgb=rgb.map((v,i)=>Math.min(252,v*.955+[0,3,7,12,16][spec]*(i===2?1.18:1)));
     if(kind==='visor')rgb=rgb.map((v,i)=>v*.88+(sp>=2?[29,39,46][i]:4));
     if(kind==='diamond'||isMetal)rgb=rgb.map(v=>v*(sp>=2?1.12:.94)+(sp>=2?13:0));
     if(kind==='glove')rgb=rgb.map(v=>v*(t>.53?1.04:.89));
