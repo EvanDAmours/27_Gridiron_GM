@@ -3690,4 +3690,12 @@ export const PATCH_NOTES = [
     "Position drills: quarterbacks throw six routes for accuracy (loft it over the screen when a defender is in the lane), and receivers, tight ends and backs run the gauntlet. Linebackers and edge rushers keep their timing drill.",
     "The results still set your starting ratings and where you go in the draft, the same way as before.",
   ] },
+  { v: "10.79", date: "2027-01-02", title: "Smarter computer play calling", notes: [
+    "Computer teams now play to the clock and the score. Down two scores in the last five minutes they throw on almost every snap, instead of running on about one play in six.",
+    "Down a touchdown in the last two minutes, computer teams throw on nine snaps in ten or more. Down three or less and already in field-goal range, they still run to set up the kick.",
+    "Fixed computer teams handing off on third and long. When the computer's quarterback was going to scramble, the game played that snap as a designed run. It now plays the pass that was called. Behind on third and long, the computer runs about once in a hundred snaps.",
+    "Behind in the second half on third and medium, computer teams throw far more often.",
+    "To keep season totals where they were, teams run a little more on early downs in close games before the fourth quarter.",
+    "Career Mode combine: linebackers and edge rushers now run the gauntlet as their position drill.",
+  ] },
 ];

@@ -231,3 +231,24 @@ test("you can kick a field goal on any down (the clock running out before 4th do
   assert.equal(ev.k, "fg", `a ${down === 1 ? "1st" : down === 2 ? "2nd" : "3rd"}-down kick`);
   assert.ok(ev.dist === 100 - (g.yard ?? 0) + 17 || ev.dist > 0);
 });
+
+test("the computer throws when it's behind late and on third and long", () => {
+  // (the call is ev.style: a pass that ended in a scramble is still a pass; the arcade plays the call)
+  const B = { late2: [0, 0], twoMin: [0, 0], long3: [0, 0] };
+  for (let n = 0; n < 300; n++) {
+    const g = createGame(teams[n % 32].side, teams[(n * 7 + 3) % 32].side, { rand });
+    for (let guard = 0; !g.done && guard < 400; guard++) {
+      const lead = g.score[g.poss] - g.score[g.poss === "h" ? "a" : "h"], late = g.qtr === 4 && g.clock <= 300, ko = g.koNext, d = g.down, tg = g.toGo, c = g.clock;
+      const ev = step(g, null);
+      if (ko || !ev?.style || ev.kneel || ev.spike) continue;
+      const run = ev.style === "run" ? 1 : 0;
+      if (late && lead <= -9 && lead >= -16) { B.late2[0] += run; B.late2[1]++; }
+      if (late && c <= 120 && lead <= -4 && lead >= -8 && tg > 2) /* (down 1 to 3 in range, a team plays for the kick) */ { B.twoMin[0] += run; B.twoMin[1]++; }
+      if (d >= 3 && tg >= 7 && lead < 0) { B.long3[0] += run; B.long3[1]++; }
+    }
+  }
+  const r = (k) => B[k][0] / B[k][1];
+  assert.ok(B.late2[1] > 200 && r("late2") < 0.11, `down two scores, last five minutes: ${r("late2")}`);
+  assert.ok(B.twoMin[1] > 200 && r("twoMin") < 0.1, `down a touchdown, last two minutes: ${r("twoMin")}`);
+  assert.ok(B.long3[1] > 500 && r("long3") < 0.03, `third and long, behind: ${r("long3")}`);
+});

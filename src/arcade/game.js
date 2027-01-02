@@ -341,7 +341,7 @@ export class ArcadeGame {
     if (!scrim) { const o = this.offReal; this.unflip(); this.emit(ev, o); this.showEngine(ev); return; } // a kneel, a flag: as the engine called it
     restore(g, snap);
     this.snapRB = backForSnap(g);
-    const c = autoCall(k === "run" ? "run" : "pass");
+    const c = autoCall((ev.style || k) === "run" ? "run" : "pass"); /* (the engine coach's call: a pass that became a scramble is still a pass) */
     this.call(c); if (Math.random() < 0.5) flipPlay(this.S); // (their strength, either side)
     const P = this.S, userD = !L.watch; P.cpuOff = true; P.userOff = userD ? false : null; // (their routes aren't drawn for you; their snap: the difficulty works on your defense)
     if (userD) P.userDef = this.career ? this.careerKeyOn(P, "def") : !this.playD || this.defPick === "none" ? null : [this.defPick, "LB1", "LB0", "S0"].find((k_) => k_ && P.ents[k_]) || null; // the man you play on defense: the one you picked, every snap, until you let him go (career: always you)
@@ -599,11 +599,11 @@ export class ArcadeGame {
     if (!scrim) { const o = this.offReal; this.unflip(); this.emit(ev, o); this.showEngine(ev); return; }
     restore(g, snap0);
     this.snapRB = backForSnap(g);
-    const c = autoCall(k === "run" ? "run" : "pass");
+    const c = autoCall((ev.style || k) === "run" ? "run" : "pass"); /* (the engine coach's call: a pass that became a scramble is still a pass) */
     this.call(c); if (Math.random() < 0.5) flipPlay(this.S);
     const P = this.S; P.cpuOff = true; P.careerKey = this.careerKeyOn(P, "off"); P.favor = P.careerKey; P.userRoute = P.careerKey; this.cBar = null; P.seeRoutes = (P.ents[P.careerKey]?.p?.ovr || 0) >= ROUTE_VET; /* (the rest of the play's routes: a veteran's read of the playbook) */ P.callFor = null; P.catchTap = null; P.catchGrade = null;
     this.auto = { call: CONCEPTS[c]?.cat || c, state: { ...autoState(), fav: Math.random() < 0.3 }, snapAt: this.time + 1.8 / this.speed, userD: false, userC: P.careerKey };
-    { const run = k === "run", key = this.career?.key; this.staffNote(CONCEPTS[c]?.name || c, run ? "RUN" : "PASS", run ? (key === "RB" ? "TAKE THE HANDOFF" : "BLOCK FOR THE RUNNER") : "RUN YOUR ROUTE", this.auto.snapAt); }
+    { const run = (ev.style || k) === "run", key = this.career?.key; this.staffNote(CONCEPTS[c]?.name || c, run ? "RUN" : "PASS", run ? (key === "RB" ? "TAKE THE HANDOFF" : "BLOCK FOR THE RUNNER") : "RUN YOUR ROUTE", this.auto.snapAt); }
     this.cRing = null; P.cRing = null; P.cPunch = 0; P.catchMul = traitWin(this.career?.key, this.career?.traits, "catch");
     { const m = P.ents[P.careerKey]; if (m && P.careerKey !== "RB" && !P.call.startsWith("pass")) this.ringNew("punch", P.careerKey, this.auto.snapAt, clamp(0.13 + (K.skill(m.p, [["runBlock", 0.5], ["passBlock", 0.3], ["blocking", 0.6], ["str", 0.2]]) - 70) * 0.005, 0.08, 0.25)); }
     this.careerHintN = (this.careerHintN || 0) + 1;

@@ -681,10 +681,14 @@ const forTheKick = (g, lead) => ((g.qtr === 4 && g.clock < W(g, 150)) || (g.ot &
 function chooseCall(g, o, pers = "11") {
   const rand = g.rand, lead = g.score[g.poss] - g.score[other(g.poss)];
   const late = g.qtr >= 4 && g.clock < W(g, 300), twoMin = (g.qtr === 2 || g.qtr === 4) && g.clock < W(g, 120);
+  const behind = lead < 0, scores = lead <= -17 ? 3 : lead <= -9 ? 2 : 1; /* (how many scores it takes to catch up) */
   let pass = o.passLean;
   if (g.down >= 3) pass = g.toGo >= 11 ? 0.96 : g.toGo >= 7 ? 0.92 : g.toGo <= 2 ? 0.42 : 0.7;
   else if (g.down === 2 && g.toGo >= 8) pass += 0.08;
   else if (g.down === 1) pass -= 0.08;
+  // early downs in a close game before the fourth quarter: a balanced offense establishes the run (what it
+  // gives back in throws here, it throws late when it's behind)
+  if (g.down <= 2 && g.qtr <= 3 && Math.abs(lead) < 9 && !twoMin) pass -= 0.03;
   // the grouping tips it: two tight ends and a fullback run more, four wide throws more
   pass += (PERS_LEAN[pers] || 0) * 0.8;
   // rain, snow and wind keep the ball on the ground
@@ -696,13 +700,24 @@ function chooseCall(g, o, pers = "11") {
   if (g.yard >= 96 && g.down < 3) pass -= 0.18;
   // Tied or down three or less late, already in field-goal range: run, centre it, kick at the end.
   if (forTheKick(g, lead)) return "run";
-  if ((late && lead < 0) || twoMin) pass = Math.max(pass, 0.8);
+  if (twoMin) pass = Math.max(pass, 0.8);
+  // Behind in the fourth quarter (or overtime) the clock is the enemy: the more scores it takes and the less time
+  // is left, the more they throw. A run is a short-yardage try or a draw against a soft shell, never a habit.
+  if (behind && g.qtr >= 4) {
+    const c = g.clock, short = g.toGo <= 2;
+    const floor = scores >= 2
+      ? c < W(g, 120) ? 0.97 : c < W(g, 300) ? 0.93 : c < W(g, 600) ? 0.82 : 0.72
+      : c < W(g, 120) ? 0.93 : c < W(g, 300) ? 0.84 : c < W(g, 600) ? 0.64 : 0;
+    pass = Math.max(pass, short ? Math.min(floor, c < W(g, 120) || (scores >= 2 && c < W(g, 300)) ? 0.8 : 0.55) : floor);
+  } else if (behind && g.qtr === 3 && scores >= 2) pass = Math.max(pass, g.toGo <= 2 ? 0.5 : 0.62);
   // Protecting a lead late, a team leans on the run, but it still throws to convert a long third down
   if ((late && lead > 0) || (g.qtr >= 4 && lead >= 17)) pass = g.down >= 3 && g.toGo >= 7 ? Math.max(Math.min(pass, 0.75), 0.6) : Math.min(pass, 0.3);
   // Ahead in the last two minutes: run the clock (only a long third down is worth a throw).
   if (g.qtr === 4 && !g.ot && g.clock <= W(g, 120) && lead > 0) pass = g.down === 3 && g.toGo >= 5 ? 0.45 : 0.08;
-  // Third (or fourth) and long otherwise: nobody runs it into a wall; the odd draw at most
-  else if (g.down >= 3 && g.toGo >= 7 && !(g.qtr >= 4 && lead >= 17)) pass = Math.max(pass, g.toGo >= 11 ? 0.95 : 0.9);
+  // Third (or fourth) and long otherwise: nobody runs it into a wall; the odd draw at most, and none when behind
+  else if (g.down >= 3 && g.toGo >= 7 && !(g.qtr >= 4 && lead >= 17)) pass = Math.max(pass, behind ? 0.985 : g.toGo >= 11 ? 0.95 : 0.9);
+  // Third (or fourth) and medium behind in the second half: mostly a throw
+  else if (g.down >= 3 && g.toGo >= 4 && behind && g.qtr >= 3) pass = Math.max(pass, scores >= 2 ? 0.88 : 0.8);
   return rand() < pass ? "pass" : "run";
 }
 
@@ -953,6 +968,7 @@ function stepPlay(g, call, bonus = 1, pick = null) {
   if (call === "pass_rpo") style = rand() < 0.55 ? "pass" : "run";
   if (call === "run_screen") style = "screen";
   if (!style) style = chooseCall(g, o, pers);
+  ev.style = style === "run" ? "run" : "pass"; /* the call, before the play changed it (a pass that ended in a scramble, a run that was fumbled): the arcade plays the call */
   const st0 = g.stats[off], dst0 = g.stats[def];
   if (st0) (st0.pers ||= {})[pers] = (st0.pers[pers] || 0) + 1;
   if (dst0) (dst0.pkg ||= {})[pkg] = (dst0.pkg[pkg] || 0) + 1;
