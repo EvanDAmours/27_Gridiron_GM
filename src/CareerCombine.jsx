@@ -1,18 +1,18 @@
-// Career Mode: the NFL Combine, five drills as quick mini-games, the player you designed doing the work. The forty (timed strides), the bench (tap in the zone), the vertical (hold, let go at the top), the
-// three-cone (react to the arrow) and your position's drill (timing). What you do becomes his combine
-// line (careerCombine.js), and the line grades him for the draft.
+// Career Mode: the NFL Combine, five drills as quick mini-games in the combine venue (V64, combineEngine64.js), the
+// player you designed doing the work: the forty (timed strides), the bench (press in the gold), the vertical (hold,
+// let go in the gold), the three-cone course (steer through the rings) and his position's drill (a quarterback's
+// accuracy throws, the gauntlet for receivers and backs, a timing drill for the front seven). What he does becomes
+// his combine line (careerCombine.js), and the line grades him for the draft.
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { MOBILE as MOBILE_BUILD } from "./mobile.js";
 // a phone, whichever build it's on (an iPhone on the regular site isn't the mobile build)
 const MOBILE = MOBILE_BUILD || (typeof window !== "undefined" && window.innerWidth < 760);
 import { PlayerSpriteRenderer as R, appearanceFrom } from "./careerAppearance.js";
-import { fortyFor, benchSpec, vertFor, coneFor, POS_DRILL } from "./careerCombine.js";
-import { createFortyTiming, fortyActionLabel } from "./fortyTiming.js";
-import { drawFortyTiming } from "./fortyTimingView.js";
-import { createGauntlet, gauntletActionLabel, gauntletCanPress } from "./gauntlet.js";
-import { drawGauntlet } from "./gauntletView.js";
+import { POS_DRILL } from "./careerCombine.js";
 import { pixText } from "./arcade/pixfont.js";
-import { createCombineRig, drawCombineAthlete, drawCombineScene, drawBenchAthlete, drawCone, drawFootball, drawQuarterbackBall, drawQBTiming, drawSkillTarget } from "./combineAnimation.js";
+import { createCombine64, rig64 } from "./combineEngine64.js";
+import { disposeCombine55 } from "./combineMotion64.js";
+import { createCombineRig, drawCombineAthlete, drawCombineScene, drawFootball, drawQuarterbackBall, drawQBTiming, drawSkillTarget } from "./combineAnimation.js";
 
 const SANS = '"Segoe UI", "Open Sans", system-ui, sans-serif';
 const SERIF = 'Georgia, "Times New Roman", serif';
@@ -74,131 +74,6 @@ function Pad({ label, onPress, onRelease, disabled, color = "#ffb300" }) {
 }
 const label = (c, t, x, y, px = 2, col = "#fff", al = "left") => { pixText(c, t, x + px, y + px, px, "#0a1f6b", al); pixText(c, t, x, y, px, col, al); };
 
-// ---- 1: the forty ----
-function Forty({ pos, build, me, onResult }) {
-  const ref = useRef(null), game = useRef(null), reported = useRef(false);
-  const actualPos = pos === "DE" ? "DL" : pos;
-  if (!game.current) game.current = createFortyTiming({
-    fastTime: fortyFor(actualPos, build, 10),
-    slowTime: fortyFor(actualPos, build, 3),
-  });
-  const [phase, setPhase] = useState("ready");
-  const [action, setAction] = useState("TAP TO GET SET");
-  const sync = () => {
-    const S = game.current.state;
-    setPhase(S.phase);
-    setAction(fortyActionLabel(S));
-    if (S.phase === "done" && !reported.current) {
-      reported.current = true;
-      onResult(S.res); // preserve the existing number-of-seconds result contract
-    }
-  };
-  const tap = () => { game.current.press(performance.now()); sync(); };
-  useEffect(() => {
-    const reset = () => game.current.resetClock(performance.now());
-    document.addEventListener("visibilitychange", reset);
-    return () => document.removeEventListener("visibilitychange", reset);
-  }, []);
-  useLoop(ref, (c) => {
-    game.current.advance(performance.now());
-    drawFortyTiming(c, me, game.current.state, W, H);
-    sync();
-  });
-  const canPress = phase === "ready" || phase === "timing";
-  return <div className="cmb-wrap" onContextMenu={(e) => e.preventDefault()} style={{ userSelect: "none", WebkitUserSelect: "none", WebkitTouchCallout: "none", touchAction: "manipulation" }}>
-    <Screen ref={ref} />
-    <Pad label={action} onPress={tap} disabled={!canPress} />
-  </div>;
-}
-
-// ---- 2: the bench ----
-function Bench({ pos, build, me, onResult }) {
-  const ref = useRef(null), spec = benchSpec(pos, build), s = useRef({ cur: 0, dir: 1, reps: 0, miss: 0, lift: 0, flash: null, done: false, started: false });
-  const [done, setDone] = useState(false), [started, setStarted] = useState(false);
-  const zone = () => spec.w0 * Math.max(0.16, 1 - s.current.reps * spec.shrink);
-  const tap = () => { const S = s.current; if (S.done) return; if (!S.started) { S.started = true; setStarted(true); return; } const ok = Math.abs(S.cur - 0.5) <= zone() / 2; if (ok) { S.reps++; S.lift = 1; S.flash = { t: 0.4, ok: true }; } else { S.miss++; S.flash = { t: 0.5, ok: false }; } if (S.miss >= 2 || S.reps >= 50) { S.done = true; setDone(true); onResult(S.reps); } };
-  useLoop(ref, (c, dt) => {
-    const S = s.current;
-    if (S.started && !S.done) { const sp = spec.speed0 + S.reps * spec.speedUp; S.cur += S.dir * sp * dt * 1.6; if (S.cur > 1) { S.cur = 2 - S.cur; S.dir = -1; } if (S.cur < 0) { S.cur = -S.cur; S.dir = 1; } }
-    S.lift = Math.max(0, S.lift - dt * 2.2); if (S.flash) S.flash.t -= dt;
-    drawCombineScene(c, "bench", W, H);
-    drawBenchAthlete(c, me, S.lift, S.flash && !S.flash.ok && S.flash.t > 0 ? S.flash.t : 0);
-    // the meter
-    const mx = 40, mw = 240, my = 18, zw = zone() * mw;
-    c.fillStyle = "#0b1d63"; c.fillRect(mx - 2, my - 2, mw + 4, 16); c.fillStyle = "#c0392b"; c.fillRect(mx, my, mw, 12);
-    c.fillStyle = "#2ecc71"; c.fillRect(Math.round(mx + mw / 2 - zw / 2), my, Math.round(zw), 12); c.fillStyle = "#a8f0c0"; c.fillRect(mx + mw / 2 - 1, my, 2, 12);
-    c.fillStyle = "#fff"; c.fillRect(Math.round(mx + S.cur * mw) - 2, my - 4, 4, 20);
-    label(c, `${S.reps} REPS`, W - 8, 40, 2, "#ffb300", "right");
-    label(c, "MISSES " + "X".repeat(S.miss) + "-".repeat(Math.max(0, 2 - S.miss)), 8, 40, 1, "#fff");
-    if (S.flash && S.flash.t > 0) label(c, S.flash.ok ? "UP!" : "STRAIN", W / 2, 44, 2, S.flash.ok ? "#5ee07a" : "#ff6b6b", "center");
-    if (!S.started) label(c, "225 LBS", W / 2, 44, 2, "#fff", "center");
-  });
-  return <><Screen ref={ref} /><Pad label={done ? "DONE" : started ? "PRESS IN THE GREEN" : "TAP TO START"} onPress={tap} disabled={done} /></>;
-}
-
-// ---- 3: the vertical ----
-function Vertical({ pos, build, me, onResult }) {
-  const ref = useRef(null), s = useRef({ hold: false, ht: 0, m: 0, jump: null, tries: [], done: false });
-  const [st, setSt] = useState({ tries: 0, done: false });
-  const press = () => { const S = s.current; if (S.done || S.jump) return; S.hold = true; S.ht = 0; };
-  const release = () => { const S = s.current; if (!S.hold || S.done) return; S.hold = false; const p = S.m, v = vertFor(pos, build, p); S.jump = { t: 0, v, p }; };
-  useLoop(ref, (c, dt) => {
-    const S = s.current;
-    if (S.hold) { S.ht += dt; S.m = 0.5 - 0.5 * Math.cos(S.ht * Math.PI * 2 * 1.45); } // (about 0.7 s a swing)
-    let lift = 0;
-    if (S.jump) { S.jump.t += dt; const T = 0.9, k = S.jump.t / T; lift = k < 1 ? Math.sin(k * Math.PI) * S.jump.v * 1.6 : 0;
-      if (S.jump.t > T + 0.5) { S.tries.push(S.jump.v); const best = Math.max(...S.tries); S.jump = null; S.m = 0; if (S.tries.length >= 2) { S.done = true; onResult(best); } setSt({ tries: S.tries.length, done: S.done }); } }
-    drawCombineScene(c, "vert", W, H);
-    // the Vertec: a pole with vanes every inch, the ones he reaches knocked aside
-    const px = 196, top = 22, bot = 84, reach = S.jump ? Math.min(S.jump.v, (lift / 1.6)) : 0;
-    c.fillStyle = "#9aa3b2"; c.fillRect(px, top - 4, 3, 160 - top);
-    for (let i = 0; i <= 24; i++) { const y = bot - i * 2.6, hit = S.tries.some((v) => v >= 22 + i) || (S.jump && reach >= 22 + i); c.fillStyle = i % 4 === 0 ? "#ffd166" : "#e74c3c"; c.fillRect(hit ? px + 4 : px - 18, Math.round(y), 18, 1); }
-    // Keep the entire athlete in frame; measured reach uses the original lift above.
-    const jumpVisual = Math.min(44, lift * 0.76);
-    const landing = S.jump && S.jump.t >= 0.9 && S.jump.t < 1.12;
-    drawMe(c, me, 150, 64 - Math.round(jumpVisual),
-      lift > 0 ? "jump" : landing ? "land" : S.hold ? "crouch" : "stand",
-      S.jump ? Math.min(1, S.jump.t / .9) : 0, { amount: S.hold ? S.m : landing ? (S.jump.t - .9) / .22 : 0, shadowY: 152 });
-    // the power meter
-    c.fillStyle = "#0b1d63"; c.fillRect(20, 30, 16, 104); c.fillStyle = "#c0392b"; c.fillRect(22, 32, 12, 100);
-    c.fillStyle = "#2ecc71"; c.fillRect(22, 32, 12, 7); c.fillStyle = "#ffb300"; c.fillRect(22, 132 - Math.round(S.m * 100), 12, Math.round(S.m * 100));
-    label(c, "POWER", 28, 140, 1, "#fff", "center");
-    const shown = S.jump && S.jump.t > 0.9 ? S.jump.v : S.tries.length ? Math.max(...S.tries) : null;
-    label(c, shown ? `${shown}"` : `JUMP ${Math.min(2, S.tries.length + 1)} OF 2`, W - 8, 8, 2, "#ffb300", "right");
-  });
-  return <><Screen ref={ref} /><Pad label={st.done ? "DONE" : "HOLD, LET GO AT THE TOP"} onPress={press} onRelease={release} disabled={st.done} /></>;
-}
-
-// ---- 4: the three-cone: react to the arrow ----
-const ARROWS = ["left", "up", "right", "down"];
-function Cone({ pos, build, me, onResult }) {
-  const ref = useRef(null), N = 6, s = useRef({ i: 0, show: null, at: performance.now() + 1200, times: [], msg: null, done: false, runner: { x: 160, y: 112, tx: 160, ty: 112 } });
-  const [done, setDone] = useState(false);
-  const hit = (d) => { const S = s.current, now = performance.now(); if (S.done) return;
-    if (!S.show) { if (!S.early || now - S.early > 400) { S.pen = (S.pen || 0) + 120; S.early = now; } S.msg = { t: 0.6, txt: "TOO SOON", ok: false }; return; } // (jumping the arrow costs time; it doesn't hold the drill up)
-    const ms = now - S.shownAt + (S.pen || 0), ok = d === S.show; S.pen = 0; S.times.push(ok ? ms : 900); S.msg = { t: 0.6, txt: ok ? `${Math.round(ms)} MS` : "WRONG WAY", ok };
-    const R = S.runner; R.tx = 160 + { left: -70, right: 70, up: 0, down: 0 }[d]; R.ty = 112 + { up: -18, down: 18, left: 0, right: 0 }[d]; R.dir = d === "left" ? -1 : d === "right" ? 1 : (R.dir || 1);
-    S.show = null; S.i++; if (S.i >= N) { S.done = true; setDone(true); const avg = S.times.reduce((a, b) => a + b, 0) / S.times.length; onResult({ ms: avg, cone: coneFor(pos, build, avg) }); } else S.at = now + 600 + Math.random() * 1000; };
-  useEffect(() => { const k = (e) => { const m = { ArrowLeft: "left", ArrowUp: "up", ArrowRight: "right", ArrowDown: "down" }[e.key]; if (m) { e.preventDefault(); hit(m); } }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); });
-  useLoop(ref, (c, dt) => {
-    const S = s.current, now = performance.now();
-    if (!S.done && !S.show && now >= S.at) { S.show = ARROWS[Math.floor(Math.random() * 4)]; S.shownAt = now; }
-    if (S.msg) S.msg.t -= dt;
-    const R = S.runner; R.x += (R.tx - R.x) * Math.min(1, dt * 8); R.y += (R.ty - R.y) * Math.min(1, dt * 8);
-    drawCombineScene(c, "cone", W, H);
-    for (const [x, y] of [[90, 140], [230, 140], [160, 96]]) drawCone(c, x, y);
-    const moving = Math.hypot(R.tx - R.x, R.ty - R.y) > 1.5; R.ph = (R.ph || 0) + (moving ? dt * 2.9 : 0);
-    drawMe(c, me, R.x - 24, R.y - 70, moving ? "cut" : S.done ? "stand" : "crouch", R.ph, {dir: R.dir || 1, amount: 0.25});
-    if (S.show) { c.fillStyle = "#ffb300"; const cx = 160, cy = 34, d = S.show; c.beginPath();
-      const pts = { left: [[cx - 22, cy], [cx + 2, cy - 18], [cx + 2, cy + 18]], right: [[cx + 22, cy], [cx - 2, cy - 18], [cx - 2, cy + 18]], up: [[cx, cy - 22], [cx - 18, cy + 2], [cx + 18, cy + 2]], down: [[cx, cy + 22], [cx - 18, cy - 2], [cx + 18, cy - 2]] }[d];
-      c.moveTo(...pts[0]); c.lineTo(...pts[1]); c.lineTo(...pts[2]); c.closePath(); c.fill(); }
-    label(c, `${Math.min(S.i + 1, N)} OF ${N}`, 8, 8, 1, "#fff");
-    if (S.msg && S.msg.t > 0) label(c, S.msg.txt, W - 8, 8, 2, S.msg.ok === false ? "#ff6b6b" : "#5ee07a", "right");
-  });
-  const btn = (d, t) => <button key={d} className="ez-btn" disabled={done} onPointerDown={(e) => { e.preventDefault(); hit(d); }} style={{ flex: 1, padding: MOBILE ? "20px 0" : "14px 0", fontFamily: SANS, fontWeight: 900, fontSize: 18, border: 0, background: done ? "#b9c2d9" : "#ffb300", color: "#1a1000", boxShadow: done ? "none" : "0 5px 0 #8a5a00", touchAction: "none" }}>{t}</button>;
-  return <><Screen ref={ref} /><div className="cmb-dpad" style={{ display: "flex", gap: 10, maxWidth: 640, margin: "16px auto 0" }}>{btn("left", "LEFT")}{btn("up", "UP")}{btn("down", "DOWN")}{btn("right", "RIGHT")}</div></>;
-}
-
 // ---- 5: the position drill: timing ----
 function Skill({ pos, me, onResult }) {
   const ref = useRef(null), N = 6, s = useRef({ i: 0, x: W + 10, v: 160, score: 0, res: [], msg: null, wait: 0.8, done: false });
@@ -240,49 +115,76 @@ function Skill({ pos, me, onResult }) {
 }
 
 // Receiver-specific ball-flight timing; other position drills retain their logic.
-function Gauntlet({ pos, me, onResult }) {
-  const ref = useRef(null), game = useRef(null), reported = useRef(false);
-  if (!game.current) game.current = createGauntlet();
-  const [action, setAction] = useState("START GAUNTLET");
-  const [enabled, setEnabled] = useState(true);
-  const sync = () => {
-    const S = game.current.state;
-    setAction(gauntletActionLabel(S)); setEnabled(gauntletCanPress(S));
-    if (S.phase === "done" && !reported.current) {
-      reported.current = true; onResult(S.res);
-    }
-  };
-  const tap = () => { game.current.press(performance.now()); sync(); };
-  useEffect(() => {
-    const reset = () => game.current.resetClock(performance.now());
-    document.addEventListener("visibilitychange", reset);
-    return () => document.removeEventListener("visibilitychange", reset);
-  }, []);
-  useLoop(ref, (c) => {
-    game.current.advance(performance.now());
-    drawGauntlet(c, me, game.current.state, W, H, pos);
-    sync();
-  });
-  return <div className="cmb-wrap" onContextMenu={(e) => e.preventDefault()} style={{ userSelect: "none", WebkitUserSelect: "none", WebkitTouchCallout: "none", touchAction: "manipulation" }}>
-    <Screen ref={ref} />
-    <Pad label={action} onPress={tap} disabled={!enabled} />
+// ---- the V64 drills (combineEngine64.js): the forty, the bench, the vertical, the three-cone course, the
+// gauntlet and the quarterback's accuracy throws, each in the combine venue with the player you designed ----
+function Meter({ m }) {
+  /* the timing bar: the gold window, the white marker (kept in place between reps so nothing jumps) */
+  return <div style={{ position: "relative", height: 14, width: "100%", maxWidth: 640, margin: "10px auto 0", background: "#0a1f6b", boxShadow: "0 0 0 3px #0b2a8f", visibility: m ? "visible" : "hidden" }}>
+    {m && <><i style={{ position: "absolute", top: 0, bottom: 0, left: `${(m.t - m.r) * 100}%`, width: `${m.r * 200}%`, background: "#ffb300" }} /><i style={{ position: "absolute", top: -3, bottom: -3, width: 4, left: `calc(${m.p * 100}% - 2px)`, background: "#fff", boxShadow: "0 0 0 1px #0a1f6b" }} /></>}
   </div>;
 }
-const isReceiver = pos => pos === "WR" || pos === "TE";
-function PositionDrill(props) {
-  return isReceiver(props.pos) ? <Gauntlet {...props} /> : <Skill {...props} />;
+const Stick = React.forwardRef(function Stick(_, ref) {
+  return <div ref={ref} style={{ position: "relative", width: MOBILE ? 150 : 132, height: MOBILE ? 150 : 132, margin: "14px auto 0", borderRadius: "50%", background: "#0a1f6b", boxShadow: "0 0 0 4px #0b2a8f, inset 0 0 0 3px #1d4ed8", touchAction: "none", userSelect: "none", WebkitUserSelect: "none" }}>
+    <i data-thumb="" style={{ position: "absolute", left: "50%", top: "50%", width: 52, height: 52, margin: "-26px 0 0 -26px", borderRadius: "50%", background: "#ffb300", boxShadow: "0 4px 0 #8a5a00", pointerEvents: "none" }} />
+  </div>;
+});
+function Drill64({ kind, pos, build, me64, onResult }) {
+  const ref = useRef(null), eng = useRef(null), stickRef = useRef(null);
+  const [hud, setHud] = useState({ live: "", cue: "", label: "Getting ready", can: false }), [meter, setMeter] = useState(null), [lob, setLob] = useState(null), [note, setNote] = useState("");
+  const out = useRef(onResult); out.current = onResult;
+  useEffect(() => {
+    if (!ref.current || !me64) return;
+    const same = (a, b) => a && b && a.live === b.live && a.cue === b.cue && a.label === b.label && a.can === b.can;
+    const e = createCombine64(ref.current, { me: me64, pos, build,
+      onHud: (h) => setHud((o) => (same(o, h) ? o : h)),
+      onMeter: (m) => setMeter((o) => (!m && !o ? o : m && o && Math.abs(o.p - m.p) < 0.004 && o.t === m.t && o.r === m.r ? o : m)),
+      onLob: (l) => setLob((o) => (!l && !o ? o : l && o && o.can === l.can ? o : l)),
+      onFinish: (v, n) => { setNote(n); out.current(v); } });
+    e.select(kind); eng.current = e; if (kind === "cone") e.bindStick(stickRef.current); if (typeof window !== "undefined") window.combineDrill = e; /* (for playtesting, like window.arcadeGame) */
+    return () => { e.destroy(); eng.current = null; };
+  }, [kind, me64, pos, build]);
+  const btn = { fontFamily: SANS, fontWeight: 900, fontSize: MOBILE ? 22 : 20, border: 0, color: "#1a1000", padding: MOBILE ? "20px 0" : "16px 0" };
+  return <div className="cmb-wrap" onContextMenu={(e) => e.preventDefault()} style={{ userSelect: "none", WebkitUserSelect: "none", WebkitTouchCallout: "none", touchAction: "manipulation" }}>
+    <canvas ref={ref} width={960} height={504} onPointerDown={(e) => { e.preventDefault(); if (kind !== "cone") { e.currentTarget.setPointerCapture?.(e.pointerId); eng.current?.down(e); } }} onPointerUp={(e) => eng.current?.up(e)} onPointerCancel={() => eng.current?.cancel()}
+      style={{ width: "100%", maxWidth: 640, aspectRatio: `${W} / ${H}`, imageRendering: "pixelated", display: "block", margin: "0 auto", boxShadow: "0 0 0 4px #0b2a8f, 6px 6px 0 4px #0a1f6b", background: "#0a1625", touchAction: "none" }} />
+    <Meter m={note ? null : meter} />
+    <div style={{ display: "flex", alignItems: "baseline", gap: 10, width: "100%", maxWidth: 640, margin: "8px auto 0", minHeight: 26 }}>
+      <span style={{ fontFamily: SANS, fontWeight: 900, fontSize: MOBILE ? 22 : 24, color: "#fff", textShadow: "2px 2px 0 #0a1f6b" }}>{hud.live}</span>
+      <span style={{ flex: 1, textAlign: "right", fontFamily: SANS, fontWeight: 800, fontSize: MOBILE ? 13 : 14, color: "#ffd157", textShadow: "1px 1px 0 #0a1f6b", textTransform: "uppercase" }}>{note || hud.cue}</span>
+    </div>
+    {!note && (kind === "cone" ? <Stick ref={stickRef} /> : <div style={{ display: "flex", gap: 10, width: "100%", maxWidth: 640, margin: "10px auto 0" }}>
+      {lob && <button className="ez-btn" disabled={!lob.can} onPointerDown={(e) => { e.preventDefault(); eng.current?.lob(); }} style={{ ...btn, flex: "0 0 38%", background: lob.can ? "#7dd3fc" : "#b9c2d9", boxShadow: lob.can ? "0 4px 0 #1e6a8a" : "none" }}>Loft</button>}
+      <button className="ez-btn" disabled={!hud.can} onPointerDown={(e) => { e.preventDefault(); e.currentTarget.setPointerCapture?.(e.pointerId); eng.current?.down(e); }} onPointerUp={(e) => eng.current?.up(e)} onPointerCancel={() => eng.current?.cancel()}
+        style={{ ...btn, flex: 1, background: hud.can ? "#ffb300" : "#b9c2d9", boxShadow: hud.can ? "0 4px 0 #8a5a00" : "none", touchAction: "none" }}>{hud.label}</button>
+    </div>)}
+  </div>;
 }
+const isReceiver = (pos) => pos === "WR" || pos === "TE";
+// his position's drill: a quarterback throws, the receivers and backs run the gauntlet, the front seven time their get-off and read
+const skillKind = (pos) => (pos === "QB" ? "passing" : isReceiver(pos) || pos === "RB" ? "gauntlet" : null);
+function PositionDrill(props) {
+  const k = skillKind(props.pos);
+  return k ? <Drill64 {...props} kind={k} /> : <Skill {...props} />;
+}
+const V64 = (kind) => function V64Drill(props) { return <Drill64 {...props} kind={kind} />; };
 
 export const DRILLS = [
-  { key: "forty", name: "40-YARD DASH", how: "Tap once to get set. During each slow-motion checkpoint, press when the white marker crosses gold. Four timed strides.", C: Forty, fmt: (v) => `${v.toFixed(2)} sec` },
-  { key: "bench", name: "BENCH PRESS", how: "225 pounds. Press when the marker is in the green. Two misses and you're done.", C: Bench, fmt: (v) => `${v} rep${v === 1 ? "" : "s"}` },
-  { key: "vert", name: "VERTICAL JUMP", how: "Hold the button to load up, let go at the top of the meter. Best of two.", C: Vertical, fmt: (v) => `${v} inches` },
-  { key: "cone", name: "3-CONE DRILL", how: "Go the way the arrow points, as fast as you can. Six cuts.", C: Cone, fmt: (v) => `${v.cone.toFixed(2)} sec` },
+  { key: "forty", name: "40-YARD DASH", how: "Tap to get set. Hit the gold zone at each of four slow-motion strides.", C: V64("forty"), fmt: (v) => `${v.toFixed(2)} sec` },
+  { key: "bench", name: "BENCH PRESS", how: "225 pounds. Start the set, then press when the marker is in the gold. Two misses end the set.", C: V64("bench"), fmt: (v) => `${v} rep${v === 1 ? "" : "s"}` },
+  { key: "vert", name: "VERTICAL JUMP", how: "Hold to bend your knees and let go in the gold. Best of three jumps.", C: V64("vert"), fmt: (v) => `${v} inches` },
+  { key: "cone", name: "3-CONE DRILL", how: `Steer through the seven gold rings with the stick${MOBILE ? "" : " (or the arrow keys)"}. Let go to brake. Each cone you hit adds half a second.`, C: V64("cone"), fmt: (v) => `${v.cone.toFixed(2)} sec` },
   { key: "skill", name: "POSITION DRILL", how: "", C: PositionDrill, fmt: (v) => `${Math.round(v * 100)} / 100` },
 ];
+// the position drill's how-to
+const skillHow = (pos, drill) => (pos === "QB" ? "Snap, then throw early so the catch lands in the gold. Loft it over the red screen; a bullet gets there faster." : isReceiver(pos) || pos === "RB" ? "Run through six live passes. Tap as the ball reaches your hands. Watch for changes in speed." : drill.how);
+const skillName = (pos, drill) => (pos === "QB" ? "QB ACCURACY" : isReceiver(pos) || pos === "RB" ? "THE GAUNTLET" : drill.name);
+
 
 export default function CareerCombine({ pos, build, app, name, onDone }) {
   const me = useMe(app), land = useLand();
+  /* the V64 drills' player: his look in the combine kit; his frames are drawn in a worker as each drill warms up, and let go when the combine ends */
+  const me64 = useMemo(() => { if (typeof document === "undefined" || !app) return null; try { return rig64({ ...R.DEFAULT_CONFIG, ...appearanceFrom(app) }); } catch { return null; } }, [app]);
+  useEffect(() => () => { if (me64) disposeCombine55(me64); }, [me64]);
   const [i, setI] = useState(-1), [res, setRes] = useState({}), [got, setGot] = useState(null);
   const d = DRILLS[i], drill = POS_DRILL[pos] || POS_DRILL.WR;
   const page = { minHeight: "var(--vh, 100vh)", background: "#1d4ed8", fontFamily: SANS, padding: MOBILE ? "calc(16px + env(safe-area-inset-top)) 14px 28px" : "32px 24px" };
@@ -293,7 +195,7 @@ export default function CareerCombine({ pos, build, app, name, onDone }) {
     <div className="ez" style={{ ...page, height: "var(--vh, 100dvh)", minHeight: 0, padding: "14px max(16px, env(safe-area-inset-right)) 14px max(16px, env(safe-area-inset-left))", display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)", gap: 18, alignItems: "center", overflow: "hidden" }}>
       <div><div style={H2}>THE NFL COMBINE</div><div style={{ ...sub, fontSize: 14 }}>Indianapolis. Every scout in the league is watching {name}. Five drills: how you do decides your starting rating and where you go in the draft.</div>{big("Start the combine", () => setI(0))}</div>
       <div style={{ background: "#fff", boxShadow: "0 0 0 4px #0b2a8f, 8px 8px 0 4px #0a1f6b", padding: "6px 12px" }}>
-        {DRILLS.map((x, k) => <div key={x.key} style={{ display: "flex", gap: 10, padding: "6px 2px", borderBottom: k < DRILLS.length - 1 ? "2px solid #e4e4dc" : 0, fontFamily: SANS, fontWeight: 800, fontSize: 15, color: "#151515" }}><span style={{ color: "#1d4ed8", width: 16 }}>{k + 1}</span>{k === 4 ? drill.name : x.name}</div>)}
+        {DRILLS.map((x, k) => <div key={x.key} style={{ display: "flex", gap: 10, padding: "6px 2px", borderBottom: k < DRILLS.length - 1 ? "2px solid #e4e4dc" : 0, fontFamily: SANS, fontWeight: 800, fontSize: 15, color: "#151515" }}><span style={{ color: "#1d4ed8", width: 16 }}>{k + 1}</span>{k === 4 ? skillName(pos, drill) : x.name}</div>)}
       </div>
     </div>);
   if (i < 0) return (
@@ -301,7 +203,7 @@ export default function CareerCombine({ pos, build, app, name, onDone }) {
       <div style={H2}>THE NFL COMBINE</div>
       <div style={sub}>Indianapolis. Every scout in the league is watching {name}. Five drills: how you do decides your starting rating and where you go in the draft.</div>
       <div style={{ maxWidth: 520, margin: "0 auto", background: "#fff", boxShadow: "0 0 0 4px #0b2a8f, 8px 8px 0 4px #0a1f6b", padding: "14px 16px" }}>
-        {DRILLS.map((x, k) => <div key={x.key} style={{ display: "flex", gap: 12, padding: "8px 2px", borderBottom: k < DRILLS.length - 1 ? "2px solid #e4e4dc" : 0, fontFamily: SANS, fontWeight: 800, fontSize: 16, color: "#151515" }}><span style={{ color: "#1d4ed8", width: 18 }}>{k + 1}</span>{k === 4 ? drill.name : x.name}</div>)}
+        {DRILLS.map((x, k) => <div key={x.key} style={{ display: "flex", gap: 12, padding: "8px 2px", borderBottom: k < DRILLS.length - 1 ? "2px solid #e4e4dc" : 0, fontFamily: SANS, fontWeight: 800, fontSize: 16, color: "#151515" }}><span style={{ color: "#1d4ed8", width: 18 }}>{k + 1}</span>{k === 4 ? skillName(pos, drill) : x.name}</div>)}
       </div>
       {big("Start the combine", () => setI(0))}
     </div>);
@@ -312,10 +214,10 @@ export default function CareerCombine({ pos, build, app, name, onDone }) {
       <div className="cmb-l">
         <div style={{ textAlign: "center" }}>
           <div style={{ ...sub, margin: 0, fontSize: 12, opacity: 0.85 }}>DRILL {i + 1} OF {DRILLS.length}</div>
-          <div style={{ ...H2, fontSize: 20 }}>{i === 4 ? drill.name : d.name}</div>
-          <div style={{ ...sub, fontSize: 13, margin: "4px 0 0", lineHeight: 1.3 }}>{i === 4 ? pos === "QB" ? "Throw when the white marker crosses the gold timing zone." : isReceiver(pos) ? "Press once as each pass reaches your hands." : drill.how : d.how}</div>
+          <div style={{ ...H2, fontSize: 20 }}>{i === 4 ? skillName(pos, drill) : d.name}</div>
+          <div style={{ ...sub, fontSize: 13, margin: "4px 0 0", lineHeight: 1.3 }}>{i === 4 ? skillHow(pos, drill) : d.how}</div>
         </div>
-        <d.C key={i} pos={pos} build={build} me={me} onResult={setGot} />
+        <d.C key={i} pos={pos} build={build} me={me} me64={me64} onResult={setGot} />
         {got != null && <div style={{ textAlign: "center" }}>
           <div style={{ fontFamily: SANS, fontWeight: 900, fontSize: 22, color: "#fff", textShadow: "2px 2px 0 #0a1f6b" }}>{d.fmt(got)}</div>
           <button className="ez-btn" onClick={next} style={{ display: "block", width: "100%", fontFamily: SANS, fontWeight: 800, fontSize: 17, padding: "12px 10px", border: 0, background: "#ffb300", color: "#1a1000", boxShadow: "0 4px 0 #8a5a00" }}>{i + 1 >= DRILLS.length ? "See your results" : "Next drill"}</button>
@@ -323,11 +225,11 @@ export default function CareerCombine({ pos, build, app, name, onDone }) {
       </div>
     </div>);
   return (
-    <div className="ez" style={page}>
+    <div className="ez" style={{ ...page, ...(MOBILE ? { display: "flex", flexDirection: "column", justifyContent: "center" } : null) }}>
       <div style={{ ...sub, margin: "0 auto 2px", fontSize: 13, opacity: 0.85 }}>DRILL {i + 1} OF {DRILLS.length}</div>
-      <div style={H2}>{i === 4 ? drill.name : d.name}</div>
-      <div style={sub}>{i === 4 ? pos === "QB" ? "Throw when the white marker crosses the gold timing zone." : isReceiver(pos) ? "Watch each pass from either side. Press once as it reaches your hands. Six throws at mixed speeds." : drill.how : d.how}</div>
-      <d.C key={i} pos={pos} build={build} me={me} onResult={setGot} />
+      <div style={H2}>{i === 4 ? skillName(pos, drill) : d.name}</div>
+      <div style={sub}>{i === 4 ? skillHow(pos, drill) : d.how}</div>
+      <d.C key={i} pos={pos} build={build} me={me} me64={me64} onResult={setGot} />
       {got != null && <div style={{ textAlign: "center", marginTop: 16 }}>
         <div style={{ fontFamily: SANS, fontWeight: 900, fontSize: MOBILE ? 26 : 30, color: "#fff", textShadow: "2px 2px 0 #0a1f6b" }}>{d.fmt(got)}</div>
         {big(i + 1 >= DRILLS.length ? "See your results" : "Next drill", next)}

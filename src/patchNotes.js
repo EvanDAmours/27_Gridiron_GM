@@ -3681,4 +3681,13 @@ export const PATCH_NOTES = [
     "Your club's field art is also downloaded in the background when you open your career, so the pregame only has to fetch the other team.",
     "The background work pauses while a game is being played, so it never costs frames on the field.",
   ] },
+  { v: "10.78", date: "2027-01-02", title: "A new NFL Combine in Career Mode", notes: [
+    "The combine has been rebuilt: every drill now takes place in a combine stadium in Indianapolis, with the player you designed doing the work in the combine's blue and lime kit.",
+    "The 40-yard dash: tap to get set, then hit the gold zone at each of four slow-motion strides.",
+    "The bench press: press when the marker is in the gold. The gold narrows with every rep and closes near what a strong player at your position and build could lift, so a receiver tops out in the low twenties and a lineman near forty.",
+    "The vertical jump: hold to bend your knees, let go in the gold. Best of three.",
+    "The three-cone is now a course you steer with a stick (or the arrow keys) through seven gold rings. Hitting a cone costs half a second, and your time is read as a real three-cone for your position.",
+    "Position drills: quarterbacks throw six routes for accuracy (loft it over the screen when a defender is in the lane), and receivers, tight ends and backs run the gauntlet. Linebackers and edge rushers keep their timing drill.",
+    "The results still set your starting ratings and where you go in the draft, the same way as before.",
+  ] },
 ];
